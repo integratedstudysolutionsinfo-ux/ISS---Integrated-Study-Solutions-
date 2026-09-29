@@ -6,7 +6,7 @@ import {
   User as FirebaseUser 
 } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db } from '../firebase';
 
 export interface UserData {
   uid: string;
@@ -39,75 +39,72 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const userDocRef = doc(db, 'users', user.uid);
           const userDoc = await getDoc(userDocRef);
           if (userDoc.exists()) {
-            setUserData(userDoc.data() as UserData);
+            const data = userDoc.data();
+            const role = data?.role;
+            if (role && ['admin', 'teacher', 'student'].includes(role)) {
+              setUserData({
+                uid: user.uid,
+                email: user.email || data.email || '',
+                role: role as 'admin' | 'teacher' | 'student',
+                displayName: data.displayName || data.fullName || data.name || user.displayName || 'User',
+                createdAt: data.createdAt || new Date()
+              });
+            } else {
+              setUserData(null);
+            }
           } else {
-          const emailLower = (user.email || '').toLowerCase();
-          const fallbackRole: 'admin' | 'teacher' | 'student' = emailLower.includes('admin') 
-            ? 'admin' 
-            : (emailLower.includes('teacher') ? 'teacher' : 'student');
-          const fallbackName = fallbackRole === 'admin' 
-            ? 'Administrator' 
-            : (fallbackRole === 'teacher' ? 'Faculty Instructor' : (user.displayName || 'ISS Student'));
-          
-          setUserData({
-            uid: user.uid,
-            email: user.email || '',
-            role: fallbackRole,
-            displayName: fallbackName,
-            createdAt: new Date()
-          });
+            setUserData(null);
+          }
+        } catch (error) {
+          console.error("Auth state user document error:", error);
+          setUserData(null);
         }
-      } catch (error) {
-        handleFirestoreError(error, OperationType.GET, `users/${user.uid}`);
+      } else {
+        setUserData(null);
       }
-    } else {
-      setUserData(null);
-    }
-    setLoading(false);
-  });
+      setLoading(false);
+    });
 
-  return unsubscribe;
-}, []);
+    return unsubscribe;
+  }, []);
 
-const signIn = async (email: string, pass: string): Promise<UserData> => {
-  setLoading(true);
-  try {
-    const cred = await signInWithEmailAndPassword(auth, email, pass);
-    const user = cred.user;
-    setCurrentUser(user);
-
-    let uData: UserData;
-    const emailLower = (user.email || email).toLowerCase();
-    const fallbackRole: 'admin' | 'teacher' | 'student' = emailLower.includes('admin') 
-      ? 'admin' 
-      : (emailLower.includes('teacher') ? 'teacher' : 'student');
-    const fallbackName = fallbackRole === 'admin' 
-      ? 'Administrator' 
-      : (fallbackRole === 'teacher' ? 'Faculty Instructor' : (user.displayName || 'ISS Student'));
-
+  const signIn = async (email: string, pass: string): Promise<UserData> => {
+    setLoading(true);
     try {
+      const cred = await signInWithEmailAndPassword(auth, email, pass);
+      const user = cred.user;
+      setCurrentUser(user);
+
+      // Fetch role strictly from users/{uid} document in Firestore
       const userDocRef = doc(db, 'users', user.uid);
       const userDoc = await getDoc(userDocRef);
-      if (userDoc.exists()) {
-        uData = userDoc.data() as UserData;
-      } else {
-        uData = {
-          uid: user.uid,
-          email: user.email || email,
-          role: fallbackRole,
-          displayName: fallbackName,
-          createdAt: new Date()
-        };
+
+      if (!userDoc.exists()) {
+        await firebaseSignOut(auth);
+        setCurrentUser(null);
+        setUserData(null);
+        setLoading(false);
+        throw new Error('Account role not found. Contact Administration.');
       }
-    } catch (err) {
-      uData = {
+
+      const data = userDoc.data();
+      const role = data?.role;
+
+      if (!role || !['admin', 'teacher', 'student'].includes(role)) {
+        await firebaseSignOut(auth);
+        setCurrentUser(null);
+        setUserData(null);
+        setLoading(false);
+        throw new Error('Account role not found. Contact Administration.');
+      }
+
+      const uData: UserData = {
         uid: user.uid,
-        email: user.email || email,
-        role: fallbackRole,
-        displayName: fallbackName,
-        createdAt: new Date()
+        email: user.email || data.email || email,
+        role: role as 'admin' | 'teacher' | 'student',
+        displayName: data.displayName || data.fullName || data.name || user.displayName || 'User',
+        createdAt: data.createdAt || new Date()
       };
-    }
 
       setUserData(uData);
       setLoading(false);

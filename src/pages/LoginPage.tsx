@@ -68,7 +68,7 @@ export default function LoginPage() {
   const { currentUser, userData, signIn } = useAuth();
   const navigate = useNavigate();
 
-  // If already authenticated, redirect immediately to specific portal based on role
+  // If already authenticated with a valid role from Firestore users/{uid}, redirect immediately
   React.useEffect(() => {
     if (currentUser && userData?.role) {
       if (userData.role === 'admin') {
@@ -84,7 +84,6 @@ export default function LoginPage() {
   const handleRoleSelect = (roleId: RoleType) => {
     setSelectedRole(roleId);
     setError('');
-    // Fields remain completely empty without auto-filling dummy credentials
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -99,7 +98,8 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       const uData = await signIn(cleanEmail, password);
-      // Explicit redirect based on verified user role from Firestore
+      
+      // Navigate strictly according to the user's role in Firestore users/{uid}
       if (uData.role === 'admin') {
         navigate('/admin', { replace: true });
       } else if (uData.role === 'teacher') {
@@ -107,12 +107,14 @@ export default function LoginPage() {
       } else if (uData.role === 'student') {
         navigate('/student', { replace: true });
       } else {
-        navigate('/login', { replace: true });
+        setError('Account role not found. Contact Administration.');
       }
     } catch (err: any) {
       console.error('Login error:', err);
-      if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found') {
-        setError(`Invalid credentials for ${selectedRole.toUpperCase()} login. Please check your email and password.`);
+      if (err?.message === 'Account role not found. Contact Administration.') {
+        setError('Account role not found. Contact Administration.');
+      } else if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found') {
+        setError('Invalid credentials. Please check your email and password.');
       } else if (err?.code === 'auth/too-many-requests') {
         setError('Access temporarily disabled due to multiple failed login attempts. Please wait a moment and try again.');
       } else if (err?.code === 'auth/operation-not-allowed') {
@@ -159,63 +161,40 @@ export default function LoginPage() {
                     key={r.id}
                     type="button"
                     onClick={() => handleRoleSelect(r.id)}
-                    className={`
-                      relative flex flex-col items-center justify-center py-3 px-2 rounded-xl transition-all cursor-pointer border
-                      ${isSelected 
-                        ? `${r.activeColor} scale-[1.02]` 
-                        : 'bg-white hover:bg-slate-50 text-slate-700 border-slate-200 shadow-2xs'}
-                    `}
+                    className={`flex flex-col items-center justify-center p-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+                      isSelected ? r.activeColor : 'bg-white text-slate-600 hover:bg-slate-50 border-slate-200'
+                    }`}
                   >
-                    {isSelected && (
-                      <div className="absolute -top-1.5 -right-1.5 bg-emerald-500 text-white rounded-full p-0.5 shadow-sm">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                      </div>
-                    )}
-                    <Icon className={`w-5 h-5 mb-1 ${isSelected ? (r.id === 'admin' ? 'text-slate-900' : 'text-white') : 'text-slate-500'}`} />
-                    <span className="text-xs font-bold tracking-wide">
-                      {r.title}
-                    </span>
-                    <span className={`text-[10px] hidden sm:block ${isSelected ? (r.id === 'admin' ? 'text-slate-800' : 'text-slate-200') : 'text-slate-400'}`}>
-                      {r.badge}
-                    </span>
+                    <Icon className="w-5 h-5 mb-1" />
+                    <span>{r.title}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Prominently Noted Role Context Box */}
-          <div className={`p-4 rounded-2xl border transition-all animate-in fade-in duration-200 ${
-            selectedRole === 'admin' 
-              ? 'bg-amber-50/80 border-amber-200 text-amber-950' 
-              : (selectedRole === 'teacher' 
-                  ? 'bg-sky-50/80 border-sky-200 text-slate-900' 
-                  : 'bg-blue-50/80 border-blue-200 text-blue-950')
-          }`}>
-            <div className="flex items-center gap-2 mb-1.5">
-              <ActiveIcon className={`w-4 h-4 shrink-0 ${
-                selectedRole === 'admin' ? 'text-amber-700' : (selectedRole === 'teacher' ? 'text-sky-700' : 'text-blue-700')
-              }`} />
-              <span className="text-xs font-bold uppercase tracking-wider">
-                {currentRoleConfig.title} Portal Selected
-              </span>
+          {/* Context Badge */}
+          <div className="bg-blue-50/80 border border-blue-100 rounded-2xl p-3.5 text-xs text-blue-900 flex items-start gap-2.5">
+            <Info className="w-4 h-4 text-blue-700 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-blue-950 block mb-0.5">{currentRoleConfig.badge} Portal</span>
+              <p className="text-slate-600 text-[11px] leading-relaxed">{currentRoleConfig.note}</p>
             </div>
-            <p className="text-xs leading-relaxed opacity-90">
-              {currentRoleConfig.note}
-            </p>
           </div>
 
+          {/* Error Banner */}
           {error && (
-            <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-xl flex items-start gap-3">
-              <AlertCircle className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
-              <p className="text-xs text-red-700 font-medium leading-relaxed">{error}</p>
+            <div className="bg-red-50 border border-red-200 text-red-700 p-3.5 rounded-2xl text-xs flex items-center gap-2.5 animate-in fade-in duration-150">
+              <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+              <span>{error}</span>
             </div>
           )}
 
-          <form className="space-y-4" onSubmit={handleSubmit}>
+          {/* Credentials Form */}
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Official Email Address
+                Email Address
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -226,8 +205,8 @@ export default function LoginPage() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent text-sm font-medium bg-white"
                   placeholder="Enter your official email address"
+                  className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-blue-900 focus:bg-white transition-all font-medium"
                 />
               </div>
             </div>
@@ -245,8 +224,8 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full pl-10 pr-10 py-2.5 border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent text-sm font-medium bg-white"
                   placeholder="Enter your password"
+                  className="w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 text-sm focus:outline-none focus:border-blue-900 focus:bg-white transition-all font-medium"
                 />
                 <button
                   type="button"
@@ -258,45 +237,26 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* Login Button */}
-            <div className="pt-2">
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className={`
-                  w-full flex justify-center items-center py-3.5 px-4 rounded-xl shadow-md text-sm font-bold transition-all cursor-pointer disabled:opacity-50
-                  ${selectedRole === 'admin' 
-                    ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 focus:ring-amber-500' 
-                    : (selectedRole === 'teacher' 
-                        ? 'bg-slate-800 hover:bg-slate-700 text-white focus:ring-slate-700' 
-                        : 'bg-blue-900 hover:bg-blue-800 text-white focus:ring-blue-900')}
-                `}
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                    <span>Signing In...</span>
-                  </>
-                ) : (
-                  <span>Sign In as {currentRoleConfig.title}</span>
-                )}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-3.5 px-4 bg-gradient-to-r from-blue-950 to-blue-900 hover:from-blue-900 hover:to-blue-800 text-white font-bold rounded-xl shadow-lg hover:shadow-xl transition-all text-sm flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Authenticating Role...</span>
+                </>
+              ) : (
+                <>
+                  <ActiveIcon className="w-4 h-4 text-amber-400" />
+                  <span>Sign In to {currentRoleConfig.title} Portal</span>
+                </>
+              )}
+            </button>
           </form>
 
-          <div className="pt-4 border-t border-slate-100 text-center">
-            <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500">
-              <Info className="w-3.5 h-3.5 text-slate-400" />
-              <span>Accounts are verified and managed by Academy Administration.</span>
-            </div>
-          </div>
         </div>
-      </div>
-
-      <div className="mt-8 text-center">
-        <a href="/" className="text-xs text-blue-200 hover:text-white font-medium transition-colors">
-          ← Return to ISS Public Website
-        </a>
       </div>
     </div>
   );
