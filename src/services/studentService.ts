@@ -1,0 +1,276 @@
+import { 
+  collection, 
+  query, 
+  where, 
+  getDocs, 
+  addDoc, 
+  orderBy, 
+  Timestamp,
+  doc,
+  getDoc
+} from 'firebase/firestore';
+import { db } from '../firebase';
+
+export interface StudentProfile {
+  studentId: string;
+  userId: string;
+  rollNo: string;
+  courseIds: string[];
+  batch: string;
+  phone: string;
+  parentName: string;
+  fullName: string;
+  email: string;
+}
+
+export interface Course {
+  id: string;
+  title: string;
+  instructor: string;
+  schedule: string;
+  category: string;
+  description: string;
+  fee?: number;
+}
+
+export interface TestItem {
+  id: string;
+  testName: string;
+  subject: string;
+  date: string;
+  status: 'Upcoming' | 'Completed';
+  totalMarks: number;
+  obtainedMarks?: number;
+  grade?: string;
+}
+
+export interface FeeRecord {
+  totalFee: number;
+  paidAmount: number;
+  balance: number;
+  dueDate: string;
+  history: {
+    id: string;
+    date: string;
+    amount: number;
+    method: string;
+    receiptNo: string;
+  }[];
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  content: string;
+  date: string;
+  category: string;
+}
+
+export interface Inquiry {
+  id?: string;
+  studentId: string;
+  studentName?: string;
+  courseTitle?: string;
+  subject: string;
+  message: string;
+  status: 'Pending' | 'Resolved';
+  createdAt: any;
+  response?: string;
+}
+
+export async function fetchStudentProfile(userId: string): Promise<StudentProfile | null> {
+  if (!userId) return null;
+  try {
+    const studentQuery = query(collection(db, 'students'), where('userId', '==', userId));
+    const snapshot = await getDocs(studentQuery);
+    if (!snapshot.empty) {
+      const docData = snapshot.docs[0];
+      return { studentId: docData.id, ...docData.data() } as StudentProfile;
+    }
+
+    // Direct doc lookup by userId
+    const directDoc = await getDoc(doc(db, 'students', userId));
+    if (directDoc.exists()) {
+      return { studentId: directDoc.id, ...directDoc.data() } as StudentProfile;
+    }
+
+    return null;
+  } catch (error) {
+    console.error('Error fetching student profile:', error);
+    return null;
+  }
+}
+
+export async function fetchStudentCourses(courseIds: string[] = []): Promise<Course[]> {
+  try {
+    const snap = await getDocs(collection(db, 'programs'));
+    if (!snap.empty) {
+      const progs = snap.docs.map(d => {
+        const data = d.data();
+        return {
+          id: d.id,
+          title: data.title || 'Coaching Program',
+          instructor: (data.facultyNames && data.facultyNames.length > 0) ? data.facultyNames.join(', ') : 'Faculty Mentor',
+          schedule: data.schedule || 'Scheduled Classes',
+          category: data.categoryName || 'Coaching',
+          description: data.description || '',
+          fee: data.totalFee || 0
+        } as Course;
+      });
+
+      if (courseIds.length > 0) {
+        const filtered = progs.filter(c => courseIds.includes(c.id));
+        return filtered.length > 0 ? filtered : progs;
+      }
+      return progs;
+    }
+
+    const legacySnap = await getDocs(collection(db, 'courses'));
+    if (!legacySnap.empty) {
+      return legacySnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
+    }
+
+    return [];
+  } catch (error) {
+    console.error("Error fetching student courses:", error);
+    return [];
+  }
+}
+
+export async function fetchStudentTests(studentId: string): Promise<TestItem[]> {
+  try {
+    const testSnap = await getDocs(collection(db, 'tests'));
+    if (testSnap.empty) return [];
+
+    const tests = testSnap.docs.map(d => {
+      const data = d.data();
+      return {
+        id: d.id,
+        testName: data.testName || data.name || 'Academy Exam',
+        subject: data.subject || 'Curriculum',
+        date: data.date || '2026-10-15',
+        status: (new Date(data.date).getTime() < Date.now() ? 'Completed' : 'Upcoming') as 'Upcoming' | 'Completed',
+        totalMarks: Number(data.totalMarks) || 100
+      } as TestItem;
+    });
+
+    // Check student scores in results collection
+    if (studentId) {
+      const resultsQuery = query(collection(db, 'results'), where('studentId', '==', studentId));
+      const resSnap = await getDocs(resultsQuery);
+      const resultMap = new Map<string, any>();
+      resSnap.forEach(d => {
+        const data = d.data();
+        if (data.testId) {
+          resultMap.set(data.testId, data);
+        }
+      });
+
+      return tests.map(t => {
+        const res = resultMap.get(t.id);
+        if (res) {
+          return {
+            ...t,
+            status: 'Completed',
+            obtainedMarks: Number(res.obtainedMarks) || 0,
+            grade: res.grade || (Number(res.obtainedMarks) >= 80 ? 'A+' : 'A')
+          };
+        }
+        return t;
+      });
+    }
+
+    return tests;
+  } catch (error) {
+    console.error("Error fetching student tests:", error);
+    return [];
+  }
+}
+
+export async function fetchStudentFees(studentId: string): Promise<FeeRecord> {
+  try {
+    if (!studentId) {
+      return { totalFee: 0, paidAmount: 0, balance: 0, dueDate: '2026-10-15', history: [] };
+    }
+
+    const invoicesSnap = await getDocs(query(collection(db, 'invoices'), where('studentId', '==', studentId)));
+    const paymentsSnap = await getDocs(query(collection(db, 'payments'), where('studentId', '==', studentId)));
+
+    let total = 0;
+    let paid = 0;
+    let dueDate = '2026-10-15';
+
+    invoicesSnap.forEach(doc => {
+      const data = doc.data();
+      total += Number(data.totalAmount || data.amount || 0);
+      if (data.dueDate) dueDate = data.dueDate;
+    });
+
+    const history: any[] = [];
+    paymentsSnap.forEach(doc => {
+      const data = doc.data();
+      const amt = Number(data.amountPaid || data.amount || 0);
+      paid += amt;
+      history.push({
+        id: doc.id,
+        date: data.paymentDate || '2026-09-01',
+        amount: amt,
+        method: data.paymentMethod || 'Online / Bank',
+        receiptNo: data.receiptNumber || `REC-${doc.id.slice(0, 6)}`
+      });
+    });
+
+    return {
+      totalFee: total > 0 ? total : 45000,
+      paidAmount: paid,
+      balance: Math.max(0, (total > 0 ? total : 45000) - paid),
+      dueDate,
+      history
+    };
+  } catch (error) {
+    console.error("Error fetching student fees:", error);
+    return { totalFee: 0, paidAmount: 0, balance: 0, dueDate: '2026-10-15', history: [] };
+  }
+}
+
+export async function fetchAnnouncements(): Promise<Announcement[]> {
+  try {
+    const q = query(collection(db, 'announcements'), orderBy('date', 'desc'));
+    const snapshot = await getDocs(q);
+    if (!snapshot.empty) {
+      return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Announcement));
+    }
+    return [];
+  } catch (error) {
+    console.error('Error fetching announcements:', error);
+    return [];
+  }
+}
+
+export async function fetchStudentInquiries(studentId: string): Promise<Inquiry[]> {
+  try {
+    if (!studentId) return [];
+    const q = query(collection(db, 'inquiries'), where('studentId', '==', studentId));
+    const snapshot = await getDocs(q);
+    if (!snapshot.empty) {
+      return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Inquiry));
+    }
+    return [];
+  } catch (error) {
+    console.error("Error fetching inquiries:", error);
+    return [];
+  }
+}
+
+export async function createStudentInquiry(inquiry: Omit<Inquiry, 'id' | 'createdAt' | 'status'>): Promise<void> {
+  try {
+    await addDoc(collection(db, 'inquiries'), {
+      ...inquiry,
+      status: 'Pending',
+      createdAt: Timestamp.now()
+    });
+  } catch (error) {
+    console.error('Error creating inquiry:', error);
+    throw error;
+  }
+}

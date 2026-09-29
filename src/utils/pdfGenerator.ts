@@ -1,0 +1,303 @@
+import { jsPDF } from 'jspdf';
+
+export interface PDFInvoiceData {
+  invoiceNumber: string;
+  issueDate: string;
+  dueDate: string;
+  studentName: string;
+  rollNo: string;
+  courseTitle: string;
+  items: { name: string; amount: number; type?: string }[];
+  subtotal: number;
+  concessionAmount?: number;
+  concessionReason?: string;
+  totalAmount: number;
+  amountPaid: number;
+  balance: number;
+  status: string;
+}
+
+export interface PDFPaymentData {
+  receiptNumber: string;
+  paidAt: string;
+  studentName: string;
+  rollNo: string;
+  invoiceNumber: string;
+  amount: number;
+  method: string;
+  transactionRef: string;
+  receivedByName: string;
+  balanceAfter: number;
+  remarks?: string;
+}
+
+export function generateInvoicePDF(data: PDFInvoiceData) {
+  const doc = new jsPDF({
+    unit: 'pt',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  
+  // Header Navy Banner
+  doc.setFillColor(30, 58, 138); // #1E3A8A
+  doc.rect(0, 0, pageWidth, 90, 'F');
+
+  // Academy Name & Tagline
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.text('INTEGRATED STUDY SOLUTIONS (ISS)', 40, 42);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(251, 191, 36); // Amber
+  doc.text('FIDES, VERITAS, INGENIUM  |  OFFICIAL FEE INVOICE', 40, 58);
+
+  doc.setTextColor(226, 232, 240);
+  doc.setFontSize(8.5);
+  doc.text('Sector G-10/4, Islamabad  |  Phone: +92 51 843-2910  |  Email: accounts@iss.edu.pk', 40, 74);
+
+  // Status Stamp on Top Right
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(pageWidth - 160, 25, 120, 40, 6, 6, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  if (data.status === 'PAID') {
+    doc.setTextColor(22, 163, 74); // Green
+  } else if (data.status === 'PARTIALLY_PAID') {
+    doc.setTextColor(202, 138, 4); // Yellow
+  } else {
+    doc.setTextColor(220, 38, 38); // Red
+  }
+  doc.text(`STATUS: ${data.status}`, pageWidth - 150, 48);
+
+  // Invoice & Student Meta Grid
+  doc.setTextColor(51, 65, 85);
+  doc.setFontSize(10);
+  
+  let y = 120;
+  // Left Box: Student details
+  doc.setFont('helvetica', 'bold');
+  doc.text('BILLED TO:', 40, y);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Student: ${data.studentName}`, 40, y + 16);
+  doc.text(`Roll No: ${data.rollNo}`, 40, y + 32);
+  doc.text(`Course Batch: ${data.courseTitle}`, 40, y + 48);
+
+  // Right Box: Invoice details
+  doc.setFont('helvetica', 'bold');
+  doc.text('INVOICE DETAILS:', pageWidth - 220, y);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Invoice No: ${data.invoiceNumber}`, pageWidth - 220, y + 16);
+  doc.text(`Issue Date: ${data.issueDate}`, pageWidth - 220, y + 32);
+  doc.text(`Due Date: ${data.dueDate}`, pageWidth - 220, y + 48);
+
+  // Table Header
+  y = 195;
+  doc.setFillColor(241, 245, 249);
+  doc.rect(40, y, pageWidth - 80, 24, 'F');
+  doc.setDrawColor(203, 213, 225);
+  doc.line(40, y + 24, pageWidth - 40, y + 24);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.setTextColor(30, 41, 59);
+  doc.text('SR.', 50, y + 16);
+  doc.text('FEE HEAD / DESCRIPTION', 100, y + 16);
+  doc.text('SCHEDULE / TYPE', 340, y + 16);
+  doc.text('AMOUNT (PKR)', pageWidth - 130, y + 16);
+
+  // Table Rows
+  y += 38;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(51, 65, 85);
+
+  data.items.forEach((item, index) => {
+    doc.text(`${index + 1}`, 50, y);
+    doc.text(item.name, 100, y);
+    doc.text(item.type || 'Standard', 340, y);
+    doc.text(`PKR ${item.amount.toLocaleString()}`, pageWidth - 130, y);
+    y += 20;
+  });
+
+  // Concession / Discount line if present
+  if (data.concessionAmount && data.concessionAmount > 0) {
+    doc.setTextColor(22, 101, 52); // Green
+    doc.text('*', 50, y);
+    doc.text(`Concession / Fee Waiver (${data.concessionReason || 'Approved Scholarship'})`, 100, y);
+    doc.text('Deduction', 340, y);
+    doc.text(`- PKR ${data.concessionAmount.toLocaleString()}`, pageWidth - 130, y);
+    y += 20;
+  }
+
+  // Divider
+  doc.setDrawColor(203, 213, 225);
+  doc.line(40, y + 5, pageWidth - 40, y + 5);
+
+  // Totals Area
+  y += 25;
+  const totalsX = pageWidth - 220;
+  doc.setFontSize(9.5);
+  doc.setTextColor(71, 85, 105);
+
+  doc.text('Gross Total:', totalsX, y);
+  doc.text(`PKR ${data.subtotal.toLocaleString()}`, pageWidth - 130, y);
+  y += 18;
+
+  if (data.concessionAmount && data.concessionAmount > 0) {
+    doc.text('Total Concession:', totalsX, y);
+    doc.text(`- PKR ${data.concessionAmount.toLocaleString()}`, pageWidth - 130, y);
+    y += 18;
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text('Net Invoiced Payable:', totalsX, y);
+  doc.text(`PKR ${data.totalAmount.toLocaleString()}`, pageWidth - 130, y);
+  y += 18;
+
+  doc.setTextColor(22, 101, 52);
+  doc.text('Amount Paid to Date:', totalsX, y);
+  doc.text(`PKR ${data.amountPaid.toLocaleString()}`, pageWidth - 130, y);
+  y += 20;
+
+  // Outstanding Balance Box
+  doc.setFillColor(254, 242, 242);
+  doc.roundedRect(totalsX - 10, y - 12, 190, 28, 4, 4, 'F');
+  doc.setTextColor(185, 28, 28);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('Net Outstanding Balance:', totalsX, y + 5);
+  doc.text(`PKR ${data.balance.toLocaleString()}`, pageWidth - 120, y + 5);
+
+  // Bank & Payment Instructions
+  y += 50;
+  doc.setFillColor(248, 250, 252);
+  doc.roundedRect(40, y, pageWidth - 80, 85, 6, 6, 'F');
+  doc.setDrawColor(226, 232, 240);
+  doc.rect(40, y, pageWidth - 80, 85);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(30, 58, 138);
+  doc.text('BANK DEPOSIT / ONLINE PAYMENT INSTRUCTIONS:', 50, y + 18);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text('1. Bank Al Habib Limited: Title: Integrated Study Solutions (Pvt) Ltd  |  IBAN: PK65BAHL00920084329101', 50, y + 34);
+  doc.text('2. Meezan Bank: Title: ISS Academy Official  |  Account No: 0109-0209481901', 50, y + 48);
+  doc.text('3. JazzCash / EasyPaisa Till Code: 0300-5491203 (Mention Student Roll Number in reference)', 50, y + 62);
+  doc.text('Note: Overdue fees result in automated test portal lock. Please email receipt to accounts@iss.edu.pk after transfer.', 50, y + 76);
+
+  // Footer Note
+  doc.setFontSize(7.5);
+  doc.setTextColor(148, 163, 184);
+  doc.text('This is a computer-generated invoice from Integrated Study Solutions Academic ERP. No physical signature required.', pageWidth / 2, 790, { align: 'center' });
+
+  doc.save(`Invoice_${data.invoiceNumber}.pdf`);
+}
+
+export function generateReceiptPDF(data: PDFPaymentData) {
+  const doc = new jsPDF({
+    unit: 'pt',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  // Header Green/Navy Banner
+  doc.setFillColor(15, 118, 110); // #0F766E Teal
+  doc.rect(0, 0, pageWidth, 90, 'F');
+
+  // Academy Name & Tagline
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.text('INTEGRATED STUDY SOLUTIONS (ISS)', 40, 42);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(251, 191, 36); // Amber
+  doc.text('OFFICIAL PAYMENT RECEIPT & ACKNOWLEDGEMENT', 40, 58);
+
+  doc.setTextColor(240, 253, 250);
+  doc.setFontSize(8.5);
+  doc.text('Accounts Directorate  |  Phone: +92 51 843-2910  |  Sector G-10/4, Islamabad', 40, 74);
+
+  // Receipt Number Stamp
+  doc.setFillColor(255, 255, 255);
+  doc.roundedRect(pageWidth - 170, 25, 130, 40, 6, 6, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(15, 118, 110);
+  doc.text('OFFICIAL RECEIPT', pageWidth - 160, 42);
+  doc.setFontSize(9);
+  doc.setTextColor(51, 65, 85);
+  doc.text(data.receiptNumber, pageWidth - 160, 56);
+
+  // Receipt Content
+  let y = 130;
+  doc.setFontSize(10);
+  doc.setTextColor(51, 65, 85);
+
+  doc.setFont('helvetica', 'bold');
+  doc.text('RECEIPT INFORMATION:', 40, y);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Receipt Date: ${data.paidAt}`, 40, y + 18);
+  doc.text(`Received From: ${data.studentName} (Roll No: ${data.rollNo})`, 40, y + 36);
+  doc.text(`Linked Invoice No: ${data.invoiceNumber}`, 40, y + 54);
+
+  // Amount Paid Highlight Card
+  y += 85;
+  doc.setFillColor(240, 253, 244);
+  doc.roundedRect(40, y, pageWidth - 80, 75, 8, 8, 'F');
+  doc.setDrawColor(187, 247, 208);
+  doc.rect(40, y, pageWidth - 80, 75);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(22, 101, 52);
+  doc.text('AMOUNT RECEIVED:', 60, y + 28);
+  doc.setFontSize(22);
+  doc.text(`PKR ${data.amount.toLocaleString()}/-`, 60, y + 56);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9.5);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Payment Method: ${data.method}`, pageWidth - 240, y + 28);
+  doc.text(`Transaction / Cheque Ref: ${data.transactionRef || 'N/A (Cash)'}`, pageWidth - 240, y + 46);
+  doc.text(`Remaining Balance: PKR ${data.balanceAfter.toLocaleString()}`, pageWidth - 240, y + 64);
+
+  // Verification & Remarks
+  y += 105;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(30, 41, 59);
+  doc.text('TRANSACTION REMARKS & AUDIT LOG:', 40, y);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Remarks: ${data.remarks || 'Standard tuition installment acknowledged and entered into ledger.'}`, 40, y + 18);
+  doc.text(`Cashier / Officer: ${data.receivedByName}`, 40, y + 36);
+  doc.text(`Audit Status: Verified & Recorded in Ledger`, 40, y + 54);
+
+  // Signature Line
+  y += 110;
+  doc.setDrawColor(148, 163, 184);
+  doc.line(pageWidth - 200, y, pageWidth - 50, y);
+  doc.setFontSize(8.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text('Authorized Finance Signatory', pageWidth - 180, y + 14);
+  doc.text('Integrated Study Solutions', pageWidth - 170, y + 26);
+
+  // Bottom Notice
+  doc.setFontSize(8);
+  doc.setTextColor(148, 163, 184);
+  doc.text('Thank you for your payment. Please retain this receipt for official academic and examination eligibility verification.', pageWidth / 2, 780, { align: 'center' });
+
+  doc.save(`Receipt_${data.receiptNumber}.pdf`);
+}

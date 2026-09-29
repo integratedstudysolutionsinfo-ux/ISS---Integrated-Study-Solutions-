@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "course": {
+      "title": "Course",
+      "description": "Academy course information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 150 },
+        "slug": { "type": "string", "maxLength": 150 },
+        "category": { "type": "string", "enum": ["Test Preparation", "School & College Tuition", "Languages & Skills"] },
+        "duration": { "type": "string" },
+        "mode": { "type": "string" },
+        "fee": { "type": "string" },
+        "description": { "type": "string", "maxLength": 1000 },
+        "syllabus": { "type": "array", "items": { "type": "string" } },
+        "timings": { "type": "string" },
+        "instructor": { "type": "string" },
+        "featured": { "type": "boolean" }
+      },
+      "required": ["name", "slug", "category", "duration", "fee", "description"]
+    },
+    "faculty": {
+      "title": "Faculty",
+      "description": "Faculty member profile",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "subject": { "type": "string" },
+        "qualification": { "type": "string" },
+        "experience": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "bio": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["name", "subject", "qualification"]
+    },
+    "result": {
+      "title": "Result",
+      "description": "Topper and success result record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "year": { "type": "string" },
+        "exam": { "type": "string" },
+        "studentName": { "type": "string" },
+        "marks": { "type": "string" },
+        "rank": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "successStory": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["year", "exam", "studentName", "marks"]
+    },
+    "gallery_item": {
+      "title": "Gallery Item",
+      "description": "Campus or event photo",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "url": { "type": "string" },
+        "caption": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string" }
+      },
+      "required": ["url", "caption"]
+    },
+    "announcement": {
+      "title": "Announcement",
+      "description": "News and announcements",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string", "maxLength": 200 },
+        "slug": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "content": { "type": "string", "maxLength": 5000 },
+        "publishedAt": { "type": "string" }
+      },
+      "required": ["title", "slug", "content"]
+    },
+    "admission_enquiry": {
+      "title": "Admission Enquiry",
+      "description": "Online admission enquiry from prospective student",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string", "maxLength": 30 },
+        "course": { "type": "string" },
+        "message": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["name", "email", "phone", "course"]
+    },
+    "contact_enquiry": {
+      "title": "Contact Enquiry",
+      "description": "Contact form message",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string", "maxLength": 30 },
+        "subject": { "type": "string", "maxLength": 200 },
+        "message": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["name", "email", "subject", "message"]
+    },
+    "setting": {
+      "title": "Setting",
+      "description": "Academy settings and info",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "tagline": { "type": "string" }
+      }
+    },
+    "student": {
+      "title": "Student",
+      "description": "Phase 2 student portal profile",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string" }
+      }
+    },
+    "teacher": {
+      "title": "Teacher",
+      "description": "Phase 2 teacher portal profile",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" }
+      }
+    },
+    "test": {
+      "title": "Test",
+      "description": "Phase 2 test and quizzes",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" }
+      }
+    },
+    "fee": {
+      "title": "Fee",
+      "description": "Phase 2 fee records",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "amount": { "type": "number" }
+      }
+    },
+    "user": {
+      "title": "User",
+      "description": "Phase 2 user role management",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "teacher", "student", "guest"] }
+      }
+    }
+  },
+  "firestore": {
+    "/courses/{courseId}": {
+      "schema": "course",
+      "description": "All academy courses"
+    },
+    "/faculty/{facultyId}": {
+      "schema": "faculty",
+      "description": "Faculty profiles"
+    },
+    "/results/{resultId}": {
+      "schema": "result",
+      "description": "Topper achievements"
+    },
+    "/gallery/{galleryId}": {
+      "schema": "gallery_item",
+      "description": "Campus gallery images"
+    },
+    "/announcements/{announcementId}": {
+      "schema": "announcement",
+      "description": "News and updates"
+    },
+    "/admission_enquiries/{enquiryId}": {
+      "schema": "admission_enquiry",
+      "description": "Student admission submissions"
+    },
+    "/contact_enquiries/{enquiryId}": {
+      "schema": "contact_enquiry",
+      "description": "Contact messages"
+    },
+    "/settings/{settingId}": {
+      "schema": "setting",
+      "description": "Academy contact and config settings"
+    },
+    "/students/{studentId}": {
+      "schema": "student",
+      "description": "Phase 2 student portal data"
+    },
+    "/teachers/{teacherId}": {
+      "schema": "teacher",
+      "description": "Phase 2 teacher portal data"
+    },
+    "/tests/{testId}": {
+      "schema": "test",
+      "description": "Phase 2 test portal data"
+    },
+    "/fees/{feeId}": {
+      "schema": "fee",
+      "description": "Phase 2 fee portal data"
+    },
+    "/users/{userId}": {
+      "schema": "user",
+      "description": "Phase 2 user role data"
+    }
+  }
+}

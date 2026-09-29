@@ -1,0 +1,598 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { collection, onSnapshot, doc } from 'firebase/firestore';
+import { motion, AnimatePresence, Variants } from 'framer-motion';
+import { db } from '../firebase';
+import { useAuth } from '../context/AuthContext';
+import { Course, FacultyMember, TopperResult, Announcement, AcademySettings, CoachingProgram } from '../types';
+import CourseCard from '../components/CourseCard';
+import FacultyCard from '../components/FacultyCard';
+import TopperCard from '../components/TopperCard';
+import SectionHeading from '../components/SectionHeading';
+import LoadingSpinner from '../components/common/LoadingSpinner';
+import EmptyState from '../components/common/EmptyState';
+import { DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+import { 
+  GraduationCap, Award, Users, BookOpen, CheckCircle, 
+  ArrowRight, Sparkles, Phone, MapPin, ShieldCheck, Zap
+} from 'lucide-react';
+
+const HIGHLIGHT_PROGRAMS = [
+  "Cadet College Entry Test Prep",
+  "ISSB Military Selection Guidance",
+  "MDCAT & NUMS Medical Coaching",
+  "IELTS / PTE Language Mastery",
+  "Class 9-12 Board Exam Distinction"
+];
+
+export default function Home() {
+  const { currentUser } = useAuth();
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [faculty, setFaculty] = useState<FacultyMember[]>([]);
+  const [results, setResults] = useState<TopperResult[]>([]);
+  const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [settings, setSettings] = useState<AcademySettings>(DEFAULT_ACADEMY_SETTINGS);
+  const [studentCount, setStudentCount] = useState<number>(0);
+  const [loading, setLoading] = useState(true);
+  const [activeProgramIndex, setActiveProgramIndex] = useState(0);
+
+  // Cycle program highlights for dynamic hero banner
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveProgramIndex((prev) => (prev + 1) % HIGHLIGHT_PROGRAMS.length);
+    }, 3200);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    // 1. Subscribe to Programs / Courses
+    const unsubPrograms = onSnapshot(
+      collection(db, 'programs'), 
+      (snap) => {
+        if (!snap.empty) {
+          const list = snap.docs.map(d => {
+            const data = d.data() as CoachingProgram;
+            return {
+              id: d.id,
+              title: data.title,
+              slug: data.slug || d.id,
+              category: data.categoryName || 'Coaching Program',
+              description: data.description,
+              duration: data.duration,
+              fee: data.totalFee,
+              instructor: (data.facultyNames && data.facultyNames.length > 0) ? data.facultyNames.join(', ') : 'Faculty Mentors',
+              features: data.features || [],
+              syllabus: data.syllabus || [],
+              featured: data.isFeatured || false,
+              image: data.imageUrl || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&q=80&w=800'
+            } as Course;
+          });
+          setCourses(list);
+        } else {
+          // Check legacy courses
+          onSnapshot(
+            collection(db, 'courses'), 
+            (cSnap) => {
+              setCourses(cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course)));
+            },
+            (err) => {
+              console.warn("Legacy courses listener notice:", err);
+            }
+          );
+        }
+        setLoading(false);
+      },
+      (err) => {
+        console.warn("Programs listener notice:", err);
+        setLoading(false);
+      }
+    );
+
+    // 2. Subscribe to Faculty
+    const unsubFaculty = onSnapshot(
+      collection(db, 'faculty'), 
+      (snap) => {
+        setFaculty(snap.docs.map(d => ({ id: d.id, ...d.data() } as FacultyMember)));
+      },
+      (err) => {
+        console.warn("Faculty listener notice:", err);
+      }
+    );
+
+    // 3. Subscribe to Results / Toppers
+    const unsubResults = onSnapshot(
+      collection(db, 'results'), 
+      (snap) => {
+        const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as any));
+        const toppers = all.filter((r: any) => r.isTopper || r.rank || r.exam || r.successStory);
+        if (toppers.length > 0) {
+          setResults(toppers.map(t => ({
+            id: t.id,
+            studentName: t.studentName || 'Student',
+            exam: t.exam || t.course || 'Academy Examination',
+            year: t.year || '2026',
+            marks: t.marks || (t.obtainedMarks ? `${t.obtainedMarks} Marks` : 'Distinction'),
+            rank: t.rank || 'Position Holder',
+            photoUrl: t.photoUrl || 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=600',
+            successStory: t.successStory || t.quote || t.testimonial || ''
+          })));
+        } else {
+          onSnapshot(
+            collection(db, 'toppers'), 
+            (tSnap) => {
+              setResults(tSnap.docs.map(d => ({ id: d.id, ...d.data() } as TopperResult)));
+            },
+            (err) => {
+              console.warn("Toppers listener notice:", err);
+            }
+          );
+        }
+      },
+      (err) => {
+        console.warn("Results listener notice:", err);
+      }
+    );
+
+    // 4. Subscribe to Announcements
+    const unsubAnnouncements = onSnapshot(
+      collection(db, 'announcements'), 
+      (snap) => {
+        setAnnouncements(snap.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)));
+      },
+      (err) => {
+        console.warn("Announcements listener notice:", err);
+      }
+    );
+
+    // 5. Subscribe to Settings
+    const unsubSettings = onSnapshot(
+      doc(db, 'settings', 'main'), 
+      (snap) => {
+        if (snap.exists()) {
+          setSettings({ ...DEFAULT_ACADEMY_SETTINGS, ...(snap.data() as AcademySettings) });
+        }
+      },
+      (err) => {
+        console.warn("Settings listener notice:", err);
+      }
+    );
+
+    // 6. Subscribe to Students count (only if signed in, with error handler)
+    let unsubStudents = () => {};
+    if (currentUser) {
+      unsubStudents = onSnapshot(
+        collection(db, 'students'), 
+        (snap) => {
+          setStudentCount(snap.size);
+        },
+        (err) => {
+          console.warn("Students listener notice:", err);
+        }
+      );
+    }
+
+    return () => {
+      unsubPrograms();
+      unsubFaculty();
+      unsubResults();
+      unsubAnnouncements();
+      unsubSettings();
+      unsubStudents();
+    };
+  }, [currentUser]);
+
+  const featuredCourses = courses.filter(c => c.featured).slice(0, 4);
+  const displayCourses = featuredCourses.length > 0 ? featuredCourses : courses.slice(0, 4);
+
+  // Framer Motion Animation Variants
+  const containerVariants: Variants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.12,
+        delayChildren: 0.1
+      }
+    }
+  };
+
+  const itemVariants: Variants = {
+    hidden: { opacity: 0, y: 25 },
+    visible: { 
+      opacity: 1, 
+      y: 0,
+      transition: { duration: 0.6, ease: "easeOut" }
+    }
+  };
+
+  const floatCardVariants: Variants = {
+    hidden: { opacity: 0, scale: 0.92, y: 30 },
+    visible: { 
+      opacity: 1, 
+      scale: 1, 
+      y: 0,
+      transition: { duration: 0.8, ease: "easeOut", delay: 0.3 }
+    }
+  };
+
+  return (
+    <div className="space-y-20 pb-20 font-['Poppins',sans-serif]">
+      
+      {/* Animated Hero Section */}
+      <section className="relative bg-gradient-to-br from-blue-950 via-slate-900 to-blue-900 text-white overflow-hidden py-20 sm:py-28">
+        
+        {/* Ambient Glowing Background Orbs */}
+        <motion.div 
+          animate={{
+            scale: [1, 1.2, 1],
+            opacity: [0.2, 0.35, 0.2],
+            x: [0, 30, 0],
+            y: [0, -20, 0]
+          }}
+          transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute -top-32 -left-32 w-96 h-96 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"
+        />
+        <motion.div 
+          animate={{
+            scale: [1, 1.25, 1],
+            opacity: [0.25, 0.4, 0.25],
+            x: [0, -40, 0],
+            y: [0, 30, 0]
+          }}
+          transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
+          className="absolute top-1/2 right-0 w-[30rem] h-[30rem] bg-blue-600/20 rounded-full blur-3xl pointer-events-none"
+        />
+
+        {/* Radial Mesh Overlay */}
+        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#F59E0B_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none"></div>
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          
+          {/* Main Content Column */}
+          <motion.div 
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+            className="lg:col-span-7 space-y-6"
+          >
+            {/* Top Badge */}
+            <motion.div variants={itemVariants} className="inline-flex items-center gap-2 bg-blue-900/80 border border-amber-500/30 px-4 py-1.5 rounded-full text-xs font-semibold text-amber-400 shadow-lg backdrop-blur-md">
+              <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
+              <span>Premier Coaching Academy · Rawalpindi & Islamabad</span>
+            </motion.div>
+
+            {/* Main Title & Motto */}
+            <motion.div variants={itemVariants} className="space-y-3">
+              <h1 className="text-4xl sm:text-6xl md:text-7xl font-['Bebas_Neue'] tracking-wider text-white leading-none drop-shadow-md">
+                INTEGRATED STUDY SOLUTIONS
+              </h1>
+              
+              <div className="flex items-center gap-3">
+                <span className="text-xl sm:text-2xl md:text-3xl font-['Berkshire_Swash'] text-amber-400">
+                  Fides, Veritas, Ingenium
+                </span>
+                <span className="h-0.5 w-16 bg-gradient-to-r from-amber-400 to-transparent rounded-full hidden sm:inline-block"></span>
+              </div>
+            </motion.div>
+
+            {/* Dynamic Cycling Highlight Banner */}
+            <motion.div variants={itemVariants} className="flex items-center gap-2 bg-slate-800/80 border border-slate-700/80 px-4 py-2.5 rounded-2xl max-w-xl shadow-inner backdrop-blur-sm">
+              <Zap className="w-4 h-4 text-amber-400 shrink-0" />
+              <span className="text-xs text-slate-300 font-medium shrink-0">Focus Track:</span>
+              <div className="h-6 overflow-hidden relative flex-1 text-xs font-semibold text-amber-300">
+                <AnimatePresence mode="wait">
+                  <motion.span
+                    key={activeProgramIndex}
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -15 }}
+                    transition={{ duration: 0.4 }}
+                    className="absolute inset-0 flex items-center truncate"
+                  >
+                    {HIGHLIGHT_PROGRAMS[activeProgramIndex]}
+                  </motion.span>
+                </AnimatePresence>
+              </div>
+            </motion.div>
+
+            {/* Description */}
+            <motion.p variants={itemVariants} className="text-base sm:text-lg text-blue-100 max-w-2xl leading-relaxed">
+              Rawalpindi and Islamabad’s premier coaching academy for Cadet College Entry Tests, ISSB Officer Guidance, MDCAT, School & College Tuition, and International Language Tests (IELTS, TOEFL, PTE).
+            </motion.p>
+
+            {/* Call to Action Buttons */}
+            <motion.div variants={itemVariants} className="flex flex-wrap items-center gap-4 pt-2">
+              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+                <Link 
+                  to="/apply" 
+                  className="bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-bold px-8 py-4 rounded-2xl shadow-xl hover:shadow-2xl transition-all flex items-center gap-2.5 text-base cursor-pointer group"
+                >
+                  Apply Online Now 
+                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                </Link>
+              </motion.div>
+
+              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+                <Link 
+                  to="/courses" 
+                  className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold px-8 py-4 rounded-2xl transition-all text-base backdrop-blur-md flex items-center gap-2 cursor-pointer"
+                >
+                  <BookOpen className="w-4 h-4 text-amber-400" />
+                  Explore Programs
+                </Link>
+              </motion.div>
+            </motion.div>
+
+            {/* Quick Trust Checkmarks */}
+            <motion.div variants={itemVariants} className="grid grid-cols-3 gap-4 pt-6 border-t border-blue-800/60 text-xs sm:text-sm text-blue-200">
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>100% Success Focus</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Distinguished Faculty</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <CheckCircle className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Rigorous Mock Tests</span>
+              </div>
+            </motion.div>
+          </motion.div>
+
+          {/* Side Card Column */}
+          <motion.div 
+            variants={floatCardVariants}
+            initial="hidden"
+            animate="visible"
+            className="lg:col-span-5"
+          >
+            <div className="bg-slate-900/80 border border-white/15 rounded-3xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl relative overflow-hidden group hover:border-amber-500/40 transition-colors">
+              
+              {/* Top Highlight Badge */}
+              <div className="absolute -top-3 -right-3 bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 text-xs font-extrabold px-4 py-2 rounded-2xl shadow-lg flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-950 animate-ping"></span>
+                <span>Admissions Open 2026</span>
+              </div>
+
+              <div className="space-y-4">
+                <div className="inline-flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Reserve Your Seat</span>
+                </div>
+
+                <h3 className="text-2xl font-bold text-white">Quick Admission Enquiry</h3>
+                
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Join Cadet College, ISSB, MDCAT, and Language prep batches. Submit your application online in under 2 minutes.
+                </p>
+
+                <div className="space-y-3 pt-2">
+                  <Link 
+                    to="/apply"
+                    className="block w-full py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-center shadow-md hover:shadow-lg transition-all text-sm cursor-pointer"
+                  >
+                    Online Admission Form (/apply)
+                  </Link>
+                  
+                  <Link 
+                    to="/contact"
+                    className="block w-full py-3.5 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl text-center transition-all border border-white/15 text-sm cursor-pointer"
+                  >
+                    Contact Campus Advisors
+                  </Link>
+                </div>
+
+                <div className="mt-6 pt-6 border-t border-white/10 flex items-center justify-between text-xs text-blue-200">
+                  <span className="flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-amber-400" />
+                    {settings.phone}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-amber-400" />
+                    Rawalpindi / Islamabad
+                  </span>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+
+        </div>
+      </section>
+
+      {/* Dynamic Animated Stats Strip */}
+      <motion.section 
+        initial={{ opacity: 0, y: 30 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true }}
+        transition={{ duration: 0.7 }}
+        className="max-w-7xl mx-auto px-4 sm:px-8 -mt-10 relative z-20"
+      >
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-xl grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-100 p-8">
+          <div className="text-center p-4">
+            <div className="text-3xl sm:text-4xl font-extrabold text-blue-900 mb-1">
+              {studentCount > 0 ? `${studentCount}+` : '500+'}
+            </div>
+            <div className="text-xs sm:text-sm font-medium text-slate-500 uppercase">Enrolled Students</div>
+          </div>
+          <div className="text-center p-4">
+            <div className="text-3xl sm:text-4xl font-extrabold text-blue-900 mb-1">
+              {courses.length > 0 ? courses.length : '10+'}
+            </div>
+            <div className="text-xs sm:text-sm font-medium text-slate-500 uppercase">Academic Programs</div>
+          </div>
+          <div className="text-center p-4">
+            <div className="text-3xl sm:text-4xl font-extrabold text-blue-900 mb-1">
+              {faculty.length > 0 ? `${faculty.length}` : '15+'}
+            </div>
+            <div className="text-xs sm:text-sm font-medium text-slate-500 uppercase">Expert Mentors</div>
+          </div>
+          <div className="text-center p-4">
+            <div className="text-3xl sm:text-4xl font-extrabold text-blue-900 mb-1">
+              {results.length > 0 ? `${results.length}+` : '100%'}
+            </div>
+            <div className="text-xs sm:text-sm font-medium text-slate-500 uppercase">Hall of Fame Positions</div>
+          </div>
+        </div>
+      </motion.section>
+
+      {/* Featured Coaching Programs */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-8">
+        <SectionHeading 
+          title="Featured Coaching Programs" 
+          subtitle="Excellence in Test Prep & Tuition" 
+        />
+        
+        {loading ? (
+          <LoadingSpinner message="Loading live coaching programs..." />
+        ) : displayCourses.length === 0 ? (
+          <EmptyState
+            icon={BookOpen}
+            title="No Programs Available Yet"
+            description="Our academic administration is currently updating the course catalog for the upcoming semester."
+            actionText="View All Programs"
+            actionHref="/courses"
+          />
+        ) : (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+              {displayCourses.map(course => (
+                <CourseCard key={course.id} course={course} />
+              ))}
+            </div>
+
+            <div className="text-center mt-12">
+              <Link 
+                to="/courses" 
+                className="inline-flex items-center gap-2 bg-blue-900 hover:bg-blue-800 text-white font-semibold px-8 py-3.5 rounded-xl shadow-md transition-all cursor-pointer"
+              >
+                Browse All {courses.length} Programs <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          </>
+        )}
+      </section>
+
+      {/* Why Choose Us */}
+      <section className="bg-blue-50 py-20 border-y border-blue-100">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8">
+          <SectionHeading 
+            title="Why Choose ISS Academy?" 
+            subtitle="The Pillars of Fides, Veritas, Ingenium" 
+          />
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div className="bg-white rounded-2xl p-8 border border-slate-200 shadow-sm space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-blue-900 text-amber-400 flex items-center justify-center font-bold text-2xl shadow-md">
+                01
+              </div>
+              <h3 className="text-xl font-bold text-slate-900">Fides (Faith & Integrity)</h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                We instill absolute moral integrity, discipline, and ethical responsibility in every student, preparing them for officer ranks and honorable careers.
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl p-8 border border-slate-200 shadow-sm space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-blue-900 text-amber-400 flex items-center justify-center font-bold text-2xl shadow-md">
+                02
+              </div>
+              <h3 className="text-xl font-bold text-slate-900">Veritas (Uncompromised Truth)</h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Transparent evaluation, honest counseling, and rigorous conceptual clarity rather than rote memorization. What we teach is verified by experts.
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl p-8 border border-slate-200 shadow-sm space-y-4">
+              <div className="w-14 h-14 rounded-2xl bg-blue-900 text-amber-400 flex items-center justify-center font-bold text-2xl shadow-md">
+                03
+              </div>
+              <h3 className="text-xl font-bold text-slate-900">Ingenium (Genius & Intellect)</h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Nurturing sharp problem-solving abilities, intelligence testing mastery, and critical thinking required to top competitive exams across Pakistan.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Dynamic Toppers / Results Preview */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-8">
+        <div className="flex flex-col sm:flex-row items-start sm:items-end justify-between mb-12">
+          <div>
+            <span className="inline-block text-xs font-bold uppercase tracking-widest text-blue-800 bg-blue-50 px-3 py-1 rounded-full mb-3">
+              Hall of Fame
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+              Recent Toppers & Selections
+            </h2>
+          </div>
+          <Link to="/results" className="mt-4 sm:mt-0 text-sm font-semibold text-blue-900 hover:text-blue-700 flex items-center gap-1 cursor-pointer">
+            View All Results & Year Filters <ArrowRight className="w-4 h-4" />
+          </Link>
+        </div>
+
+        {results.length === 0 ? (
+          <EmptyState
+            icon={Award}
+            title="Distinction Records Loading"
+            description="Our latest test series toppers and selections are being published by academy administrators."
+            actionText="View Hall of Fame"
+            actionHref="/results"
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+            {results.slice(0, 4).map(topper => (
+              <TopperCard key={topper.id} topper={topper} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Dynamic Faculty Preview */}
+      <section className="bg-slate-100 py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8">
+          <SectionHeading 
+            title="Our Distinguished Faculty" 
+            subtitle="Learn From Veteran Mentors & Professors" 
+          />
+
+          {faculty.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title="Faculty Profiles Updating"
+              description="Instructor profiles and military instructors are currently being cataloged."
+              actionText="View Faculty Directory"
+              actionHref="/faculty"
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+              {faculty.slice(0, 4).map(fac => (
+                <FacultyCard key={fac.id} faculty={fac} />
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Dynamic Announcements Banner */}
+      {announcements.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-8">
+          <div className="bg-gradient-to-r from-blue-900 to-blue-800 rounded-3xl p-8 sm:p-12 text-white shadow-xl flex flex-col lg:flex-row items-center justify-between gap-8">
+            <div className="space-y-3 max-w-2xl">
+              <span className="text-xs font-bold bg-amber-500 text-slate-900 px-3 py-1 rounded uppercase">Latest Announcement</span>
+              <h3 className="text-2xl sm:text-3xl font-bold">{announcements[0].title}</h3>
+              <p className="text-sm text-blue-100 line-clamp-2">{announcements[0].content}</p>
+            </div>
+            <Link 
+              to={`/announcements`}
+              className="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-8 py-4 rounded-xl shadow-md transition-all shrink-0 cursor-pointer"
+            >
+              Read Announcements
+            </Link>
+          </div>
+        </section>
+      )}
+
+    </div>
+  );
+}

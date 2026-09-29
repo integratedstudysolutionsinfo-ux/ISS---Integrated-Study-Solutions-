@@ -1,0 +1,125 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { db } from '../firebase';
+import { AcademySettings } from '../types';
+import { DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+import { Phone, Mail, MapPin, Facebook, Instagram, MessageSquare, ArrowRight } from 'lucide-react';
+import Logo from './Logo';
+
+export default function Footer() {
+  const [settings, setSettings] = useState<AcademySettings>(DEFAULT_ACADEMY_SETTINGS);
+
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'settings', 'main'), 
+      (snap) => {
+        if (snap.exists()) {
+          setSettings({ ...DEFAULT_ACADEMY_SETTINGS, ...(snap.data() as AcademySettings) });
+        }
+      },
+      (err) => {
+        console.warn("Footer settings listener notice:", err);
+      }
+    );
+
+    return () => unsub();
+  }, []);
+
+  const whatsappUrl = settings.whatsapp 
+    ? `https://wa.me/${settings.whatsapp.replace(/[^0-9]/g, '')}`
+    : `https://wa.me/923005491203`;
+
+  return (
+    <footer className="bg-[#0F172A] text-slate-300 pt-16 pb-12 border-t border-slate-800 font-['Poppins',sans-serif]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-12">
+        
+        {/* Col 1: Brand & Tagline */}
+        <div className="space-y-4">
+          <div className="bg-white/95 p-3 rounded-xl inline-block shadow-md">
+            <Logo />
+          </div>
+          <p className="text-sm text-slate-400 leading-relaxed">
+            Integrated Study Solutions provides elite preparation for Cadet Colleges, ISSB, MDCAT, academic tuition, and international languages with uncompromised academic rigor and moral integrity.
+          </p>
+          <div className="flex items-center gap-3 pt-2">
+            {settings.facebook && (
+              <a href={settings.facebook} target="_blank" rel="noreferrer" className="w-9 h-9 rounded-lg bg-slate-800 flex items-center justify-center text-slate-300 hover:bg-blue-600 hover:text-white transition-colors cursor-pointer">
+                <Facebook className="w-4 h-4" />
+              </a>
+            )}
+            {settings.instagram && (
+              <a href={settings.instagram} target="_blank" rel="noreferrer" className="w-9 h-9 rounded-lg bg-slate-800 flex items-center justify-center text-slate-300 hover:bg-pink-600 hover:text-white transition-colors cursor-pointer">
+                <Instagram className="w-4 h-4" />
+              </a>
+            )}
+            <a href={whatsappUrl} target="_blank" rel="noreferrer" className="w-9 h-9 rounded-lg bg-slate-800 flex items-center justify-center text-slate-300 hover:bg-emerald-600 hover:text-white transition-colors cursor-pointer">
+              <MessageSquare className="w-4 h-4" />
+            </a>
+          </div>
+        </div>
+
+        {/* Col 2: Quick Links */}
+        <div>
+          <h4 className="text-white font-semibold text-sm uppercase tracking-wider mb-4 border-l-2 border-amber-500 pl-3">
+            Quick Links
+          </h4>
+          <ul className="space-y-2.5 text-sm">
+            <li><Link to="/about" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> About Us</Link></li>
+            <li><Link to="/courses" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> All Programs</Link></li>
+            <li><Link to="/faculty" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Faculty Directory</Link></li>
+            <li><Link to="/results" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Hall of Fame</Link></li>
+            <li><Link to="/gallery" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Campus Gallery</Link></li>
+          </ul>
+        </div>
+
+        {/* Col 3: Popular Programs */}
+        <div>
+          <h4 className="text-white font-semibold text-sm uppercase tracking-wider mb-4 border-l-2 border-amber-500 pl-3">
+            Featured Disciplines
+          </h4>
+          <ul className="space-y-2.5 text-sm">
+            <li><Link to="/courses" className="hover:text-amber-400 transition-colors">Cadet College Entry Prep</Link></li>
+            <li><Link to="/courses" className="hover:text-amber-400 transition-colors">ISSB Officer Coaching</Link></li>
+            <li><Link to="/courses" className="hover:text-amber-400 transition-colors">MDCAT Medical Prep</Link></li>
+            <li><Link to="/courses" className="hover:text-amber-400 transition-colors">IELTS &amp; TOEFL Mastery</Link></li>
+            <li><Link to="/courses" className="hover:text-amber-400 transition-colors">School &amp; College Tuition</Link></li>
+          </ul>
+        </div>
+
+        {/* Col 4: Dynamic Contact Information */}
+        <div>
+          <h4 className="text-white font-semibold text-sm uppercase tracking-wider mb-4 border-l-2 border-amber-500 pl-3">
+            Campus Contact
+          </h4>
+          <ul className="space-y-3 text-sm text-slate-400">
+            <li className="flex items-start gap-3">
+              <MapPin className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+              <span>{settings.address}</span>
+            </li>
+            <li className="flex items-center gap-3">
+              <Phone className="w-5 h-5 text-amber-400 shrink-0" />
+              <span>{settings.phone}</span>
+            </li>
+            <li className="flex items-center gap-3">
+              <Mail className="w-5 h-5 text-amber-400 shrink-0" />
+              <span className="break-all">{settings.email}</span>
+            </li>
+          </ul>
+        </div>
+
+      </div>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+        <div>
+          © {new Date().getFullYear()} ISS - Integrated Study Solutions. All rights reserved.
+        </div>
+        <div className="flex items-center gap-6">
+          <Link to="/admissions" className="hover:text-slate-300 transition-colors">Admissions Policy</Link>
+          <Link to="/contact" className="hover:text-slate-300 transition-colors">Support &amp; Inquiry</Link>
+          <span className="text-amber-400 font-medium">Fides, Veritas, Ingenium</span>
+        </div>
+      </div>
+    </footer>
+  );
+}

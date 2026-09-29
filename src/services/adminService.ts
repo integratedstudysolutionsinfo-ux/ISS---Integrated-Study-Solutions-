@@ -1,0 +1,444 @@
+import { 
+  collection, 
+  getDocs, 
+  addDoc, 
+  setDoc, 
+  deleteDoc, 
+  getDoc,
+  doc 
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+import { StudentProfile, Course, Announcement, Inquiry } from './studentService';
+
+export interface FacultyMember {
+  id?: string;
+  name: string;
+  subject: string;
+  qualification: string;
+  experience: string;
+  bio: string;
+  photoUrl: string;
+}
+
+export interface GalleryItem {
+  id?: string;
+  title: string;
+  category: string;
+  imageUrl: string;
+  date: string;
+}
+
+export interface AdmissionApplication {
+  id?: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  course: string;
+  message: string;
+  status: 'Pending' | 'Contacted' | 'Enrolled';
+  createdAt: any;
+}
+
+export interface AcademySettings {
+  phone: string;
+  email: string;
+  address: string;
+  facebook: string;
+  instagram: string;
+  whatsapp: string;
+}
+
+export interface AdminTopper {
+  id: string;
+  studentName: string;
+  exam: string;
+  year: string;
+  marks: string;
+  rank: string;
+  photoUrl: string;
+  successStory: string;
+}
+
+export interface AdminTestDoc {
+  id: string;
+  testName: string;
+  subject: string;
+  batch: string;
+  date: string;
+  totalMarks: number;
+  status?: string;
+}
+
+// Students CRUD
+export async function adminFetchStudents(): Promise<StudentProfile[]> {
+  try {
+    const snap = await getDocs(collection(db, 'students'));
+    if (!snap.empty) {
+      return snap.docs.map(d => ({ studentId: d.id, ...d.data() } as StudentProfile));
+    }
+    return [];
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'students');
+    return [];
+  }
+}
+
+export async function adminCreateStudent(data: Omit<StudentProfile, 'studentId'>): Promise<string> {
+  try {
+    const docRef = await addDoc(collection(db, 'students'), data);
+    return docRef.id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'students');
+    throw err;
+  }
+}
+
+export async function adminSaveStudent(data: Partial<StudentProfile>, id?: string): Promise<void> {
+  const docId = id || data.studentId || `st-${Date.now()}`;
+  try {
+    await setDoc(doc(db, 'students', docId), { ...data, studentId: docId }, { merge: true });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `students/${docId}`);
+    throw err;
+  }
+}
+
+export async function adminDeleteStudent(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'students', id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `students/${id}`);
+    throw err;
+  }
+}
+
+// Toppers / Results CRUD (Feeds public /results page)
+export async function adminFetchToppers(): Promise<AdminTopper[]> {
+  try {
+    const snap = await getDocs(collection(db, 'results'));
+    if (!snap.empty) {
+      const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as any));
+      const toppers = all.filter((r: any) => r.isTopper || r.rank || r.exam || r.successStory);
+      if (toppers.length > 0) {
+        return toppers.map(t => ({
+          id: t.id,
+          studentName: t.studentName || 'Student',
+          exam: t.exam || t.course || 'Academy Examination',
+          year: t.year || '2026',
+          marks: t.marks || (t.obtainedMarks ? `${t.obtainedMarks} Marks` : 'Distinction'),
+          rank: t.rank || 'Position Holder',
+          photoUrl: t.photoUrl || 'https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?auto=format&fit=crop&q=80&w=600',
+          successStory: t.successStory || t.quote || t.testimonial || ''
+        }));
+      }
+    }
+
+    const topperSnap = await getDocs(collection(db, 'toppers'));
+    if (!topperSnap.empty) {
+      return topperSnap.docs.map(d => ({ id: d.id, ...d.data() } as AdminTopper));
+    }
+
+    return [];
+  } catch (err) {
+    console.error('Error fetching toppers:', err);
+    return [];
+  }
+}
+
+export async function adminSaveTopper(topper: Omit<AdminTopper, 'id'>, id?: string): Promise<string> {
+  const docId = id || `topper-${Date.now()}`;
+  try {
+    const payload = {
+      ...topper,
+      id: docId,
+      isTopper: true,
+      quote: topper.successStory,
+      updatedAt: new Date().toISOString()
+    };
+    await setDoc(doc(db, 'results', docId), payload, { merge: true });
+    return docId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `results/${docId}`);
+    throw err;
+  }
+}
+
+export async function adminDeleteTopper(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'results', id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `results/${id}`);
+    throw err;
+  }
+}
+
+// Faculty CRUD
+export async function adminFetchFaculty(): Promise<FacultyMember[]> {
+  try {
+    const snap = await getDocs(collection(db, 'faculty'));
+    if (!snap.empty) {
+      return snap.docs.map(d => ({ id: d.id, ...d.data() } as FacultyMember));
+    }
+    return [];
+  } catch (err) {
+    return [];
+  }
+}
+
+export async function adminSaveFaculty(data: FacultyMember, id?: string): Promise<void> {
+  const docId = id || data.id || `f-${Date.now()}`;
+  try {
+    await setDoc(doc(db, 'faculty', docId), { ...data, id: docId }, { merge: true });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `faculty/${docId}`);
+    throw err;
+  }
+}
+
+export async function adminDeleteFaculty(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'faculty', id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `faculty/${id}`);
+    throw err;
+  }
+}
+
+// Courses CRUD
+export async function adminFetchCourses(): Promise<Course[]> {
+  try {
+    const snap = await getDocs(collection(db, 'courses'));
+    if (!snap.empty) {
+      return snap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
+    }
+    return [];
+  } catch (err) {
+    return [];
+  }
+}
+
+export async function adminSaveCourse(data: Course, id?: string): Promise<void> {
+  const docId = id || data.id || `c-${Date.now()}`;
+  try {
+    const slug = data.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    await setDoc(doc(db, 'courses', docId), { ...data, id: docId, slug }, { merge: true });
+    
+    // Also sync to programs collection
+    await setDoc(doc(db, 'programs', docId), {
+      id: docId,
+      title: data.title,
+      slug: slug || docId,
+      categoryId: 'general',
+      categoryName: data.category || 'Test Preparation',
+      description: data.description || '',
+      duration: data.schedule || 'Regular Batch',
+      totalFee: data.fee || 35000,
+      syllabus: data.description || '',
+      facultyIds: [],
+      facultyNames: data.instructor ? [data.instructor] : [],
+      isActive: true,
+      updatedAt: new Date().toISOString()
+    }, { merge: true });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `courses/${docId}`);
+    throw err;
+  }
+}
+
+export async function adminDeleteCourse(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'courses', id));
+    try {
+      await deleteDoc(doc(db, 'programs', id));
+    } catch (e) {
+      // ignore
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `courses/${id}`);
+    throw err;
+  }
+}
+
+// Tests CRUD
+export async function adminFetchTests(): Promise<AdminTestDoc[]> {
+  try {
+    const snap = await getDocs(collection(db, 'tests'));
+    if (!snap.empty) {
+      return snap.docs.map(d => {
+        const data = d.data();
+        return {
+          id: d.id,
+          testName: data.testName || data.name || 'Academy Exam',
+          subject: data.subject || data.courseTitle || 'Core Curriculum',
+          batch: data.batch || 'Batch A',
+          date: data.date || '2026-10-10',
+          totalMarks: Number(data.totalMarks) || 100,
+          status: data.status || 'PUBLISHED'
+        };
+      });
+    }
+    return [];
+  } catch (err) {
+    return [];
+  }
+}
+
+export async function adminSaveTest(data: AdminTestDoc, id?: string): Promise<void> {
+  const docId = id || data.id || `t-${Date.now()}`;
+  try {
+    await setDoc(doc(db, 'tests', docId), { ...data, id: docId }, { merge: true });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `tests/${docId}`);
+    throw err;
+  }
+}
+
+export async function adminDeleteTest(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'tests', id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `tests/${id}`);
+    throw err;
+  }
+}
+
+// Admissions CRUD
+export async function adminFetchAdmissions(): Promise<AdmissionApplication[]> {
+  try {
+    const snap = await getDocs(collection(db, 'admission_enquiries'));
+    if (!snap.empty) {
+      return snap.docs.map(d => ({ id: d.id, ...d.data() } as AdmissionApplication));
+    }
+    return [];
+  } catch (err) {
+    return [];
+  }
+}
+
+export async function adminUpdateAdmissionStatus(id: string, status: 'Pending' | 'Contacted' | 'Enrolled', extraData?: Partial<AdmissionApplication>): Promise<void> {
+  try {
+    await setDoc(doc(db, 'admission_enquiries', id), { ...extraData, status }, { merge: true });
+  } catch (err) {
+    console.warn('Could not persist status to remote Firestore:', err);
+  }
+}
+
+export async function adminDeleteAdmission(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'admission_enquiries', id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `admission_enquiries/${id}`);
+  }
+}
+
+// Gallery CRUD
+export async function adminFetchGallery(): Promise<GalleryItem[]> {
+  try {
+    const snap = await getDocs(collection(db, 'gallery'));
+    if (!snap.empty) {
+      return snap.docs.map(d => ({ id: d.id, ...d.data() } as GalleryItem));
+    }
+    return [];
+  } catch (err) {
+    return [];
+  }
+}
+
+export async function adminSaveGallery(data: GalleryItem, id?: string): Promise<void> {
+  const docId = id || data.id || `gal-${Date.now()}`;
+  try {
+    await setDoc(doc(db, 'gallery', docId), { ...data, id: docId }, { merge: true });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `gallery/${docId}`);
+  }
+}
+
+export async function adminDeleteGallery(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'gallery', id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `gallery/${id}`);
+  }
+}
+
+// Inquiries CRUD
+export async function adminFetchInquiries(): Promise<Inquiry[]> {
+  try {
+    const snap = await getDocs(collection(db, 'inquiries'));
+    if (!snap.empty) {
+      return snap.docs.map(d => ({ id: d.id, ...d.data() } as Inquiry));
+    }
+    return [];
+  } catch (err) {
+    return [];
+  }
+}
+
+export async function adminResolveInquiry(id: string, response: string): Promise<void> {
+  try {
+    await setDoc(doc(db, 'inquiries', id), { status: 'Resolved', response }, { merge: true });
+  } catch (err) {
+    console.warn('Could not persist inquiry reply:', err);
+  }
+}
+
+export async function adminDeleteInquiry(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'inquiries', id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `inquiries/${id}`);
+  }
+}
+
+// Announcements CRUD
+export async function adminSaveAnnouncement(data: Announcement, id?: string): Promise<void> {
+  const docId = id || data.id || `ann-${Date.now()}`;
+  try {
+    await setDoc(doc(db, 'announcements', docId), { 
+      ...data, 
+      id: docId,
+      date: data.date || new Date().toISOString().split('T')[0] 
+    }, { merge: true });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `announcements/${docId}`);
+  }
+}
+
+export async function adminDeleteAnnouncement(id: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'announcements', id));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `announcements/${id}`);
+  }
+}
+
+// Settings CRUD
+export async function adminFetchSettings(): Promise<AcademySettings> {
+  const defaultSettings: AcademySettings = {
+    phone: '+92 300 5491203',
+    email: 'integratedstudysolutionsinfo@gmail.com',
+    address: 'Main Campus, Satellite Town, Rawalpindi / Islamabad',
+    facebook: 'https://facebook.com/IntegratedStudySolutions',
+    instagram: 'https://instagram.com/iss_academy',
+    whatsapp: '+92 300 5491203'
+  };
+
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'main'));
+    if (snap.exists()) {
+      return { ...defaultSettings, ...snap.data() } as AcademySettings;
+    }
+    return defaultSettings;
+  } catch (err) {
+    return defaultSettings;
+  }
+}
+
+export async function adminSaveSettings(settings: AcademySettings): Promise<void> {
+  try {
+    await setDoc(doc(db, 'settings', 'main'), settings, { merge: true });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'settings/main');
+    throw err;
+  }
+}

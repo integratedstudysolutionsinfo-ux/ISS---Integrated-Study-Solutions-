@@ -1,0 +1,6 @@
+{
+  "name": "ISS - Integrated Study Solutions",
+  "description": "Modern website and portal foundation for ISS - Integrated Study Solutions. Tagline: Fides, Veritas, Ingenium.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
