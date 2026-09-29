@@ -10,7 +10,7 @@ import {
 export const DEFAULT_ACADEMY_SETTINGS: AcademySettings = {
   phone: '+92 300 5491203',
   email: 'info@integratedstudysolutions.com',
-  address: 'Commercial Market, Satellite Town, Rawalpindi / Islamabad',
+  address: 'Main Campus, Peshawar / Charsadda',
   facebook: 'https://facebook.com/issacademy',
   instagram: 'https://instagram.com/issacademy',
   whatsapp: '+923005491203'

@@ -30,7 +30,7 @@ export default function AboutUs() {
             Building Leaders, Scholars, and Officers Since 2011
           </h2>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-            Founded by a collective of veteran educators, retired armed forces psychologists, and university professors in Rawalpindi/Islamabad, <strong className="text-slate-900">Integrated Study Solutions (ISS)</strong> was established with a singular vision: to bridge the gap between ordinary tutoring and elite competitive exam success.
+            Founded by a collective of veteran educators, retired armed forces psychologists, and university professors in Peshawar/Charsadda, <strong className="text-slate-900">Integrated Study Solutions (ISS)</strong> was established with a singular vision: to bridge the gap between ordinary tutoring and elite competitive exam success.
           </p>
           <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
             Whether preparing young minds for Cadet College entry tests (Hasan Abdal, Petaro, Razmak), clearing the stringent ISSB officer assessment, mastering MDCAT, or achieving Band 8+ in IELTS, our methodology revolves around moral grounding (Fides), uncompromised academic truth (Veritas), and rigorous mental sharpness (Ingenium).

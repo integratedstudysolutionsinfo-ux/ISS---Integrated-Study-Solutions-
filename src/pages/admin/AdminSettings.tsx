@@ -5,7 +5,7 @@ import { Settings as SettingsIcon, Save, CheckCircle2, Loader2 } from 'lucide-re
 export default function AdminSettings() {
   const [phone, setPhone] = useState('+92 (51) 843-2910 / +92 300 5491203');
   const [email, setEmail] = useState('integratedstudysolutionsinfo@gmail.com');
-  const [address, setAddress] = useState('Main Campus, Satellite Town, Rawalpindi / Islamabad');
+  const [address, setAddress] = useState('Main Campus, Peshawar / Charsadda');
   const [facebook, setFacebook] = useState('https://facebook.com/IntegratedStudySolutions');
   const [instagram, setInstagram] = useState('https://instagram.com/iss_academy');
   const [whatsapp, setWhatsapp] = useState('+92 300 5491203');

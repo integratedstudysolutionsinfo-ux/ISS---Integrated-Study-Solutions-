@@ -258,7 +258,7 @@ export default function Home() {
             {/* Top Badge */}
             <motion.div variants={itemVariants} className="inline-flex items-center gap-2 bg-blue-900/80 border border-amber-500/30 px-4 py-1.5 rounded-full text-xs font-semibold text-amber-400 shadow-lg backdrop-blur-md">
               <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
-              <span>Premier Coaching Academy · Rawalpindi & Islamabad</span>
+              <span>Premier Coaching Academy · Peshawar & Charsadda</span>
             </motion.div>
 
             {/* Main Title & Motto */}
@@ -297,7 +297,7 @@ export default function Home() {
 
             {/* Description */}
             <motion.p variants={itemVariants} className="text-base sm:text-lg text-blue-100 max-w-2xl leading-relaxed">
-              Rawalpindi and Islamabad’s premier coaching academy for Cadet College Entry Tests, ISSB Officer Guidance, MDCAT, School & College Tuition, and International Language Tests (IELTS, TOEFL, PTE).
+              Peshawar and Charsadda’s premier coaching academy for Cadet College Entry Tests, ISSB Officer Guidance, MDCAT, School & College Tuition, and International Language Tests (IELTS, TOEFL, PTE).
             </motion.p>
 
             {/* Call to Action Buttons */}

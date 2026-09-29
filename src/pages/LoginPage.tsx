@@ -22,8 +22,6 @@ interface RoleConfig {
   id: RoleType;
   title: string;
   subtitle: string;
-  defaultEmail: string;
-  defaultPass: string;
   icon: typeof GraduationCap;
   activeColor: string;
   note: string;
@@ -35,8 +33,6 @@ const ROLES: RoleConfig[] = [
     id: 'student',
     title: 'Student',
     subtitle: 'Cadet / Entry Aspirant',
-    defaultEmail: 'student@iss.edu.pk',
-    defaultPass: 'Student12345!',
     icon: GraduationCap,
     activeColor: 'bg-blue-900 text-white border-blue-900 shadow-md ring-2 ring-blue-500/50',
     note: 'Access your enrolled academic courses, upcoming mock test schedules, report cards, and monthly fee challans.',
@@ -46,8 +42,6 @@ const ROLES: RoleConfig[] = [
     id: 'teacher',
     title: 'Teacher',
     subtitle: 'Faculty Instructor',
-    defaultEmail: 'teacher@iss.edu.pk',
-    defaultPass: 'Teacher12345!',
     icon: BookOpen,
     activeColor: 'bg-slate-800 text-white border-slate-800 shadow-md ring-2 ring-sky-500/50',
     note: 'Author examinations, upload batch student marks, post course announcements, and respond to student academic inquiries.',
@@ -57,8 +51,6 @@ const ROLES: RoleConfig[] = [
     id: 'admin',
     title: 'Admin',
     subtitle: 'Academy Management',
-    defaultEmail: 'admin@iss.edu.pk',
-    defaultPass: 'Admin12345!',
     icon: ShieldCheck,
     activeColor: 'bg-amber-500 text-slate-950 border-amber-500 shadow-md ring-2 ring-amber-400/80',
     note: 'Full administrative authority over student enrollment, faculty records, admissions, fee reconciliation, and announcements.',
@@ -68,8 +60,8 @@ const ROLES: RoleConfig[] = [
 
 export default function LoginPage() {
   const [selectedRole, setSelectedRole] = useState<RoleType>('student');
-  const [email, setEmail] = useState('student@iss.edu.pk');
-  const [password, setPassword] = useState('Student12345!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -92,11 +84,7 @@ export default function LoginPage() {
   const handleRoleSelect = (roleId: RoleType) => {
     setSelectedRole(roleId);
     setError('');
-    const target = ROLES.find(r => r.id === roleId);
-    if (target) {
-      setEmail(target.defaultEmail);
-      setPassword(target.defaultPass);
-    }
+    // Fields remain completely empty without auto-filling dummy credentials
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -124,7 +112,7 @@ export default function LoginPage() {
     } catch (err: any) {
       console.error('Login error:', err);
       if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found') {
-        setError(`Invalid credentials for ${selectedRole.toUpperCase()} login. Please verify your email and password, or re-select the role above to reset default credentials.`);
+        setError(`Invalid credentials for ${selectedRole.toUpperCase()} login. Please check your email and password.`);
       } else if (err?.code === 'auth/too-many-requests') {
         setError('Access temporarily disabled due to multiple failed login attempts. Please wait a moment and try again.');
       } else if (err?.code === 'auth/operation-not-allowed') {
@@ -239,7 +227,7 @@ export default function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="block w-full pl-10 pr-4 py-2.5 border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent text-sm font-medium bg-white"
-                  placeholder="name@iss.edu.pk"
+                  placeholder="Enter your official email address"
                 />
               </div>
             </div>
@@ -270,7 +258,7 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {/* The ONLY Login Button */}
+            {/* Login Button */}
             <div className="pt-2">
               <button
                 type="submit"
