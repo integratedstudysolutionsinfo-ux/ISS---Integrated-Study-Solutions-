@@ -9,6 +9,7 @@ import CourseCard from '../components/CourseCard';
 import FacultyCard from '../components/FacultyCard';
 import TopperCard from '../components/TopperCard';
 import SectionHeading from '../components/SectionHeading';
+import TestimonialsCarousel from '../components/TestimonialsCarousel';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import EmptyState from '../components/common/EmptyState';
 import { DEFAULT_ACADEMY_SETTINGS } from '../services/db';
@@ -573,6 +574,9 @@ export default function Home() {
           )}
         </div>
       </section>
+
+      {/* Student Testimonials Carousel */}
+      <TestimonialsCarousel />
 
       {/* Dynamic Announcements Banner */}
       {announcements.length > 0 && (

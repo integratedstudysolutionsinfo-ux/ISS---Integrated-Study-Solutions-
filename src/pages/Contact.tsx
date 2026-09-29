@@ -4,10 +4,12 @@ import { db } from '../firebase';
 import { AcademySettings } from '../types';
 import { DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import ContactForm from '../components/ContactForm';
-import { MapPin, Phone, Mail, Clock, MessageSquare, Sparkles } from 'lucide-react';
+import ReviewSubmissionModal from '../components/ReviewSubmissionModal';
+import { MapPin, Phone, Mail, Clock, MessageSquare, Sparkles, MessageSquarePlus } from 'lucide-react';
 
 export default function Contact() {
   const [settings, setSettings] = useState<AcademySettings>(DEFAULT_ACADEMY_SETTINGS);
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
 
   useEffect(() => {
     const unsub = onSnapshot(
@@ -100,7 +102,7 @@ export default function Contact() {
               </li>
             </ul>
 
-            <div className="pt-4 border-t border-slate-100">
+            <div className="pt-4 border-t border-slate-100 space-y-3">
               <a 
                 href={whatsappUrl} 
                 target="_blank" 
@@ -109,6 +111,13 @@ export default function Contact() {
               >
                 <MessageSquare className="w-5 h-5" /> Chat via WhatsApp Instantly
               </a>
+
+              <button
+                onClick={() => setIsReviewModalOpen(true)}
+                className="w-full py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 text-sm cursor-pointer"
+              >
+                <MessageSquarePlus className="w-5 h-5" /> Write a Student Review
+              </button>
             </div>
           </div>
 
@@ -120,6 +129,11 @@ export default function Contact() {
         </div>
 
       </section>
+
+      <ReviewSubmissionModal 
+        isOpen={isReviewModalOpen} 
+        onClose={() => setIsReviewModalOpen(false)} 
+      />
 
     </div>
   );

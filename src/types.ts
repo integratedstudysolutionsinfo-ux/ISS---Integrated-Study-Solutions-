@@ -136,3 +136,12 @@ export interface AcademySettings {
     youtube?: string;
   };
 }
+
+export interface StudentReview {
+  id?: string;
+  name: string;
+  program: string;
+  review: string;
+  isApproved?: boolean;
+  createdAt?: any;
+}
