@@ -79,8 +79,16 @@ service cloud.firestore {
       allow read, write: if true;
     }
 
-    // 4. Tests & Academic Inquiries
+    // 4. Tests, Questions, Submissions & Academic Inquiries
     match /tests/{testId} {
+      allow read, write: if true;
+    }
+
+    match /tests/{testId}/{document=**} {
+      allow read, write: if true;
+    }
+
+    match /test_submissions/{submissionId} {
       allow read, write: if true;
     }
 

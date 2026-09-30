@@ -10,7 +10,8 @@ import {
 } from '../../services/teacherService';
 import { Course } from '../../services/studentService';
 import DataTable from '../../components/DataTable';
-import { FileText, Plus, Edit, Trash2, Upload, Loader2, CheckCircle2 } from 'lucide-react';
+import { FileText, Plus, Edit, Trash2, Upload, Loader2, CheckCircle2, Sparkles, Eye } from 'lucide-react';
+import BulkImportTestModal from '../../components/admin/BulkImportTestModal';
 
 export default function TeacherTests() {
   const { userData } = useAuth();
@@ -20,6 +21,7 @@ export default function TeacherTests() {
   const [assignedCourses, setAssignedCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
   const [editingTestId, setEditingTestId] = useState<string | null>(null);
 
   // Form states
@@ -153,6 +155,15 @@ export default function TeacherTests() {
         return (
           <div className="flex items-center justify-end gap-2">
             <button
+              onClick={() => navigate(`/teacher/tests/preview/${row.id}`)}
+              className="flex items-center gap-1 px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-900 font-bold rounded-lg text-xs transition-colors cursor-pointer"
+              title="Preview Test in Student View"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Preview</span>
+            </button>
+
+            <button
               onClick={() => navigate(`/teacher/results?testId=${row.id}`)}
               className="flex items-center gap-1 px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded-lg text-xs transition-colors cursor-pointer shadow-xs"
             >
@@ -205,13 +216,22 @@ export default function TeacherTests() {
           </h1>
           <p className="text-sm text-slate-500 mt-1">Schedule tests and manage quiz evaluations for your assigned student courses.</p>
         </div>
-        <button
-          onClick={handleOpenCreate}
-          className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-500 text-white font-bold px-5 py-3 rounded-xl shadow-md transition-all cursor-pointer"
-        >
-          <Plus className="w-5 h-5" />
-          <span>Create New Test</span>
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setIsBulkModalOpen(true)}
+            className="inline-flex items-center gap-2 bg-gradient-to-r from-sky-700 to-blue-800 hover:from-sky-600 hover:to-blue-700 text-white font-bold px-4 py-3 rounded-xl shadow-md transition-all cursor-pointer text-xs sm:text-sm"
+          >
+            <Upload className="w-4 h-4 text-amber-400" />
+            <span>Create Test with Bulk Import</span>
+          </button>
+          <button
+            onClick={handleOpenCreate}
+            className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-white font-bold px-4 py-3 rounded-xl border border-slate-700 shadow-sm transition-all cursor-pointer text-xs sm:text-sm"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Schedule Basic Test</span>
+          </button>
+        </div>
       </div>
 
       {notification && (
@@ -343,6 +363,20 @@ export default function TeacherTests() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* Bulk Import Test Modal */}
+      {isBulkModalOpen && (
+        <BulkImportTestModal
+          isOpen={isBulkModalOpen}
+          onClose={() => setIsBulkModalOpen(false)}
+          onSuccess={() => {
+            loadData();
+            setNotification('CBT Test with MCQ question bank created successfully!');
+            setTimeout(() => setNotification(''), 3500);
+          }}
+          creatorUid={userData?.uid || 'teacher-default'}
+        />
       )}
     </div>
   );

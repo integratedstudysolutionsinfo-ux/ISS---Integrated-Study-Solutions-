@@ -26,7 +26,9 @@ import StudentLayout from './components/StudentLayout';
 import StudentDashboard from './pages/student/StudentDashboard';
 import StudentCourses from './pages/student/StudentCourses';
 import StudentTests from './pages/student/StudentTests';
+import TestPlayer from './pages/student/TestPlayer';
 import StudentResults from './pages/student/StudentResults';
+import TestReview from './pages/student/TestReview';
 import StudentFees from './pages/student/StudentFees';
 import StudentAnnouncements from './pages/student/StudentAnnouncements';
 import StudentInquiries from './pages/student/StudentInquiries';
@@ -82,6 +84,7 @@ export default function App() {
           }>
             <Route index element={<TeacherDashboard />} />
             <Route path="tests" element={<TeacherTests />} />
+            <Route path="tests/preview/:testId" element={<TestPlayer isPreviewMode={true} returnUrl="/teacher/tests" />} />
             <Route path="results" element={<TeacherResults />} />
             <Route path="announcements" element={<TeacherAnnouncements />} />
             <Route path="inquiries" element={<TeacherInquiries />} />
@@ -105,6 +108,7 @@ export default function App() {
             <Route path="courses" element={<AdminCourses />} />
             <Route path="fees" element={<AdminFees />} />
             <Route path="tests" element={<AdminTests />} />
+            <Route path="tests/preview/:testId" element={<TestPlayer isPreviewMode={true} returnUrl="/admin/tests" />} />
             <Route path="announcements" element={<AdminAnnouncements />} />
             <Route path="gallery" element={<AdminGallery />} />
             <Route path="inquiries" element={<AdminInquiries />} />
@@ -120,7 +124,9 @@ export default function App() {
             <Route index element={<StudentDashboard />} />
             <Route path="courses" element={<StudentCourses />} />
             <Route path="tests" element={<StudentTests />} />
+            <Route path="tests/:testId" element={<TestPlayer />} />
             <Route path="results" element={<StudentResults />} />
+            <Route path="results/:submissionId" element={<TestReview />} />
             <Route path="fees" element={<StudentFees />} />
             <Route path="announcements" element={<StudentAnnouncements />} />
             <Route path="inquiries" element={<StudentInquiries />} />

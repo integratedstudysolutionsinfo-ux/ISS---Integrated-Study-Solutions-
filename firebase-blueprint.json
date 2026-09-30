@@ -109,7 +109,7 @@
     },
     "setting": {
       "title": "Setting",
-      "description": "Academy settings and info",
+      "description": "Academy settings, contact info, and dynamic About Us page content",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
@@ -117,7 +117,11 @@
         "phone": { "type": "string" },
         "email": { "type": "string" },
         "address": { "type": "string" },
-        "tagline": { "type": "string" }
+        "tagline": { "type": "string" },
+        "aboutIntro": { "type": "string" },
+        "aboutHistory": { "type": "string" },
+        "aboutMission": { "type": "string" },
+        "aboutVision": { "type": "string" }
       }
     },
     "student": {
@@ -177,13 +181,80 @@
       }
     },
     "test": {
-      "title": "Test",
-      "description": "Phase 2 test and quizzes",
+      "title": "CBT Test",
+      "description": "Computer-Based Testing and mock exam metadata",
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "title": { "type": "string" }
-      }
+        "title": { "type": "string" },
+        "subject": { "type": "string" },
+        "subjects": { "type": "array", "items": { "type": "string" } },
+        "marksPerQuestion": { "type": "number" },
+        "batchId": { "type": "string" },
+        "batchName": { "type": "string" },
+        "programId": { "type": "string" },
+        "programTitle": { "type": "string" },
+        "testDate": { "type": "string" },
+        "totalMarks": { "type": "number" },
+        "durationMinutes": { "type": "number" },
+        "createdBy": { "type": "string" },
+        "status": { "type": "string", "enum": ["DRAFT", "PUBLISHED", "ARCHIVED"] },
+        "questionCount": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["title", "subject", "durationMinutes", "status"]
+    },
+    "question": {
+      "title": "MCQ Question",
+      "description": "Individual MCQ item in test subcollection",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "questionText": { "type": "string" },
+        "options": { "type": "array", "items": { "type": "string" } },
+        "correctOptionIndex": { "type": "number" },
+        "explanation": { "type": "string" },
+        "order": { "type": "number" }
+      },
+      "required": ["questionText", "options", "correctOptionIndex"]
+    },
+    "test_submission": {
+      "title": "Test Submission",
+      "description": "Student completed exam result with detailed question answers",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "testId": { "type": "string" },
+        "testTitle": { "type": "string" },
+        "studentId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "rollNo": { "type": "string" },
+        "batchId": { "type": "string" },
+        "subject": { "type": "string" },
+        "score": { "type": "number" },
+        "totalMarks": { "type": "number" },
+        "percentage": { "type": "number" },
+        "correctAnswers": { "type": "number" },
+        "incorrectAnswers": { "type": "number" },
+        "skippedAnswers": { "type": "number" },
+        "answers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "questionId": { "type": "string" },
+              "selectedOptionIndex": { "type": "number" },
+              "isCorrect": { "type": "boolean" },
+              "questionText": { "type": "string" },
+              "options": { "type": "array", "items": { "type": "string" } },
+              "correctOptionIndex": { "type": "number" },
+              "explanation": { "type": "string" }
+            }
+          }
+        },
+        "submittedAt": { "type": "string" }
+      },
+      "required": ["testId", "studentId", "score", "totalMarks"]
     },
     "fee": {
       "title": "Fee",
@@ -247,7 +318,15 @@
     },
     "/tests/{testId}": {
       "schema": "test",
-      "description": "Phase 2 test portal data"
+      "description": "CBT mock tests and entrance exams"
+    },
+    "/tests/{testId}/questions/{questionId}": {
+      "schema": "question",
+      "description": "Individual MCQ questions subcollection"
+    },
+    "/test_submissions/{submissionId}": {
+      "schema": "test_submission",
+      "description": "Student exam submissions and scores"
     },
     "/fees/{feeId}": {
       "schema": "fee",

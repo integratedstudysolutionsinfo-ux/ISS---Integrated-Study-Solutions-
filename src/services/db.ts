@@ -13,7 +13,7 @@ export const DEFAULT_ACADEMY_SETTINGS: AcademySettings = {
   address: 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda',
   phone: '+92 300 5491203',
   email: 'integratedstudysolutionsinfo@gmail.com',
-  logoUrl: 'https://i.imgur.com/uchKZQE.png',
+  logoUrl: 'https://i.postimg.cc/1zYPSGLy/5BEFA9AD-1359-4367-B772-C8291848C516.png',
   bankName: 'Bank Al Habib Limited',
   accountTitle: 'Integrated Study Solutions',
   accountNumber: '00920084329101',

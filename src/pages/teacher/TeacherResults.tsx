@@ -10,12 +10,14 @@ import {
 } from '../../services/teacherService';
 import { fetchExamEligibility, ExamEligibility } from '../../services/feeService';
 import { Award, Save, CheckCircle2, AlertCircle, ArrowLeft, Loader2, ShieldAlert } from 'lucide-react';
+import SubmissionsManager from '../../components/admin/SubmissionsManager';
 
 export default function TeacherResults() {
   const { userData } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
+  const [activeTab, setActiveTab] = useState<'submissions' | 'manual'>('submissions');
   const [tests, setTests] = useState<TeacherTest[]>([]);
   const [selectedTestId, setSelectedTestId] = useState<string>('');
   const [selectedTest, setSelectedTest] = useState<TeacherTest | null>(null);
@@ -195,7 +197,38 @@ export default function TeacherResults() {
         </div>
       )}
 
-      {/* Test Selector Card */}
+      {/* Tabs */}
+      <div className="flex border-b border-slate-200 gap-4">
+        <button
+          onClick={() => setActiveTab('submissions')}
+          className={`pb-3 font-bold text-sm transition-colors border-b-2 cursor-pointer ${
+            activeTab === 'submissions'
+              ? 'border-sky-600 text-sky-700'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          CBT Online Exam Submissions &amp; Result Cards
+        </button>
+        <button
+          onClick={() => setActiveTab('manual')}
+          className={`pb-3 font-bold text-sm transition-colors border-b-2 cursor-pointer ${
+            activeTab === 'manual'
+              ? 'border-sky-600 text-sky-700'
+              : 'border-transparent text-slate-500 hover:text-slate-900'
+          }`}
+        >
+          Manual Batch Grading Table
+        </button>
+      </div>
+
+      {activeTab === 'submissions' ? (
+        <SubmissionsManager
+          title="Faculty CBT Exam Submissions"
+          subtitle="Review candidate responses, verify MCQ test scores, and export official result cards."
+        />
+      ) : (
+        <>
+          {/* Test Selector Card */}
       <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="w-full md:max-w-md">
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
@@ -328,6 +361,8 @@ export default function TeacherResults() {
           </button>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

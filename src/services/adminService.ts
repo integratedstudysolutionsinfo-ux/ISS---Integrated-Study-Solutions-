@@ -55,6 +55,10 @@ export interface AcademySettings {
   facebook?: string;
   instagram?: string;
   whatsapp?: string;
+  aboutIntro?: string;
+  aboutHistory?: string;
+  aboutMission?: string;
+  aboutVision?: string;
 }
 
 export interface AdminTopper {
@@ -422,37 +426,62 @@ export async function adminDeleteAnnouncement(id: string): Promise<void> {
 }
 
 // Settings CRUD
-export async function adminFetchSettings(): Promise<AcademySettings> {
-  const defaultSettings: AcademySettings = {
-    name: 'INTEGRATED STUDY SOLUTIONS (ISS)',
-    tagline: 'Integrated Study Solutions — Fides, Veritas, Ingenium',
-    phone: '+92 300 5491203',
-    email: 'integratedstudysolutionsinfo@gmail.com',
-    address: 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda',
-    logoUrl: 'https://i.imgur.com/uchKZQE.png',
-    bankName: 'Bank Al Habib Limited',
-    accountTitle: 'Integrated Study Solutions',
-    accountNumber: '00920084329101',
-    iban: 'PK65BAHL00920084329101',
-    jazzCashNumber: '03005020980',
-    supportEmail: 'integratedstudysolutionsinfo@gmail.com',
-    facebook: 'https://facebook.com/IntegratedStudySolutions',
-    instagram: 'https://instagram.com/iss_academy',
-    whatsapp: '+92 300 5491203'
-  };
+export const DEFAULT_ACADEMY_SETTINGS: AcademySettings = {
+  name: 'INTEGRATED STUDY SOLUTIONS (ISS)',
+  tagline: 'Integrated Study Solutions — Fides, Veritas, Ingenium',
+  phone: '+92 300 5491203',
+  email: 'integratedstudysolutionsinfo@gmail.com',
+  address: 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda',
+  logoUrl: 'https://i.postimg.cc/1zYPSGLy/5BEFA9AD-1359-4367-B772-C8291848C516.png',
+  bankName: 'Bank Al Habib Limited',
+  accountTitle: 'Integrated Study Solutions',
+  accountNumber: '00920084329101',
+  iban: 'PK65BAHL00920084329101',
+  jazzCashNumber: '03005020980',
+  supportEmail: 'integratedstudysolutionsinfo@gmail.com',
+  facebook: 'https://facebook.com/IntegratedStudySolutions',
+  instagram: 'https://instagram.com/iss_academy',
+  whatsapp: '+92 300 5491203',
+  aboutIntro: 'Integrated Study Solutions (ISS) is a premier coaching academy dedicated to guiding students toward excellence in Cadet College entry tests, medical & dental college entrance exams (MDCAT), and engineering aptitude assessments. Through rigorous academic coaching and disciplined character building, we empower youth to achieve their highest potentials.',
+  aboutHistory: "Founded with the visionary objective of making top-tier preparatory education accessible and impactful, Integrated Study Solutions was established in Charsadda by veteran academic mentors. Over the years, ISS has grown into an esteemed preparatory institution with an exceptional track record of sending students to renowned military colleges and universities across Pakistan.",
+  aboutMission: 'Our mission is to foster academic mastery, analytical inquiry, and unwavering ethical discipline in every learner. We achieve this through structured computer-based test engines, comprehensive study materials, and individualized mentoring from top university educators.',
+  aboutVision: 'To be recognized nationally as the leading center of academic excellence and preparatory training, transforming ambitious learners into capable future leaders, doctors, engineers, and defense officers who serve with integrity.'
+};
 
+export async function adminFetchSettings(): Promise<AcademySettings> {
   try {
     const snapAcademy = await getDoc(doc(db, 'settings', 'academy'));
     if (snapAcademy.exists()) {
-      return { ...defaultSettings, ...snapAcademy.data() } as AcademySettings;
+      return { ...DEFAULT_ACADEMY_SETTINGS, ...snapAcademy.data() } as AcademySettings;
     }
     const snapMain = await getDoc(doc(db, 'settings', 'main'));
     if (snapMain.exists()) {
-      return { ...defaultSettings, ...snapMain.data() } as AcademySettings;
+      return { ...DEFAULT_ACADEMY_SETTINGS, ...snapMain.data() } as AcademySettings;
     }
-    return defaultSettings;
+    return DEFAULT_ACADEMY_SETTINGS;
   } catch (err) {
-    return defaultSettings;
+    return DEFAULT_ACADEMY_SETTINGS;
+  }
+}
+
+export async function seedAcademyAboutSettings(): Promise<void> {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'academy'));
+    if (!snap.exists()) {
+      await setDoc(doc(db, 'settings', 'academy'), DEFAULT_ACADEMY_SETTINGS, { merge: true });
+    } else {
+      const data = snap.data();
+      const updates: Partial<AcademySettings> = {};
+      if (!data.aboutIntro) updates.aboutIntro = DEFAULT_ACADEMY_SETTINGS.aboutIntro;
+      if (!data.aboutHistory) updates.aboutHistory = DEFAULT_ACADEMY_SETTINGS.aboutHistory;
+      if (!data.aboutMission) updates.aboutMission = DEFAULT_ACADEMY_SETTINGS.aboutMission;
+      if (!data.aboutVision) updates.aboutVision = DEFAULT_ACADEMY_SETTINGS.aboutVision;
+      if (Object.keys(updates).length > 0) {
+        await setDoc(doc(db, 'settings', 'academy'), updates, { merge: true });
+      }
+    }
+  } catch (err) {
+    console.warn('Could not seed about settings:', err);
   }
 }
 

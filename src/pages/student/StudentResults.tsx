@@ -1,41 +1,71 @@
 import { useEffect, useState } from 'react';
-import { useAuth } from '../../context/AuthContext';
-import { fetchStudentProfile, fetchStudentTests, TestItem } from '../../services/studentService';
-import { fetchExamEligibility, ExamEligibility } from '../../services/feeService';
-import { Award, TrendingUp, CheckCircle, Loader2, ShieldAlert } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
+import { fetchStudentProfile } from '../../services/studentService';
+import { fetchStudentSubmissions, CbtSubmission } from '../../services/testService';
+import { fetchExamEligibility, ExamEligibility } from '../../services/feeService';
+import { 
+  Award, 
+  TrendingUp, 
+  CheckCircle, 
+  Loader2, 
+  ShieldAlert, 
+  Eye, 
+  FileDown, 
+  Clock, 
+  Calendar 
+} from 'lucide-react';
+import DataTable from '../../components/DataTable';
+import { generateResultCardPdf } from '../../utils/resultCardPdfGenerator';
 
 export default function StudentResults() {
   const { userData } = useAuth();
-  const [completedTests, setCompletedTests] = useState<TestItem[]>([]);
-  const [eligibility, setEligibility] = useState<ExamEligibility | null>(null);
-  const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
 
+  const [submissions, setSubmissions] = useState<CbtSubmission[]>([]);
+  const [eligibility, setEligibility] = useState<ExamEligibility | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+
   useEffect(() => {
-    async function load() {
+    async function loadData() {
       if (!userData) return;
       try {
+        setLoading(true);
         const p = await fetchStudentProfile(userData.uid);
         const sId = p?.studentId || userData.uid;
 
-        const [elig, t] = await Promise.all([
+        const [elig, subs] = await Promise.all([
           fetchExamEligibility(sId),
-          fetchStudentTests(sId)
+          fetchStudentSubmissions(sId)
         ]);
 
-        setCompletedTests(t.filter(item => item.status === 'Completed'));
+        setSubmissions(subs);
         if (elig && elig.length > 0) {
           setEligibility(elig[0]);
         }
       } catch (err) {
-        console.error(err);
+        console.error('Error loading student results:', err);
       } finally {
         setLoading(false);
       }
     }
-    load();
+
+    loadData();
   }, [userData]);
+
+  const handleDownloadPdf = async (e: React.MouseEvent, sub: CbtSubmission) => {
+    e.stopPropagation();
+    setDownloadingId(sub.id);
+    try {
+      await generateResultCardPdf(sub);
+    } catch (err) {
+      console.error('PDF error:', err);
+      alert('Could not generate PDF result card.');
+    } finally {
+      setDownloadingId(null);
+    }
+  };
 
   if (loading) {
     return (
@@ -46,15 +76,96 @@ export default function StudentResults() {
   }
 
   const isBlocked = eligibility && !eligibility.isEligible;
-  const totalObtained = completedTests.reduce((acc, t) => acc + (t.obtainedMarks || 0), 0);
-  const totalPossible = completedTests.reduce((acc, t) => acc + t.totalMarks, 0);
+  const totalObtained = submissions.reduce((acc, t) => acc + (t.score || 0), 0);
+  const totalPossible = submissions.reduce((acc, t) => acc + (t.totalMarks || 0), 0);
   const overallPercentage = totalPossible > 0 ? Math.round((totalObtained / totalPossible) * 100) : 0;
+
+  const columns = [
+    {
+      header: 'Test Name & Subject',
+      accessor: (row: CbtSubmission) => (
+        <div>
+          <div className="font-bold text-slate-900 leading-snug">{row.testTitle}</div>
+          <div className="text-xs text-slate-500 font-medium">
+            <span className="text-blue-900 font-semibold">{row.subject}</span> • {row.batchId || 'Academic Batch'}
+          </div>
+        </div>
+      )
+    },
+    {
+      header: 'Date',
+      accessor: (row: CbtSubmission) => {
+        const d = row.submittedAt?.toDate ? row.submittedAt.toDate() : new Date();
+        return (
+          <span className="text-xs text-slate-600 font-medium">
+            {d.toLocaleDateString('en-GB')}
+          </span>
+        );
+      }
+    },
+    {
+      header: 'Score',
+      accessor: (row: CbtSubmission) => (
+        <span className="font-bold font-mono text-slate-900 text-sm">
+          {row.score} / {row.totalMarks}
+        </span>
+      )
+    },
+    {
+      header: 'Percentage',
+      accessor: (row: CbtSubmission) => {
+        const isPassed = row.percentage >= 50;
+        return (
+          <span className={`inline-block px-2.5 py-1 rounded-full text-xs font-bold ${
+            isPassed ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
+          }`}>
+            {row.percentage}%
+          </span>
+        );
+      }
+    },
+    {
+      header: 'Status',
+      accessor: (row: CbtSubmission) => (
+        <span className={`inline-block text-xs font-bold ${row.percentage >= 50 ? 'text-emerald-600' : 'text-rose-600'}`}>
+          {row.percentage >= 50 ? 'Passed' : 'Needs Review'}
+        </span>
+      )
+    },
+    {
+      header: 'Actions',
+      accessor: (row: CbtSubmission) => {
+        const isDownloading = downloadingId === row.id;
+        return (
+          <div className="flex items-center justify-end gap-2">
+            <button
+              onClick={() => navigate(`/student/results/${row.id}`)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Review</span>
+            </button>
+
+            <button
+              onClick={(e) => handleDownloadPdf(e, row)}
+              disabled={isDownloading}
+              className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors cursor-pointer disabled:opacity-50"
+              title="Download Result Card PDF"
+            >
+              {isDownloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+        );
+      },
+      className: 'text-right'
+    }
+  ];
 
   return (
     <div className="space-y-8 pb-12 font-['Poppins',sans-serif]">
       <div>
-        <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900">Academic Results & Performance</h1>
-        <p className="text-sm text-slate-500 mt-1">Detailed breakdown of exam scores, percentages, and grade evaluations.</p>
+        <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900">Academic Results &amp; Performance</h1>
+        <p className="text-sm text-slate-500 mt-1">Detailed evaluation history, marks breakdowns, and review solutions for all completed tests.</p>
       </div>
 
       {/* Exam Block Banner */}
@@ -68,96 +179,74 @@ export default function StudentResults() {
               Official Grade Sheet Access Suspended
             </h3>
             <p className="text-sm text-red-800 leading-relaxed mt-1">
-              Your official scorecard and test analytics are locked due to pending fees (Reason: <strong>{eligibility.blockReason}</strong>). Clear your balance at the <button onClick={() => navigate('/student/fees')} className="underline font-bold hover:text-red-950 cursor-pointer">Fee Portal</button> to unlock full report card access.
+              Your official academic transcripts are locked due to pending fees (Reason: <strong>{eligibility.blockReason}</strong>). Clear dues to unlock all test records.
             </p>
           </div>
         </div>
       ) : (
         <>
-          {/* Performance Summary Banner */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Overall Percentage</p>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Cumulative Average</p>
                 <h3 className="text-3xl font-extrabold text-blue-900 mt-1">{overallPercentage}%</h3>
-                <p className="text-xs text-emerald-600 font-semibold mt-1">↑ Excellent Standing</p>
+                <p className="text-xs text-slate-500 mt-1">Across all evaluated mock tests</p>
               </div>
-              <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center">
-                <TrendingUp className="w-7 h-7" />
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Completed Exams</p>
-                <h3 className="text-3xl font-extrabold text-slate-900 mt-1">{completedTests.length}</h3>
-                <p className="text-xs text-slate-500 font-semibold mt-1">All verified by faculty</p>
-              </div>
-              <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                <CheckCircle className="w-7 h-7" />
+              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center font-bold">
+                <TrendingUp className="w-6 h-6" />
               </div>
             </div>
 
             <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Academic Grade</p>
-                <h3 className="text-3xl font-extrabold text-emerald-600 mt-1">
-                  {overallPercentage >= 80 ? 'A+' : (overallPercentage >= 70 ? 'A' : 'B')}
-                </h3>
-                <p className="text-xs text-slate-500 font-semibold mt-1">Based on ISS Standard Rubric</p>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Completed Tests</p>
+                <h3 className="text-3xl font-extrabold text-slate-900 mt-1">{submissions.length}</h3>
+                <p className="text-xs text-slate-500 mt-1">CBT Exams Attempted</p>
               </div>
-              <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <Award className="w-7 h-7" />
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+                <CheckCircle className="w-6 h-6" />
+              </div>
+            </div>
+
+            <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Marks Secured</p>
+                <h3 className="text-3xl font-extrabold text-amber-500 mt-1">{totalObtained} / {totalPossible}</h3>
+                <p className="text-xs text-slate-500 mt-1">Overall aggregate score</p>
+              </div>
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
+                <Award className="w-6 h-6" />
               </div>
             </div>
           </div>
 
           {/* Results Table */}
-          <div className="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
-            <div className="p-6 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-base">Graded Examination Report</h3>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
-                    <th className="py-4 px-6">Test Title</th>
-                    <th className="py-4 px-6">Subject</th>
-                    <th className="py-4 px-6">Date Taken</th>
-                    <th className="py-4 px-6">Obtained Marks</th>
-                    <th className="py-4 px-6">Total Marks</th>
-                    <th className="py-4 px-6">Percentage</th>
-                    <th className="py-4 px-6 text-right">Awarded Grade</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {completedTests.map((test) => {
-                    const pct = Math.round(((test.obtainedMarks || 0) / test.totalMarks) * 100);
-                    return (
-                      <tr key={test.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-4 px-6 font-bold text-slate-900">{test.testName}</td>
-                        <td className="py-4 px-6 text-slate-600 font-medium">{test.subject}</td>
-                        <td className="py-4 px-6 text-slate-500 text-xs">{test.date}</td>
-                        <td className="py-4 px-6 font-bold text-blue-900">{test.obtainedMarks}</td>
-                        <td className="py-4 px-6 text-slate-500">{test.totalMarks}</td>
-                        <td className="py-4 px-6 font-bold text-slate-800">{pct}%</td>
-                        <td className="py-4 px-6 text-right">
-                          <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${
-                            pct >= 80 
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' 
-                              : (pct >= 60 
-                                  ? 'bg-blue-50 text-blue-700 border border-blue-200' 
-                                  : 'bg-amber-50 text-amber-700 border border-amber-200')
-                          }`}>
-                            {test.grade || 'A'}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          <div className="space-y-4">
+            <h2 className="text-lg font-bold text-slate-900 font-serif">Completed Test Submissions</h2>
+            {submissions.length === 0 ? (
+              <div className="bg-white rounded-3xl p-10 border border-slate-200 text-center space-y-3">
+                <Award className="w-12 h-12 text-slate-300 mx-auto" />
+                <h3 className="text-base font-bold text-slate-800">No Tests Attempted Yet</h3>
+                <p className="text-xs text-slate-500 max-w-md mx-auto">
+                  When you take scheduled mock exams in the My Tests portal, your evaluated scorecards and solutions will appear here.
+                </p>
+                <button
+                  onClick={() => navigate('/student/tests')}
+                  className="bg-blue-900 text-white font-bold px-5 py-2.5 rounded-xl text-xs"
+                >
+                  View Available Tests
+                </button>
+              </div>
+            ) : (
+              <DataTable
+                data={submissions}
+                columns={columns}
+                searchKey="testTitle"
+                searchPlaceholder="Search results by test title..."
+                pageSize={6}
+              />
+            )}
           </div>
         </>
       )}

@@ -1,6 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { adminFetchSettings, adminSaveSettings } from '../../services/adminService';
-import { Settings as SettingsIcon, Save, CheckCircle2, Loader2, Building, Globe, Image, CreditCard, Landmark, DollarSign } from 'lucide-react';
+import { 
+  Settings as SettingsIcon, 
+  Save, 
+  CheckCircle2, 
+  Loader2, 
+  Building, 
+  Globe, 
+  Image, 
+  CreditCard, 
+  Landmark, 
+  DollarSign,
+  FileText,
+  Target,
+  ShieldCheck,
+  History,
+  Sparkles
+} from 'lucide-react';
 
 export default function AdminSettings() {
   const [name, setName] = useState('INTEGRATED STUDY SOLUTIONS (ISS)');
@@ -8,7 +24,7 @@ export default function AdminSettings() {
   const [phone, setPhone] = useState('+92 300 5491203');
   const [email, setEmail] = useState('integratedstudysolutionsinfo@gmail.com');
   const [address, setAddress] = useState('ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda');
-  const [logoUrl, setLogoUrl] = useState('https://i.imgur.com/uchKZQE.png');
+  const [logoUrl, setLogoUrl] = useState('https://i.postimg.cc/1zYPSGLy/5BEFA9AD-1359-4367-B772-C8291848C516.png');
   
   // Banking & Financial Settings
   const [bankName, setBankName] = useState('Bank Al Habib Limited');
@@ -22,6 +38,12 @@ export default function AdminSettings() {
   const [facebook, setFacebook] = useState('https://facebook.com/IntegratedStudySolutions');
   const [instagram, setInstagram] = useState('https://instagram.com/iss_academy');
   const [whatsapp, setWhatsapp] = useState('+92 300 5491203');
+
+  // Dynamic About Us Page Content
+  const [aboutIntro, setAboutIntro] = useState('');
+  const [aboutHistory, setAboutHistory] = useState('');
+  const [aboutMission, setAboutMission] = useState('');
+  const [aboutVision, setAboutVision] = useState('');
   
   const [loading, setLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -49,6 +71,12 @@ export default function AdminSettings() {
         setFacebook(data.facebook || 'https://facebook.com/IntegratedStudySolutions');
         setInstagram(data.instagram || 'https://instagram.com/iss_academy');
         setWhatsapp(data.whatsapp || '+92 300 5491203');
+
+        // About Us Page Content
+        setAboutIntro(data.aboutIntro || '');
+        setAboutHistory(data.aboutHistory || '');
+        setAboutMission(data.aboutMission || '');
+        setAboutVision(data.aboutVision || '');
       } catch (err) {
         console.error(err);
       } finally {
@@ -77,10 +105,14 @@ export default function AdminSettings() {
         supportEmail,
         facebook,
         instagram,
-        whatsapp
+        whatsapp,
+        aboutIntro,
+        aboutHistory,
+        aboutMission,
+        aboutVision
       });
-      setSuccessMsg('Academy Hub Settings & Banking Details (settings/academy) updated and synced across PDF invoices, receipts, and public footer!');
-      setTimeout(() => setSuccessMsg(''), 4000);
+      setSuccessMsg('Academy Hub Settings & About Us Page Content (settings/academy) updated and synced successfully!');
+      setTimeout(() => setSuccessMsg(''), 4500);
     } catch (err) {
       console.error(err);
     } finally {
@@ -323,6 +355,86 @@ export default function AdminSettings() {
                 onChange={(e) => setWhatsapp(e.target.value)} 
                 className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-xs text-slate-800 focus:ring-2 focus:ring-blue-600 focus:outline-none" 
               />
+            </div>
+          </div>
+
+          {/* About Us Page Content Section */}
+          <div className="bg-amber-50/40 p-5 sm:p-6 rounded-2xl border border-amber-200/80 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-amber-200/60 pb-3">
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                <FileText className="w-4 h-4 text-amber-600" />
+                <span>About Us Page Content (Public Portal)</span>
+              </h3>
+              <span className="text-[11px] text-amber-800 font-semibold bg-amber-100/80 px-2.5 py-0.5 rounded-full border border-amber-300">
+                Syncs Live to /about
+              </span>
+            </div>
+            
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Customize the introductory narrative, historical background, and mission/vision statements displayed on the public About Us page. If any section is left blank, it will be gracefully hidden.
+            </p>
+
+            <div className="space-y-4">
+              {/* aboutIntro */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Introduction Paragraph (aboutIntro)</span>
+                </label>
+                <textarea
+                  rows={4}
+                  value={aboutIntro}
+                  onChange={(e) => setAboutIntro(e.target.value)}
+                  placeholder="A short introductory paragraph, e.g., Integrated Study Solutions is a premier coaching academy..."
+                  className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 leading-relaxed focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                />
+              </div>
+
+              {/* aboutHistory */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                  <History className="w-3.5 h-3.5 text-blue-900" />
+                  <span>Our History &amp; Establishment (aboutHistory)</span>
+                </label>
+                <textarea
+                  rows={4}
+                  value={aboutHistory}
+                  onChange={(e) => setAboutHistory(e.target.value)}
+                  placeholder="A paragraph about the academy's background, foundation, and establishment..."
+                  className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 leading-relaxed focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                />
+              </div>
+
+              {/* Mission & Vision grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <Target className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Our Mission (aboutMission)</span>
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={aboutMission}
+                    onChange={(e) => setAboutMission(e.target.value)}
+                    placeholder="A paragraph about the academy's core mission and purpose..."
+                    className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 leading-relaxed focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-blue-900" />
+                    <span>Our Vision (aboutVision)</span>
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={aboutVision}
+                    onChange={(e) => setAboutVision(e.target.value)}
+                    placeholder="A paragraph about the academy's long-term vision and aspirations..."
+                    className="w-full px-4 py-3 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 leading-relaxed focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                </div>
+              </div>
             </div>
           </div>
 

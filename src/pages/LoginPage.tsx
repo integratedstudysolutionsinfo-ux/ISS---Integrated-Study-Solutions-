@@ -13,7 +13,6 @@ import {
   ShieldCheck, 
   Info 
 } from 'lucide-react';
-import Logo from '../components/Logo';
 
 type RoleType = 'student' | 'teacher' | 'admin';
 
@@ -64,7 +63,8 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { currentUser, userData, signIn, signOut } = useAuth();
+  const [logoError, setLogoError] = useState(false);
+  const { currentUser, userData, signIn } = useAuth();
   const navigate = useNavigate();
 
   // If already authenticated and the selected portal tab matches their account role, redirect
@@ -140,16 +140,22 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 px-4 font-['Poppins',sans-serif]">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center mb-6">
-        <div className="inline-block bg-white p-4 rounded-2xl shadow-xl mb-4">
-          <Logo />
-        </div>
-        <h2 className="text-3xl font-serif font-bold text-white tracking-wide">
-          Academy Portal Access
-        </h2>
-        <p className="mt-2 text-sm text-blue-200">
-          Integrated Study Solutions — Fides, Veritas, Ingenium
-        </p>
+      {/* Centered Responsive Logo */}
+      <div className="w-full flex flex-col items-center justify-center">
+        {!logoError ? (
+          <img
+            src="https://imgshare.cc/04sif0ni"
+            alt="Integrated Study Solutions"
+            onError={() => setLogoError(true)}
+            className="w-full max-w-[280px] md:max-w-[400px] lg:max-w-[500px] h-auto object-contain mx-auto mb-8 block"
+          />
+        ) : (
+          <div className="w-full max-w-[280px] md:max-w-[400px] lg:max-w-[500px] mx-auto mb-8 text-center">
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold text-white tracking-wide">
+              Integrated Study Solutions
+            </h1>
+          </div>
+        )}
       </div>
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md">

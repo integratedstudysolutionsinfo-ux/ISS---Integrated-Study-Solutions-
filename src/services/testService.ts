@@ -1,0 +1,469 @@
+import { 
+  collection, 
+  doc, 
+  getDocs, 
+  getDoc, 
+  setDoc, 
+  addDoc, 
+  deleteDoc, 
+  updateDoc, 
+  query, 
+  where, 
+  orderBy, 
+  serverTimestamp, 
+  writeBatch 
+} from 'firebase/firestore';
+import { db } from '../firebase';
+
+export interface CbtTest {
+  id: string;
+  title: string;
+  subject: string;
+  subjects?: string[];
+  marksPerQuestion?: number;
+  batchId: string;
+  batchName?: string;
+  programId: string;
+  programTitle?: string;
+  testDate: string;
+  totalMarks: number;
+  durationMinutes: number;
+  createdBy: string;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  questionCount: number;
+  createdAt?: any;
+}
+
+export interface CbtQuestion {
+  id?: string;
+  questionText: string;
+  options: string[];
+  correctOptionIndex: number;
+  explanation: string;
+  order: number;
+}
+
+export interface CbtSubmissionAnswer {
+  questionId: string;
+  selectedOptionIndex: number; // -1 if skipped
+  isCorrect: boolean;
+  questionText: string;
+  options: string[];
+  correctOptionIndex: number;
+  explanation: string;
+}
+
+export interface CbtSubmission {
+  id: string;
+  testId: string;
+  testTitle: string;
+  studentId: string;
+  studentName: string;
+  rollNo: string;
+  batchId: string;
+  subject: string;
+  score: number;
+  totalMarks: number;
+  percentage: number;
+  correctAnswers: number;
+  incorrectAnswers: number;
+  skippedAnswers: number;
+  answers: CbtSubmissionAnswer[];
+  submittedAt: any;
+}
+
+// Built-in starter seed data for tests
+export const SEED_TESTS: { test: CbtTest; questions: CbtQuestion[] }[] = [
+  {
+    test: {
+      id: 'test-cadet-math-01',
+      title: 'Cadet College Grand Mock 01 (Mathematics & Intelligence)',
+      subject: 'Mathematics',
+      batchId: 'batch-cadet-regular',
+      batchName: 'Cadet College Regular Batch',
+      programId: 'prog-cadet-prep',
+      programTitle: 'Cadet College Entrance Coaching (Class 8th & 1st Year)',
+      testDate: '2026-10-15',
+      totalMarks: 50,
+      durationMinutes: 45,
+      createdBy: 'admin-director',
+      status: 'PUBLISHED',
+      questionCount: 5,
+    },
+    questions: [
+      {
+        questionText: 'If 3x + 7 = 22, what is the value of 2x - 1?',
+        options: ['7', '9', '11', '13'],
+        correctOptionIndex: 1,
+        explanation: '3x = 22 - 7 = 15 => x = 5. Then 2(5) - 1 = 9.',
+        order: 1
+      },
+      {
+        questionText: 'What is the sum of interior angles of a regular hexagon?',
+        options: ['360°', '540°', '720°', '900°'],
+        correctOptionIndex: 2,
+        explanation: 'Formula: (n - 2) * 180°. For a hexagon (n=6): (6 - 2) * 180° = 720°.',
+        order: 2
+      },
+      {
+        questionText: 'Find the next number in the pattern: 2, 6, 12, 20, 30, ?',
+        options: ['40', '42', '44', '48'],
+        correctOptionIndex: 1,
+        explanation: 'Differences: +4, +6, +8, +10, +12. 30 + 12 = 42.',
+        order: 3
+      },
+      {
+        questionText: 'A train travels 180 km in 3 hours. How far will it travel in 5 hours at the same constant speed?',
+        options: ['250 km', '280 km', '300 km', '320 km'],
+        correctOptionIndex: 2,
+        explanation: 'Speed = 180 km / 3 h = 60 km/h. In 5 hours: 60 * 5 = 300 km.',
+        order: 4
+      },
+      {
+        questionText: 'The ratio of boys to girls in a class is 3:2. If there are 18 boys, what is the total number of students in the class?',
+        options: ['24', '28', '30', '32'],
+        correctOptionIndex: 2,
+        explanation: '18 / 3 = 6 multiplier. Girls = 2 * 6 = 12. Total students = 18 + 12 = 30.',
+        order: 5
+      }
+    ]
+  },
+  {
+    test: {
+      id: 'test-mdcat-bio-01',
+      title: 'MDCAT 2026 Diagnostic Biology & Cellular Structure Mock',
+      subject: 'Biology',
+      batchId: 'batch-mdcat-morning',
+      batchName: 'Morning Alpha Batch (Mon-Thu)',
+      programId: 'prog-mdcat-2026',
+      programTitle: 'MDCAT 2026 Comprehensive Preparation',
+      testDate: '2026-10-18',
+      totalMarks: 40,
+      durationMinutes: 30,
+      createdBy: 'teacher-ayesha',
+      status: 'PUBLISHED',
+      questionCount: 4,
+    },
+    questions: [
+      {
+        questionText: 'Which organelle is universally known as the powerhouse of the eukaryotic cell?',
+        options: ['Ribosome', 'Golgi Apparatus', 'Mitochondria', 'Endoplasmic Reticulum'],
+        correctOptionIndex: 2,
+        explanation: 'Mitochondria generate most of the chemical energy needed to power biochemical reactions via ATP generation.',
+        order: 1
+      },
+      {
+        questionText: 'In cellular respiration, what is the net gain of ATP molecules produced per glucose molecule during glycolysis?',
+        options: ['2 ATP', '4 ATP', '36 ATP', '38 ATP'],
+        correctOptionIndex: 0,
+        explanation: 'Glycolysis uses 2 ATP and produces 4 ATP, resulting in a net yield of 2 ATP per glucose molecule.',
+        order: 2
+      },
+      {
+        questionText: 'Which nitrogenous base is present in RNA but absent in DNA?',
+        options: ['Adenine', 'Cytosine', 'Uracil', 'Thymine'],
+        correctOptionIndex: 2,
+        explanation: 'Uracil (U) is found in RNA, replacing Thymine (T) which is exclusive to DNA.',
+        order: 3
+      },
+      {
+        questionText: 'What type of bond connects individual amino acids in a polypeptide chain?',
+        options: ['Hydrogen Bond', 'Peptide Bond', 'Phosphodiester Bond', 'Glycosidic Bond'],
+        correctOptionIndex: 1,
+        explanation: 'Peptide bonds link the carboxyl group of one amino acid to the amino group of another via condensation.',
+        order: 4
+      }
+    ]
+  }
+];
+
+/**
+ * Ensures initial starter tests are loaded into Firestore
+ */
+export async function ensureSeedTests(): Promise<void> {
+  try {
+    const snap = await getDocs(collection(db, 'tests'));
+    if (snap.empty) {
+      for (const item of SEED_TESTS) {
+        await setDoc(doc(db, 'tests', item.test.id), {
+          ...item.test,
+          createdAt: serverTimestamp()
+        });
+
+        for (const q of item.questions) {
+          const qRef = doc(collection(db, `tests/${item.test.id}/questions`));
+          await setDoc(qRef, {
+            ...q,
+            id: qRef.id
+          });
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('Could not auto-seed tests:', err);
+  }
+}
+
+/**
+ * Create a new test and its questions subcollection in bulk
+ */
+export async function createTestWithBulkQuestions(
+  testData: Omit<CbtTest, 'id' | 'questionCount'>,
+  questions: Omit<CbtQuestion, 'id'>[]
+): Promise<string> {
+  const testRef = doc(collection(db, 'tests'));
+  const testId = testRef.id;
+
+  const marksPerQ = Number(testData.marksPerQuestion) || 1;
+  const computedTotal = testData.totalMarks || (questions.length * marksPerQ);
+
+  const fullTestData: CbtTest = {
+    ...testData,
+    id: testId,
+    marksPerQuestion: marksPerQ,
+    totalMarks: computedTotal,
+    questionCount: questions.length,
+    createdAt: serverTimestamp()
+  };
+
+  await setDoc(testRef, fullTestData);
+
+  // Use batch write to write all questions to tests/{testId}/questions/{questionId}
+  const batch = writeBatch(db);
+  questions.forEach((q, idx) => {
+    const qRef = doc(collection(db, `tests/${testId}/questions`));
+    batch.set(qRef, {
+      ...q,
+      id: qRef.id,
+      order: q.order || (idx + 1)
+    });
+  });
+
+  await batch.commit();
+  return testId;
+}
+
+/**
+ * Fetch all tests with optional filters
+ */
+export async function fetchCbtTests(filters?: {
+  status?: string;
+  batchId?: string;
+  subject?: string;
+}): Promise<CbtTest[]> {
+  try {
+    await ensureSeedTests();
+    const snap = await getDocs(collection(db, 'tests'));
+    if (snap.empty) return [];
+
+    let tests = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtTest));
+
+    if (filters?.status && filters.status !== 'ALL') {
+      tests = tests.filter(t => t.status === filters.status);
+    }
+    if (filters?.batchId && filters.batchId !== 'ALL') {
+      tests = tests.filter(t => t.batchId === filters.batchId);
+    }
+    if (filters?.subject && filters.subject !== 'ALL') {
+      tests = tests.filter(t => t.subject?.toLowerCase() === filters.subject?.toLowerCase());
+    }
+
+    // Sort newest first
+    return tests.sort((a, b) => {
+      const dateA = new Date(a.testDate || 0).getTime();
+      const dateB = new Date(b.testDate || 0).getTime();
+      return dateB - dateA;
+    });
+  } catch (err) {
+    console.error('Error fetching tests:', err);
+    return [];
+  }
+}
+
+/**
+ * Fetch a single test by ID
+ */
+export async function fetchCbtTestById(testId: string): Promise<CbtTest | null> {
+  try {
+    const d = await getDoc(doc(db, 'tests', testId));
+    if (d.exists()) {
+      return { id: d.id, ...d.data() } as CbtTest;
+    }
+    return null;
+  } catch (err) {
+    console.error('Error fetching test by id:', err);
+    return null;
+  }
+}
+
+/**
+ * Fetch questions for a test from the subcollection tests/{testId}/questions
+ */
+export async function fetchCbtQuestions(testId: string): Promise<CbtQuestion[]> {
+  try {
+    const snap = await getDocs(collection(db, `tests/${testId}/questions`));
+    if (snap.empty) {
+      // Check if it's one of the seed tests in memory
+      const seed = SEED_TESTS.find(s => s.test.id === testId);
+      if (seed) return seed.questions;
+      return [];
+    }
+
+    const questions = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtQuestion));
+    return questions.sort((a, b) => (a.order || 0) - (b.order || 0));
+  } catch (err) {
+    console.error('Error fetching questions subcollection:', err);
+    return [];
+  }
+}
+
+/**
+ * Submit test answers, compute score, and save to test_submissions collection
+ */
+export async function submitTestAnswers(
+  submission: Omit<CbtSubmission, 'id'>
+): Promise<string> {
+  const subRef = doc(collection(db, 'test_submissions'));
+  const submissionId = subRef.id;
+
+  const fullData: CbtSubmission = {
+    ...submission,
+    id: submissionId,
+    submittedAt: serverTimestamp()
+  };
+
+  await setDoc(subRef, fullData);
+
+  // Also create/update an entry in the existing student tests view so it seamlessly updates the dashboard
+  try {
+    await addDoc(collection(db, 'results'), {
+      testId: submission.testId,
+      studentId: submission.studentId,
+      studentName: submission.studentName,
+      rollNo: submission.rollNo,
+      subject: submission.subject,
+      testName: submission.testTitle,
+      marks: `${submission.score} / ${submission.totalMarks}`,
+      obtainedMarks: submission.score,
+      totalMarks: submission.totalMarks,
+      percentage: submission.percentage,
+      date: new Date().toISOString().split('T')[0],
+      createdAt: serverTimestamp()
+    });
+  } catch (e) {
+    console.warn('Could not mirror submission to results collection:', e);
+  }
+
+  return submissionId;
+}
+
+/**
+ * Fetch a test submission by ID
+ */
+export async function fetchSubmissionById(submissionId: string): Promise<CbtSubmission | null> {
+  try {
+    const d = await getDoc(doc(db, 'test_submissions', submissionId));
+    if (d.exists()) {
+      return { id: d.id, ...d.data() } as CbtSubmission;
+    }
+    return null;
+  } catch (err) {
+    console.error('Error fetching submission:', err);
+    return null;
+  }
+}
+
+/**
+ * Fetch all submissions for a student
+ */
+export async function fetchStudentSubmissions(studentId: string): Promise<CbtSubmission[]> {
+  try {
+    const q = query(
+      collection(db, 'test_submissions'),
+      where('studentId', '==', studentId)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) {
+      // Also check by userId
+      const allSnap = await getDocs(collection(db, 'test_submissions'));
+      const list = allSnap.docs.map(d => ({ id: d.id, ...d.data() } as CbtSubmission));
+      return list.filter(s => s.studentId === studentId);
+    }
+
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtSubmission));
+    return list.sort((a, b) => {
+      const tA = a.submittedAt?.toDate ? a.submittedAt.toDate().getTime() : 0;
+      const tB = b.submittedAt?.toDate ? b.submittedAt.toDate().getTime() : 0;
+      return tB - tA;
+    });
+  } catch (err) {
+    console.error('Error fetching student submissions:', err);
+    return [];
+  }
+}
+
+/**
+ * Fetch all submissions for Admin / Teacher with optional filters
+ */
+export async function fetchAllSubmissions(filters?: {
+  testId?: string;
+  subject?: string;
+  batchId?: string;
+}): Promise<CbtSubmission[]> {
+  try {
+    const snap = await getDocs(collection(db, 'test_submissions'));
+    if (snap.empty) return [];
+
+    let list = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtSubmission));
+
+    if (filters?.testId && filters.testId !== 'ALL') {
+      list = list.filter(s => s.testId === filters.testId);
+    }
+    if (filters?.subject && filters.subject !== 'ALL') {
+      list = list.filter(s => s.subject?.toLowerCase() === filters.subject?.toLowerCase());
+    }
+    if (filters?.batchId && filters.batchId !== 'ALL') {
+      list = list.filter(s => s.batchId === filters.batchId);
+    }
+
+    return list.sort((a, b) => {
+      const tA = a.submittedAt?.toDate ? a.submittedAt.toDate().getTime() : 0;
+      const tB = b.submittedAt?.toDate ? b.submittedAt.toDate().getTime() : 0;
+      return tB - tA;
+    });
+  } catch (err) {
+    console.error('Error fetching all submissions:', err);
+    return [];
+  }
+}
+
+/**
+ * Delete a test and its questions subcollection
+ */
+export async function deleteCbtTest(testId: string): Promise<void> {
+  try {
+    const questionsSnap = await getDocs(collection(db, `tests/${testId}/questions`));
+    const batch = writeBatch(db);
+    questionsSnap.docs.forEach(docSnap => {
+      batch.delete(docSnap.ref);
+    });
+    batch.delete(doc(db, 'tests', testId));
+    await batch.commit();
+  } catch (err) {
+    console.error('Error deleting test:', err);
+    throw err;
+  }
+}
+
+/**
+ * Update test publish status
+ */
+export async function updateCbtTestStatus(
+  testId: string, 
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
+): Promise<void> {
+  await updateDoc(doc(db, 'tests', testId), {
+    status,
+    updatedAt: serverTimestamp()
+  });
+}
