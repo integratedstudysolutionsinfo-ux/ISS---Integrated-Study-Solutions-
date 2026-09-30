@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { StudentProfile } from '../services/studentService';
 import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+import { calculateStudentAttendanceStats } from '../services/attendanceService';
 
 /**
  * Fetches an image URL and converts it to a Base64 data URL
@@ -148,6 +149,17 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   currentY += 6;
 
   // 4. Student Summary Card (Photo + Key Meta)
+  let attPercentageText = '100%';
+  try {
+    const sId = student.studentId || student.id || '';
+    if (sId) {
+      const stats = await calculateStudentAttendanceStats(sId);
+      attPercentageText = `${stats.percentage}% (${stats.isEligible ? 'Eligible' : 'Below 75% Threshold'})`;
+    }
+  } catch (attErr) {
+    console.warn('Could not compute attendance for dossier PDF:', attErr);
+  }
+
   const cardHeight = 36;
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
@@ -184,7 +196,6 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
 
   const progText = student.enrolledProgram || student.courseTitle || 'General Academic Coaching';
   const batchText = student.academicBatch || student.batch || 'Current Batch';
-  const admissionDateText = student.admissionDate || 'N/A';
 
   doc.text(`Enrolled Program: `, infoX, currentY + 17);
   doc.setFont('helvetica', 'bold');
@@ -200,7 +211,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(71, 85, 105);
-  doc.text(`Admission Date: ${admissionDateText}   |   Status: Active Enrolled`, infoX, currentY + 29);
+  doc.text(`Overall Attendance: ${attPercentageText}   |   Status: Active Enrolled`, infoX, currentY + 29);
 
   currentY += cardHeight + 8;
 

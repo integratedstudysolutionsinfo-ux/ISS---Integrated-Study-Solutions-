@@ -12,7 +12,8 @@ import {
   HelpCircle, 
   LogOut, 
   Menu, 
-  X
+  X,
+  UserCheck
 } from 'lucide-react';
 
 export default function StudentLayout() {
@@ -27,6 +28,7 @@ export default function StudentLayout() {
 
   const navItems = [
     { to: '/student', icon: LayoutDashboard, label: 'Dashboard', end: true },
+    { to: '/student/attendance', icon: UserCheck, label: 'My Attendance' },
     { to: '/student/courses', icon: BookOpen, label: 'My Courses' },
     { to: '/student/tests', icon: FileText, label: 'My Tests' },
     { to: '/student/results', icon: Award, label: 'My Results' },

@@ -32,6 +32,7 @@ import TestReview from './pages/student/TestReview';
 import StudentFees from './pages/student/StudentFees';
 import StudentAnnouncements from './pages/student/StudentAnnouncements';
 import StudentInquiries from './pages/student/StudentInquiries';
+import StudentAttendance from './pages/student/StudentAttendance';
 
 // Teacher Portal
 import TeacherLayout from './components/TeacherLayout';
@@ -40,6 +41,7 @@ import TeacherTests from './pages/teacher/TeacherTests';
 import TeacherResults from './pages/teacher/TeacherResults';
 import TeacherAnnouncements from './pages/teacher/TeacherAnnouncements';
 import TeacherInquiries from './pages/teacher/TeacherInquiries';
+import TeacherAttendance from './pages/teacher/TeacherAttendance';
 
 // Admin Portal
 import AdminLayout from './components/AdminLayout';
@@ -59,6 +61,7 @@ import AdminGallery from './pages/admin/AdminGallery';
 import AdminFaq from './pages/admin/AdminFaq';
 import AdminInquiries from './pages/admin/AdminInquiries';
 import AdminSettings from './pages/admin/AdminSettings';
+import AdminAttendance from './pages/admin/AdminAttendance';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -84,6 +87,7 @@ export default function App() {
             </ProtectedRoute>
           }>
             <Route index element={<TeacherDashboard />} />
+            <Route path="attendance" element={<TeacherAttendance />} />
             <Route path="tests" element={<TeacherTests />} />
             <Route path="tests/preview/:testId" element={<TestPlayer isPreviewMode={true} returnUrl="/teacher/tests" />} />
             <Route path="results" element={<TeacherResults />} />
@@ -98,6 +102,7 @@ export default function App() {
             </ProtectedRoute>
           }>
             <Route index element={<AdminDashboard />} />
+            <Route path="attendance" element={<AdminAttendance />} />
             <Route path="students" element={<AdminStudents />} />
             <Route path="students/add" element={<StudentForm />} />
             <Route path="students/edit/:id" element={<StudentForm />} />
@@ -124,6 +129,7 @@ export default function App() {
             </ProtectedRoute>
           }>
             <Route index element={<StudentDashboard />} />
+            <Route path="attendance" element={<StudentAttendance />} />
             <Route path="courses" element={<StudentCourses />} />
             <Route path="tests" element={<StudentTests />} />
             <Route path="tests/:testId" element={<TestPlayer />} />

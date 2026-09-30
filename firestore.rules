@@ -137,5 +137,14 @@ service cloud.firestore {
     match /reviews/{reviewId} {
       allow read, write: if true;
     }
+
+    // 7. Attendance Records & Audit Logs
+    match /attendance_records/{recordId} {
+      allow read, write: if true;
+    }
+
+    match /audit_logs/{logId} {
+      allow read, write: if true;
+    }
   }
 }

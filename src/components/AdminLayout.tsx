@@ -35,6 +35,7 @@ export default function AdminLayout() {
 
   const navItems = [
     { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
+    { to: '/admin/attendance', icon: UserCheck, label: 'Attendance System' },
     { to: '/admin/students', icon: Users, label: 'Manage Students' },
     { to: '/admin/programs', icon: GraduationCap, label: 'Manage Programs' },
     { to: '/admin/program-categories', icon: Layers, label: 'Program Categories' },

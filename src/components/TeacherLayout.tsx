@@ -10,7 +10,8 @@ import {
   HelpCircle, 
   LogOut, 
   Menu, 
-  X
+  X,
+  UserCheck
 } from 'lucide-react';
 
 export default function TeacherLayout() {
@@ -25,6 +26,7 @@ export default function TeacherLayout() {
 
   const navItems = [
     { to: '/teacher', icon: LayoutDashboard, label: 'Teacher Dashboard', end: true },
+    { to: '/teacher/attendance', icon: UserCheck, label: 'Student Attendance' },
     { to: '/teacher/tests', icon: FileText, label: 'Manage Tests' },
     { to: '/teacher/results', icon: Award, label: 'Results Management' },
     { to: '/teacher/announcements', icon: Bell, label: 'Course Announcements' },
