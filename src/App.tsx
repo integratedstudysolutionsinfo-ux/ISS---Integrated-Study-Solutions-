@@ -43,6 +43,8 @@ import TeacherAnnouncements from './pages/teacher/TeacherAnnouncements';
 import TeacherInquiries from './pages/teacher/TeacherInquiries';
 import TeacherAttendance from './pages/teacher/TeacherAttendance';
 
+import ParentHall from './pages/ParentHall';
+
 // Admin Portal
 import AdminLayout from './components/AdminLayout';
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -62,6 +64,7 @@ import AdminFaq from './pages/admin/AdminFaq';
 import AdminInquiries from './pages/admin/AdminInquiries';
 import AdminSettings from './pages/admin/AdminSettings';
 import AdminAttendance from './pages/admin/AdminAttendance';
+import AdminParentMeetings from './pages/admin/AdminParentMeetings';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -119,6 +122,7 @@ export default function App() {
             <Route path="gallery" element={<AdminGallery />} />
             <Route path="faqs" element={<AdminFaq />} />
             <Route path="inquiries" element={<AdminInquiries />} />
+            <Route path="parent-meetings" element={<AdminParentMeetings />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
 
@@ -154,6 +158,7 @@ export default function App() {
                   <Route path="/results" element={<Results />} />
                   <Route path="/gallery" element={<Gallery />} />
                   <Route path="/admissions" element={<Admissions />} />
+                  <Route path="/parent-hall" element={<ParentHall />} />
                   <Route path="/apply" element={<ApplyPage />} />
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/announcements" element={<Announcements />} />

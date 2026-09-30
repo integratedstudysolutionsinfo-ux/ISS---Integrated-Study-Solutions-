@@ -146,5 +146,10 @@ service cloud.firestore {
     match /audit_logs/{logId} {
       allow read, write: if true;
     }
+
+    // 8. Parent Meeting Requests
+    match /parent_meeting_requests/{requestId} {
+      allow read, write: if true;
+    }
   }
 }

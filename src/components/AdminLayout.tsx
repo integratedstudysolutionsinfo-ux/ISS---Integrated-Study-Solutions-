@@ -49,6 +49,7 @@ export default function AdminLayout() {
     { to: '/admin/gallery', icon: ImageIcon, label: 'Gallery' },
     { to: '/admin/faqs', icon: HelpCircle, label: 'Manage FAQs' },
     { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox' },
+    { to: '/admin/parent-meetings', icon: MessageSquare, label: 'Parent Meetings' },
     { to: '/admin/settings', icon: SettingsIcon, label: 'Academy Settings' },
   ];
 

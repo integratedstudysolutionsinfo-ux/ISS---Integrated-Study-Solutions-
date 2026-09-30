@@ -132,6 +132,14 @@ export default function Navbar() {
             Admissions
           </Link>
           <Link 
+            to="/parent-hall" 
+            className={`px-2.5 xl:px-3 py-2 rounded-lg transition-colors ${
+              location.pathname === '/parent-hall' ? 'text-amber-400 bg-white/10 font-bold' : 'hover:text-amber-400 hover:bg-white/5'
+            }`}
+          >
+            Parent's Hall
+          </Link>
+          <Link 
             to="/announcements" 
             className={`px-2.5 xl:px-3 py-2 rounded-lg transition-colors ${
               location.pathname === '/announcements' ? 'text-amber-400 bg-white/10 font-bold' : 'hover:text-amber-400 hover:bg-white/5'
@@ -200,6 +208,7 @@ export default function Navbar() {
           <Link onClick={() => setIsOpen(false)} to="/results" className="block py-2 text-base font-semibold text-slate-800 hover:text-blue-900">Results / Toppers</Link>
           <Link onClick={() => setIsOpen(false)} to="/gallery" className="block py-2 text-base font-semibold text-slate-800 hover:text-blue-900">Gallery</Link>
           <Link onClick={() => setIsOpen(false)} to="/admissions" className="block py-2 text-base font-semibold text-slate-800 hover:text-blue-900">Admissions &amp; Forms</Link>
+          <Link onClick={() => setIsOpen(false)} to="/parent-hall" className="block py-2 text-base font-semibold text-amber-600 hover:text-amber-700">Parent's Hall</Link>
           <Link onClick={() => setIsOpen(false)} to="/announcements" className="block py-2 text-base font-semibold text-slate-800 hover:text-blue-900">Announcements</Link>
           <Link onClick={() => setIsOpen(false)} to="/contact" className="block py-2 text-base font-semibold text-slate-800 hover:text-blue-900">Contact Us</Link>
           <div className="pt-4 border-t border-slate-100 flex flex-col gap-2">
