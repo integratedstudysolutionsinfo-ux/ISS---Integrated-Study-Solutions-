@@ -8,9 +8,11 @@ import {
   teacherFetchAssignedCourses, 
   TeacherTest 
 } from '../../services/teacherService';
+import { fetchCbtQuestions, CbtTest } from '../../services/testService';
+import { generateTestPdf } from '../../utils/testPdfGenerator';
 import { Course } from '../../services/studentService';
 import DataTable from '../../components/DataTable';
-import { FileText, Plus, Edit, Trash2, Upload, Loader2, CheckCircle2, Sparkles, Eye } from 'lucide-react';
+import { FileText, Plus, Edit, Trash2, Upload, Loader2, CheckCircle2, Sparkles, Eye, Download } from 'lucide-react';
 import BulkImportTestModal from '../../components/admin/BulkImportTestModal';
 
 export default function TeacherTests() {
@@ -154,6 +156,40 @@ export default function TeacherTests() {
         const isLocked = row.hasResults || row.status === 'COMPLETED';
         return (
           <div className="flex items-center justify-end gap-2">
+            <button
+              onClick={async () => {
+                try {
+                  const questions = await fetchCbtQuestions(row.id);
+                  const testObj: CbtTest = {
+                    id: row.id,
+                    title: row.testName,
+                    subject: row.courseTitle,
+                    batchId: row.courseId,
+                    batchName: row.courseTitle,
+                    programId: row.courseId,
+                    testDate: row.date,
+                    totalMarks: row.totalMarks,
+                    durationMinutes: 60,
+                    createdBy: teacherId,
+                    status: row.status as any,
+                    questionCount: questions.length
+                  };
+                  await generateTestPdf(testObj, questions);
+                  setNotification(`Downloaded PDF for "${row.testName}"`);
+                  setTimeout(() => setNotification(''), 3000);
+                } catch (e) {
+                  console.error(e);
+                  setNotification('Failed to generate PDF.');
+                  setTimeout(() => setNotification(''), 3000);
+                }
+              }}
+              className="flex items-center gap-1 px-2.5 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold rounded-lg text-xs transition-colors cursor-pointer"
+              title="Download Exam Paper PDF"
+            >
+              <Download className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Download PDF</span>
+            </button>
+
             <button
               onClick={() => navigate(`/teacher/tests/preview/${row.id}`)}
               className="flex items-center gap-1 px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-sky-900 font-bold rounded-lg text-xs transition-colors cursor-pointer"

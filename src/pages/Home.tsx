@@ -10,6 +10,7 @@ import FacultyCard from '../components/FacultyCard';
 import TopperCard from '../components/TopperCard';
 import SectionHeading from '../components/SectionHeading';
 import TestimonialsCarousel from '../components/TestimonialsCarousel';
+import FaqSection from '../components/FaqSection';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import EmptyState from '../components/common/EmptyState';
 import { DEFAULT_ACADEMY_SETTINGS } from '../services/db';
@@ -220,8 +221,8 @@ export default function Home() {
     <div className="space-y-20 pb-20 font-['Poppins',sans-serif]">
       
       {/* Animated Hero Section */}
-      <section className="relative bg-gradient-to-br from-blue-950 via-slate-900 to-blue-900 text-white overflow-hidden py-20 sm:py-28">
-        
+      <section className="relative bg-[#0a0e1a] text-white overflow-hidden pt-8 md:pt-12 pb-20 sm:pb-28">
+
         {/* Ambient Glowing Background Orbs */}
         <motion.div 
           animate={{
@@ -231,7 +232,7 @@ export default function Home() {
             y: [0, -20, 0]
           }}
           transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -top-32 -left-32 w-96 h-96 bg-amber-500/20 rounded-full blur-3xl pointer-events-none"
+          className="absolute -top-32 -left-32 w-96 h-96 bg-amber-500/20 rounded-full blur-3xl pointer-events-none z-0"
         />
         <motion.div 
           animate={{
@@ -241,11 +242,11 @@ export default function Home() {
             y: [0, 30, 0]
           }}
           transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute top-1/2 right-0 w-[30rem] h-[30rem] bg-blue-600/20 rounded-full blur-3xl pointer-events-none"
+          className="absolute top-1/2 right-0 w-[30rem] h-[30rem] bg-blue-600/20 rounded-full blur-3xl pointer-events-none z-0"
         />
 
         {/* Radial Mesh Overlay */}
-        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#F59E0B_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none"></div>
+        <div className="absolute inset-0 opacity-15 bg-[radial-gradient(#F59E0B_1px,transparent_1px)] [background-size:24px_24px] pointer-events-none z-0"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-8 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           
@@ -579,6 +580,9 @@ export default function Home() {
 
       {/* Student Testimonials Carousel */}
       <TestimonialsCarousel />
+
+      {/* Accordion FAQ Section */}
+      <FaqSection />
 
       {/* Dynamic Announcements Banner */}
       {announcements.length > 0 && (

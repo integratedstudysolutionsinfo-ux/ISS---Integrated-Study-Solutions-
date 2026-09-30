@@ -14,6 +14,7 @@ import {
   Bell, 
   Image as ImageIcon, 
   HelpCircle, 
+  MessageSquare,
   Settings as SettingsIcon, 
   LogOut, 
   Menu, 
@@ -45,7 +46,8 @@ export default function AdminLayout() {
     { to: '/admin/tests', icon: FileText, label: 'Tests & Results' },
     { to: '/admin/announcements', icon: Bell, label: 'Announcements' },
     { to: '/admin/gallery', icon: ImageIcon, label: 'Gallery' },
-    { to: '/admin/inquiries', icon: HelpCircle, label: 'Inquiries Inbox' },
+    { to: '/admin/faqs', icon: HelpCircle, label: 'Manage FAQs' },
+    { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox' },
     { to: '/admin/settings', icon: SettingsIcon, label: 'Academy Settings' },
   ];
 
@@ -55,7 +57,7 @@ export default function AdminLayout() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-['Poppins',sans-serif]">
       {/* Top Header */}
-      <header className="bg-slate-900 text-white border-b border-slate-800 h-16 sm:h-20 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-40 shadow-md">
+      <header className="bg-[#0a0e1a] text-white border-b border-slate-800 h-16 sm:h-20 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-40 shadow-md">
         <div className="flex items-center gap-3 sm:gap-4 overflow-hidden">
           <button 
             onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -65,9 +67,11 @@ export default function AdminLayout() {
             {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
           
-          <div className="bg-white px-2 py-1 sm:px-3 sm:py-1.5 rounded-xl shrink-0">
-            <Logo imageClassName="max-w-[140px] sm:max-w-[190px]" />
-          </div>
+          <Logo 
+            imageClassName="max-w-[140px] sm:max-w-[190px]" 
+            textColor="text-white"
+            taglineColor="text-amber-400"
+          />
 
           <span className="hidden sm:inline-block bg-amber-500 text-slate-950 text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider shrink-0 shadow-xs">
             Admin Portal

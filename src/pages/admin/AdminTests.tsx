@@ -4,8 +4,10 @@ import {
   fetchCbtTests, 
   deleteCbtTest, 
   updateCbtTestStatus, 
+  fetchCbtQuestions,
   CbtTest 
 } from '../../services/testService';
+import { generateTestPdf } from '../../utils/testPdfGenerator';
 import { 
   FileText, 
   Plus, 
@@ -18,7 +20,8 @@ import {
   Award,
   Layers,
   Sparkles,
-  Eye
+  Eye,
+  Download
 } from 'lucide-react';
 import DataTable from '../../components/DataTable';
 import ConfirmDeleteModal from '../../components/admin/ConfirmDeleteModal';
@@ -176,6 +179,24 @@ export default function AdminTests() {
           >
             <Award className="w-3.5 h-3.5 text-amber-600" />
             <span>Results &amp; Export</span>
+          </button>
+
+          <button
+            onClick={async () => {
+              try {
+                const questions = await fetchCbtQuestions(row.id);
+                await generateTestPdf(row, questions);
+                setToast({ type: 'success', text: `Downloaded PDF for "${row.title}"` });
+              } catch (e) {
+                console.error(e);
+                setToast({ type: 'error', text: 'Failed to generate PDF.' });
+              }
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold rounded-lg text-xs transition-colors cursor-pointer"
+            title="Download Exam Paper PDF"
+          >
+            <Download className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Download PDF</span>
           </button>
 
           <button

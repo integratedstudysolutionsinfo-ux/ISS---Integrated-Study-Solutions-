@@ -10,6 +10,58 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { StudentProfile, Course, Announcement, Inquiry } from './studentService';
 
+export interface FaqItem {
+  id: string;
+  question: string;
+  answer: string;
+  category: 'Admissions' | 'Faculty' | 'Schedules' | 'Platform';
+}
+
+export const DEFAULT_FAQS: FaqItem[] = [
+  {
+    id: 'faq-1',
+    category: 'Admissions',
+    question: 'What are the admission procedures and entry requirements?',
+    answer: 'Admission involves submitting online academic transcripts, completing our foundational diagnostic test, and participating in a personal interview with our academic board. Applications are evaluated on academic rigor, discipline, and dedication to our core tenets: Fides, Veritas, Ingenium.'
+  },
+  {
+    id: 'faq-2',
+    category: 'Admissions',
+    question: 'Are there scholarship or financial aid opportunities available?',
+    answer: 'Yes, Integrated Study Solutions offers merit-based scholarships and need-based tuition grants for exceptional scholars. Eligible candidates can submit their financial assistance requests during the final admissions review stage.'
+  },
+  {
+    id: 'faq-3',
+    category: 'Faculty',
+    question: 'Who makes up the Integrated Study Solutions faculty?',
+    answer: 'Our faculty comprises veteran military educators, doctoral scholars, and elite industry practitioners with decades of combined experience. Every mentor undergoes rigorous pedagogical training to foster intellectual discipline and practical mastery.'
+  },
+  {
+    id: 'faq-4',
+    category: 'Faculty',
+    question: 'Can students book 1-on-1 mentorship sessions with instructors?',
+    answer: 'Absolutely. Enrolled scholars have weekly office hours and booking slots available in their student portal to connect directly with subject matter experts, receive personalized feedback, and review advanced problem sets.'
+  },
+  {
+    id: 'faq-5',
+    category: 'Schedules',
+    question: 'How are course schedules structured for active scholars?',
+    answer: 'We offer structured cohort schedules featuring immersive daytime lectures as well as flexible evening and weekend modular formats. All live sessions are recorded and archived in the portal for lifetime reference.'
+  },
+  {
+    id: 'faq-6',
+    category: 'Schedules',
+    question: 'Can I switch between cohort paces if my schedule changes?',
+    answer: 'Yes, our modular curriculum allows scholars to adjust their pacing between intensive track and steady professional track upon consultation with their academic advisor.'
+  },
+  {
+    id: 'faq-7',
+    category: 'Platform',
+    question: 'How does the diagnostic evaluation and AI roadmap work?',
+    answer: 'Upon enrollment, students take an adaptive diagnostic evaluation that establishes their baseline proficiency. Our smart learning engine and faculty then curate a personalized milestone roadmap tailored to your specific academic goals.'
+  }
+];
+
 export interface FacultyMember {
   id?: string;
   name: string;
@@ -494,3 +546,28 @@ export async function adminSaveSettings(settings: AcademySettings): Promise<void
     throw err;
   }
 }
+
+// FAQ CRUD
+export async function adminFetchFaqs(): Promise<FaqItem[]> {
+  try {
+    const snap = await getDocs(collection(db, 'faqs'));
+    if (!snap.empty) {
+      return snap.docs.map(d => ({ id: d.id, ...d.data() } as FaqItem));
+    }
+    return DEFAULT_FAQS;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'faqs');
+    return DEFAULT_FAQS;
+  }
+}
+
+export async function adminSaveFaq(data: FaqItem, id?: string): Promise<void> {
+  const docId = id || data.id || `faq-${Date.now()}`;
+  try {
+    await setDoc(doc(db, 'faqs', docId), { ...data, id: docId }, { merge: true });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `faqs/${docId}`);
+    throw err;
+  }
+}
+

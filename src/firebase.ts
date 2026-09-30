@@ -14,9 +14,9 @@ export const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig);
 
-const databaseId = import.meta.env.VITE_FIREBASE_DATABASE_ID || appletConfig.firestoreDatabaseId || "ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab";
+// Single correct database ID enforced everywhere
+const databaseId = "ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab";
 
-// CRITICAL: Explicitly pass databaseId as 3rd parameter to initializeFirestore for custom named databases
 export const db = initializeFirestore(
   app,
   {

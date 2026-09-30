@@ -95,49 +95,50 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   const logoUrl = academy.logoUrl || 'https://i.imgur.com/uchKZQE.png';
   const logoBase64 = await getBase64ImageFromUrl(logoUrl);
 
-  // 3. Draw Header Background Accent Bar
-  doc.setFillColor(30, 58, 138); // Deep Navy (#1E3A8A)
-  doc.rect(0, 0, pageWidth, 8, 'F');
+  // 3. Draw Header Background Banner (Dark Navy #0a0e1a)
+  doc.setFillColor(10, 14, 26); // #0a0e1a
+  doc.rect(0, 0, pageWidth, 32, 'F');
 
-  // Draw Logo
-  let currentY = 14;
+  let currentY = 6;
+
+  // Academy Details & White Text
+  const headerTextX = logoBase64 ? margin + 24 : margin;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.setTextColor(255, 255, 255);
+  doc.text(academy.name || 'INTEGRATED STUDY SOLUTIONS', headerTextX, currentY + 7);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(226, 232, 240); // Slate-200
+  const addressLine = academy.address || 'Charsadda Road, Near City Center, KP, Pakistan';
+  const contactLine = `Phone: ${academy.phone || '+92 300 1234567'} | Email: ${academy.email || 'info@iss.edu.pk'}`;
+  doc.text(addressLine, headerTextX, currentY + 13);
+  doc.text(contactLine, headerTextX, currentY + 18);
+
+  // Draw Logo on top of dark navy background
   if (logoBase64) {
     try {
-      doc.addImage(logoBase64, 'PNG', margin, currentY, 20, 20);
+      doc.addImage(logoBase64, 'PNG', margin, currentY + 2, 20, 20);
     } catch (e) {
       console.warn('Could not render logo in PDF:', e);
     }
   }
 
-  // Academy Details
-  const headerTextX = logoBase64 ? margin + 24 : margin;
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
-  doc.setTextColor(30, 58, 138);
-  doc.text(academy.name || 'INTEGRATED STUDY SOLUTIONS', headerTextX, currentY + 5);
-
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(71, 85, 105);
-  const addressLine = academy.address || 'Charsadda Road, Near City Center, KP, Pakistan';
-  const contactLine = `Phone: ${academy.phone || '+92 300 1234567'} | Email: ${academy.email || 'info@iss.edu.pk'}`;
-  doc.text(addressLine, headerTextX, currentY + 11);
-  doc.text(contactLine, headerTextX, currentY + 16);
-
   // Right-aligned Document Title Badge
   doc.setFillColor(245, 158, 11); // Amber-500
-  doc.roundedRect(pageWidth - margin - 48, currentY + 1, 48, 8, 1.5, 1.5, 'F');
+  doc.roundedRect(pageWidth - margin - 48, currentY + 3, 48, 8, 1.5, 1.5, 'F');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9);
+  doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42); // Slate-900
-  doc.text('OFFICIAL DOSSIER', pageWidth - margin - 45, currentY + 6.2);
+  doc.text('OFFICIAL DOSSIER', pageWidth - margin - 45, currentY + 8.5);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`ROLL NO: ${student.rollNo || 'N/A'}`, pageWidth - margin, currentY + 16, { align: 'right' });
+  doc.setTextColor(251, 191, 36); // Amber-400
+  doc.text(`ROLL NO: ${student.rollNo || 'N/A'}`, pageWidth - margin, currentY + 18, { align: 'right' });
 
-  currentY += 24;
+  currentY += 28;
 
   // Thin separator rule
   doc.setDrawColor(226, 232, 240);

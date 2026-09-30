@@ -102,8 +102,8 @@ export async function generateInvoicePDF(data: PDFInvoiceData) {
 
   const pageWidth = doc.internal.pageSize.getWidth();
   
-  // Header Navy Banner
-  doc.setFillColor(30, 58, 138); // #1E3A8A
+  // Header Dark Navy Banner (#0a0e1a)
+  doc.setFillColor(10, 14, 26); // #0a0e1a
   doc.rect(0, 0, pageWidth, 100, 'F');
 
   // Attempt to load Base64 logo from official URL
@@ -300,8 +300,8 @@ export async function generateReceiptPDF(data: PDFPaymentData) {
 
   const pageWidth = doc.internal.pageSize.getWidth();
 
-  // Header Green/Teal Banner
-  doc.setFillColor(15, 118, 110); // #0F766E Teal
+  // Header Dark Navy Banner (#0a0e1a)
+  doc.setFillColor(10, 14, 26); // #0a0e1a
   doc.rect(0, 0, pageWidth, 100, 'F');
 
   // Attempt to load Base64 logo from official URL

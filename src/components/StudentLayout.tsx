@@ -41,19 +41,23 @@ export default function StudentLayout() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-['Poppins',sans-serif]">
       {/* Top Header */}
-      <header className="bg-white border-b border-slate-200 h-16 sm:h-20 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-40 shadow-xs">
+      <header className="bg-[#0a0e1a] text-white border-b border-slate-800 h-16 sm:h-20 px-4 sm:px-8 flex items-center justify-between sticky top-0 z-40 shadow-md">
         <div className="flex items-center gap-3 sm:gap-4 overflow-hidden">
           <button 
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="lg:hidden p-2 rounded-xl text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            className="lg:hidden p-2 rounded-xl text-slate-300 hover:bg-slate-800 hover:text-white transition-colors cursor-pointer shrink-0"
             aria-label="Toggle navigation menu"
           >
             {sidebarOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
           </button>
           
-          <Logo imageClassName="max-w-[140px] sm:max-w-[190px]" />
+          <Logo 
+            imageClassName="max-w-[140px] sm:max-w-[190px]" 
+            textColor="text-white"
+            taglineColor="text-blue-400"
+          />
 
-          <span className="hidden sm:inline-block bg-blue-100 text-blue-900 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shrink-0 shadow-2xs">
+          <span className="hidden sm:inline-block bg-blue-500 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shrink-0 shadow-xs">
             Student Portal
           </span>
         </div>

@@ -114,6 +114,54 @@ export default function StudentDashboard() {
         </div>
       </div>
 
+      {/* Fee Due Notification Banner */}
+      {fees && fees.balance > 0 ? (
+        <div className="bg-amber-50 border-2 border-amber-400 rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 bg-amber-500 text-slate-950 rounded-xl flex items-center justify-center shrink-0 shadow-xs">
+              <CreditCard className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="inline-block bg-amber-200/80 text-amber-900 text-[10px] font-extrabold px-2 py-0.5 rounded uppercase tracking-wider">Payment Due Notice</span>
+                <span className="text-xs font-semibold text-slate-600">Due Date: {fees.dueDate}</span>
+              </div>
+              <h4 className="font-serif font-bold text-slate-900 text-lg mt-0.5">
+                Outstanding Balance: PKR {fees.balance.toLocaleString()}
+              </h4>
+              <p className="text-xs text-slate-600 mt-0.5">
+                Please clear your tuition dues to maintain active examination eligibility and scorecard access.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/student/fees"
+            className="inline-flex items-center gap-2 bg-slate-950 hover:bg-slate-900 text-white font-bold px-4 py-2.5 rounded-xl text-xs transition-colors shadow-xs shrink-0"
+          >
+            <span>View Ledger &amp; Pay</span>
+            <ArrowRight className="w-4 h-4 text-amber-400" />
+          </Link>
+        </div>
+      ) : (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-emerald-600 text-white rounded-xl flex items-center justify-center shrink-0">
+              <CreditCard className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="font-bold text-emerald-950 text-sm">Fee Status: Fully Cleared (0 Balance)</h4>
+              <p className="text-xs text-emerald-800">Your account is in good standing with zero pending dues.</p>
+            </div>
+          </div>
+          <Link
+            to="/student/fees"
+            className="text-xs font-bold text-emerald-900 hover:text-emerald-950 underline shrink-0"
+          >
+            View Fee History →
+          </Link>
+        </div>
+      )}
+
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
         <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex items-center justify-between">

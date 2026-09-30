@@ -147,6 +147,15 @@ export default function LoginPage() {
         className="w-full max-w-[280px] md:max-w-[400px] lg:max-w-[500px] h-auto object-contain mx-auto mb-8"
       />
 
+      <div className="text-center mt-8 mb-8">
+        <p className="text-sm md:text-base text-slate-300 font-light tracking-[0.3em] uppercase mb-2">
+          You are going to experience
+        </p>
+        <p className="text-2xl md:text-3xl font-serif italic text-amber-400 tracking-widest">
+          Fides, Veritas, Ingenium
+        </p>
+      </div>
+
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white/95 backdrop-blur-xl py-8 px-6 shadow-2xl sm:rounded-3xl sm:px-10 border border-white/20 space-y-6">
           

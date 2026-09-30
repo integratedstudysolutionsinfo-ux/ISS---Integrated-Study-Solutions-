@@ -18,78 +18,74 @@ export default function AdminDashboard() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    // Real-time snapshot listeners for summary metric counters with error handlers
+    // Real-time snapshot listeners for summary metric counters using db from '../../firebase'
     const unsubStudents = onSnapshot(
       collection(db, 'students'), 
-      snap => {
-        setStudentsCount(snap.size);
+      (snapshot) => {
+        setStudentsCount(snapshot.size);
         setLoading(false);
       },
-      err => {
-        console.warn("Dashboard students listener notice:", err);
+      (err) => {
+        console.warn("Dashboard students listener error:", err);
         setLoading(false);
       }
     );
 
     const unsubPrograms = onSnapshot(
       collection(db, 'programs'), 
-      snap => {
-        if (!snap.empty) {
-          setProgramsCount(snap.size);
-        } else {
-          onSnapshot(
-            collection(db, 'courses'), 
-            cSnap => {
-              setProgramsCount(cSnap.size);
-            },
-            cErr => console.warn("Dashboard legacy courses notice:", cErr)
-          );
-        }
+      (snapshot) => {
+        setProgramsCount(snapshot.size);
       },
-      err => console.warn("Dashboard programs notice:", err)
-    );
-
-    const unsubFaculty = onSnapshot(
-      collection(db, 'faculty'), 
-      snap => {
-        setFacultyCount(snap.size);
-      },
-      err => console.warn("Dashboard faculty notice:", err)
-    );
-
-    const unsubAdmissions = onSnapshot(
-      collection(db, 'admission_enquiries'), 
-      snap => {
-        const pending = snap.docs.filter(d => (d.data().status || 'Pending') === 'Pending').length;
-        setAdmissionsCount(pending);
-      },
-      err => console.warn("Dashboard admissions notice:", err)
-    );
-
-    const unsubInquiries = onSnapshot(
-      collection(db, 'inquiries'), 
-      snap => {
-        const pending = snap.docs.filter(d => (d.data().status || 'Pending') === 'Pending').length;
-        setInquiriesCount(pending);
-      },
-      err => console.warn("Dashboard inquiries notice:", err)
+      (err) => console.warn("Dashboard programs listener error:", err)
     );
 
     const unsubBatches = onSnapshot(
       collection(db, 'batches'), 
-      snap => {
-        setBatchesCount(snap.size);
+      (snapshot) => {
+        setBatchesCount(snapshot.size);
       },
-      err => console.warn("Dashboard batches notice:", err)
+      (err) => console.warn("Dashboard batches listener error:", err)
+    );
+
+    const unsubFaculty = onSnapshot(
+      collection(db, 'faculty'), 
+      (snapshot) => {
+        setFacultyCount(snapshot.size);
+      },
+      (err) => console.warn("Dashboard faculty listener error:", err)
+    );
+
+    const unsubAdmissions = onSnapshot(
+      collection(db, 'admission_applications'), 
+      (snapshot) => {
+        const pending = snapshot.docs.filter(d => {
+          const status = String(d.data().status || 'pending').toLowerCase();
+          return status === 'pending';
+        }).length;
+        setAdmissionsCount(pending);
+      },
+      (err) => console.warn("Dashboard admissions listener error:", err)
+    );
+
+    const unsubInquiries = onSnapshot(
+      collection(db, 'inquiries'), 
+      (snapshot) => {
+        const pending = snapshot.docs.filter(d => {
+          const status = String(d.data().status || 'pending').toLowerCase();
+          return status === 'pending';
+        }).length;
+        setInquiriesCount(pending);
+      },
+      (err) => console.warn("Dashboard inquiries listener error:", err)
     );
 
     return () => {
       unsubStudents();
       unsubPrograms();
+      unsubBatches();
       unsubFaculty();
       unsubAdmissions();
       unsubInquiries();
-      unsubBatches();
     };
   }, []);
 
@@ -201,36 +197,36 @@ export default function AdminDashboard() {
             </div>
             <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-blue-900 group-hover:translate-x-1 transition-all" />
           </div>
-          <h4 className="text-base font-bold text-slate-900">Manage Programs &amp; Batches</h4>
-          <p className="text-xs text-slate-500 mt-1">Add or update Cadet College, ISSB, MDCAT courses and schedules.</p>
+          <h3 className="font-serif font-bold text-slate-900 text-lg">Manage Programs &amp; Batches</h3>
+          <p className="text-xs text-slate-500 mt-1">Configure academic programs, curriculum timelines, and batch schedules.</p>
         </div>
 
         <div 
-          onClick={() => navigate('/admin/toppers')}
+          onClick={() => navigate('/admin/students')}
           className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs hover:shadow-md transition-all cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-3">
-            <div className="p-3 bg-amber-50 text-amber-600 rounded-2xl group-hover:bg-amber-500 group-hover:text-slate-900 transition-colors">
-              <TrendingUp className="w-6 h-6" />
+            <div className="p-3 bg-amber-50 text-amber-600 rounded-2xl group-hover:bg-amber-500 group-hover:text-slate-950 transition-colors">
+              <Users className="w-6 h-6" />
             </div>
             <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-amber-600 group-hover:translate-x-1 transition-all" />
           </div>
-          <h4 className="text-base font-bold text-slate-900">Hall of Fame &amp; Toppers</h4>
-          <p className="text-xs text-slate-500 mt-1">Publish student positions and entrance test achievements.</p>
+          <h3 className="font-serif font-bold text-slate-900 text-lg">Student Roster &amp; Portals</h3>
+          <p className="text-xs text-slate-500 mt-1">Review student profiles, roll numbers, academic statuses, and login keys.</p>
         </div>
 
         <div 
-          onClick={() => navigate('/admin/gallery')}
+          onClick={() => navigate('/admin/tests')}
           className="bg-white p-6 rounded-3xl border border-slate-200 shadow-xs hover:shadow-md transition-all cursor-pointer group"
         >
           <div className="flex items-center justify-between mb-3">
-            <div className="p-3 bg-indigo-50 text-indigo-600 rounded-2xl group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-              <ImageIcon className="w-6 h-6" />
+            <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+              <ShieldCheck className="w-6 h-6" />
             </div>
-            <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-1 transition-all" />
+            <ArrowRight className="w-5 h-5 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-1 transition-all" />
           </div>
-          <h4 className="text-base font-bold text-slate-900">Media &amp; Photo Gallery</h4>
-          <p className="text-xs text-slate-500 mt-1">Upload campus photographs, sports days, and drill demonstrations.</p>
+          <h3 className="font-serif font-bold text-slate-900 text-lg">Computer-Based Tests</h3>
+          <p className="text-xs text-slate-500 mt-1">Schedule CBT exams, monitor live results, and audit analytics.</p>
         </div>
       </div>
     </div>

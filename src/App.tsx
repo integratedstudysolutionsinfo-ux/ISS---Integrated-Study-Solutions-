@@ -56,6 +56,7 @@ import AdminFees from './pages/admin/AdminFees';
 import AdminTests from './pages/admin/AdminTests';
 import AdminAnnouncements from './pages/admin/AdminAnnouncements';
 import AdminGallery from './pages/admin/AdminGallery';
+import AdminFaq from './pages/admin/AdminFaq';
 import AdminInquiries from './pages/admin/AdminInquiries';
 import AdminSettings from './pages/admin/AdminSettings';
 
@@ -111,6 +112,7 @@ export default function App() {
             <Route path="tests/preview/:testId" element={<TestPlayer isPreviewMode={true} returnUrl="/admin/tests" />} />
             <Route path="announcements" element={<AdminAnnouncements />} />
             <Route path="gallery" element={<AdminGallery />} />
+            <Route path="faqs" element={<AdminFaq />} />
             <Route path="inquiries" element={<AdminInquiries />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
