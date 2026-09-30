@@ -42,7 +42,7 @@ export default function Footer() {
     : `https://wa.me/923005491203`;
 
   return (
-    <footer className="bg-[#0F172A] text-slate-300 pt-16 pb-12 border-t border-slate-800 font-['Poppins',sans-serif]">
+    <footer className="bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-slate-300 pt-16 pb-12 border-t border-slate-800 font-['Poppins',sans-serif]">
       <div className="max-w-7xl mx-auto px-4 sm:px-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-12">
         
         {/* Col 1: Brand & Tagline */}

@@ -111,6 +111,26 @@ export interface AcademySettings {
   aboutHistory?: string;
   aboutMission?: string;
   aboutVision?: string;
+  history?: {
+    badge: string;
+    heading: string;
+    paragraph: string;
+    statCard1: { value: string; label: string };
+    statCard2: { value: string; label: string };
+    campusImageUrl?: string;
+    campusCaptionTitle?: string;
+    campusCaptionText?: string;
+  };
+  infrastructure?: {
+    badge: string;
+    heading: string;
+    items: Array<{
+      id: string;
+      title: string;
+      description: string;
+      color: 'blue' | 'amber' | 'green' | 'red' | 'purple' | string;
+    }>;
+  };
 }
 
 export interface AdminTopper {
@@ -497,7 +517,26 @@ export const DEFAULT_ACADEMY_SETTINGS: AcademySettings = {
   aboutIntro: 'Integrated Study Solutions (ISS) is a premier coaching academy dedicated to guiding students toward excellence in Cadet College entry tests, medical & dental college entrance exams (MDCAT), and engineering aptitude assessments. Through rigorous academic coaching and disciplined character building, we empower youth to achieve their highest potentials.',
   aboutHistory: "Founded with the visionary objective of making top-tier preparatory education accessible and impactful, Integrated Study Solutions was established in Charsadda by veteran academic mentors. Over the years, ISS has grown into an esteemed preparatory institution with an exceptional track record of sending students to renowned military colleges and universities across Pakistan.",
   aboutMission: 'Our mission is to foster academic mastery, analytical inquiry, and unwavering ethical discipline in every learner. We achieve this through structured computer-based test engines, comprehensive study materials, and individualized mentoring from top university educators.',
-  aboutVision: 'To be recognized nationally as the leading center of academic excellence and preparatory training, transforming ambitious learners into capable future leaders, doctors, engineers, and defense officers who serve with integrity.'
+  aboutVision: 'To be recognized nationally as the leading center of academic excellence and preparatory training, transforming ambitious learners into capable future leaders, doctors, engineers, and defense officers who serve with integrity.',
+  history: {
+    badge: "OUR HISTORY & ESTABLISHMENT",
+    heading: "Excellence Grounded in Dedication & Proven Pedagogy",
+    paragraph: "Founded with the visionary objective of making top-tier preparatory education accessible and impactful, Integrated Study Solutions was established in Charsadda by veteran academic mentors. Over the years, ISS has grown into an esteemed preparatory institution with an exceptional track record of sending students to renowned military colleges and universities across Pakistan.",
+    statCard1: { value: "3,500+", label: "Students Mentored" },
+    statCard2: { value: "Top 1%", label: "Selection Rate" },
+    campusImageUrl: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&q=80&w=800",
+    campusCaptionTitle: "Integrated Study Solutions — Fides, Veritas, Ingenium",
+    campusCaptionText: "Guiding principles of academic rigor and character building."
+  },
+  infrastructure: {
+    badge: "CAMPUS INFRASTRUCTURE",
+    heading: "Modern Facilities Built for Purpose",
+    items: [
+      { id: "1", title: "Computer-Based Testing Lab", description: "Equipped with computerized testing terminals for MDCAT, Cadet College, and intelligence mock tests simulating official examination conditions.", color: "blue" },
+      { id: "2", title: "Air-Conditioned Lecture Theatres", description: "Smart interactive lecture rooms with audiovisual aids, comfortable ergonomic seating, and distraction-free academic focus.", color: "amber" },
+      { id: "3", title: "Personalized Doubt Counters", description: "Dedicated mentor consultation desks where students resolve complex problem-solving questions one-on-one with faculty.", color: "green" }
+    ]
+  }
 };
 
 export async function adminFetchSettings(): Promise<AcademySettings> {
@@ -528,6 +567,8 @@ export async function seedAcademyAboutSettings(): Promise<void> {
       if (!data.aboutHistory) updates.aboutHistory = DEFAULT_ACADEMY_SETTINGS.aboutHistory;
       if (!data.aboutMission) updates.aboutMission = DEFAULT_ACADEMY_SETTINGS.aboutMission;
       if (!data.aboutVision) updates.aboutVision = DEFAULT_ACADEMY_SETTINGS.aboutVision;
+      if (!data.history) updates.history = DEFAULT_ACADEMY_SETTINGS.history;
+      if (!data.infrastructure) updates.infrastructure = DEFAULT_ACADEMY_SETTINGS.infrastructure;
       if (Object.keys(updates).length > 0) {
         await setDoc(doc(db, 'settings', 'academy'), updates, { merge: true });
       }
