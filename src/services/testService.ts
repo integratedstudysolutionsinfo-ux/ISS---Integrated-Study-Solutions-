@@ -467,3 +467,52 @@ export async function updateCbtTestStatus(
     updatedAt: serverTimestamp()
   });
 }
+
+/**
+ * Update an existing CBT test metadata and optionally its questions subcollection
+ */
+export async function updateCbtTestAndQuestions(
+  testId: string,
+  testData: Partial<CbtTest>,
+  questions?: CbtQuestion[]
+): Promise<void> {
+  const testRef = doc(db, 'tests', testId);
+  
+  const updatePayload: Record<string, any> = {
+    ...testData,
+    updatedAt: serverTimestamp()
+  };
+
+  if (questions && questions.length >= 0) {
+    const marksPerQ = Number(testData.marksPerQuestion) || 1;
+    updatePayload.questionCount = questions.length;
+    updatePayload.totalMarks = testData.totalMarks || (questions.length * marksPerQ);
+  }
+
+  await updateDoc(testRef, updatePayload);
+
+  if (questions && questions.length > 0) {
+    // Fetch and delete existing questions
+    const questionsSnap = await getDocs(collection(db, `tests/${testId}/questions`));
+    const batch = writeBatch(db);
+    questionsSnap.docs.forEach(docSnap => {
+      batch.delete(docSnap.ref);
+    });
+
+    // Write updated questions
+    questions.forEach((q, idx) => {
+      const qRef = doc(collection(db, `tests/${testId}/questions`));
+      batch.set(qRef, {
+        questionText: q.questionText,
+        options: q.options || [],
+        correctOptionIndex: Number(q.correctOptionIndex) || 0,
+        explanation: q.explanation || '',
+        order: q.order || (idx + 1),
+        id: qRef.id
+      });
+    });
+
+    await batch.commit();
+  }
+}
+

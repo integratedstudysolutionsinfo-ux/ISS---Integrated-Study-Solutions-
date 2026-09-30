@@ -21,12 +21,14 @@ import {
   Layers,
   Sparkles,
   Eye,
-  Download
+  Download,
+  Edit
 } from 'lucide-react';
 import DataTable from '../../components/DataTable';
 import ConfirmDeleteModal from '../../components/admin/ConfirmDeleteModal';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
 import BulkImportTestModal from '../../components/admin/BulkImportTestModal';
+import EditTestModal from '../../components/admin/EditTestModal';
 import SubmissionsManager from '../../components/admin/SubmissionsManager';
 import { useAuth } from '../../context/AuthContext';
 
@@ -39,6 +41,10 @@ export default function AdminTests() {
   const [tests, setTests] = useState<CbtTest[]>([]);
   const [loading, setLoading] = useState(true);
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+
+  // Edit Test states
+  const [editingTest, setEditingTest] = useState<CbtTest | null>(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   // Delete & Toast states
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
@@ -200,6 +206,18 @@ export default function AdminTests() {
           </button>
 
           <button
+            onClick={() => {
+              setEditingTest(row);
+              setIsEditModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-900 font-bold rounded-lg text-xs transition-colors cursor-pointer"
+            title="Edit Test Details & Question Bank"
+          >
+            <Edit className="w-3.5 h-3.5 text-sky-700" />
+            <span>Edit</span>
+          </button>
+
+          <button
             onClick={() => navigate(`/admin/tests/preview/${row.id}`)}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold rounded-lg text-xs transition-colors cursor-pointer"
             title="Preview Test in Student CBT View"
@@ -292,6 +310,22 @@ export default function AdminTests() {
           title="Student Exam Submissions & Merit Reports"
           subtitle="Real-time evaluation log of all completed CBT assessments with consolidated Excel & PDF report exports."
           initialTestId={selectedSubmissionsTestId}
+        />
+      )}
+
+      {/* Edit Test Modal */}
+      {isEditModalOpen && (
+        <EditTestModal
+          isOpen={isEditModalOpen}
+          test={editingTest}
+          onClose={() => {
+            setIsEditModalOpen(false);
+            setEditingTest(null);
+          }}
+          onSuccess={() => {
+            loadData();
+            setToast({ type: 'success', text: 'Test configuration and question bank updated successfully!' });
+          }}
         />
       )}
 
