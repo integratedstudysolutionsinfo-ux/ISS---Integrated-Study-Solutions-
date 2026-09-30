@@ -324,16 +324,16 @@ export default function Home() {
             <div className="flex justify-center w-full">
               <motion.div 
                 variants={itemVariants} 
-                className="inline-flex flex-row items-center px-6 py-3 rounded-full bg-blue-900/40 border border-blue-700/50 backdrop-blur-sm max-w-full overflow-hidden whitespace-nowrap shadow-lg"
+                className="inline-flex flex-wrap md:flex-nowrap items-center justify-center px-5 py-3 rounded-2xl md:rounded-full bg-blue-900/40 border border-blue-700/50 backdrop-blur-sm max-w-full text-center shadow-lg"
               >
-                <div key={mantraIndex} className="animate-fade-slide-in flex flex-row items-center overflow-hidden min-w-0">
+                <div key={mantraIndex} className="animate-fade-slide-in flex flex-wrap md:flex-nowrap items-center justify-center gap-2 md:gap-3 text-center min-w-0">
                   <span className="text-base md:text-lg font-serif italic text-amber-400 font-semibold tracking-wide shrink-0">
                     {MANTRAS[mantraIndex].word}
                   </span>
 
-                  <span className="text-slate-500 mx-2 text-base shrink-0">—</span>
+                  <span className="text-slate-500 hidden md:inline text-base shrink-0">—</span>
 
-                  <span className="text-sm md:text-base text-slate-200 italic tracking-wide truncate">
+                  <span className="text-sm md:text-base text-slate-200 italic tracking-wide text-center">
                     {MANTRAS[mantraIndex].sentence}
                   </span>
                 </div>
