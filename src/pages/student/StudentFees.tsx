@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { 
-  fetchInvoices, 
-  fetchPayments, 
-  fetchExamEligibility, 
   Invoice, 
   PaymentRecord, 
   ExamEligibility 
 } from '../../services/feeService';
+import { fetchStudentProfile, StudentProfile } from '../../services/studentService';
 import { generateInvoicePDF, generateReceiptPDF } from '../../utils/pdfGenerator';
 import { 
   CreditCard, 
@@ -20,39 +18,82 @@ import {
   Building2, 
   FileText 
 } from 'lucide-react';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { db } from '../../firebase';
 
 export default function StudentFees() {
   const { userData } = useAuth();
+  const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [eligibility, setEligibility] = useState<ExamEligibility | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Derive active student id (st-1 for default demo student)
-  const studentId = 'st-1';
-
   useEffect(() => {
-    async function loadStudentFinancials() {
-      try {
-        const [invs, pays, elig] = await Promise.all([
-          fetchInvoices(studentId),
-          fetchPayments(studentId),
-          fetchExamEligibility(studentId)
-        ]);
+    let unsubInvoices: (() => void) | undefined;
+    let unsubPayments: (() => void) | undefined;
+    let unsubEligibility: (() => void) | undefined;
 
-        setInvoices(invs);
-        setPayments(pays);
-        if (elig && elig.length > 0) {
-          setEligibility(elig[0]);
-        }
+    async function loadStudentFinancials() {
+      if (!userData) return;
+      try {
+        const p = await fetchStudentProfile(userData.uid);
+        setProfile(p);
+        const targetStudentId = p?.studentId || 'st-1';
+
+        // Universal student matcher function across Firestore collections
+        const isStudentMatch = (item: any) => {
+          if (!item) return false;
+          if (item.studentId === targetStudentId || item.studentId === userData.uid || item.studentId === 'st-1') return true;
+          const recRoll = item.studentRollNo || item.rollNo;
+          if (recRoll && p?.rollNo && (recRoll === p.rollNo || recRoll.includes(p.rollNo))) return true;
+          if (item.studentEmail && p?.email && item.studentEmail.toLowerCase() === p.email.toLowerCase()) return true;
+          return false;
+        };
+
+        // Real-time listener for Invoices
+        unsubInvoices = onSnapshot(collection(db, 'invoices'), (snapshot) => {
+          const allInvoices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Invoice));
+          const myInvoices = allInvoices.filter(isStudentMatch);
+          setInvoices(myInvoices);
+        });
+
+        // Real-time listener for Payments
+        unsubPayments = onSnapshot(collection(db, 'payments'), (snapshot) => {
+          const allPayments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PaymentRecord));
+          const myPayments = allPayments.filter(isStudentMatch);
+
+          // Sort by paidAt descending (newest first)
+          myPayments.sort((a, b) => {
+            const timeA = new Date(a.paidAt || 0).getTime();
+            const timeB = new Date(b.paidAt || 0).getTime();
+            return timeB - timeA;
+          });
+
+          setPayments(myPayments);
+        });
+
+        // Real-time listener for Exam Eligibility
+        unsubEligibility = onSnapshot(collection(db, 'exam_eligibility'), (snapshot) => {
+          const allElig = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ExamEligibility));
+          const myElig = allElig.find(isStudentMatch);
+          setEligibility(myElig || null);
+        });
+
       } catch (err) {
-        console.error(err);
+        console.error('Error fetching student fee ledger data:', err);
       } finally {
         setLoading(false);
       }
     }
 
     loadStudentFinancials();
+
+    return () => {
+      if (unsubInvoices) unsubInvoices();
+      if (unsubPayments) unsubPayments();
+      if (unsubEligibility) unsubEligibility();
+    };
   }, [userData]);
 
   if (loading) {
@@ -64,12 +105,14 @@ export default function StudentFees() {
   }
 
   const primaryInvoice = invoices.length > 0 ? invoices[0] : null;
-  const totalBilled = invoices.reduce((acc, i) => acc + i.totalAmount, 0);
-  const totalPaid = invoices.reduce((acc, i) => acc + i.amountPaid, 0);
-  const totalBalance = invoices.reduce((acc, i) => acc + i.balance, 0);
-  const nextDueDate = primaryInvoice ? primaryInvoice.dueDate : '2026-10-15';
+  const totalBilled = invoices.reduce((acc, i) => acc + (Number(i.totalAmount) || 0), 0);
+  const totalPaid = invoices.reduce((acc, i) => acc + (Number(i.amountPaid) || 0), 0);
+  const totalBalance = invoices
+    .filter(i => i.status !== 'PAID' && i.status !== 'WAIVED')
+    .reduce((acc, i) => acc + (Number(i.balance) || 0), 0);
 
-  const isBlocked = eligibility && !eligibility.isEligible;
+  const nextDueDate = primaryInvoice ? primaryInvoice.dueDate : '2026-10-15';
+  const isBlocked = totalBalance > 0 && eligibility && !eligibility.isEligible;
 
   return (
     <div className="space-y-8 pb-12 font-['Poppins',sans-serif]">
@@ -77,14 +120,14 @@ export default function StudentFees() {
       <div>
         <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900 flex items-center gap-2">
           <CreditCard className="w-7 h-7 text-blue-900" />
-          <span>Student Fee Ledger & Invoicing</span>
+          <span>Student Fee Ledger &amp; Invoicing</span>
         </h1>
         <p className="text-sm text-slate-500 mt-1">
           Review your official tuition breakdown, download verified bank vouchers, and track historical payment receipts.
         </p>
       </div>
 
-      {/* Exam Block Warning Banner */}
+      {/* Exam Block Warning / Clearance Banner */}
       {isBlocked ? (
         <div className="bg-red-50 border-2 border-red-500 rounded-2xl p-6 shadow-sm flex items-start gap-4 animate-in fade-in duration-200">
           <div className="w-12 h-12 bg-red-100 text-red-600 rounded-xl flex items-center justify-center shrink-0">
@@ -92,10 +135,10 @@ export default function StudentFees() {
           </div>
           <div className="space-y-1">
             <h3 className="text-base font-bold text-red-950 uppercase tracking-wide">
-              Examination Sitting & Scorecard Access Blocked
+              Examination Sitting &amp; Scorecard Access Blocked
             </h3>
             <p className="text-sm text-red-800 leading-relaxed">
-              You are currently blocked from taking scheduled tests and viewing test results due to an outstanding fee balance of <strong>PKR {totalBalance.toLocaleString()}</strong>. Reason: <em>{eligibility.blockReason}</em>. Please clear your dues or visit the ISS Accounts Office to restore full exam privileges.
+              You are currently blocked from taking scheduled tests and viewing test results due to an outstanding fee balance of <strong>PKR {totalBalance.toLocaleString()}</strong>. Reason: <em>{eligibility?.blockReason || 'Outstanding Balance'}</em>. Please clear your dues or visit the ISS Accounts Office to restore full exam privileges.
             </p>
           </div>
         </div>
@@ -103,7 +146,7 @@ export default function StudentFees() {
         <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-center gap-3">
           <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
           <p className="text-xs text-emerald-800 font-semibold leading-relaxed">
-            Examination Eligibility Status: <strong>Cleared & Active</strong>. Your account is in good financial standing.
+            Examination Eligibility Status: <strong>Cleared &amp; Active</strong>. Your account is in good financial standing with zero pending dues.
           </p>
         </div>
       )}
@@ -174,8 +217,8 @@ export default function StudentFees() {
                   invoiceNumber: primaryInvoice.invoiceNumber,
                   issueDate: primaryInvoice.issueDate,
                   dueDate: primaryInvoice.dueDate,
-                  studentName: primaryInvoice.studentName,
-                  rollNo: primaryInvoice.studentRollNo,
+                  studentName: primaryInvoice.studentName || profile?.fullName || 'Student',
+                  rollNo: primaryInvoice.studentRollNo || profile?.rollNo || 'ISS-2026',
                   courseTitle: primaryInvoice.courseTitle,
                   items: primaryInvoice.items || [],
                   subtotal: primaryInvoice.subtotal,
@@ -243,7 +286,7 @@ export default function StudentFees() {
       {/* Payment History Table */}
       <div className="bg-white rounded-2xl shadow-xs border border-slate-200 overflow-hidden">
         <div className="p-6 border-b border-slate-100">
-          <h3 className="font-bold text-slate-900 text-base">Payment History & Verified Receipts</h3>
+          <h3 className="font-bold text-slate-900 text-base">Payment History &amp; Verified Receipts</h3>
           <p className="text-xs text-slate-500">Historical records of paid tuition installments confirmed by ISS Finance.</p>
         </div>
 
@@ -261,44 +304,52 @@ export default function StudentFees() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-sm">
-              {payments.map((p) => (
-                <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                  <td className="py-4 px-6 font-bold text-blue-900">{p.receiptNumber}</td>
-                  <td className="py-4 px-6 text-slate-600 text-xs">{p.paidAt}</td>
-                  <td className="py-4 px-6 font-bold text-emerald-700">
-                    PKR {p.amount.toLocaleString()}
-                  </td>
-                  <td className="py-4 px-6 text-xs text-slate-700">
-                    <span className="font-semibold">{p.method}</span>
-                    <div className="text-[10px] text-slate-400 font-mono">{p.transactionRef}</div>
-                  </td>
-                  <td className="py-4 px-6 text-xs text-slate-600">{p.receivedByName}</td>
-                  <td className="py-4 px-6 text-xs font-semibold text-slate-800">
-                    PKR {p.balanceAfter.toLocaleString()}
-                  </td>
-                  <td className="py-4 px-6 text-right">
-                    <button
-                      onClick={() => generateReceiptPDF({
-                        receiptNumber: p.receiptNumber,
-                        paidAt: p.paidAt,
-                        studentName: p.studentName,
-                        rollNo: p.rollNo,
-                        invoiceNumber: p.invoiceNumber,
-                        amount: p.amount,
-                        method: p.method,
-                        transactionRef: p.transactionRef,
-                        receivedByName: p.receivedByName,
-                        balanceAfter: p.balanceAfter,
-                        remarks: p.remarks
-                      })}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Download Receipt</span>
-                    </button>
+              {payments.length > 0 ? (
+                payments.map((p) => (
+                  <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-6 font-bold text-blue-900">{p.receiptNumber}</td>
+                    <td className="py-4 px-6 text-slate-600 text-xs">{p.paidAt}</td>
+                    <td className="py-4 px-6 font-bold text-emerald-700">
+                      PKR {p.amount.toLocaleString()}
+                    </td>
+                    <td className="py-4 px-6 text-xs text-slate-700">
+                      <span className="font-semibold">{p.method}</span>
+                      <div className="text-[10px] text-slate-400 font-mono">{p.transactionRef || 'N/A'}</div>
+                    </td>
+                    <td className="py-4 px-6 text-xs text-slate-600">{p.receivedByName || 'ISS Finance'}</td>
+                    <td className="py-4 px-6 text-xs font-semibold text-slate-800">
+                      PKR {(p.balanceAfter ?? 0).toLocaleString()}
+                    </td>
+                    <td className="py-4 px-6 text-right">
+                      <button
+                        onClick={() => generateReceiptPDF({
+                          receiptNumber: p.receiptNumber,
+                          paidAt: p.paidAt,
+                          studentName: p.studentName || profile?.fullName || 'Student',
+                          rollNo: p.rollNo || profile?.rollNo || 'ISS-2026',
+                          invoiceNumber: p.invoiceNumber || 'INV-2026',
+                          amount: p.amount,
+                          method: p.method,
+                          transactionRef: p.transactionRef,
+                          receivedByName: p.receivedByName || 'ISS Finance',
+                          balanceAfter: p.balanceAfter ?? 0,
+                          remarks: p.remarks || 'Tuition Fee Payment'
+                        })}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download Receipt</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-xs text-slate-500 italic">
+                    No payment receipts recorded yet. Payments confirmed by ISS Accounts will appear here.
                   </td>
                 </tr>
-              ))}
+              )}
             </tbody>
           </table>
         </div>

@@ -50,6 +50,16 @@ export default function StudentDashboard() {
         setProfile(p);
         const targetStudentId = p?.studentId || 'st-1';
 
+        // Helper matcher to verify student ownership across Firestore collections
+        const isStudentMatch = (item: any) => {
+          if (!item) return false;
+          if (item.studentId === targetStudentId || item.studentId === userData.uid || item.studentId === 'st-1') return true;
+          const recRoll = item.studentRollNo || item.rollNo;
+          if (recRoll && p?.rollNo && (recRoll === p.rollNo || recRoll.includes(p.rollNo))) return true;
+          if (item.studentEmail && p?.email && item.studentEmail.toLowerCase() === p.email.toLowerCase()) return true;
+          return false;
+        };
+
         // Fetch courses, tests, announcements
         const [c, t, a] = await Promise.all([
           fetchStudentCourses(p?.courseIds || []),
@@ -64,14 +74,10 @@ export default function StudentDashboard() {
         unsubscribeInvoices = onSnapshot(collection(db, 'invoices'), (snapshot) => {
           const allInvoices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
           
-          // Match invoices for this student
-          const studentInvoices = allInvoices.filter(inv => 
-            inv.studentId === targetStudentId || 
-            inv.studentId === 'st-1' ||
-            (p?.email && inv.studentEmail === p.email)
-          );
+          // Filter invoices for this student
+          const studentInvoices = allInvoices.filter(isStudentMatch);
 
-          // Calculate balance dynamically by summing balance from invoices where status is NOT 'PAID' or 'WAIVED'
+          // Calculate balance dynamically: sum balance field from invoices where status is NOT 'PAID' or 'WAIVED'
           const activeUnpaidInvoices = studentInvoices.filter(i => i.status !== 'PAID' && i.status !== 'WAIVED');
           const totalBal = activeUnpaidInvoices.reduce((acc, i) => acc + (Number(i.balance) || 0), 0);
           
@@ -86,13 +92,13 @@ export default function StudentDashboard() {
         // Real-time listener for exam_eligibility collection
         unsubscribeElig = onSnapshot(collection(db, 'exam_eligibility'), (snapshot) => {
           const allElig = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
-          const myElig = allElig.find(e => e.studentId === targetStudentId || e.studentId === 'st-1');
+          const myElig = allElig.find(isStudentMatch);
 
           if (myElig) {
             setIsEligible(Boolean(myElig.isEligible));
             setBlockReason(myElig.blockReason || '');
           } else {
-            // Default: if no doc exists, zero balance means student is eligible
+            // Default: if no doc exists or balance is 0, student is eligible
             setIsEligible(true);
             setBlockReason('');
           }
@@ -131,10 +137,10 @@ export default function StudentDashboard() {
   // Determine effective eligibility (zero balance always grants clearance)
   const effectiveIsEligible = calculatedBalance === 0 ? true : isEligible;
 
-  // Filter and format announcements dynamically
+  // Filter and format announcements dynamically using real student data
   const formattedAnnouncements = announcements
     .filter(a => {
-      // Hide exam blockage notices if student is currently eligible
+      // Hide exam blockage notices if student is currently eligible / cleared
       if (effectiveIsEligible && (
         a.title?.includes('Exam Sitting Blocked') || 
         a.content?.includes('restricted from examination modules')
@@ -147,13 +153,15 @@ export default function StudentDashboard() {
       let cleanContent = a.content || '';
       let cleanTitle = a.title || '';
 
-      // Replace generic placeholder strings with actual student name and roll number
+      // Replace generic / hardcoded test strings with actual student name and roll number
       cleanContent = cleanContent
+        .replace(/ISS-3726/g, rollNumber)
         .replace(/Student st-\d+/gi, studentFormattedLabel)
         .replace(/Student st-1/gi, studentFormattedLabel)
         .replace(/st-1/gi, rollNumber);
 
       cleanTitle = cleanTitle
+        .replace(/ISS-3726/g, rollNumber)
         .replace(/Student st-\d+/gi, studentFormattedLabel)
         .replace(/Student st-1/gi, studentFormattedLabel)
         .replace(/st-1/gi, rollNumber);
