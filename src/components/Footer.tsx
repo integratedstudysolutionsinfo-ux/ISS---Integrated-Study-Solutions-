@@ -134,14 +134,12 @@ export default function Footer() {
 
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-8 border-t border-amber-500/20 flex flex-col sm:flex-row items-center justify-between text-[11px] sm:text-xs text-slate-500 gap-3 text-center sm:text-left">
         <div>
           © {new Date().getFullYear()} ISS - Integrated Study Solutions. All rights reserved.
         </div>
-        <div className="flex items-center gap-6">
-          <Link to="/admissions" className="hover:text-slate-300 transition-colors">Admissions Policy</Link>
-          <Link to="/contact" className="hover:text-slate-300 transition-colors">Support &amp; Inquiry</Link>
-          <span className="text-amber-400 font-medium">Fides, Veritas, Ingenium</span>
+        <div className="leading-normal">
+          Designed and built with <span className="text-rose-500">❤️</span> by <span className="text-amber-400 font-semibold whitespace-nowrap">Dr Muhammad Yaseen Shahid</span>
         </div>
       </div>
     </footer>
