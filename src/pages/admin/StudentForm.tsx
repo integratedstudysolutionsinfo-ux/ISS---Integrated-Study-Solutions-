@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
+import { initializeApp, getApps } from 'firebase/app';
+import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import { 
   doc, 
   getDoc, 
@@ -10,8 +12,8 @@ import {
   query, 
   where 
 } from 'firebase/firestore';
-import { db } from '../../firebase';
-import { createStudentWithSecondaryApp } from '../../services/secondaryAuth';
+import { db, firebaseConfig } from '../../firebase';
+import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
 import { getCoachingPrograms, getAllBatches } from '../../services/programService';
 import { CoachingProgram, ProgramBatch } from '../../types';
 import imageCompression from 'browser-image-compression';
@@ -46,6 +48,7 @@ export default function StudentForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [toast, setToast] = useState<ToastMessage | null>(null);
   const [compressingPhoto, setCompressingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState('');
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
@@ -333,25 +336,36 @@ export default function StudentForm() {
           throw new Error('Temporary password must be at least 6 characters.');
         }
 
-        const authUser = await createStudentWithSecondaryApp(
-          email.trim().toLowerCase(),
+        // 1. Create secondary app instance to avoid logging out the Admin
+        let secondaryApp = getApps().find(app => app.name === 'Secondary');
+        if (!secondaryApp) {
+          secondaryApp = initializeApp(firebaseConfig, 'Secondary');
+        }
+        const secondaryAuth = getAuth(secondaryApp);
+
+        // 2. Create the user
+        const userCredential = await createUserWithEmailAndPassword(
+          secondaryAuth, 
+          email.trim().toLowerCase(), 
           password
         );
+        const newUid = userCredential.user.uid;
 
-        const newUid = authUser.uid;
+        // 3. Immediately sign out of the secondary app
+        await signOut(secondaryAuth);
 
-        // 1. Create document in users collection
+        // 4. Save to users/{newUid}
         await setDoc(doc(db, 'users', newUid), {
           uid: newUid,
           email: email.trim().toLowerCase(),
+          role: 'student',
           displayName: fullName.trim(),
           fullName: fullName.trim(),
-          role: 'student',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
 
-        // 2. Create document in students collection
+        // 5. Save to students/{newUid} with all form details and userId: newUid
         await setDoc(doc(db, 'students', newUid), {
           ...dossierData,
           studentId: newUid,
@@ -360,15 +374,24 @@ export default function StudentForm() {
           updatedAt: serverTimestamp()
         });
 
+        setToast({ type: 'success', text: `Student account "${fullName}" provisioned successfully!` });
         setSuccessMessage(`Student account "${fullName}" (${rollNo}) provisioned successfully!`);
-        setTimeout(() => navigate('/admin/students'), 1800);
+        setTimeout(() => navigate('/admin/students'), 1600);
       }
     } catch (err: any) {
       console.error('Save student error:', err);
-      if (err.code === 'auth/email-already-in-use') {
-        setErrorMessage('This email is already in use by another account.');
+      if (err?.code === 'auth/email-already-in-use') {
+        const errorText = 'This email is already registered.';
+        setToast({ type: 'error', text: errorText });
+        setErrorMessage(errorText);
+      } else if (err?.code === 'auth/weak-password') {
+        const errorText = 'Temporary password must be at least 6 characters.';
+        setToast({ type: 'error', text: errorText });
+        setErrorMessage(errorText);
       } else {
-        setErrorMessage(err.message || 'Failed to save student dossier. Check your input.');
+        const errorText = err?.message || 'Failed to save student dossier. Check your input.';
+        setToast({ type: 'error', text: errorText });
+        setErrorMessage(errorText);
       }
     } finally {
       setIsSubmitting(false);
@@ -437,6 +460,13 @@ export default function StudentForm() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-16 font-['Poppins',sans-serif]">
+      {toast && (
+        <ToastNotification 
+          toast={toast} 
+          onClose={() => setToast(null)} 
+        />
+      )}
+
       {/* Header & Breadcrumb */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div className="space-y-1">
