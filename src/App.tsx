@@ -55,6 +55,7 @@ import ManagePrograms from './pages/admin/ManagePrograms';
 import ManageProgramCategories from './pages/admin/ManageProgramCategories';
 import AdminAdmissions from './pages/admin/AdminAdmissions';
 import AdminFaculty from './pages/admin/AdminFaculty';
+import FacultyForm from './pages/admin/FacultyForm';
 import AdminCourses from './pages/admin/AdminCourses';
 import AdminFees from './pages/admin/AdminFees';
 import AdminTests from './pages/admin/AdminTests';
@@ -114,6 +115,8 @@ export default function App() {
             <Route path="toppers" element={<ManageToppers />} />
             <Route path="admissions" element={<AdminAdmissions />} />
             <Route path="faculty" element={<AdminFaculty />} />
+            <Route path="faculty/add" element={<FacultyForm />} />
+            <Route path="faculty/edit/:id" element={<FacultyForm />} />
             <Route path="courses" element={<AdminCourses />} />
             <Route path="fees" element={<AdminFees />} />
             <Route path="tests" element={<AdminTests />} />

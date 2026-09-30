@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion, Variants } from 'framer-motion';
 import { 
   Search, 
   UserCheck, 
@@ -24,6 +25,26 @@ import {
 } from '../services/parentService';
 import ScheduleMeetingModal from '../components/ScheduleMeetingModal';
 import { Mail, MessageSquare, Info } from 'lucide-react';
+
+const containerVariants: Variants = {
+  hidden: { opacity: 0 },
+  visible: { 
+    opacity: 1,
+    transition: {
+      staggerChildren: 0.12,
+      delayChildren: 0.1
+    }
+  }
+};
+
+const itemVariants: Variants = {
+  hidden: { opacity: 0, y: 20 },
+  visible: { 
+    opacity: 1, 
+    y: 0,
+    transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] } // custom easeOutExpo
+  }
+};
 
 export default function ParentHall() {
   const [studentName, setStudentName] = useState('');
@@ -205,10 +226,18 @@ export default function ParentHall() {
 
       {/* Student Record Dashboard (Displayed after successful search) */}
       {summaryData && (
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 mt-12 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-300">
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="max-w-5xl mx-auto px-4 sm:px-6 mt-12 space-y-8"
+        >
           
           {/* Header Verified Banner */}
-          <div className="bg-slate-800 border border-slate-700 p-6 rounded-3xl shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <motion.div 
+            variants={itemVariants}
+            className="bg-slate-800 border border-slate-700 p-6 rounded-3xl shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+          >
             <div className="flex items-center gap-4">
               <div>
                 <span className="text-[10px] font-black bg-emerald-500 text-slate-950 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
@@ -228,10 +257,13 @@ export default function ParentHall() {
               <PhoneCall className="w-4 h-4" />
               <span>Schedule 1-on-1 Meeting</span>
             </button>
-          </div>
+          </motion.div>
 
           {/* Live Email-style Parent-Academy Communication Center Banner */}
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+          <motion.div 
+            variants={itemVariants}
+            className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4"
+          >
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 bg-blue-500/10 rounded-xl text-blue-400">
@@ -331,13 +363,16 @@ export default function ParentHall() {
                 })}
               </div>
             )}
-          </div>
+          </motion.div>
 
           {/* Grid Layout: Attendance, Results, Fee */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
             {/* Card A: Attendance Summary */}
-            <div className="bg-white text-slate-900 p-6 rounded-3xl border border-slate-200 shadow-xl space-y-4">
+            <motion.div 
+              variants={itemVariants}
+              className="bg-white text-slate-900 p-6 rounded-3xl border border-slate-200 shadow-xl space-y-4"
+            >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                   <UserCheck className="w-5 h-5 text-blue-600" />
@@ -381,10 +416,13 @@ export default function ParentHall() {
                   <span className="text-[10px] font-bold text-amber-700 uppercase">Late</span>
                 </div>
               </div>
-            </div>
+            </motion.div>
 
             {/* Card B: Academic Results Summary */}
-            <div className="bg-white text-slate-900 p-6 rounded-3xl border border-slate-200 shadow-xl space-y-4 lg:col-span-2">
+            <motion.div 
+              variants={itemVariants}
+              className="bg-white text-slate-900 p-6 rounded-3xl border border-slate-200 shadow-xl space-y-4 lg:col-span-2"
+            >
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                   <Award className="w-5 h-5 text-amber-500" />
@@ -423,12 +461,15 @@ export default function ParentHall() {
                   {expandResults ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                 </button>
               )}
-            </div>
+            </motion.div>
 
           </div>
 
           {/* Card C: Fee Status Summary */}
-          <div className="bg-white text-slate-900 p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xl space-y-4">
+          <motion.div 
+            variants={itemVariants}
+            className="bg-white text-slate-900 p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xl space-y-4"
+          >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-4">
               <div>
                 <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
@@ -457,10 +498,13 @@ export default function ParentHall() {
             <p className="text-[11px] text-slate-500 italic text-center pt-2">
               Note: For detailed fee inquiries, please contact the academy accounts office.
             </p>
-          </div>
+          </motion.div>
 
           {/* Bottom Call To Action Button */}
-          <div className="bg-gradient-to-r from-blue-900 via-slate-900 to-indigo-950 p-8 rounded-3xl border border-slate-800 text-center space-y-4 shadow-2xl">
+          <motion.div 
+            variants={itemVariants}
+            className="bg-gradient-to-r from-blue-900 via-slate-900 to-indigo-950 p-8 rounded-3xl border border-slate-800 text-center space-y-4 shadow-2xl"
+          >
             <h3 className="text-xl font-extrabold text-white">Need to discuss your child's progress?</h3>
             <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
               Our Academic Director &amp; Principal are available for dedicated 1-on-1 counseling meetings with parents.
@@ -472,9 +516,9 @@ export default function ParentHall() {
               <PhoneCall className="w-5 h-5" />
               <span>Schedule a 1-on-1 Meeting with the Principal</span>
             </button>
-          </div>
+          </motion.div>
 
-        </div>
+        </motion.div>
       )}
 
       {/* Schedule Meeting Modal */}

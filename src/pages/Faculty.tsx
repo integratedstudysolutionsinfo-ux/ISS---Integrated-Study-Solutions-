@@ -1,23 +1,48 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
-import { FacultyMember } from '../types';
 import FacultyCard from '../components/FacultyCard';
-import SectionHeading from '../components/SectionHeading';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import EmptyState from '../components/common/EmptyState';
 import { Users, Sparkles } from 'lucide-react';
 
+const DESIGNATION_PRIORITY: { [key: string]: number } = {
+  'Principal': 1,
+  'Dean': 2,
+  'Senior Instructor': 3,
+  'Lecturer': 4,
+  'Teaching Assistant': 5,
+  'Lab Instructor': 6,
+  'Other': 7
+};
+
 export default function Faculty() {
-  const [faculty, setFaculty] = useState<FacultyMember[]>([]);
+  const [faculty, setFaculty] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const unsub = onSnapshot(
       collection(db, 'faculty'),
       (snap) => {
-        const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as FacultyMember));
-        setFaculty(list);
+        const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as any));
+        
+        // Filter and Sort by Designation priority
+        const filteredAndSorted = list
+          .filter(fac => fac.displayOnWebsite === true && fac.status === 'Active')
+          .sort((a, b) => {
+            const pA = DESIGNATION_PRIORITY[a.designation] || 99;
+            const pB = DESIGNATION_PRIORITY[b.designation] || 99;
+            if (pA !== pB) return pA - pB;
+            
+            // Fallback to createdAt or name
+            const tA = a.createdAt?.seconds || 0;
+            const tB = b.createdAt?.seconds || 0;
+            if (tA !== tB) return tA - tB;
+            
+            return (a.fullName || a.name || '').localeCompare(b.fullName || b.name || '');
+          });
+
+        setFaculty(filteredAndSorted);
         setLoading(false);
       },
       (err) => {
@@ -40,7 +65,7 @@ export default function Faculty() {
             <Sparkles className="w-3.5 h-3.5" />
             <span>Expert Leadership</span>
           </span>
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight mb-4 font-serif">
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight mb-4 font-serif text-white">
             Our Distinguished Faculty
           </h1>
           <p className="text-base text-blue-200 max-w-2xl mx-auto leading-relaxed">
@@ -62,7 +87,7 @@ export default function Faculty() {
             actionHref="/courses"
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
             {faculty.map(fac => (
               <FacultyCard key={fac.id} faculty={fac} />
             ))}
