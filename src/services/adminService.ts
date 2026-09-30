@@ -40,12 +40,15 @@ export interface AdmissionApplication {
 }
 
 export interface AcademySettings {
+  name: string;
+  tagline: string;
+  address: string;
   phone: string;
   email: string;
-  address: string;
-  facebook: string;
-  instagram: string;
-  whatsapp: string;
+  logoUrl: string;
+  facebook?: string;
+  instagram?: string;
+  whatsapp?: string;
 }
 
 export interface AdminTopper {
@@ -415,18 +418,25 @@ export async function adminDeleteAnnouncement(id: string): Promise<void> {
 // Settings CRUD
 export async function adminFetchSettings(): Promise<AcademySettings> {
   const defaultSettings: AcademySettings = {
+    name: 'INTEGRATED STUDY SOLUTIONS (ISS)',
+    tagline: 'Integrated Study Solutions — Fides, Veritas, Ingenium',
     phone: '+92 300 5491203',
     email: 'integratedstudysolutionsinfo@gmail.com',
-    address: 'Main Campus, Satellite Town, Rawalpindi / Islamabad',
+    address: 'Sector G-10/4, Islamabad / Main Campus Peshawar',
+    logoUrl: '/iss-full-logo.png',
     facebook: 'https://facebook.com/IntegratedStudySolutions',
     instagram: 'https://instagram.com/iss_academy',
     whatsapp: '+92 300 5491203'
   };
 
   try {
-    const snap = await getDoc(doc(db, 'settings', 'main'));
-    if (snap.exists()) {
-      return { ...defaultSettings, ...snap.data() } as AcademySettings;
+    const snapAcademy = await getDoc(doc(db, 'settings', 'academy'));
+    if (snapAcademy.exists()) {
+      return { ...defaultSettings, ...snapAcademy.data() } as AcademySettings;
+    }
+    const snapMain = await getDoc(doc(db, 'settings', 'main'));
+    if (snapMain.exists()) {
+      return { ...defaultSettings, ...snapMain.data() } as AcademySettings;
     }
     return defaultSettings;
   } catch (err) {
@@ -436,9 +446,10 @@ export async function adminFetchSettings(): Promise<AcademySettings> {
 
 export async function adminSaveSettings(settings: AcademySettings): Promise<void> {
   try {
+    await setDoc(doc(db, 'settings', 'academy'), settings, { merge: true });
     await setDoc(doc(db, 'settings', 'main'), settings, { merge: true });
   } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, 'settings/main');
+    handleFirestoreError(err, OperationType.WRITE, 'settings/academy');
     throw err;
   }
 }

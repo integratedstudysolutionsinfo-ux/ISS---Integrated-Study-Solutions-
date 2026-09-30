@@ -11,7 +11,6 @@ import {
   GraduationCap, 
   BookOpen, 
   ShieldCheck, 
-  CheckCircle2, 
   Info 
 } from 'lucide-react';
 import Logo from '../components/Logo';
@@ -65,21 +64,23 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const { currentUser, userData, signIn } = useAuth();
+  const { currentUser, userData, signIn, signOut } = useAuth();
   const navigate = useNavigate();
 
-  // If already authenticated with a valid role from Firestore users/{uid}, redirect immediately
+  // If already authenticated and the selected portal tab matches their account role, redirect
   React.useEffect(() => {
     if (currentUser && userData?.role) {
-      if (userData.role === 'admin') {
-        navigate('/admin', { replace: true });
-      } else if (userData.role === 'teacher') {
-        navigate('/teacher', { replace: true });
-      } else if (userData.role === 'student') {
-        navigate('/student', { replace: true });
+      if (userData.role === selectedRole) {
+        if (userData.role === 'admin') {
+          navigate('/admin', { replace: true });
+        } else if (userData.role === 'teacher') {
+          navigate('/teacher', { replace: true });
+        } else if (userData.role === 'student') {
+          navigate('/student', { replace: true });
+        }
       }
     }
-  }, [currentUser, userData, navigate]);
+  }, [currentUser, userData, selectedRole, navigate]);
 
   const handleRoleSelect = (roleId: RoleType) => {
     setSelectedRole(roleId);
@@ -97,23 +98,53 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     try {
+      // Authenticate & fetch user's document from users/{uid}
       const uData = await signIn(cleanEmail, password);
-      
-      // Navigate strictly according to the user's role in Firestore users/{uid}
-      if (uData.role === 'admin') {
+      const actualRole = uData?.role;
+
+      if (!actualRole || !['admin', 'teacher', 'student'].includes(actualRole)) {
+        await signOut();
+        setError('Account role not found. Please contact Administration.');
+        return;
+      }
+
+      // STRICT ROLE-TAB MATCHING VERIFICATION
+      if (selectedRole !== actualRole) {
+        // Log user out immediately
+        await signOut();
+
+        const roleLabelMap: Record<RoleType, string> = {
+          admin: 'Admin',
+          teacher: 'Teacher',
+          student: 'Student'
+        };
+
+        const actualRoleLabel = roleLabelMap[actualRole] || actualRole;
+
+        setError(`Unauthorized Access: You are registered as an ${actualRoleLabel}. Please select the correct portal tab.`);
+        return;
+      }
+
+      // Redirect if role tab matches actual role from Firestore users/{uid}
+      if (actualRole === 'admin') {
         navigate('/admin', { replace: true });
-      } else if (uData.role === 'teacher') {
+      } else if (actualRole === 'teacher') {
         navigate('/teacher', { replace: true });
-      } else if (uData.role === 'student') {
+      } else if (actualRole === 'student') {
         navigate('/student', { replace: true });
-      } else {
-        setError('Account role not found. Contact Administration.');
       }
     } catch (err: any) {
       console.error('Login error:', err);
-      if (err?.message === 'Account role not found. Contact Administration.') {
-        setError('Account role not found. Contact Administration.');
-      } else if (err?.code === 'auth/invalid-credential' || err?.code === 'auth/wrong-password' || err?.code === 'auth/user-not-found') {
+      if (
+        err?.message === 'Account role not found. Contact Administration.' || 
+        err?.message === 'Account role not found. Please contact Administration.'
+      ) {
+        setError('Account role not found. Please contact Administration.');
+      } else if (
+        err?.code === 'auth/invalid-credential' || 
+        err?.code === 'auth/wrong-password' || 
+        err?.code === 'auth/user-not-found'
+      ) {
         setError('Invalid credentials. Please check your email and password.');
       } else if (err?.code === 'auth/too-many-requests') {
         setError('Access temporarily disabled due to multiple failed login attempts. Please wait a moment and try again.');
@@ -184,7 +215,7 @@ export default function LoginPage() {
 
           {/* Error Banner */}
           {error && (
-            <div className="bg-red-50 border border-red-200 text-red-700 p-3.5 rounded-2xl text-xs flex items-center gap-2.5 animate-in fade-in duration-150">
+            <div className="bg-red-50 border border-red-200 text-red-700 p-3.5 rounded-2xl text-xs flex items-center gap-2.5 animate-in fade-in duration-150 font-medium">
               <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
               <span>{error}</span>
             </div>

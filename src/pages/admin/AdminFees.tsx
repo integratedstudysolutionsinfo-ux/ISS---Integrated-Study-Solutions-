@@ -19,6 +19,9 @@ import { adminFetchStudents } from '../../services/adminService';
 import { StudentProfile } from '../../services/studentService';
 import { generateInvoicePDF, generateReceiptPDF } from '../../utils/pdfGenerator';
 import DataTable from '../../components/DataTable';
+import { collection, onSnapshot } from 'firebase/firestore';
+import { db } from '../../firebase';
+import CreateIndividualInvoiceModal from '../../components/admin/CreateIndividualInvoiceModal';
 import { 
   CreditCard, 
   TrendingUp, 
@@ -35,13 +38,21 @@ import {
   CheckCircle2, 
   Loader2, 
   FileSpreadsheet, 
-  Clock 
+  Clock,
+  Receipt
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 export default function AdminFees() {
   const { userData } = useAuth();
   const [activeTab, setActiveTab] = useState<'overview' | 'invoices' | 'eligibility' | 'reports'>('overview');
+  
+  // Real-time calculated metrics state
+  const [metrics, setMetrics] = useState({
+    collectedThisMonth: 0,
+    totalOutstanding: 0,
+    totalInvoiced: 0
+  });
   
   // Data states
   const [feeStructures, setFeeStructures] = useState<FeeStructure[]>([]);
@@ -57,6 +68,7 @@ export default function AdminFees() {
 
   // Modals
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
+  const [isIndividualModalOpen, setIsIndividualModalOpen] = useState(false);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isConcessionModalOpen, setIsConcessionModalOpen] = useState(false);
   const [isStructureModalOpen, setIsStructureModalOpen] = useState(false);
@@ -121,6 +133,58 @@ export default function AdminFees() {
 
   useEffect(() => {
     loadAllData();
+
+    // Real-time listener for Firestore Collections (Payments, Invoices, Students)
+    const currentYearMonth = new Date().toISOString().slice(0, 7); // '2026-09'
+
+    const unsubPayments = onSnapshot(collection(db, 'payments'), (snap) => {
+      let sumMonth = 0;
+      snap.docs.forEach(docSnap => {
+        const p = docSnap.data();
+        if (p.paidAt && String(p.paidAt).startsWith(currentYearMonth)) {
+          sumMonth += Number(p.amount) || 0;
+        }
+      });
+      setMetrics(prev => ({ ...prev, collectedThisMonth: sumMonth }));
+    });
+
+    const unsubInvoices = onSnapshot(collection(db, 'invoices'), (snap) => {
+      let sumOutstanding = 0;
+      let sumInvoiced = 0;
+      const list: Invoice[] = [];
+
+      snap.docs.forEach(docSnap => {
+        const inv = { id: docSnap.id, ...docSnap.data() } as Invoice;
+        list.push(inv);
+
+        sumInvoiced += Number(inv.totalAmount) || 0;
+        if (['UNPAID', 'PARTIALLY_PAID', 'OVERDUE'].includes(inv.status)) {
+          sumOutstanding += Number(inv.balance) || 0;
+        }
+      });
+
+      setInvoices(list);
+      setMetrics(prev => ({
+        ...prev,
+        totalOutstanding: sumOutstanding,
+        totalInvoiced: sumInvoiced
+      }));
+    });
+
+    const unsubStudents = onSnapshot(collection(db, 'students'), (snap) => {
+      const stuList: StudentProfile[] = [];
+      snap.docs.forEach(docSnap => {
+        const data = docSnap.data();
+        stuList.push({ id: docSnap.id, studentId: data.studentId || docSnap.id, ...data } as StudentProfile);
+      });
+      setStudents(stuList);
+    });
+
+    return () => {
+      unsubPayments();
+      unsubInvoices();
+      unsubStudents();
+    };
   }, []);
 
   const showNotification = (msg: string) => {
@@ -433,7 +497,14 @@ export default function AdminFees() {
             Manage fee structures, bulk generate monthly invoices, record payment receipts, and enforce exam eligibility locks.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <button
+            onClick={() => setIsIndividualModalOpen(true)}
+            className="flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl shadow-md transition-all text-xs cursor-pointer"
+          >
+            <Receipt className="w-4 h-4 text-slate-950" />
+            <span>Create Individual Invoice</span>
+          </button>
           <button
             onClick={() => setIsBulkModalOpen(true)}
             className="flex items-center gap-2 bg-blue-900 hover:bg-blue-800 text-white font-bold px-4 py-2.5 rounded-xl shadow-md transition-all text-xs cursor-pointer"
@@ -516,7 +587,7 @@ export default function AdminFees() {
                 </div>
               </div>
               <h3 className="text-3xl font-extrabold text-slate-900">
-                PKR {reports?.totalCollectedThisMonth.toLocaleString()}
+                PKR {metrics.collectedThisMonth.toLocaleString()}
               </h3>
               <p className="text-xs text-emerald-600 font-semibold mt-1">Direct Bank & Cash Collections</p>
             </div>
@@ -529,7 +600,7 @@ export default function AdminFees() {
                 </div>
               </div>
               <h3 className="text-3xl font-extrabold text-slate-900">
-                PKR {reports?.totalOutstanding.toLocaleString()}
+                PKR {metrics.totalOutstanding.toLocaleString()}
               </h3>
               <p className="text-xs text-red-600 font-semibold mt-1">Pending fee reconciliation</p>
             </div>
@@ -542,7 +613,15 @@ export default function AdminFees() {
                 </div>
               </div>
               <h3 className="text-3xl font-extrabold text-slate-900">
-                {reports?.defaultersCount} Students
+                {(() => {
+                  const set = new Set<string>();
+                  students.forEach(s => { 
+                    const id = s.studentId || s.id;
+                    if (s.examEligible === false && id) set.add(id); 
+                  });
+                  invoices.forEach(i => { if (i.status === 'OVERDUE' && i.studentId) set.add(i.studentId); });
+                  return set.size;
+                })()} Students
               </h3>
               <p className="text-xs text-amber-700 font-semibold mt-1">Overdue & exam locked</p>
             </div>
@@ -555,7 +634,7 @@ export default function AdminFees() {
                 </div>
               </div>
               <h3 className="text-3xl font-extrabold text-slate-900">
-                PKR {reports?.totalInvoiced.toLocaleString()}
+                PKR {metrics.totalInvoiced.toLocaleString()}
               </h3>
               <p className="text-xs text-blue-800 font-semibold mt-1">Across active batches</p>
             </div>
@@ -784,37 +863,51 @@ export default function AdminFees() {
             {/* Daily Collections */}
             <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
               <h3 className="font-bold text-slate-900 text-base">Recent Daily Collections Log</h3>
-              <div className="divide-y divide-slate-100 text-xs">
-                {reports.dailyCollections.map((d, i) => (
-                  <div key={i} className="py-3 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-slate-900">{d.date}</div>
-                      <div className="text-[11px] text-slate-400">{d.count} transactions recorded</div>
+              {reports.dailyCollections.length === 0 ? (
+                <div className="p-8 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  <p className="text-xs text-slate-500 font-medium">No recent daily collections recorded yet.</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 text-xs">
+                  {reports.dailyCollections.map((d, i) => (
+                    <div key={i} className="py-3 flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-slate-900">{d.date}</div>
+                        <div className="text-[11px] text-slate-400">{d.count} transactions recorded</div>
+                      </div>
+                      <span className="font-extrabold text-emerald-700 text-sm">
+                        PKR {d.amount.toLocaleString()}
+                      </span>
                     </div>
-                    <span className="font-extrabold text-emerald-700 text-sm">
-                      PKR {d.amount.toLocaleString()}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Defaulters List */}
             <div className="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
               <h3 className="font-bold text-slate-900 text-base">Current Fee Defaulters List</h3>
-              <div className="divide-y divide-slate-100 text-xs">
-                {reports.defaulters.map((def, i) => (
-                  <div key={i} className="py-3 flex items-center justify-between">
-                    <div>
-                      <div className="font-bold text-slate-900">{def.studentName} ({def.rollNo})</div>
-                      <div className="text-[11px] text-red-600 font-semibold">{def.overdueDays} days past due date ({def.invoiceNo})</div>
+              {reports.defaulters.length === 0 ? (
+                <div className="p-8 text-center bg-emerald-50/60 rounded-xl border border-emerald-100 flex flex-col items-center justify-center gap-1.5">
+                  <CheckCircle2 className="w-6 h-6 text-emerald-600" />
+                  <p className="text-xs font-bold text-emerald-900">No defaulters found.</p>
+                  <p className="text-[11px] text-slate-500">All student fee vouchers are fully cleared or up-to-date.</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100 text-xs">
+                  {reports.defaulters.map((def, i) => (
+                    <div key={i} className="py-3 flex items-center justify-between">
+                      <div>
+                        <div className="font-bold text-slate-900">{def.studentName} ({def.rollNo})</div>
+                        <div className="text-[11px] text-red-600 font-semibold">{def.overdueDays} days past due date ({def.invoiceNo})</div>
+                      </div>
+                      <span className="font-extrabold text-red-700 text-sm">
+                        PKR {def.balance.toLocaleString()}
+                      </span>
                     </div>
-                    <span className="font-extrabold text-red-700 text-sm">
-                      PKR {def.balance.toLocaleString()}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -1102,6 +1195,19 @@ export default function AdminFees() {
           </div>
         </div>
       )}
+
+      {/* MODAL 5: Create Individual Invoice Modal */}
+      <CreateIndividualInvoiceModal 
+        isOpen={isIndividualModalOpen}
+        onClose={() => setIsIndividualModalOpen(false)}
+        students={students}
+        onInvoiceCreated={() => {
+          showNotification('Individual fee invoice created successfully!');
+          loadAllData();
+        }}
+        currentUserId={userData?.uid}
+        currentUserName={userData?.displayName}
+      />
     </div>
   );
 }

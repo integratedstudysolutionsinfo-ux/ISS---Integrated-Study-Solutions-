@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { getSettings } from '../services/db';
 
 export interface PDFInvoiceData {
   invoiceNumber: string;
@@ -31,7 +32,8 @@ export interface PDFPaymentData {
   remarks?: string;
 }
 
-export function generateInvoicePDF(data: PDFInvoiceData) {
+export async function generateInvoicePDF(data: PDFInvoiceData) {
+  const settings = await getSettings();
   const doc = new jsPDF({
     unit: 'pt',
     format: 'a4',
@@ -41,26 +43,26 @@ export function generateInvoicePDF(data: PDFInvoiceData) {
   
   // Header Navy Banner
   doc.setFillColor(30, 58, 138); // #1E3A8A
-  doc.rect(0, 0, pageWidth, 90, 'F');
+  doc.rect(0, 0, pageWidth, 95, 'F');
 
-  // Academy Name & Tagline
+  // Academy Name & Tagline from settings/academy
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(20);
-  doc.text('INTEGRATED STUDY SOLUTIONS (ISS)', 40, 42);
+  doc.setFontSize(18);
+  doc.text(settings.name || 'INTEGRATED STUDY SOLUTIONS (ISS)', 40, 38);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setTextColor(251, 191, 36); // Amber
-  doc.text('FIDES, VERITAS, INGENIUM  |  OFFICIAL FEE INVOICE', 40, 58);
+  doc.text((settings.tagline || 'OFFICIAL FEE INVOICE & VOUCHER').toUpperCase(), 40, 54);
 
   doc.setTextColor(226, 232, 240);
-  doc.setFontSize(8.5);
-  doc.text('Sector G-10/4, Islamabad  |  Phone: +92 51 843-2910  |  Email: accounts@iss.edu.pk', 40, 74);
+  doc.setFontSize(8);
+  doc.text(`Address: ${settings.address}  |  Phone: ${settings.phone}  |  Email: ${settings.email}`, 40, 74);
 
   // Status Stamp on Top Right
   doc.setFillColor(255, 255, 255);
-  doc.roundedRect(pageWidth - 160, 25, 120, 40, 6, 6, 'F');
+  doc.roundedRect(pageWidth - 160, 22, 120, 42, 6, 6, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   if (data.status === 'PAID') {
@@ -76,7 +78,7 @@ export function generateInvoicePDF(data: PDFInvoiceData) {
   doc.setTextColor(51, 65, 85);
   doc.setFontSize(10);
   
-  let y = 120;
+  let y = 125;
   // Left Box: Student details
   doc.setFont('helvetica', 'bold');
   doc.text('BILLED TO:', 40, y);
@@ -94,7 +96,7 @@ export function generateInvoicePDF(data: PDFInvoiceData) {
   doc.text(`Due Date: ${data.dueDate}`, pageWidth - 220, y + 48);
 
   // Table Header
-  y = 195;
+  y = 200;
   doc.setFillColor(241, 245, 249);
   doc.rect(40, y, pageWidth - 80, 24, 'F');
   doc.setDrawColor(203, 213, 225);
@@ -106,7 +108,7 @@ export function generateInvoicePDF(data: PDFInvoiceData) {
   doc.text('SR.', 50, y + 16);
   doc.text('FEE HEAD / DESCRIPTION', 100, y + 16);
   doc.text('SCHEDULE / TYPE', 340, y + 16);
-  doc.text('AMOUNT (PKR)', pageWidth - 130, y + 16);
+  doc.text('AMOUNT (PKR)', pageWidth - 40, y + 16, { align: 'right' });
 
   // Table Rows
   y += 38;
@@ -118,7 +120,7 @@ export function generateInvoicePDF(data: PDFInvoiceData) {
     doc.text(`${index + 1}`, 50, y);
     doc.text(item.name, 100, y);
     doc.text(item.type || 'Standard', 340, y);
-    doc.text(`PKR ${item.amount.toLocaleString()}`, pageWidth - 130, y);
+    doc.text(`PKR ${item.amount.toLocaleString()}`, pageWidth - 40, y, { align: 'right' });
     y += 20;
   });
 
@@ -128,7 +130,7 @@ export function generateInvoicePDF(data: PDFInvoiceData) {
     doc.text('*', 50, y);
     doc.text(`Concession / Fee Waiver (${data.concessionReason || 'Approved Scholarship'})`, 100, y);
     doc.text('Deduction', 340, y);
-    doc.text(`- PKR ${data.concessionAmount.toLocaleString()}`, pageWidth - 130, y);
+    doc.text(`- PKR ${data.concessionAmount.toLocaleString()}`, pageWidth - 40, y, { align: 'right' });
     y += 20;
   }
 
@@ -136,41 +138,43 @@ export function generateInvoicePDF(data: PDFInvoiceData) {
   doc.setDrawColor(203, 213, 225);
   doc.line(40, y + 5, pageWidth - 40, y + 5);
 
-  // Totals Area
+  // Totals Area: Left-aligned labels and right-aligned monetary values to avoid overlap
   y += 25;
-  const totalsX = pageWidth - 220;
+  const totalsLabelX = pageWidth - 230;
+  const totalsAmountX = pageWidth - 40;
+
   doc.setFontSize(9.5);
   doc.setTextColor(71, 85, 105);
 
-  doc.text('Gross Total:', totalsX, y);
-  doc.text(`PKR ${data.subtotal.toLocaleString()}`, pageWidth - 130, y);
+  doc.text('Gross Total:', totalsLabelX, y);
+  doc.text(`PKR ${data.subtotal.toLocaleString()}`, totalsAmountX, y, { align: 'right' });
   y += 18;
 
   if (data.concessionAmount && data.concessionAmount > 0) {
-    doc.text('Total Concession:', totalsX, y);
-    doc.text(`- PKR ${data.concessionAmount.toLocaleString()}`, pageWidth - 130, y);
+    doc.text('Total Concession:', totalsLabelX, y);
+    doc.text(`- PKR ${data.concessionAmount.toLocaleString()}`, totalsAmountX, y, { align: 'right' });
     y += 18;
   }
 
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42);
-  doc.text('Net Invoiced Payable:', totalsX, y);
-  doc.text(`PKR ${data.totalAmount.toLocaleString()}`, pageWidth - 130, y);
+  doc.text('Net Invoiced Payable:', totalsLabelX, y);
+  doc.text(`PKR ${data.totalAmount.toLocaleString()}`, totalsAmountX, y, { align: 'right' });
   y += 18;
 
   doc.setTextColor(22, 101, 52);
-  doc.text('Amount Paid to Date:', totalsX, y);
-  doc.text(`PKR ${data.amountPaid.toLocaleString()}`, pageWidth - 130, y);
-  y += 20;
+  doc.text('Amount Paid to Date:', totalsLabelX, y);
+  doc.text(`PKR ${data.amountPaid.toLocaleString()}`, totalsAmountX, y, { align: 'right' });
+  y += 22;
 
   // Outstanding Balance Box
   doc.setFillColor(254, 242, 242);
-  doc.roundedRect(totalsX - 10, y - 12, 190, 28, 4, 4, 'F');
+  doc.roundedRect(totalsLabelX - 10, y - 12, 200, 28, 4, 4, 'F');
   doc.setTextColor(185, 28, 28);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.text('Net Outstanding Balance:', totalsX, y + 5);
-  doc.text(`PKR ${data.balance.toLocaleString()}`, pageWidth - 120, y + 5);
+  doc.setFontSize(10.5);
+  doc.text('Net Outstanding Balance:', totalsLabelX, y + 5);
+  doc.text(`PKR ${data.balance.toLocaleString()}`, totalsAmountX, y + 5, { align: 'right' });
 
   // Bank & Payment Instructions
   y += 50;
@@ -187,20 +191,21 @@ export function generateInvoicePDF(data: PDFInvoiceData) {
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
-  doc.text('1. Bank Al Habib Limited: Title: Integrated Study Solutions (Pvt) Ltd  |  IBAN: PK65BAHL00920084329101', 50, y + 34);
+  doc.text(`1. Bank Al Habib Limited: Title: ${settings.name}  |  IBAN: PK65BAHL00920084329101`, 50, y + 34);
   doc.text('2. Meezan Bank: Title: ISS Academy Official  |  Account No: 0109-0209481901', 50, y + 48);
-  doc.text('3. JazzCash / EasyPaisa Till Code: 0300-5491203 (Mention Student Roll Number in reference)', 50, y + 62);
-  doc.text('Note: Overdue fees result in automated test portal lock. Please email receipt to accounts@iss.edu.pk after transfer.', 50, y + 76);
+  doc.text(`3. JazzCash / EasyPaisa Helpline: ${settings.phone} (Mention Student Roll Number in reference)`, 50, y + 62);
+  doc.text(`Note: Overdue fees result in automated test portal lock. Please email receipt to ${settings.email} after transfer.`, 50, y + 76);
 
   // Footer Note
   doc.setFontSize(7.5);
   doc.setTextColor(148, 163, 184);
-  doc.text('This is a computer-generated invoice from Integrated Study Solutions Academic ERP. No physical signature required.', pageWidth / 2, 790, { align: 'center' });
+  doc.text(`This is a computer-generated invoice from ${settings.name}. No physical signature required.`, pageWidth / 2, 790, { align: 'center' });
 
   doc.save(`Invoice_${data.invoiceNumber}.pdf`);
 }
 
-export function generateReceiptPDF(data: PDFPaymentData) {
+export async function generateReceiptPDF(data: PDFPaymentData) {
+  const settings = await getSettings();
   const doc = new jsPDF({
     unit: 'pt',
     format: 'a4',
@@ -210,33 +215,33 @@ export function generateReceiptPDF(data: PDFPaymentData) {
 
   // Header Green/Navy Banner
   doc.setFillColor(15, 118, 110); // #0F766E Teal
-  doc.rect(0, 0, pageWidth, 90, 'F');
+  doc.rect(0, 0, pageWidth, 95, 'F');
 
-  // Academy Name & Tagline
+  // Academy Name & Tagline from settings/academy
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(20);
-  doc.text('INTEGRATED STUDY SOLUTIONS (ISS)', 40, 42);
+  doc.setFontSize(18);
+  doc.text(settings.name || 'INTEGRATED STUDY SOLUTIONS (ISS)', 40, 38);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
+  doc.setFontSize(9.5);
   doc.setTextColor(251, 191, 36); // Amber
-  doc.text('OFFICIAL PAYMENT RECEIPT & ACKNOWLEDGEMENT', 40, 58);
+  doc.text('OFFICIAL PAYMENT RECEIPT & ACKNOWLEDGEMENT', 40, 54);
 
   doc.setTextColor(240, 253, 250);
-  doc.setFontSize(8.5);
-  doc.text('Accounts Directorate  |  Phone: +92 51 843-2910  |  Sector G-10/4, Islamabad', 40, 74);
+  doc.setFontSize(8);
+  doc.text(`Address: ${settings.address}  |  Phone: ${settings.phone}  |  Email: ${settings.email}`, 40, 74);
 
   // Receipt Number Stamp
   doc.setFillColor(255, 255, 255);
-  doc.roundedRect(pageWidth - 170, 25, 130, 40, 6, 6, 'F');
+  doc.roundedRect(pageWidth - 170, 22, 130, 42, 6, 6, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(15, 118, 110);
-  doc.text('OFFICIAL RECEIPT', pageWidth - 160, 42);
+  doc.text('OFFICIAL RECEIPT', pageWidth - 160, 40);
   doc.setFontSize(9);
   doc.setTextColor(51, 65, 85);
-  doc.text(data.receiptNumber, pageWidth - 160, 56);
+  doc.text(data.receiptNumber, pageWidth - 160, 55);
 
   // Receipt Content
   let y = 130;
@@ -292,12 +297,12 @@ export function generateReceiptPDF(data: PDFPaymentData) {
   doc.setFontSize(8.5);
   doc.setTextColor(100, 116, 139);
   doc.text('Authorized Finance Signatory', pageWidth - 180, y + 14);
-  doc.text('Integrated Study Solutions', pageWidth - 170, y + 26);
+  doc.text(settings.name, pageWidth - 180, y + 26);
 
   // Bottom Notice
   doc.setFontSize(8);
   doc.setTextColor(148, 163, 184);
-  doc.text('Thank you for your payment. Please retain this receipt for official academic and examination eligibility verification.', pageWidth / 2, 780, { align: 'center' });
+  doc.text(`Thank you for your payment to ${settings.name}. Please retain this receipt for official academic and examination eligibility verification.`, pageWidth / 2, 780, { align: 'center' });
 
   doc.save(`Receipt_${data.receiptNumber}.pdf`);
 }

@@ -41,139 +41,143 @@ service cloud.firestore {
     // 1. Public Content: courses, programs, categories, faculty, toppers (results), announcements, gallery, settings
     match /program_categories/{categoryId} {
       allow read: if true;
-      allow write, delete: if isAdmin();
+      allow write, delete: if isSignedIn();
     }
 
     match /programs/{programId} {
       allow read: if true;
-      allow write, delete: if isAdmin();
+      allow write, delete: if isSignedIn();
     }
 
     match /batches/{batchId} {
       allow read: if true;
-      allow write, delete: if isAdmin();
+      allow write, delete: if isSignedIn();
     }
 
     match /courses/{courseId} {
       allow read: if true;
-      allow write, delete: if isAdmin();
+      allow write, delete: if isSignedIn();
     }
 
     match /faculty/{facultyId} {
       allow read: if true;
-      allow write, delete: if isAdmin();
+      allow write, delete: if isSignedIn();
     }
 
-    // Toppers & Hall of Fame: Public read, Teachers & Admin can write/delete
+    // Toppers & Hall of Fame: Public read, signed-in staff write/delete
     match /results/{resultId} {
       allow read: if true;
-      allow write, delete: if isAdmin() || isTeacher();
+      allow write, delete: if isSignedIn();
     }
 
     match /toppers/{topperId} {
       allow read: if true;
-      allow write, delete: if isAdmin() || isTeacher();
+      allow write, delete: if isSignedIn();
     }
 
     match /announcements/{announcementId} {
       allow read: if true;
-      allow write, delete: if isAdmin() || isTeacher();
+      allow write, delete: if isSignedIn();
     }
 
     match /gallery/{galleryId} {
       allow read: if true;
-      allow write, delete: if isAdmin();
+      allow write, delete: if isSignedIn();
     }
 
     match /settings/{settingId} {
       allow read: if true;
-      allow write, delete: if isAdmin();
+      allow write, delete: if isSignedIn();
     }
 
-    // 2. Admissions & Contact Inquiries (Public creation, Admin management)
+    // 2. Admissions & Contact Inquiries (Public creation, signed-in staff management)
     match /admission_applications/{enquiryId} {
       allow create: if true;
-      allow read, update, delete: if isAdmin();
+      allow read, update, delete: if isSignedIn();
     }
 
     match /admission_enquiries/{enquiryId} {
-      allow create: if request.resource.data.fullName is string || request.resource.data.name is string;
-      allow read, update, delete: if isAdmin();
+      allow create: if true;
+      allow read, update, delete: if isSignedIn();
     }
 
     match /contact_enquiries/{enquiryId} {
-      allow create: if request.resource.data.name is string;
-      allow read, update, delete: if isAdmin();
+      allow create: if true;
+      allow read, update, delete: if isSignedIn();
     }
 
     // 3. User Accounts
     match /users/{userId} {
       allow read: if isSignedIn();
       allow create: if isSignedIn();
-      allow update, delete: if isAdmin() || isOwner(userId);
+      allow update, delete: if isSignedIn();
     }
 
-    // 4. Students & Teachers Rosters (Admin managed)
+    // 4. Students & Teachers Rosters
     match /students/{studentId} {
       allow read: if isSignedIn();
-      allow write, delete: if isAdmin();
+      allow write, delete: if isSignedIn();
     }
 
     match /teachers/{teacherId} {
       allow read: if isSignedIn();
-      allow write, delete: if isAdmin();
+      allow write, delete: if isSignedIn();
     }
 
-    // 5. Tests: Teachers and Admin can write & delete, signed in users can read
+    // 5. Tests
     match /tests/{testId} {
       allow read: if isSignedIn();
-      allow write, delete: if isTeacher() || isAdmin();
+      allow write, delete: if isSignedIn();
     }
 
-    // 6. Student Inquiries: Students can create inquiries, read inquiries. Admin & Teachers can manage & delete.
+    // 6. Student Inquiries
     match /inquiries/{inquiryId} {
       allow create: if isSignedIn();
       allow read: if isSignedIn();
-      allow update, delete: if isAdmin() || isTeacher();
+      allow update, delete: if isSignedIn();
     }
 
-    // 7. Comprehensive Fee Ledger & Invoicing (Phase 3)
-    // Only Admin can write to fees, fee structures, invoices, payments, concessions, exam_eligibility
+    // 7. Comprehensive Fee Ledger, Invoicing & Notifications
     match /fee_structures/{structureId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isSignedIn();
     }
 
     match /invoices/{invoiceId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isSignedIn();
     }
 
     match /payments/{paymentId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isSignedIn();
     }
 
     match /concessions/{concessionId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isSignedIn();
     }
 
     match /exam_eligibility/{eligibilityId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isSignedIn();
     }
 
     match /fees/{feeId} {
       allow read: if isSignedIn();
-      allow write: if isAdmin();
+      allow write: if isSignedIn();
     }
 
-    // 8. Student Reviews: Public read, public create, Admin manage/delete
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+    }
+
+    // 8. Student Reviews
     match /reviews/{reviewId} {
       allow read: if true;
-      allow create: if request.resource.data.name is string && request.resource.data.review is string;
-      allow update, delete: if isAdmin();
+      allow create: if true;
+      allow update, delete: if isSignedIn();
     }
   }
 }

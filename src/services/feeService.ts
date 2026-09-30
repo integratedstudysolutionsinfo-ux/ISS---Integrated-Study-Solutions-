@@ -5,7 +5,8 @@ import {
   doc, 
   deleteDoc, 
   query, 
-  where 
+  where,
+  onSnapshot
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { StudentProfile } from './studentService';
@@ -13,7 +14,7 @@ import { StudentProfile } from './studentService';
 export interface FeeStructureItem {
   name: string;
   amount: number;
-  type: 'one-time' | 'monthly' | 'per-term';
+  type: 'one-time' | 'monthly' | 'per-term' | 'custom';
 }
 
 export interface FeeStructure {
@@ -45,6 +46,8 @@ export interface Invoice {
   amountPaid: number;
   balance: number;
   status: 'UNPAID' | 'PARTIALLY_PAID' | 'PAID' | 'OVERDUE' | 'WAIVED';
+  notes?: string;
+  createdBy?: string;
 }
 
 export interface PaymentRecord {
@@ -313,18 +316,15 @@ export async function fetchInvoices(studentId?: string): Promise<Invoice[]> {
     let all: Invoice[] = [];
     if (!snap.empty) {
       all = snap.docs.map(d => ({ id: d.id, ...d.data() } as Invoice));
-    } else {
-      all = FALLBACK_INVOICES;
     }
 
     if (studentId) {
-      const filtered = all.filter(i => i.studentId === studentId);
-      return filtered.length > 0 ? filtered : all.slice(0, 1);
+      return all.filter(i => i.studentId === studentId);
     }
     return all;
   } catch (err) {
-    console.warn('Using fallback invoices:', err);
-    return studentId ? FALLBACK_INVOICES.filter(i => i.studentId === studentId) : FALLBACK_INVOICES;
+    console.warn('Error fetching invoices:', err);
+    return [];
   }
 }
 
@@ -389,6 +389,77 @@ export async function bulkGenerateInvoices(
   return count;
 }
 
+export async function createIndividualInvoice(params: {
+  studentId: string;
+  studentName: string;
+  studentRollNo: string;
+  courseTitle: string;
+  invoiceNumber: string;
+  issueDate: string;
+  dueDate: string;
+  items: { name: string; amount: number; quantity: number; total: number }[];
+  subtotal: number;
+  discountAmount: number;
+  discountReason?: string;
+  tax: number;
+  totalAmount: number;
+  notes?: string;
+  sendNotification: boolean;
+  createdBy?: string;
+}): Promise<void> {
+  const invId = `inv-${Date.now()}`;
+  const newInvoice: Invoice = {
+    id: invId,
+    invoiceNumber: params.invoiceNumber,
+    studentId: params.studentId,
+    studentName: params.studentName,
+    studentRollNo: params.studentRollNo,
+    courseTitle: params.courseTitle,
+    feeStructureId: 'individual-custom',
+    items: params.items.map(item => ({
+      name: item.name,
+      amount: item.amount,
+      type: 'custom'
+    })),
+    issueDate: params.issueDate,
+    dueDate: params.dueDate,
+    subtotal: params.subtotal,
+    concessionAmount: params.discountAmount,
+    concessionReason: params.discountReason || '',
+    tax: params.tax,
+    totalAmount: params.totalAmount,
+    amountPaid: 0,
+    balance: params.totalAmount,
+    status: 'UNPAID',
+    notes: params.notes || '',
+    createdBy: params.createdBy || 'Admin'
+  };
+
+  try {
+    await setDoc(doc(db, 'invoices', invId), newInvoice, { merge: true });
+
+    if (params.sendNotification) {
+      const notifId = `notif-${Date.now()}`;
+      await setDoc(doc(db, 'notifications', notifId), {
+        id: notifId,
+        studentId: params.studentId,
+        title: `Fee Voucher Issued: ${params.invoiceNumber}`,
+        message: `An invoice of PKR ${params.totalAmount.toLocaleString()} has been issued for ${params.courseTitle}. Due date: ${params.dueDate}.`,
+        type: 'invoice',
+        read: false,
+        createdAt: new Date().toISOString()
+      }, { merge: true });
+
+      await dispatchInAppNotification(
+        `Individual Fee Voucher Issued: ${params.invoiceNumber}`,
+        `Individual fee voucher #${params.invoiceNumber} (PKR ${params.totalAmount.toLocaleString()}) issued for ${params.studentName} (${params.studentRollNo}).`
+      );
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `invoices/${invId}`);
+  }
+}
+
 // 3. Payments
 export async function fetchPayments(studentId?: string): Promise<PaymentRecord[]> {
   try {
@@ -396,18 +467,15 @@ export async function fetchPayments(studentId?: string): Promise<PaymentRecord[]
     let all: PaymentRecord[] = [];
     if (!snap.empty) {
       all = snap.docs.map(d => ({ id: d.id, ...d.data() } as PaymentRecord));
-    } else {
-      all = FALLBACK_PAYMENTS;
     }
 
     if (studentId) {
-      const filtered = all.filter(p => p.studentId === studentId);
-      return filtered.length > 0 ? filtered : all.slice(0, 1);
+      return all.filter(p => p.studentId === studentId);
     }
     return all;
   } catch (err) {
-    console.warn('Using fallback payments:', err);
-    return studentId ? FALLBACK_PAYMENTS.filter(p => p.studentId === studentId) : FALLBACK_PAYMENTS;
+    console.warn('Error fetching payments:', err);
+    return [];
   }
 }
 
@@ -460,21 +528,7 @@ export async function fetchConcessions(studentId?: string): Promise<Concession[]
       const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as Concession));
       return studentId ? all.filter(c => c.studentId === studentId) : all;
     }
-    return [
-      {
-        id: 'cnc-1',
-        studentId: 'st-1',
-        studentName: 'Hamza Ahmed Khan',
-        type: 'Sibling',
-        discountType: 'fixed',
-        value: 5000,
-        amount: 5000,
-        reason: 'Sibling studying in senior cadet batch',
-        approvedByUserId: 'usr-admin',
-        validUntil: '2026-12-31',
-        isActive: true
-      }
-    ];
+    return [];
   } catch (err) {
     return [];
   }
@@ -511,18 +565,15 @@ export async function fetchExamEligibility(studentId?: string): Promise<ExamElig
     let all: ExamEligibility[] = [];
     if (!snap.empty) {
       all = snap.docs.map(d => ({ id: d.id, ...d.data() } as ExamEligibility));
-    } else {
-      all = FALLBACK_ELIGIBILITY;
     }
 
     if (studentId) {
-      const match = all.find(e => e.studentId === studentId);
-      return match ? [match] : [FALLBACK_ELIGIBILITY[0]];
+      return all.filter(e => e.studentId === studentId);
     }
     return all;
   } catch (err) {
-    console.warn('Using fallback exam eligibility:', err);
-    return studentId ? FALLBACK_ELIGIBILITY.filter(e => e.studentId === studentId) : FALLBACK_ELIGIBILITY;
+    console.warn('Error fetching exam eligibility:', err);
+    return [];
   }
 }
 
@@ -589,16 +640,16 @@ export async function fetchFinancialReports(): Promise<FinancialReportsSummary> 
   const currentYearMonth = new Date().toISOString().slice(0, 7); // '2026-09'
   payments.forEach(p => {
     if (p.paidAt && p.paidAt.startsWith(currentYearMonth)) {
-      totalCollectedThisMonth += p.amount;
+      totalCollectedThisMonth += Number(p.amount) || 0;
     }
   });
 
   // Daily collections map
   const dailyMap: { [date: string]: { amount: number; count: number } } = {};
   payments.forEach(p => {
-    const d = p.paidAt ? p.paidAt.split('T')[0] : '2026-09-25';
+    const d = p.paidAt ? p.paidAt.split('T')[0] : new Date().toISOString().split('T')[0];
     if (!dailyMap[d]) dailyMap[d] = { amount: 0, count: 0 };
-    dailyMap[d].amount += p.amount;
+    dailyMap[d].amount += Number(p.amount) || 0;
     dailyMap[d].count += 1;
   });
 
@@ -607,17 +658,17 @@ export async function fetchFinancialReports(): Promise<FinancialReportsSummary> 
     .reverse()
     .map(date => ({ date, amount: dailyMap[date].amount, count: dailyMap[date].count }));
 
-  // Aging & Defaulters
-  const now = new Date('2026-09-29').getTime();
+  // Aging & Defaulters calculation
+  const now = Date.now();
   const defaulters: FinancialReportsSummary['defaulters'] = [];
   let bucket0to30 = 0;
   let bucket31to60 = 0;
   let bucket60plus = 0;
 
   invoices.forEach(inv => {
-    totalInvoiced += inv.totalAmount;
-    if (inv.balance > 0) {
-      totalOutstanding += inv.balance;
+    totalInvoiced += Number(inv.totalAmount) || 0;
+    if (Number(inv.balance) > 0) {
+      totalOutstanding += Number(inv.balance);
       const dueTime = new Date(inv.dueDate).getTime();
       const diffDays = Math.max(0, Math.floor((now - dueTime) / (1000 * 60 * 60 * 24)));
 
@@ -625,35 +676,29 @@ export async function fetchFinancialReports(): Promise<FinancialReportsSummary> 
         defaulters.push({
           studentName: inv.studentName,
           rollNo: inv.studentRollNo,
-          overdueDays: diffDays > 0 ? diffDays : 14,
-          balance: inv.balance,
+          overdueDays: diffDays > 0 ? diffDays : 1,
+          balance: Number(inv.balance),
           invoiceNo: inv.invoiceNumber
         });
       }
 
-      if (diffDays <= 30) bucket0to30 += inv.balance;
-      else if (diffDays <= 60) bucket31to60 += inv.balance;
-      else bucket60plus += inv.balance;
+      if (diffDays <= 30) bucket0to30 += Number(inv.balance);
+      else if (diffDays <= 60) bucket31to60 += Number(inv.balance);
+      else bucket60plus += Number(inv.balance);
     }
   });
 
   return {
-    totalCollectedThisMonth: totalCollectedThisMonth || 75000,
-    totalOutstanding: totalOutstanding || 80000,
-    defaultersCount: defaulters.length || 2,
-    totalInvoiced: totalInvoiced || 155000,
-    dailyCollections: dailyCollections.length > 0 ? dailyCollections : [
-      { date: '2026-09-22', amount: 30000, count: 1 },
-      { date: '2026-09-10', amount: 45000, count: 1 }
-    ],
-    defaulters: defaulters.length > 0 ? defaulters : [
-      { studentName: 'Bilal Ahmed', rollNo: 'ISS-2026-411', overdueDays: 24, balance: 50000, invoiceNo: 'INV-2026-0003' },
-      { studentName: 'Ayesha Malik', rollNo: 'ISS-2026-410', overdueDays: 4, balance: 30000, invoiceNo: 'INV-2026-0002' }
-    ],
+    totalCollectedThisMonth,
+    totalOutstanding,
+    defaultersCount: defaulters.length,
+    totalInvoiced,
+    dailyCollections,
+    defaulters,
     agingReport: {
-      bucket0to30: bucket0to30 || 30000,
-      bucket31to60: bucket31to60 || 50000,
-      bucket60plus: bucket60plus || 0
+      bucket0to30,
+      bucket31to60,
+      bucket60plus
     }
   };
 }

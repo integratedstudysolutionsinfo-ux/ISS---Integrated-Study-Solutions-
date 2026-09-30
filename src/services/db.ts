@@ -8,11 +8,14 @@ import {
 } from '../types';
 
 export const DEFAULT_ACADEMY_SETTINGS: AcademySettings = {
+  name: 'INTEGRATED STUDY SOLUTIONS (ISS)',
+  tagline: 'Integrated Study Solutions — Fides, Veritas, Ingenium',
+  address: 'Sector G-10/4, Islamabad / Main Campus Peshawar',
   phone: '+92 300 5491203',
-  email: 'info@integratedstudysolutions.com',
-  address: 'Main Campus, Peshawar / Charsadda',
-  facebook: 'https://facebook.com/issacademy',
-  instagram: 'https://instagram.com/issacademy',
+  email: 'integratedstudysolutionsinfo@gmail.com',
+  logoUrl: '/iss-full-logo.png',
+  facebook: 'https://facebook.com/IntegratedStudySolutions',
+  instagram: 'https://instagram.com/iss_academy',
   whatsapp: '+923005491203'
 };
 
@@ -139,10 +142,13 @@ export async function getAnnouncementBySlug(slug: string): Promise<Announcement 
 // Settings
 export async function getSettings(): Promise<AcademySettings> {
   try {
-    const docRef = doc(db, 'settings', 'main');
-    const snap = await getDoc(docRef);
-    if (snap.exists()) {
-      return { ...DEFAULT_ACADEMY_SETTINGS, ...(snap.data() as AcademySettings) };
+    const snapAcademy = await getDoc(doc(db, 'settings', 'academy'));
+    if (snapAcademy.exists()) {
+      return { ...DEFAULT_ACADEMY_SETTINGS, ...(snapAcademy.data() as AcademySettings) };
+    }
+    const snapMain = await getDoc(doc(db, 'settings', 'main'));
+    if (snapMain.exists()) {
+      return { ...DEFAULT_ACADEMY_SETTINGS, ...(snapMain.data() as AcademySettings) };
     }
     return DEFAULT_ACADEMY_SETTINGS;
   } catch (err) {

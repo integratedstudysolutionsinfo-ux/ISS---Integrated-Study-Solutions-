@@ -11,19 +11,31 @@ export default function Footer() {
   const [settings, setSettings] = useState<AcademySettings>(DEFAULT_ACADEMY_SETTINGS);
 
   useEffect(() => {
-    const unsub = onSnapshot(
-      doc(db, 'settings', 'main'), 
+    const unsubAcademy = onSnapshot(
+      doc(db, 'settings', 'academy'), 
       (snap) => {
         if (snap.exists()) {
           setSettings({ ...DEFAULT_ACADEMY_SETTINGS, ...(snap.data() as AcademySettings) });
         }
       },
       (err) => {
-        console.warn("Footer settings listener notice:", err);
+        console.warn("Footer settings/academy listener notice:", err);
       }
     );
 
-    return () => unsub();
+    const unsubMain = onSnapshot(
+      doc(db, 'settings', 'main'),
+      (snap) => {
+        if (snap.exists()) {
+          setSettings(prev => ({ ...DEFAULT_ACADEMY_SETTINGS, ...snap.data(), ...prev }));
+        }
+      }
+    );
+
+    return () => {
+      unsubAcademy();
+      unsubMain();
+    };
   }, []);
 
   const whatsappUrl = settings.whatsapp 

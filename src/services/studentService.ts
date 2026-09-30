@@ -12,15 +12,18 @@ import {
 import { db } from '../firebase';
 
 export interface StudentProfile {
+  id?: string;
   studentId: string;
   userId: string;
   rollNo: string;
   courseIds: string[];
+  courseTitle?: string;
   batch: string;
   phone: string;
   parentName: string;
   fullName: string;
   email: string;
+  examEligible?: boolean;
 }
 
 export interface Course {

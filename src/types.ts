@@ -120,11 +120,12 @@ export interface ContactEnquiry {
 }
 
 export interface AcademySettings {
-  name?: string;
-  tagline?: string;
+  name: string;
+  tagline: string;
   phone: string;
   email: string;
   address: string;
+  logoUrl: string;
   facebook?: string;
   instagram?: string;
   whatsapp?: string;
