@@ -126,6 +126,12 @@ export interface AcademySettings {
   email: string;
   address: string;
   logoUrl: string;
+  bankName?: string;
+  accountTitle?: string;
+  accountNumber?: string;
+  iban?: string;
+  jazzCashNumber?: string;
+  supportEmail?: string;
   facebook?: string;
   instagram?: string;
   whatsapp?: string;
@@ -146,3 +152,6 @@ export interface StudentReview {
   isApproved?: boolean;
   createdAt?: any;
 }
+
+export type { StudentProfile } from './services/studentService';
+

@@ -26,35 +26,52 @@ export default function AdmissionForm() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'programs'), (snap) => {
-      if (!snap.empty) {
-        const list = snap.docs.map(d => ({
-          id: d.id,
-          title: d.data().title || d.id,
-          name: d.data().title || d.id,
-          slug: d.data().slug || d.id,
-          category: d.data().categoryName || 'Coaching',
-          duration: d.data().duration || '',
-          fee: d.data().totalFee || 0,
-          description: d.data().description || ''
-        } as Course));
-        setCourses(list);
-        setFormData(prev => ({
-          ...prev,
-          course: prev.course || list[0]?.title || ''
-        }));
-      } else {
-        onSnapshot(collection(db, 'courses'), (cSnap) => {
-          const cList = cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
-          setCourses(cList);
-          if (cList.length > 0) {
-            setFormData(prev => ({ ...prev, course: prev.course || cList[0]?.title || cList[0]?.name || '' }));
-          }
-        });
-      }
-    });
+    let unsubCourses = () => {};
 
-    return () => unsub();
+    const unsubPrograms = onSnapshot(
+      collection(db, 'programs'), 
+      (snap) => {
+        if (!snap.empty) {
+          const list = snap.docs.map(d => ({
+            id: d.id,
+            title: d.data().title || d.id,
+            name: d.data().title || d.id,
+            slug: d.data().slug || d.id,
+            category: d.data().categoryName || 'Coaching',
+            duration: d.data().duration || '',
+            fee: d.data().totalFee || 0,
+            description: d.data().description || ''
+          } as Course));
+          setCourses(list);
+          setFormData(prev => ({
+            ...prev,
+            course: prev.course || list[0]?.title || ''
+          }));
+        } else {
+          unsubCourses = onSnapshot(
+            collection(db, 'courses'), 
+            (cSnap) => {
+              const cList = cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
+              setCourses(cList);
+              if (cList.length > 0) {
+                setFormData(prev => ({ ...prev, course: prev.course || cList[0]?.title || cList[0]?.name || '' }));
+              }
+            },
+            (err) => {
+              console.warn("Courses listener notice:", err);
+            }
+          );
+        }
+      },
+      (err) => {
+        console.warn("Programs listener notice:", err);
+      }
+    );
+
+    return () => {
+      unsubPrograms();
+      unsubCourses();
+    };
   }, []);
 
   // Handle Photo Upload with Validation and Compression (< 300KB)

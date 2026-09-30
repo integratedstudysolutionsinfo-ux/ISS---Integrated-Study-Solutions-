@@ -1,14 +1,24 @@
 import React, { useEffect, useState } from 'react';
 import { adminFetchSettings, adminSaveSettings } from '../../services/adminService';
-import { Settings as SettingsIcon, Save, CheckCircle2, Loader2, Building, Globe, Image } from 'lucide-react';
+import { Settings as SettingsIcon, Save, CheckCircle2, Loader2, Building, Globe, Image, CreditCard, Landmark, DollarSign } from 'lucide-react';
 
 export default function AdminSettings() {
   const [name, setName] = useState('INTEGRATED STUDY SOLUTIONS (ISS)');
   const [tagline, setTagline] = useState('Integrated Study Solutions — Fides, Veritas, Ingenium');
   const [phone, setPhone] = useState('+92 300 5491203');
   const [email, setEmail] = useState('integratedstudysolutionsinfo@gmail.com');
-  const [address, setAddress] = useState('Sector G-10/4, Islamabad / Main Campus Peshawar');
-  const [logoUrl, setLogoUrl] = useState('/iss-full-logo.png');
+  const [address, setAddress] = useState('ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda');
+  const [logoUrl, setLogoUrl] = useState('https://i.imgur.com/uchKZQE.png');
+  
+  // Banking & Financial Settings
+  const [bankName, setBankName] = useState('Bank Al Habib Limited');
+  const [accountTitle, setAccountTitle] = useState('Integrated Study Solutions');
+  const [accountNumber, setAccountNumber] = useState('00920084329101');
+  const [iban, setIban] = useState('PK65BAHL00920084329101');
+  const [jazzCashNumber, setJazzCashNumber] = useState('03005020980');
+  const [supportEmail, setSupportEmail] = useState('integratedstudysolutionsinfo@gmail.com');
+
+  // Social handles
   const [facebook, setFacebook] = useState('https://facebook.com/IntegratedStudySolutions');
   const [instagram, setInstagram] = useState('https://instagram.com/iss_academy');
   const [whatsapp, setWhatsapp] = useState('+92 300 5491203');
@@ -23,13 +33,22 @@ export default function AdminSettings() {
         const data = await adminFetchSettings();
         setName(data.name || 'INTEGRATED STUDY SOLUTIONS (ISS)');
         setTagline(data.tagline || 'Integrated Study Solutions — Fides, Veritas, Ingenium');
-        setPhone(data.phone || '');
-        setEmail(data.email || '');
-        setAddress(data.address || '');
-        setLogoUrl(data.logoUrl || '/iss-full-logo.png');
-        setFacebook(data.facebook || '');
-        setInstagram(data.instagram || '');
-        setWhatsapp(data.whatsapp || '');
+        setPhone(data.phone || '+92 300 5491203');
+        setEmail(data.email || 'integratedstudysolutionsinfo@gmail.com');
+        setAddress(data.address || 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda');
+        setLogoUrl(data.logoUrl || 'https://i.imgur.com/uchKZQE.png');
+        
+        // Banking fields
+        setBankName(data.bankName || 'Bank Al Habib Limited');
+        setAccountTitle(data.accountTitle || 'Integrated Study Solutions');
+        setAccountNumber(data.accountNumber || '00920084329101');
+        setIban(data.iban || 'PK65BAHL00920084329101');
+        setJazzCashNumber(data.jazzCashNumber || '03005020980');
+        setSupportEmail(data.supportEmail || 'integratedstudysolutionsinfo@gmail.com');
+
+        setFacebook(data.facebook || 'https://facebook.com/IntegratedStudySolutions');
+        setInstagram(data.instagram || 'https://instagram.com/iss_academy');
+        setWhatsapp(data.whatsapp || '+92 300 5491203');
       } catch (err) {
         console.error(err);
       } finally {
@@ -50,11 +69,17 @@ export default function AdminSettings() {
         email,
         address,
         logoUrl,
+        bankName,
+        accountTitle,
+        accountNumber,
+        iban,
+        jazzCashNumber,
+        supportEmail,
         facebook,
         instagram,
         whatsapp
       });
-      setSuccessMsg('Academy Hub Settings (settings/academy) updated and synced across PDF invoices, receipts, and public footer!');
+      setSuccessMsg('Academy Hub Settings & Banking Details (settings/academy) updated and synced across PDF invoices, receipts, and public footer!');
       setTimeout(() => setSuccessMsg(''), 4000);
     } catch (err) {
       console.error(err);
@@ -79,7 +104,7 @@ export default function AdminSettings() {
           <span>Global Academy Settings Hub</span>
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Configure academy name, branding tagline, telephone numbers, campus address, and official logos stored at <code className="bg-slate-100 px-1.5 py-0.5 rounded text-blue-900 font-mono text-xs">settings/academy</code>.
+          Configure academy name, branding tagline, telephone numbers, banking payment details, and logos stored at <code className="bg-slate-100 px-1.5 py-0.5 rounded text-blue-900 font-mono text-xs">settings/academy</code>.
         </p>
       </div>
 
@@ -97,7 +122,7 @@ export default function AdminSettings() {
           <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200/80 space-y-4">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-slate-200 pb-2">
               <Building className="w-4 h-4 text-blue-900" />
-              <span>Academy Branding & Identity</span>
+              <span>Academy Branding &amp; Identity</span>
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -137,6 +162,93 @@ export default function AdminSettings() {
                 placeholder="/iss-full-logo.png"
                 className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono text-slate-900 focus:ring-2 focus:ring-blue-600 focus:outline-none" 
               />
+              <p className="text-[11px] text-slate-500 mt-1">Default: <code className="text-blue-900">/iss-full-logo.png</code> (Embedded as Base64 in PDF vouchers &amp; receipts)</p>
+            </div>
+          </div>
+
+          {/* Banking & Financial Details Section for PDF Invoices */}
+          <div className="bg-emerald-50/50 p-5 rounded-2xl border border-emerald-200/80 space-y-4">
+            <h3 className="text-xs font-bold text-emerald-950 uppercase tracking-wider flex items-center gap-2 border-b border-emerald-200/80 pb-2">
+              <Landmark className="w-4 h-4 text-emerald-800" />
+              <span>Official Bank Accounts &amp; PDF Voucher Instructions</span>
+            </h3>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Bank Name *</label>
+                <input 
+                  type="text" 
+                  required
+                  value={bankName} 
+                  onChange={(e) => setBankName(e.target.value)} 
+                  placeholder="e.g. Bank Al Habib Limited"
+                  className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Account Title *</label>
+                <input 
+                  type="text" 
+                  required
+                  value={accountTitle} 
+                  onChange={(e) => setAccountTitle(e.target.value)} 
+                  placeholder="e.g. Integrated Study Solutions"
+                  className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Account Number *</label>
+                <input 
+                  type="text" 
+                  required
+                  value={accountNumber} 
+                  onChange={(e) => setAccountNumber(e.target.value)} 
+                  placeholder="e.g. 00920084329101"
+                  className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">IBAN Number *</label>
+                <input 
+                  type="text" 
+                  required
+                  value={iban} 
+                  onChange={(e) => setIban(e.target.value)} 
+                  placeholder="e.g. PK65BAHL00920084329101"
+                  className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">JazzCash / EasyPaisa Till &amp; Helpline *</label>
+                <input 
+                  type="text" 
+                  required
+                  value={jazzCashNumber} 
+                  onChange={(e) => setJazzCashNumber(e.target.value)} 
+                  placeholder="e.g. 03005020980"
+                  className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm font-mono text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Finance / Deposit Receipt Email *</label>
+                <input 
+                  type="email" 
+                  required
+                  value={supportEmail} 
+                  onChange={(e) => setSupportEmail(e.target.value)} 
+                  placeholder="e.g. integratedstudysolutionsinfo@gmail.com"
+                  className="w-full px-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:ring-2 focus:ring-emerald-600 focus:outline-none" 
+                />
+              </div>
             </div>
           </div>
 
@@ -144,7 +256,7 @@ export default function AdminSettings() {
           <div className="space-y-4">
             <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2 border-b border-slate-200 pb-2">
               <Globe className="w-4 h-4 text-blue-900" />
-              <span>Campus Contact & Location</span>
+              <span>Campus Contact &amp; Location</span>
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

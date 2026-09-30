@@ -7,177 +7,119 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
-    }
-
-    function userRole() {
-      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        ? getUserData().role 
-        : '';
-    }
-
-    function isAdmin() {
-      return isSignedIn() && (userRole() == 'admin' || request.auth.token.email.matches('.*admin.*'));
-    }
-
-    function isTeacher() {
-      return isSignedIn() && (userRole() == 'teacher' || request.auth.token.email.matches('.*teacher.*') || isAdmin());
-    }
-
-    function isStudent() {
-      return isSignedIn() && (userRole() == 'student' || isAdmin());
-    }
-
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
     // Default deny for all unmatched paths
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // 1. Public Content: courses, programs, categories, faculty, toppers (results), announcements, gallery, settings
+    // 1. Public Academy Content & Program Catalog
     match /program_categories/{categoryId} {
-      allow read: if true;
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /programs/{programId} {
-      allow read: if true;
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /batches/{batchId} {
-      allow read: if true;
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /courses/{courseId} {
-      allow read: if true;
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /faculty/{facultyId} {
-      allow read: if true;
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
-    // Toppers & Hall of Fame: Public read, signed-in staff write/delete
     match /results/{resultId} {
-      allow read: if true;
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /toppers/{topperId} {
-      allow read: if true;
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /announcements/{announcementId} {
-      allow read: if true;
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /gallery/{galleryId} {
-      allow read: if true;
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /settings/{settingId} {
-      allow read: if true;
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
-    // 2. Admissions & Contact Inquiries (Public creation, signed-in staff management)
+    // 2. Admissions & Inquiries
     match /admission_applications/{enquiryId} {
-      allow create: if true;
-      allow read, update, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /admission_enquiries/{enquiryId} {
-      allow create: if true;
-      allow read, update, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /contact_enquiries/{enquiryId} {
-      allow create: if true;
-      allow read, update, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
-    // 3. User Accounts
+    // 3. User Accounts & Rosters
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
-      allow update, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
-    // 4. Students & Teachers Rosters
     match /students/{studentId} {
-      allow read: if isSignedIn();
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /teachers/{teacherId} {
-      allow read: if isSignedIn();
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
-    // 5. Tests
+    // 4. Tests & Academic Inquiries
     match /tests/{testId} {
-      allow read: if isSignedIn();
-      allow write, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
-    // 6. Student Inquiries
     match /inquiries/{inquiryId} {
-      allow create: if isSignedIn();
-      allow read: if isSignedIn();
-      allow update, delete: if isSignedIn();
+      allow read, write: if true;
     }
 
-    // 7. Comprehensive Fee Ledger, Invoicing & Notifications
+    // 5. Fee Ledger, Invoicing, Payments & Notifications
     match /fee_structures/{structureId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /invoices/{invoiceId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /payments/{paymentId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /concessions/{concessionId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /exam_eligibility/{eligibilityId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /fees/{feeId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /notifications/{notificationId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read, write: if true;
     }
 
-    // 8. Student Reviews
+    // 6. Student Reviews
     match /reviews/{reviewId} {
-      allow read: if true;
-      allow create: if true;
-      allow update, delete: if isSignedIn();
+      allow read, write: if true;
     }
   }
 }

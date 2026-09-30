@@ -1,0 +1,411 @@
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
+import { StudentProfile } from '../services/studentService';
+import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+
+/**
+ * Fetches an image URL and converts it to a Base64 data URL
+ * Uses browser canvas with image onload and fallback to fetch/FileReader
+ */
+export async function getBase64ImageFromUrl(imageUrl: string): Promise<string | null> {
+  if (!imageUrl) return null;
+  if (imageUrl.startsWith('data:image/')) return imageUrl;
+
+  return new Promise((resolve) => {
+    try {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.naturalWidth || img.width || 120;
+          canvas.height = img.naturalHeight || img.height || 120;
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            ctx.drawImage(img, 0, 0);
+            const dataURL = canvas.toDataURL('image/png');
+            resolve(dataURL);
+            return;
+          }
+        } catch (canvasErr) {
+          console.warn('Canvas export failed, falling back to fetch blob:', canvasErr);
+        }
+
+        // Fallback to fetch blob
+        fetchBlob(imageUrl).then(resolve);
+      };
+
+      img.onerror = () => {
+        fetchBlob(imageUrl).then(resolve);
+      };
+
+      img.src = imageUrl;
+    } catch {
+      fetchBlob(imageUrl).then(resolve);
+    }
+  });
+}
+
+async function fetchBlob(url: string): Promise<string | null> {
+  try {
+    const response = await fetch(url, { mode: 'cors' });
+    const blob = await response.blob();
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        resolve(reader.result as string);
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch (err) {
+    console.warn('Blob fetch failed for image:', url, err);
+    return null;
+  }
+}
+
+/**
+ * Generates an official, publication-grade Student Dossier PDF
+ */
+export async function generateStudentDossierPdf(student: StudentProfile): Promise<void> {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 14;
+  const contentWidth = pageWidth - margin * 2;
+
+  // 1. Fetch Dynamic Academy Settings
+  let academy = DEFAULT_ACADEMY_SETTINGS;
+  try {
+    const fetched = await getSettings();
+    if (fetched) {
+      academy = { ...DEFAULT_ACADEMY_SETTINGS, ...fetched };
+    }
+  } catch (e) {
+    console.warn('Using default academy settings for dossier PDF:', e);
+  }
+
+  // 2. Fetch Academy Logo
+  const logoUrl = academy.logoUrl || 'https://i.imgur.com/uchKZQE.png';
+  const logoBase64 = await getBase64ImageFromUrl(logoUrl);
+
+  // 3. Draw Header Background Accent Bar
+  doc.setFillColor(30, 58, 138); // Deep Navy (#1E3A8A)
+  doc.rect(0, 0, pageWidth, 8, 'F');
+
+  // Draw Logo
+  let currentY = 14;
+  if (logoBase64) {
+    try {
+      doc.addImage(logoBase64, 'PNG', margin, currentY, 20, 20);
+    } catch (e) {
+      console.warn('Could not render logo in PDF:', e);
+    }
+  }
+
+  // Academy Details
+  const headerTextX = logoBase64 ? margin + 24 : margin;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(16);
+  doc.setTextColor(30, 58, 138);
+  doc.text(academy.name || 'INTEGRATED STUDY SOLUTIONS', headerTextX, currentY + 5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  const addressLine = academy.address || 'Charsadda Road, Near City Center, KP, Pakistan';
+  const contactLine = `Phone: ${academy.phone || '+92 300 1234567'} | Email: ${academy.email || 'info@iss.edu.pk'}`;
+  doc.text(addressLine, headerTextX, currentY + 11);
+  doc.text(contactLine, headerTextX, currentY + 16);
+
+  // Right-aligned Document Title Badge
+  doc.setFillColor(245, 158, 11); // Amber-500
+  doc.roundedRect(pageWidth - margin - 48, currentY + 1, 48, 8, 1.5, 1.5, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42); // Slate-900
+  doc.text('OFFICIAL DOSSIER', pageWidth - margin - 45, currentY + 6.2);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`ROLL NO: ${student.rollNo || 'N/A'}`, pageWidth - margin, currentY + 16, { align: 'right' });
+
+  currentY += 24;
+
+  // Thin separator rule
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.5);
+  doc.line(margin, currentY, pageWidth - margin, currentY);
+
+  currentY += 6;
+
+  // 4. Student Summary Card (Photo + Key Meta)
+  const cardHeight = 36;
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(203, 213, 225);
+  doc.roundedRect(margin, currentY, contentWidth, cardHeight, 2, 2, 'FD');
+
+  // Student Photo (Base64)
+  const photoSize = 28;
+  const photoX = margin + 4;
+  const photoY = currentY + 4;
+
+  if (student.photoBase64) {
+    try {
+      doc.addImage(student.photoBase64, 'JPEG', photoX, photoY, photoSize, photoSize);
+      // Border around photo
+      doc.setDrawColor(203, 213, 225);
+      doc.rect(photoX, photoY, photoSize, photoSize, 'S');
+    } catch {
+      drawPhotoPlaceholder(doc, photoX, photoY, photoSize, student.fullName);
+    }
+  } else {
+    drawPhotoPlaceholder(doc, photoX, photoY, photoSize, student.fullName);
+  }
+
+  // Student Primary Info next to Photo
+  const infoX = photoX + photoSize + 6;
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(15, 23, 42);
+  doc.text(student.fullName || 'Student Name', infoX, currentY + 10);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.setTextColor(71, 85, 105);
+
+  const progText = student.enrolledProgram || student.courseTitle || 'General Academic Coaching';
+  const batchText = student.academicBatch || student.batch || 'Current Batch';
+  const admissionDateText = student.admissionDate || 'N/A';
+
+  doc.text(`Enrolled Program: `, infoX, currentY + 17);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(30, 58, 138);
+  doc.text(progText, infoX + 27, currentY + 17);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Academic Batch: `, infoX, currentY + 23);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text(batchText, infoX + 26, currentY + 23);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Admission Date: ${admissionDateText}   |   Status: Active Enrolled`, infoX, currentY + 29);
+
+  currentY += cardHeight + 8;
+
+  // 5. Section A: Personal Information Table
+  autoTable(doc, {
+    startY: currentY,
+    margin: { left: margin, right: margin },
+    theme: 'grid',
+    head: [[{ content: 'A. PERSONAL INFORMATION', colSpan: 4, styles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
+    body: [
+      [
+        { content: 'Father / Guardian Name:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
+        { content: student.fatherName || student.parentName || 'N/A', styles: { cellWidth: 49 } },
+        { content: 'Date of Birth:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
+        { content: student.dob || 'N/A', styles: { cellWidth: 49 } },
+      ],
+      [
+        { content: 'Gender:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.gender || 'N/A' },
+        { content: 'CNIC / B-Form No:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.cnic || 'N/A' },
+      ],
+      [
+        { content: 'Blood Group:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.bloodGroup || 'N/A' },
+        { content: 'Nationality:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.nationality || 'Pakistani' },
+      ],
+      [
+        { content: 'Domicile (District):', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.domicile || 'N/A', colSpan: 3 },
+      ],
+      [
+        { content: 'Permanent Address:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.permanentAddress || 'N/A', colSpan: 3 },
+      ],
+      [
+        { content: 'Current / Postal Address:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.sameAddress ? (student.permanentAddress || 'Same as Permanent') : (student.currentAddress || student.permanentAddress || 'N/A'), colSpan: 3 },
+      ],
+    ],
+    styles: {
+      fontSize: 8.5,
+      cellPadding: 2.4,
+      textColor: [15, 23, 42],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 6;
+
+  // 6. Section B: Academic History Table
+  autoTable(doc, {
+    startY: currentY,
+    margin: { left: margin, right: margin },
+    theme: 'grid',
+    head: [[{ content: 'B. ACADEMIC INFORMATION & RECORD', colSpan: 4, styles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
+    body: [
+      [
+        { content: 'Previous School/College:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
+        { content: student.previousSchool || 'N/A', styles: { cellWidth: 49 } },
+        { content: 'Last Examination Passed:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
+        { content: student.lastExamPassed || 'N/A', styles: { cellWidth: 49 } },
+      ],
+      [
+        { content: 'Marks Obtained / Total:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.obtainedMarks ? `${student.obtainedMarks} / ${student.totalMarks || 1100}` : 'N/A' },
+        { content: 'Year of Passing:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.passingYear || 'N/A' },
+      ],
+      [
+        { content: 'Board / University:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.boardUniversity || 'N/A' },
+        { content: 'Assigned Roll Number:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.rollNo || 'N/A', styles: { fontStyle: 'bold', textColor: [30, 58, 138] } },
+      ],
+      [
+        { content: 'Enrolled Coaching Program:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.enrolledProgram || student.courseTitle || 'N/A' },
+        { content: 'Designated Batch:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.academicBatch || student.batch || 'N/A' },
+      ],
+    ],
+    styles: {
+      fontSize: 8.5,
+      cellPadding: 2.4,
+      textColor: [15, 23, 42],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 6;
+
+  // 7. Section C: Guardian & Emergency Contact Table
+  autoTable(doc, {
+    startY: currentY,
+    margin: { left: margin, right: margin },
+    theme: 'grid',
+    head: [[{ content: 'C. GUARDIAN & EMERGENCY CONTACT DETAILS', colSpan: 4, styles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
+    body: [
+      [
+        { content: 'Guardian Name:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
+        { content: student.guardianName || student.fatherName || student.parentName || 'N/A', styles: { cellWidth: 49 } },
+        { content: 'Relation to Student:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
+        { content: student.relationToStudent || 'Father / Guardian', styles: { cellWidth: 49 } },
+      ],
+      [
+        { content: 'Guardian Phone (WhatsApp):', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.guardianPhone || student.phone || 'N/A' },
+        { content: 'Guardian CNIC:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.guardianCnic || 'N/A' },
+      ],
+      [
+        { content: 'Emergency Contact Person:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.emergencyContactName || student.guardianName || 'N/A' },
+        { content: 'Emergency Contact Phone:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.emergencyContactPhone || student.guardianPhone || 'N/A' },
+      ],
+    ],
+    styles: {
+      fontSize: 8.5,
+      cellPadding: 2.4,
+      textColor: [15, 23, 42],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+    },
+    alternateRowStyles: {
+      fillColor: [248, 250, 252],
+    },
+  });
+
+  currentY = (doc as any).lastAutoTable.finalY + 6;
+
+  // 8. Section D: Account & Portal Information
+  autoTable(doc, {
+    startY: currentY,
+    margin: { left: margin, right: margin },
+    theme: 'grid',
+    head: [[{ content: 'D. STUDENT PORTAL CREDENTIALS & ACCOUNT', colSpan: 4, styles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
+    body: [
+      [
+        { content: 'Portal Login Email:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
+        { content: student.email || 'N/A', styles: { cellWidth: 49, fontStyle: 'bold', textColor: [30, 58, 138] } },
+        { content: 'Assigned Role:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
+        { content: 'Cadet / Enrolled Student', styles: { cellWidth: 49 } },
+      ],
+      [
+        { content: 'Portal Access URL:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: 'https://iss.edu.pk/login (Student Portal)', colSpan: 3 },
+      ],
+    ],
+    styles: {
+      fontSize: 8.5,
+      cellPadding: 2.4,
+      textColor: [15, 23, 42],
+      lineColor: [226, 232, 240],
+      lineWidth: 0.2,
+    },
+  });
+
+  // 9. Signatures Block
+  const sigY = pageHeight - 28;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+
+  doc.line(margin, sigY, margin + 45, sigY);
+  doc.text('Student / Guardian Signature', margin, sigY + 4);
+
+  doc.line(pageWidth - margin - 45, sigY, pageWidth - margin, sigY);
+  doc.text('Authorized Academy Registrar', pageWidth - margin - 45, sigY + 4);
+
+  // 10. Footer Note
+  const todayStr = new Date().toLocaleDateString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+  doc.setFontSize(7.5);
+  doc.setTextColor(148, 163, 184);
+  const footerText = `Generated on ${todayStr} by Integrated Study Solutions ERP • Official Cadet & Entrance Coaching Dossier`;
+  doc.text(footerText, pageWidth / 2, pageHeight - 8, { align: 'center' });
+
+  // Download PDF
+  const safeName = (student.fullName || 'Student').replace(/[^a-zA-Z0-9]/g, '_');
+  const safeRoll = (student.rollNo || 'Dossier').replace(/[^a-zA-Z0-9]/g, '_');
+  doc.save(`Student_Dossier_${safeRoll}_${safeName}.pdf`);
+}
+
+function drawPhotoPlaceholder(doc: jsPDF, x: number, y: number, size: number, name: string) {
+  doc.setFillColor(241, 245, 249);
+  doc.rect(x, y, size, size, 'F');
+  doc.setDrawColor(203, 213, 225);
+  doc.rect(x, y, size, size, 'S');
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(14);
+  doc.setTextColor(100, 116, 139);
+  const initial = (name || 'S').charAt(0).toUpperCase();
+  doc.text(initial, x + size / 2, y + size / 2 + 5, { align: 'center' });
+}

@@ -1,0 +1,1106 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { 
+  doc, 
+  getDoc, 
+  setDoc, 
+  serverTimestamp, 
+  collection, 
+  getDocs, 
+  query, 
+  where 
+} from 'firebase/firestore';
+import { db } from '../../firebase';
+import { createStudentWithSecondaryApp } from '../../services/secondaryAuth';
+import { getCoachingPrograms, getAllBatches } from '../../services/programService';
+import { CoachingProgram, ProgramBatch } from '../../types';
+import imageCompression from 'browser-image-compression';
+import { 
+  User, 
+  GraduationCap, 
+  ShieldCheck, 
+  KeyRound, 
+  Upload, 
+  Camera, 
+  Trash2, 
+  ArrowLeft, 
+  Save, 
+  Loader2, 
+  CheckCircle2, 
+  AlertCircle,
+  FileDown
+} from 'lucide-react';
+import { generateStudentDossierPdf } from '../../utils/studentDossierPdfGenerator';
+
+export default function StudentForm() {
+  const { id } = useParams<{ id: string }>();
+  const isEditMode = Boolean(id);
+  const navigate = useNavigate();
+
+  // Programs and Batches from Firestore
+  const [programs, setPrograms] = useState<CoachingProgram[]>([]);
+  const [batches, setBatches] = useState<ProgramBatch[]>([]);
+  const [loadingInitial, setLoadingInitial] = useState(true);
+
+  // Status and Submission States
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+  const [compressingPhoto, setCompressingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+
+  // Section A: Personal Information
+  const [photoBase64, setPhotoBase64] = useState<string>('');
+  const [fullName, setFullName] = useState('');
+  const [fatherName, setFatherName] = useState('');
+  const [dob, setDob] = useState('');
+  const [gender, setGender] = useState('Male');
+  const [cnic, setCnic] = useState('');
+  const [bloodGroup, setBloodGroup] = useState('A+');
+  const [nationality, setNationality] = useState('Pakistani');
+  const [domicile, setDomicile] = useState('');
+  const [permanentAddress, setPermanentAddress] = useState('');
+  const [currentAddress, setCurrentAddress] = useState('');
+  const [sameAddress, setSameAddress] = useState(true);
+
+  // Section B: Academic Information
+  const [previousSchool, setPreviousSchool] = useState('');
+  const [lastExamPassed, setLastExamPassed] = useState('Matric (Science)');
+  const [obtainedMarks, setObtainedMarks] = useState<string>('950');
+  const [totalMarks, setTotalMarks] = useState<string>('1100');
+  const [passingYear, setPassingYear] = useState('2025');
+  const [boardUniversity, setBoardUniversity] = useState('BISE Peshawar');
+  const [selectedProgramId, setSelectedProgramId] = useState('');
+  const [selectedBatchId, setSelectedBatchId] = useState('');
+  const [rollNo, setRollNo] = useState('');
+  const [admissionDate, setAdmissionDate] = useState(
+    new Date().toISOString().split('T')[0]
+  );
+
+  // Section C: Guardian & Emergency Contact
+  const [guardianName, setGuardianName] = useState('');
+  const [relationToStudent, setRelationToStudent] = useState('Father');
+  const [guardianPhone, setGuardianPhone] = useState('');
+  const [guardianCnic, setGuardianCnic] = useState('');
+  const [emergencyContactName, setEmergencyContactName] = useState('');
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
+
+  // Section D: Account Credentials
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [existingUserId, setExistingUserId] = useState('');
+
+  // Load programs, batches and existing student data
+  useEffect(() => {
+    async function loadData() {
+      try {
+        setLoadingInitial(true);
+        const [progsData, batchesData] = await Promise.all([
+          getCoachingPrograms(undefined, 'all'),
+          getAllBatches()
+        ]);
+        setPrograms(progsData);
+        setBatches(batchesData);
+
+        if (progsData.length > 0 && !selectedProgramId) {
+          setSelectedProgramId(progsData[0].id);
+        }
+
+        if (isEditMode && id) {
+          // Fetch student
+          let studentData: any = null;
+          const directDoc = await getDoc(doc(db, 'students', id));
+          if (directDoc.exists()) {
+            studentData = { id: directDoc.id, ...directDoc.data() };
+          } else {
+            // Check by userId
+            const q = query(collection(db, 'students'), where('userId', '==', id));
+            const snap = await getDocs(q);
+            if (!snap.empty) {
+              studentData = { id: snap.docs[0].id, ...snap.docs[0].data() };
+            }
+          }
+
+          if (studentData) {
+            setExistingUserId(studentData.userId || studentData.studentId || id);
+            setFullName(studentData.fullName || '');
+            setFatherName(studentData.fatherName || studentData.parentName || '');
+            setDob(studentData.dob || '');
+            setGender(studentData.gender || 'Male');
+            setCnic(studentData.cnic || '');
+            setBloodGroup(studentData.bloodGroup || 'A+');
+            setNationality(studentData.nationality || 'Pakistani');
+            setDomicile(studentData.domicile || '');
+            setPermanentAddress(studentData.permanentAddress || '');
+            setCurrentAddress(studentData.currentAddress || '');
+            setSameAddress(studentData.sameAddress !== false);
+            setPhotoBase64(studentData.photoBase64 || '');
+
+            setPreviousSchool(studentData.previousSchool || '');
+            setLastExamPassed(studentData.lastExamPassed || 'Matric (Science)');
+            setObtainedMarks(String(studentData.obtainedMarks || ''));
+            setTotalMarks(String(studentData.totalMarks || '1100'));
+            setPassingYear(String(studentData.passingYear || '2025'));
+            setBoardUniversity(studentData.boardUniversity || 'BISE Peshawar');
+            
+            if (studentData.programId) {
+              setSelectedProgramId(studentData.programId);
+            } else if (studentData.courseIds && studentData.courseIds[0]) {
+              setSelectedProgramId(studentData.courseIds[0]);
+            }
+            setSelectedBatchId(studentData.batchId || '');
+            setRollNo(studentData.rollNo || '');
+            setAdmissionDate(studentData.admissionDate || new Date().toISOString().split('T')[0]);
+
+            setGuardianName(studentData.guardianName || studentData.parentName || '');
+            setRelationToStudent(studentData.relationToStudent || 'Father');
+            setGuardianPhone(studentData.guardianPhone || studentData.phone || '');
+            setGuardianCnic(studentData.guardianCnic || '');
+            setEmergencyContactName(studentData.emergencyContactName || '');
+            setEmergencyContactPhone(studentData.emergencyContactPhone || '');
+
+            setEmail(studentData.email || '');
+          } else {
+            setErrorMessage('Student record not found.');
+          }
+        } else {
+          // New student: Generate default roll number
+          const randomNum = Math.floor(100 + Math.random() * 900);
+          setRollNo(`ISS-2026-${randomNum}`);
+          setPassword('issPass123@');
+        }
+      } catch (err) {
+        console.error('Error initializing student form:', err);
+        setErrorMessage('Failed to load initial data.');
+      } finally {
+        setLoadingInitial(false);
+      }
+    }
+    loadData();
+  }, [id, isEditMode]);
+
+  // Sync father name to guardian if blank
+  const handleFatherNameChange = (val: string) => {
+    setFatherName(val);
+    if (!guardianName || guardianName === fatherName) {
+      setGuardianName(val);
+    }
+  };
+
+  // Profile Picture Upload & Compression (strictly under 300KB)
+  const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Check mime type
+    if (!file.type.startsWith('image/')) {
+      setPhotoError('Please select a valid image file (JPEG, PNG, WebP).');
+      return;
+    }
+
+    setCompressingPhoto(true);
+    setPhotoError('');
+
+    try {
+      const options = {
+        maxSizeMB: 0.28, // strictly under 300KB
+        maxWidthOrHeight: 800,
+        useWebWorker: true,
+        fileType: 'image/jpeg',
+      };
+
+      const compressedBlob = await imageCompression(file, options);
+      const reader = new FileReader();
+      reader.readAsDataURL(compressedBlob);
+      reader.onloadend = () => {
+        const base64Data = reader.result as string;
+        setPhotoBase64(base64Data);
+        setCompressingPhoto(false);
+      };
+      reader.onerror = () => {
+        setPhotoError('Failed to read image after compression.');
+        setCompressingPhoto(false);
+      };
+    } catch (err: any) {
+      console.error('Compression failed:', err);
+      setPhotoError('Failed to compress image. Please choose another picture.');
+      setCompressingPhoto(false);
+    }
+  };
+
+  const handleRemovePhoto = () => {
+    setPhotoBase64('');
+    setPhotoError('');
+  };
+
+  // Filter batches for selected program
+  const availableBatches = batches.filter(
+    b => !selectedProgramId || b.programId === selectedProgramId
+  );
+
+  const selectedProgramObj = programs.find(p => p.id === selectedProgramId);
+  const selectedBatchObj = batches.find(b => b.id === selectedBatchId);
+
+  // Form Submit
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage('');
+    setSuccessMessage('');
+    setIsSubmitting(true);
+
+    try {
+      if (!fullName.trim()) throw new Error('Full Name is required.');
+      if (!email.trim()) throw new Error('Email is required.');
+      if (!rollNo.trim()) throw new Error('Roll Number is required.');
+
+      const enrolledProgramTitle = selectedProgramObj?.title || 'Comprehensive Coaching Program';
+      const academicBatchName = selectedBatchObj?.name || 'General Academic Batch';
+
+      const dossierData = {
+        fullName: fullName.trim(),
+        fatherName: fatherName.trim(),
+        parentName: fatherName.trim() || guardianName.trim(),
+        dob,
+        gender,
+        cnic: cnic.trim(),
+        bloodGroup,
+        nationality: nationality.trim() || 'Pakistani',
+        domicile: domicile.trim(),
+        permanentAddress: permanentAddress.trim(),
+        currentAddress: sameAddress ? permanentAddress.trim() : currentAddress.trim(),
+        sameAddress,
+        photoBase64,
+
+        previousSchool: previousSchool.trim(),
+        lastExamPassed,
+        obtainedMarks: Number(obtainedMarks) || 0,
+        totalMarks: Number(totalMarks) || 1100,
+        passingYear,
+        boardUniversity: boardUniversity.trim(),
+        programId: selectedProgramId,
+        enrolledProgram: enrolledProgramTitle,
+        batchId: selectedBatchId || 'batch-default',
+        academicBatch: academicBatchName,
+        rollNo: rollNo.trim(),
+        admissionDate,
+
+        guardianName: guardianName.trim() || fatherName.trim(),
+        relationToStudent,
+        guardianPhone: guardianPhone.trim(),
+        guardianCnic: guardianCnic.trim(),
+        emergencyContactName: emergencyContactName.trim() || guardianName.trim(),
+        emergencyContactPhone: emergencyContactPhone.trim() || guardianPhone.trim(),
+
+        // Backward compatibility
+        email: email.trim().toLowerCase(),
+        phone: guardianPhone.trim(),
+        batch: academicBatchName,
+        courseTitle: enrolledProgramTitle,
+        courseIds: [selectedProgramId || 'c1'],
+        role: 'student',
+      };
+
+      if (isEditMode && id) {
+        // Update existing record
+        const docId = existingUserId || id;
+        await setDoc(doc(db, 'students', docId), {
+          ...dossierData,
+          studentId: docId,
+          userId: docId,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+
+        // Also update users/{docId}
+        try {
+          await setDoc(doc(db, 'users', docId), {
+            uid: docId,
+            email: email.trim().toLowerCase(),
+            displayName: fullName.trim(),
+            fullName: fullName.trim(),
+            role: 'student',
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+        } catch (uErr) {
+          console.warn('Could not sync user profile:', uErr);
+        }
+
+        setSuccessMessage(`Dossier for ${fullName} updated successfully!`);
+        setTimeout(() => navigate('/admin/students'), 1500);
+      } else {
+        // Provision New Account via Secondary Auth instance
+        if (!password || password.length < 6) {
+          throw new Error('Temporary password must be at least 6 characters.');
+        }
+
+        const authUser = await createStudentWithSecondaryApp(
+          email.trim().toLowerCase(),
+          password
+        );
+
+        const newUid = authUser.uid;
+
+        // 1. Create document in users collection
+        await setDoc(doc(db, 'users', newUid), {
+          uid: newUid,
+          email: email.trim().toLowerCase(),
+          displayName: fullName.trim(),
+          fullName: fullName.trim(),
+          role: 'student',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+
+        // 2. Create document in students collection
+        await setDoc(doc(db, 'students', newUid), {
+          ...dossierData,
+          studentId: newUid,
+          userId: newUid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+
+        setSuccessMessage(`Student account "${fullName}" (${rollNo}) provisioned successfully!`);
+        setTimeout(() => navigate('/admin/students'), 1800);
+      }
+    } catch (err: any) {
+      console.error('Save student error:', err);
+      if (err.code === 'auth/email-already-in-use') {
+        setErrorMessage('This email is already in use by another account.');
+      } else {
+        setErrorMessage(err.message || 'Failed to save student dossier. Check your input.');
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleDownloadDossier = async () => {
+    setIsGeneratingPdf(true);
+    try {
+      await generateStudentDossierPdf({
+        studentId: existingUserId || id || 'preview',
+        userId: existingUserId || id || 'preview',
+        fullName: fullName || 'Candidate Student',
+        email,
+        rollNo: rollNo || 'ISS-2026-PREVIEW',
+        photoBase64,
+        fatherName,
+        dob,
+        gender,
+        cnic,
+        bloodGroup,
+        nationality,
+        domicile,
+        permanentAddress,
+        currentAddress,
+        sameAddress,
+        previousSchool,
+        lastExamPassed,
+        obtainedMarks,
+        totalMarks,
+        passingYear,
+        boardUniversity,
+        programId: selectedProgramId,
+        enrolledProgram: selectedProgramObj?.title || 'Cadet College & Entry Test Preparation',
+        batchId: selectedBatchId,
+        academicBatch: selectedBatchObj?.name || 'Academic Batch 2026',
+        admissionDate,
+        guardianName,
+        relationToStudent,
+        guardianPhone,
+        guardianCnic,
+        emergencyContactName,
+        emergencyContactPhone,
+        courseIds: [selectedProgramId || 'c1'],
+        courseTitle: selectedProgramObj?.title || 'Academic Coaching',
+        batch: selectedBatchObj?.name || 'Academic Batch 2026',
+        phone: guardianPhone,
+        parentName: fatherName || guardianName
+      });
+    } catch (err) {
+      console.error('PDF error:', err);
+      alert('Failed to generate dossier PDF.');
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  if (loadingInitial) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[500px] gap-3">
+        <Loader2 className="w-9 h-9 text-amber-500 animate-spin" />
+        <p className="text-sm font-semibold text-slate-600">Loading student dossier form...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-5xl mx-auto space-y-8 pb-16 font-['Poppins',sans-serif]">
+      {/* Header & Breadcrumb */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-5">
+        <div className="space-y-1">
+          <Link
+            to="/admin/students"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-blue-900 transition-colors uppercase tracking-wider mb-1"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Students Roster</span>
+          </Link>
+          <h1 className="text-2xl sm:text-3xl font-serif font-black text-slate-900 flex items-center gap-2.5">
+            <GraduationCap className="w-7 h-7 text-blue-900" />
+            <span>{isEditMode ? 'Edit Student Dossier' : 'Comprehensive Student Dossier Form'}</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500">
+            {isEditMode 
+              ? 'Update personal, academic history, guardian details, and photo record.' 
+              : 'Provision official student admission, credentials, and full academic record.'}
+          </p>
+        </div>
+
+        {isEditMode && (
+          <button
+            type="button"
+            onClick={handleDownloadDossier}
+            disabled={isGeneratingPdf}
+            className="inline-flex items-center gap-2 bg-slate-900 hover:bg-blue-950 text-white font-bold px-4 py-2.5 rounded-xl shadow-xs transition-all text-xs cursor-pointer disabled:opacity-50 shrink-0 self-start sm:self-auto"
+          >
+            {isGeneratingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4 text-amber-400" />}
+            <span>Download Dossier PDF</span>
+          </button>
+        )}
+      </div>
+
+      {/* Notifications */}
+      {errorMessage && (
+        <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-r-2xl flex items-start gap-3 animate-in fade-in duration-200">
+          <AlertCircle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
+          <p className="text-xs sm:text-sm text-red-800 font-medium leading-relaxed">{errorMessage}</p>
+        </div>
+      )}
+
+      {successMessage && (
+        <div className="bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded-r-2xl flex items-start gap-3 animate-in fade-in duration-200">
+          <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+          <p className="text-xs sm:text-sm text-emerald-800 font-bold leading-relaxed">{successMessage}</p>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-8">
+        {/* =========================================================================
+            SECTION A: PERSONAL INFORMATION
+        ========================================================================= */}
+        <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+            <span className="w-8 h-8 rounded-xl bg-blue-50 text-blue-900 font-bold flex items-center justify-center text-sm">
+              A
+            </span>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 font-serif">Personal Information &amp; Portrait</h2>
+              <p className="text-xs text-slate-500">Student identity, contact details, and compressed photograph.</p>
+            </div>
+          </div>
+
+          {/* Profile Picture Upload Section */}
+          <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-5 flex flex-col sm:flex-row items-center gap-6">
+            <div className="relative group shrink-0">
+              <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-2xl bg-white border-2 border-dashed border-slate-300 flex items-center justify-center overflow-hidden shadow-xs">
+                {photoBase64 ? (
+                  <img 
+                    src={photoBase64} 
+                    alt="Student Portrait" 
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-slate-400 gap-1.5 p-2 text-center">
+                    <User className="w-10 h-10 text-slate-300" />
+                    <span className="text-[10px] font-semibold">No Photo Uploaded</span>
+                  </div>
+                )}
+              </div>
+
+              {photoBase64 && (
+                <button
+                  type="button"
+                  onClick={handleRemovePhoto}
+                  className="absolute -top-2 -right-2 p-1.5 bg-red-600 hover:bg-red-700 text-white rounded-full shadow-md transition-all cursor-pointer"
+                  title="Remove Photograph"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2 text-center sm:text-left flex-1">
+              <h4 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                Cadet Profile Picture (High-Res)
+              </h4>
+              <p className="text-xs text-slate-500 leading-relaxed max-w-lg">
+                Upload from device gallery or take photo with camera. Images are automatically compressed to 
+                <span className="font-semibold text-blue-900"> under 300KB </span>
+                using client-side compression and stored in Firestore for dossier cards and PDF generation.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2 justify-center sm:justify-start">
+                <label className="inline-flex items-center gap-2 bg-blue-900 hover:bg-blue-800 text-white font-bold px-4 py-2 rounded-xl text-xs shadow-xs cursor-pointer transition-colors">
+                  {compressingPhoto ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Upload className="w-4 h-4" />
+                  )}
+                  <span>{compressingPhoto ? 'Compressing...' : 'Upload Image'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoFileChange}
+                    disabled={compressingPhoto}
+                    className="hidden"
+                  />
+                </label>
+
+                <label className="inline-flex items-center gap-2 bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold px-4 py-2 rounded-xl text-xs cursor-pointer transition-colors">
+                  <Camera className="w-4 h-4" />
+                  <span>Take Photo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="user"
+                    onChange={handlePhotoFileChange}
+                    disabled={compressingPhoto}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {photoError && (
+                <p className="text-xs text-red-600 font-medium pt-1">{photoError}</p>
+              )}
+            </div>
+          </div>
+
+          {/* Form Fields: Personal */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Full Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="e.g. Muhammad Hamza"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Father / Guardian Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={fatherName}
+                onChange={(e) => handleFatherNameChange(e.target.value)}
+                placeholder="e.g. Tariq Mehmood"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Date of Birth
+              </label>
+              <input
+                type="date"
+                value={dob}
+                onChange={(e) => setDob(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Gender
+              </label>
+              <select
+                value={gender}
+                onChange={(e) => setGender(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              >
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                CNIC / B-Form Number
+              </label>
+              <input
+                type="text"
+                value={cnic}
+                onChange={(e) => setCnic(e.target.value)}
+                placeholder="e.g. 17301-1234567-1"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Blood Group
+              </label>
+              <select
+                value={bloodGroup}
+                onChange={(e) => setBloodGroup(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              >
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Nationality
+              </label>
+              <input
+                type="text"
+                value={nationality}
+                onChange={(e) => setNationality(e.target.value)}
+                placeholder="Pakistani"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Domicile (District / City)
+              </label>
+              <input
+                type="text"
+                value={domicile}
+                onChange={(e) => setDomicile(e.target.value)}
+                placeholder="e.g. Peshawar, Charsadda, Mardan, Swat"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div className="sm:col-span-3">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Complete Permanent Address
+              </label>
+              <textarea
+                rows={2}
+                value={permanentAddress}
+                onChange={(e) => setPermanentAddress(e.target.value)}
+                placeholder="House No, Street, Village/Town, Tehsil & District"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div className="sm:col-span-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                  Current / Postal Address
+                </label>
+                <label className="flex items-center gap-2 text-xs font-semibold text-blue-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={sameAddress}
+                    onChange={(e) => setSameAddress(e.target.checked)}
+                    className="w-4 h-4 rounded text-blue-900 focus:ring-blue-900 cursor-pointer"
+                  />
+                  <span>Same as Permanent Address</span>
+                </label>
+              </div>
+
+              {!sameAddress && (
+                <textarea
+                  rows={2}
+                  value={currentAddress}
+                  onChange={(e) => setCurrentAddress(e.target.value)}
+                  placeholder="Current residential or postal address"
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900 animate-in fade-in duration-150"
+                />
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* =========================================================================
+            SECTION B: ACADEMIC INFORMATION
+        ========================================================================= */}
+        <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+            <span className="w-8 h-8 rounded-xl bg-amber-50 text-amber-700 font-bold flex items-center justify-center text-sm">
+              B
+            </span>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 font-serif">Academic History &amp; Program Enrollment</h2>
+              <p className="text-xs text-slate-500">Past educational background, entrance program selection, and roll number.</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Previous School / College Attended
+              </label>
+              <input
+                type="text"
+                value={previousSchool}
+                onChange={(e) => setPreviousSchool(e.target.value)}
+                placeholder="e.g. Army Public School Peshawar, Cadet College Hasanabdal"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Last Examination Passed
+              </label>
+              <input
+                type="text"
+                value={lastExamPassed}
+                onChange={(e) => setLastExamPassed(e.target.value)}
+                placeholder="e.g. Matric, FSc Part-1, O-Level"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Obtained Marks / Total Marks
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  value={obtainedMarks}
+                  onChange={(e) => setObtainedMarks(e.target.value)}
+                  placeholder="Obtained"
+                  className="w-1/2 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+                />
+                <span className="text-slate-400 font-bold">/</span>
+                <input
+                  type="number"
+                  value={totalMarks}
+                  onChange={(e) => setTotalMarks(e.target.value)}
+                  placeholder="Total"
+                  className="w-1/2 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Year of Passing
+              </label>
+              <input
+                type="text"
+                value={passingYear}
+                onChange={(e) => setPassingYear(e.target.value)}
+                placeholder="2025"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Board / University
+              </label>
+              <input
+                type="text"
+                value={boardUniversity}
+                onChange={(e) => setBoardUniversity(e.target.value)}
+                placeholder="e.g. BISE Peshawar, FBISE Islamabad, Cambridge"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Enrolled Coaching Program <span className="text-red-500">*</span>
+              </label>
+              <select
+                required
+                value={selectedProgramId}
+                onChange={(e) => {
+                  setSelectedProgramId(e.target.value);
+                  setSelectedBatchId('');
+                }}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              >
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title} {p.categoryName ? `(${p.categoryName})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Academic Batch <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={selectedBatchId}
+                onChange={(e) => setSelectedBatchId(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              >
+                <option value="">-- Select Batch Schedule --</option>
+                {availableBatches.length > 0 ? (
+                  availableBatches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.schedule})
+                    </option>
+                  ))
+                ) : (
+                  batches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} ({b.schedule})
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Assigned Roll Number <span className="text-red-500">*</span>
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  required
+                  value={rollNo}
+                  onChange={(e) => setRollNo(e.target.value)}
+                  placeholder="e.g. ISS-2026-101"
+                  className="w-full px-3.5 py-2.5 bg-amber-50/60 border border-amber-300 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-bold text-blue-950 uppercase"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Admission Date
+              </label>
+              <input
+                type="date"
+                value={admissionDate}
+                onChange={(e) => setAdmissionDate(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* =========================================================================
+            SECTION C: GUARDIAN & EMERGENCY CONTACT
+        ========================================================================= */}
+        <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+            <span className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-800 font-bold flex items-center justify-center text-sm">
+              C
+            </span>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 font-serif">Guardian &amp; Emergency Contacts</h2>
+              <p className="text-xs text-slate-500">Official parents/guardians and urgent notification contacts.</p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Guardian Full Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={guardianName}
+                onChange={(e) => setGuardianName(e.target.value)}
+                placeholder="e.g. Tariq Mehmood"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Relation to Student
+              </label>
+              <select
+                value={relationToStudent}
+                onChange={(e) => setRelationToStudent(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              >
+                <option value="Father">Father</option>
+                <option value="Mother">Mother</option>
+                <option value="Brother">Brother</option>
+                <option value="Uncle">Uncle</option>
+                <option value="Guardian">Legal Guardian</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Guardian Phone Number (WhatsApp) <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="tel"
+                required
+                value={guardianPhone}
+                onChange={(e) => setGuardianPhone(e.target.value)}
+                placeholder="+92 300 1234567"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Guardian CNIC Number
+              </label>
+              <input
+                type="text"
+                value={guardianCnic}
+                onChange={(e) => setGuardianCnic(e.target.value)}
+                placeholder="17301-7654321-1"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Emergency Contact Name
+              </label>
+              <input
+                type="text"
+                value={emergencyContactName}
+                onChange={(e) => setEmergencyContactName(e.target.value)}
+                placeholder="Alternate Contact Person"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Emergency Contact Phone
+              </label>
+              <input
+                type="tel"
+                value={emergencyContactPhone}
+                onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                placeholder="+92 312 9876543"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* =========================================================================
+            SECTION D: ACCOUNT CREDENTIALS
+        ========================================================================= */}
+        <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+          <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4">
+            <span className="w-8 h-8 rounded-xl bg-purple-50 text-purple-900 font-bold flex items-center justify-center text-sm">
+              D
+            </span>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 font-serif">Account Credentials &amp; Portal Login</h2>
+              <p className="text-xs text-slate-500">
+                Authentication details used by the student to access the Cadet &amp; Academic Portal.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Official Student Email Address <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="student.name@iss.edu.pk or gmail"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+              <span className="text-[11px] text-slate-400 mt-1 block">
+                The student will use this email address to log in to the Student Portal.
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                {isEditMode ? 'Reset Temporary Password (Optional)' : 'Temporary Password'} <span className="text-red-500">{isEditMode ? '' : '*'}</span>
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  required={!isEditMode}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={isEditMode ? 'Leave blank to preserve current password' : 'e.g. issPass123@'}
+                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-mono font-medium text-slate-900"
+                />
+              </div>
+              <span className="text-[11px] text-slate-400 mt-1 block">
+                Provisioned using a separate Firebase Auth instance without disconnecting current Admin session.
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* Action Controls */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4">
+          <Link
+            to="/admin/students"
+            className="w-full sm:w-auto text-center px-6 py-3 rounded-xl border border-slate-300 text-slate-700 font-bold hover:bg-slate-100 transition-colors text-sm cursor-pointer"
+          >
+            Cancel &amp; Return
+          </Link>
+
+          <div className="flex items-center gap-3 w-full sm:w-auto">
+            {isEditMode && (
+              <button
+                type="button"
+                onClick={handleDownloadDossier}
+                disabled={isGeneratingPdf}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold px-5 py-3 rounded-xl text-sm transition-all cursor-pointer"
+              >
+                {isGeneratingPdf ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4 text-blue-900" />}
+                <span>Dossier PDF</span>
+              </button>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting || compressingPhoto}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-950 to-blue-900 hover:from-blue-900 hover:to-blue-800 text-white font-bold px-7 py-3 rounded-xl shadow-md hover:shadow-lg transition-all text-sm cursor-pointer disabled:opacity-50"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+                  <span>Saving Dossier...</span>
+                </>
+              ) : (
+                <>
+                  <Save className="w-4 h-4 text-amber-400" />
+                  <span>{isEditMode ? 'Update Student Record' : 'Save & Provision Account'}</span>
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+}

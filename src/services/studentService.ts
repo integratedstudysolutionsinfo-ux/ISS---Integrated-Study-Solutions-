@@ -16,14 +16,50 @@ export interface StudentProfile {
   studentId: string;
   userId: string;
   rollNo: string;
+  fullName: string;
+  email: string;
+  photoBase64?: string;
+  fatherName?: string;
+  dob?: string;
+  gender?: 'Male' | 'Female' | 'Other' | string;
+  cnic?: string;
+  bloodGroup?: string;
+  nationality?: string;
+  domicile?: string;
+  permanentAddress?: string;
+  currentAddress?: string;
+  sameAddress?: boolean;
+
+  // Academic Information
+  previousSchool?: string;
+  lastExamPassed?: string;
+  obtainedMarks?: number | string;
+  totalMarks?: number | string;
+  passingYear?: string;
+  boardUniversity?: string;
+  programId?: string;
+  enrolledProgram?: string;
+  batchId?: string;
+  academicBatch?: string;
+  admissionDate?: string;
+
+  // Guardian & Emergency Contact
+  guardianName?: string;
+  relationToStudent?: string;
+  guardianPhone?: string;
+  guardianCnic?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+
+  // Backward Compatibility Fields
   courseIds: string[];
   courseTitle?: string;
   batch: string;
   phone: string;
   parentName: string;
-  fullName: string;
-  email: string;
   examEligible?: boolean;
+  createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface Course {

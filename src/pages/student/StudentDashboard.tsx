@@ -66,18 +66,51 @@ export default function StudentDashboard() {
       {/* Welcome Banner */}
       <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
         <div className="absolute right-0 top-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="relative z-10 space-y-3">
-          <div className="inline-flex items-center gap-2 bg-blue-800/60 border border-blue-600/40 px-3 py-1 rounded-full text-xs font-semibold text-amber-400">
-            <span>Roll No: {profile?.rollNo || 'ISS-2026-409'}</span>
-            <span>•</span>
-            <span>{profile?.batch || 'Elite Batch'}</span>
+        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="flex items-start sm:items-center gap-4 sm:gap-6">
+            {/* Prominent Profile Picture */}
+            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white/10 border-2 border-amber-400/60 overflow-hidden shrink-0 shadow-lg flex items-center justify-center">
+              {profile?.photoBase64 ? (
+                <img 
+                  src={profile.photoBase64} 
+                  alt={userData?.displayName || 'Student'} 
+                  className="w-full h-full object-cover" 
+                />
+              ) : (
+                <div className="w-full h-full bg-blue-900 flex items-center justify-center text-amber-400 font-bold text-3xl font-serif">
+                  {(userData?.displayName || 'S').charAt(0).toUpperCase()}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="inline-flex flex-wrap items-center gap-2 bg-blue-800/60 border border-blue-600/40 px-3 py-1 rounded-full text-xs font-semibold text-amber-400">
+                <span>Roll No: {profile?.rollNo || 'ISS-2026-409'}</span>
+                <span>•</span>
+                <span>{profile?.enrolledProgram || profile?.courseTitle || profile?.batch || 'Cadet Preparation'}</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-serif font-bold">
+                Welcome back, {userData?.displayName || 'Student'}!
+              </h1>
+              <p className="text-blue-100 text-xs sm:text-sm max-w-xl leading-relaxed">
+                Fides, Veritas, Ingenium. Real-time access to your academic scorecards, test schedules, fee records, and campus announcements.
+              </p>
+            </div>
           </div>
-          <h1 className="text-2xl sm:text-4xl font-serif font-bold">
-            Welcome back, {userData?.displayName || 'Student'}!
-          </h1>
-          <p className="text-blue-100 text-sm max-w-2xl leading-relaxed">
-            Fides, Veritas, Ingenium. Your portal provides real-time access to your academic progress, upcoming exams, fee vouchers, and campus announcements.
-          </p>
+
+          {profile && (
+            <button
+              onClick={async () => {
+                const { generateStudentDossierPdf } = await import('../../utils/studentDossierPdfGenerator');
+                generateStudentDossierPdf(profile);
+              }}
+              className="self-start md:self-center inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold px-4 py-2.5 rounded-xl shadow-md transition-all text-xs cursor-pointer shrink-0"
+              title="Download your official Cadet Dossier PDF"
+            >
+              <FileText className="w-4 h-4" />
+              <span>Official Dossier PDF</span>
+            </button>
+          )}
         </div>
       </div>
 

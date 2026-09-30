@@ -36,8 +36,6 @@ const INITIAL_SAMPLE_REVIEWS: Omit<StudentReview, 'id'>[] = [
   }
 ];
 
-let hasSeeded = false;
-
 /**
  * Real-time listener for approved student reviews
  */
@@ -45,22 +43,12 @@ export function subscribeApprovedReviews(callback: (reviews: StudentReview[]) =>
   const reviewsRef = collection(db, 'reviews');
   const q = query(reviewsRef, orderBy('createdAt', 'desc'));
 
-  return onSnapshot(
+  let unsubSecondary = () => {};
+
+  const unsubPrimary = onSnapshot(
     q,
-    async (snapshot) => {
-      if (snapshot.empty && !hasSeeded) {
-        hasSeeded = true;
-        // Auto-seed initial sample reviews into Firestore
-        try {
-          for (const sample of INITIAL_SAMPLE_REVIEWS) {
-            await addDoc(reviewsRef, {
-              ...sample,
-              createdAt: serverTimestamp()
-            });
-          }
-        } catch (err) {
-          console.warn("Could not seed initial reviews:", err);
-        }
+    (snapshot) => {
+      if (snapshot.empty) {
         callback(INITIAL_SAMPLE_REVIEWS.map((r, i) => ({ ...r, id: `sample-${i}` })));
         return;
       }
@@ -75,22 +63,34 @@ export function subscribeApprovedReviews(callback: (reviews: StudentReview[]) =>
       callback(list.length > 0 ? list : INITIAL_SAMPLE_REVIEWS.map((r, i) => ({ ...r, id: `sample-${i}` })));
     },
     (error) => {
-      console.warn("Reviews snapshot notice:", error);
-      onSnapshot(reviewsRef, (fallbackSnap) => {
-        if (fallbackSnap.empty) {
+      console.warn("Reviews query snapshot notice, falling back to collection:", error);
+      unsubSecondary = onSnapshot(
+        reviewsRef,
+        (fallbackSnap) => {
+          if (fallbackSnap.empty) {
+            callback(INITIAL_SAMPLE_REVIEWS.map((r, i) => ({ ...r, id: `sample-${i}` })));
+            return;
+          }
+          const fallbackList: StudentReview[] = fallbackSnap.docs
+            .map(doc => ({
+              id: doc.id,
+              ...doc.data()
+            } as StudentReview))
+            .filter(r => r.isApproved !== false);
+          callback(fallbackList.length > 0 ? fallbackList : INITIAL_SAMPLE_REVIEWS.map((r, i) => ({ ...r, id: `sample-${i}` })));
+        },
+        (fallbackErr) => {
+          console.warn("Reviews collection listener notice:", fallbackErr);
           callback(INITIAL_SAMPLE_REVIEWS.map((r, i) => ({ ...r, id: `sample-${i}` })));
-          return;
         }
-        const fallbackList: StudentReview[] = fallbackSnap.docs
-          .map(doc => ({
-            id: doc.id,
-            ...doc.data()
-          } as StudentReview))
-          .filter(r => r.isApproved !== false);
-        callback(fallbackList);
-      });
+      );
     }
   );
+
+  return () => {
+    unsubPrimary();
+    unsubSecondary();
+  };
 }
 
 /**

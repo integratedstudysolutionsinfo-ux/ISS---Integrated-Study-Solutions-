@@ -391,7 +391,7 @@ export default function Home() {
                   </span>
                   <span className="flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-amber-400" />
-                    Rawalpindi / Islamabad
+                    Peshawar / Charsadda
                   </span>
                 </div>
               </div>

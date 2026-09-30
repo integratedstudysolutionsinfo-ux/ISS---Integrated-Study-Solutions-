@@ -10,10 +10,16 @@ import {
 export const DEFAULT_ACADEMY_SETTINGS: AcademySettings = {
   name: 'INTEGRATED STUDY SOLUTIONS (ISS)',
   tagline: 'Integrated Study Solutions — Fides, Veritas, Ingenium',
-  address: 'Sector G-10/4, Islamabad / Main Campus Peshawar',
+  address: 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda',
   phone: '+92 300 5491203',
   email: 'integratedstudysolutionsinfo@gmail.com',
-  logoUrl: '/iss-full-logo.png',
+  logoUrl: 'https://i.imgur.com/uchKZQE.png',
+  bankName: 'Bank Al Habib Limited',
+  accountTitle: 'Integrated Study Solutions',
+  accountNumber: '00920084329101',
+  iban: 'PK65BAHL00920084329101',
+  jazzCashNumber: '03005020980',
+  supportEmail: 'integratedstudysolutionsinfo@gmail.com',
   facebook: 'https://facebook.com/IntegratedStudySolutions',
   instagram: 'https://instagram.com/iss_academy',
   whatsapp: '+923005491203'

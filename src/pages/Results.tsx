@@ -15,6 +15,7 @@ export default function Results() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let unsubToppers = () => {};
     const unsubResults = onSnapshot(
       collection(db, 'results'), 
       (snap) => {
@@ -33,7 +34,7 @@ export default function Results() {
           })));
           setLoading(false);
         } else {
-          onSnapshot(
+          unsubToppers = onSnapshot(
             collection(db, 'toppers'), 
             (tSnap) => {
               setResults(tSnap.docs.map(d => ({ id: d.id, ...d.data() } as TopperResult)));
@@ -52,7 +53,10 @@ export default function Results() {
       }
     );
 
-    return () => unsubResults();
+    return () => {
+      unsubResults();
+      unsubToppers();
+    };
   }, []);
 
   // Compute unique years dynamically from database records

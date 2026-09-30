@@ -90,7 +90,7 @@ export const SEED_PROGRAMS: CoachingProgram[] = [
     description: 'Dedicated evening coaching for FBISE and Punjab Board students emphasizing core conceptual mastery and board paper presentation techniques.',
     duration: '1 Academic Year',
     totalFee: 42000,
-    syllabus: 'Physics: Complete theoretical framework, conceptual numerical problems, laboratory demonstrations\nChemistry: Stoichiometry, organic synthesis pathways, equilibrium dynamics\nMathematics / Biology: Advanced problem sets, anatomical diagrams, genetics\nFederal & Rawalpindi Board exam presentation workshops and past papers marathon',
+    syllabus: 'Physics: Complete theoretical framework, conceptual numerical problems, laboratory demonstrations\nChemistry: Stoichiometry, organic synthesis pathways, equilibrium dynamics\nMathematics / Biology: Advanced problem sets, anatomical diagrams, genetics\nPeshawar & Charsadda Board exam presentation workshops and past papers marathon',
     facultyIds: ['faculty-2', 'faculty-1'],
     facultyNames: ['Engr. Bilal Ahmed', 'Prof. Dr. Ayesha Siddiqui'],
     isActive: true

@@ -43,6 +43,7 @@ import TeacherInquiries from './pages/teacher/TeacherInquiries';
 import AdminLayout from './components/AdminLayout';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminStudents from './pages/admin/AdminStudents';
+import StudentForm from './pages/admin/StudentForm';
 import ManageToppers from './pages/admin/ManageToppers';
 import ManagePrograms from './pages/admin/ManagePrograms';
 import ManageProgramCategories from './pages/admin/ManageProgramCategories';
@@ -94,6 +95,8 @@ export default function App() {
           }>
             <Route index element={<AdminDashboard />} />
             <Route path="students" element={<AdminStudents />} />
+            <Route path="students/add" element={<StudentForm />} />
+            <Route path="students/edit/:id" element={<StudentForm />} />
             <Route path="programs" element={<ManagePrograms />} />
             <Route path="program-categories" element={<ManageProgramCategories />} />
             <Route path="toppers" element={<ManageToppers />} />

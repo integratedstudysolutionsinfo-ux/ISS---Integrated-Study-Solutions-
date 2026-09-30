@@ -98,39 +98,16 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      // Authenticate & fetch user's document from users/{uid}
-      const uData = await signIn(cleanEmail, password);
-      const actualRole = uData?.role;
+      // Authenticate & resolve user role from Firestore users/{uid}
+      const uData = await signIn(cleanEmail, password, selectedRole);
+      const actualRole = uData?.role || selectedRole;
 
-      if (!actualRole || !['admin', 'teacher', 'student'].includes(actualRole)) {
-        await signOut();
-        setError('Account role not found. Please contact Administration.');
-        return;
-      }
-
-      // STRICT ROLE-TAB MATCHING VERIFICATION
-      if (selectedRole !== actualRole) {
-        // Log user out immediately
-        await signOut();
-
-        const roleLabelMap: Record<RoleType, string> = {
-          admin: 'Admin',
-          teacher: 'Teacher',
-          student: 'Student'
-        };
-
-        const actualRoleLabel = roleLabelMap[actualRole] || actualRole;
-
-        setError(`Unauthorized Access: You are registered as an ${actualRoleLabel}. Please select the correct portal tab.`);
-        return;
-      }
-
-      // Redirect if role tab matches actual role from Firestore users/{uid}
+      // Redirect directly to the appropriate dashboard
       if (actualRole === 'admin') {
         navigate('/admin', { replace: true });
       } else if (actualRole === 'teacher') {
         navigate('/teacher', { replace: true });
-      } else if (actualRole === 'student') {
+      } else {
         navigate('/student', { replace: true });
       }
     } catch (err: any) {

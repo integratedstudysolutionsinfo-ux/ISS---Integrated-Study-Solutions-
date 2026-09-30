@@ -46,6 +46,12 @@ export interface AcademySettings {
   phone: string;
   email: string;
   logoUrl: string;
+  bankName?: string;
+  accountTitle?: string;
+  accountNumber?: string;
+  iban?: string;
+  jazzCashNumber?: string;
+  supportEmail?: string;
   facebook?: string;
   instagram?: string;
   whatsapp?: string;
@@ -422,8 +428,14 @@ export async function adminFetchSettings(): Promise<AcademySettings> {
     tagline: 'Integrated Study Solutions — Fides, Veritas, Ingenium',
     phone: '+92 300 5491203',
     email: 'integratedstudysolutionsinfo@gmail.com',
-    address: 'Sector G-10/4, Islamabad / Main Campus Peshawar',
-    logoUrl: '/iss-full-logo.png',
+    address: 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda',
+    logoUrl: 'https://i.imgur.com/uchKZQE.png',
+    bankName: 'Bank Al Habib Limited',
+    accountTitle: 'Integrated Study Solutions',
+    accountNumber: '00920084329101',
+    iban: 'PK65BAHL00920084329101',
+    jazzCashNumber: '03005020980',
+    supportEmail: 'integratedstudysolutionsinfo@gmail.com',
     facebook: 'https://facebook.com/IntegratedStudySolutions',
     instagram: 'https://instagram.com/iss_academy',
     whatsapp: '+92 300 5491203'
