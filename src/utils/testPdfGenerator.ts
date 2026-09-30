@@ -4,6 +4,37 @@ import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
 
 /**
+ * Sanitizes text to remove Unicode characters that jsPDF default fonts cannot render,
+ * replacing them with clean ASCII / English equivalents (e.g. → to ->).
+ */
+export function sanitizePdfText(text: string): string {
+  if (!text) return '';
+  return String(text)
+    .replace(/→/g, '->')
+    .replace(/⇒/g, '=>')
+    .replace(/←/g, '<-')
+    .replace(/↔/g, '<->')
+    .replace(/≥/g, '>=')
+    .replace(/≤/g, '<=')
+    .replace(/≠/g, '!=')
+    .replace(/±/g, '+/-')
+    .replace(/°/g, ' deg')
+    .replace(/α/g, 'alpha')
+    .replace(/β/g, 'beta')
+    .replace(/γ/g, 'gamma')
+    .replace(/δ/g, 'delta')
+    .replace(/μ/g, 'u')
+    .replace(/π/g, 'pi')
+    .replace(/Ω/g, 'Ohm')
+    .replace(/×/g, 'x')
+    .replace(/÷/g, '/')
+    .replace(/…/g, '...')
+    .replace(/[’‘`]/g, "'")
+    .replace(/[”“]/g, '"')
+    .replace(/[–—]/g, '-');
+}
+
+/**
  * Generates a professional exam paper PDF for a CBT test with dual-column layout.
  */
 export async function generateTestPdf(test: CbtTest, questions: CbtQuestion[]): Promise<void> {
@@ -13,8 +44,8 @@ export async function generateTestPdf(test: CbtTest, questions: CbtQuestion[]): 
     format: 'a4',
   });
 
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
+  const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
+  const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
 
   // Fetch Academy Settings & Logo
   let academy = DEFAULT_ACADEMY_SETTINGS;
@@ -30,11 +61,14 @@ export async function generateTestPdf(test: CbtTest, questions: CbtQuestion[]): 
   const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
   const logoBase64 = await getBase64ImageFromUrl(logoUrl);
 
-  const subjectsText = test.subjects && test.subjects.length > 0 
-    ? test.subjects.join(', ') 
-    : (test.subject || 'General Assessment');
+  const subjectsText = sanitizePdfText(
+    test.subjects && test.subjects.length > 0 
+      ? test.subjects.join(', ') 
+      : (test.subject || 'General Assessment')
+  );
 
-  const batchText = test.batchName || test.batchId || 'All Batches';
+  const batchText = sanitizePdfText(test.batchName || test.batchId || 'All Batches');
+  const testTitleText = sanitizePdfText(test.title || 'Examination');
 
   // Function to draw header on current page
   const drawHeader = () => {
@@ -55,11 +89,11 @@ export async function generateTestPdf(test: CbtTest, questions: CbtQuestion[]): 
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(12);
-    doc.text(academy.name || 'Integrated Study Solutions', 44, 12);
+    doc.text(sanitizePdfText(academy.name || 'Integrated Study Solutions'), 44, 12);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8);
-    doc.text(`Test: ${test.title}`, 44, 17);
+    doc.text(`Test: ${testTitleText}`, 44, 17);
     doc.text(`Subject: ${subjectsText} | Batch: ${batchText}`, 44, 22);
     doc.text(`Duration: ${test.durationMinutes || 60} Mins | Total Marks: ${test.totalMarks} Marks`, 44, 27);
 
@@ -82,28 +116,34 @@ export async function generateTestPdf(test: CbtTest, questions: CbtQuestion[]): 
   drawHeader();
   drawFooter(pageNum);
 
-  // Dual-Column settings
+  // Dual-Column settings according to exact specifications
   const leftX = 15;
   const rightX = 110;
   const colWidth = 85;
-  const startY = 42;
-  const maxY = 270;
+  const startY = 40; // Top margin start below header
+  const maxY = 280;   // Bottom margin cutoff (297mm - 17mm)
 
   let currentX = leftX;
   let currentY = startY;
 
   questions.forEach((q, index) => {
     const qNum = index + 1;
-    const qText = `${qNum}. ${q.questionText || ''}`;
     
-    // Split question text to column width (85mm)
+    // 1. Measure Question Stem
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
-    doc.setTextColor(20, 20, 20);
-    const qLines = doc.splitTextToSize(qText, colWidth);
-    const qHeight = qLines.length * 4; // ~4mm per line
+    doc.setFontSize(9.5);
+    const sanitizedQText = sanitizePdfText(`${qNum}. ${q.questionText || ''}`);
+    const qLines = doc.splitTextToSize(sanitizedQText, colWidth);
+    const qLineHeight = 4.2;
+    const qHeight = qLines.length * qLineHeight;
 
-    // Calculate options text & height
+    // 2. Measure Options
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    const optLineHeight = 3.8;
+    const optIndent = 3;
+    const optWidth = colWidth - optIndent;
+    
     const options = q.options || [];
     const optionLabels = ['A', 'B', 'C', 'D', 'E'];
     const optionLinesList: string[][] = [];
@@ -111,24 +151,24 @@ export async function generateTestPdf(test: CbtTest, questions: CbtQuestion[]): 
 
     options.forEach((opt, oIdx) => {
       const optLabel = optionLabels[oIdx] || String.fromCharCode(65 + oIdx);
-      const optText = `(${optLabel}) ${opt}`;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
-      const optLines = doc.splitTextToSize(optText, colWidth - 5);
+      const sanitizedOptText = sanitizePdfText(`(${optLabel}) ${opt}`);
+      const optLines = doc.splitTextToSize(sanitizedOptText, optWidth);
       optionLinesList.push(optLines);
-      totalOptionsHeight += optLines.length * 3.5 + 1;
+      totalOptionsHeight += optLines.length * optLineHeight + 1.2;
     });
 
-    const totalItemHeight = qHeight + totalOptionsHeight + 3;
+    const gapBetweenQuestions = 5;
+    const totalBlockHeight = qHeight + 1.5 + totalOptionsHeight + gapBetweenQuestions;
 
-    // Check if item fits in current column/page
-    if (currentY + totalItemHeight > maxY) {
+    // 3. Check if entire question block fits in current column/page.
+    // Do NOT split questions across columns or pages.
+    if (currentY + totalBlockHeight > maxY) {
       if (currentX === leftX) {
-        // Move to right column
+        // Move to Right Column
         currentX = rightX;
         currentY = startY;
       } else {
-        // Move to next page
+        // Move to Next Page
         doc.addPage();
         pageNum++;
         drawHeader();
@@ -138,27 +178,25 @@ export async function generateTestPdf(test: CbtTest, questions: CbtQuestion[]): 
       }
     }
 
-    // Draw Question
+    // 4. Render Question Stem
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
+    doc.setFontSize(9.5);
     doc.setTextColor(15, 23, 42);
     doc.text(qLines, currentX, currentY);
-    currentY += qHeight + 1;
+    currentY += qHeight + 1.5;
 
-    // Draw Options
-    options.forEach((_, oIdx) => {
-      const optLines = optionLinesList[oIdx];
-      
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8.5);
-      doc.setTextColor(51, 65, 85);
+    // 5. Render Options
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8.5);
+    doc.setTextColor(30, 41, 59);
 
-      doc.text(optLines, currentX + 4, currentY);
-      currentY += optLines.length * 3.5 + 1;
+    optionLinesList.forEach((optLines) => {
+      doc.text(optLines, currentX + optIndent, currentY);
+      currentY += optLines.length * optLineHeight + 1.2;
     });
 
-    // Space between questions
-    currentY += 3;
+    // 6. Add 5mm gap after question block
+    currentY += 3.8;
   });
 
   // Save PDF
