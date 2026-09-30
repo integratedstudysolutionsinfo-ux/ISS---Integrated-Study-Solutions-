@@ -54,12 +54,14 @@ export interface PaymentRecord {
   id: string;
   receiptNumber: string;
   studentId: string;
+  userId?: string;
   studentName: string;
   rollNo: string;
+  studentRollNo?: string;
   invoiceId: string;
   invoiceNumber: string;
   amount: number;
-  method: 'Cash' | 'Bank Transfer' | 'JazzCash/EasyPaisa';
+  method: 'Cash' | 'Bank Transfer' | 'JazzCash/EasyPaisa' | string;
   transactionRef: string;
   paidAt: string;
   receivedByUserId: string;
@@ -269,21 +271,11 @@ const FALLBACK_ELIGIBILITY: ExamEligibility[] = [
   }
 ];
 
-// In-app Notification dispatcher
-async function dispatchInAppNotification(title: string, content: string, courseId = 'ALL') {
-  try {
-    const annId = `notif-${Date.now()}`;
-    await setDoc(doc(db, 'announcements', annId), {
-      id: annId,
-      title,
-      content,
-      courseId,
-      date: new Date().toISOString().split('T')[0],
-      category: 'Financial Circular'
-    }, { merge: true });
-  } catch (err) {
-    console.warn('Could not post financial notification:', err);
-  }
+// In-app Notification dispatcher (Decoupled from public announcements feed)
+async function dispatchInAppNotification(_title: string, _content: string, _courseId = 'ALL') {
+  // Payments & Invoices are strictly decoupled from Campus Announcements.
+  // Announcements are reserved ONLY for manual circulars created by Admins.
+  return;
 }
 
 // 1. Fee Structures
@@ -482,8 +474,29 @@ export async function fetchPayments(studentId?: string): Promise<PaymentRecord[]
 export async function recordPayment(payment: PaymentRecord, linkedInvoice: Invoice): Promise<void> {
   const payId = payment.id || `pay-${Date.now()}`;
   try {
-    // 1. Save payment record
-    await setDoc(doc(db, 'payments', payId), { ...payment, id: payId }, { merge: true });
+    // 1. Prepare payment record with complete student and transaction fields
+    const fullPaymentRecord = {
+      ...payment,
+      id: payId,
+      studentId: payment.studentId || linkedInvoice.studentId,
+      userId: payment.userId || payment.studentId || linkedInvoice.studentId,
+      studentName: payment.studentName || linkedInvoice.studentName,
+      rollNo: payment.rollNo || linkedInvoice.studentRollNo,
+      studentRollNo: payment.studentRollNo || payment.rollNo || linkedInvoice.studentRollNo,
+      receiptNumber: payment.receiptNumber,
+      amount: Number(payment.amount),
+      method: payment.method || 'Cash',
+      transactionRef: payment.transactionRef || 'N/A',
+      paidAt: payment.paidAt || new Date().toISOString().split('T')[0],
+      receivedByName: payment.receivedByName || 'ISS Accounts Officer',
+      balanceAfter: Number(payment.balanceAfter ?? 0),
+      remarks: payment.remarks || '',
+      invoiceId: linkedInvoice.id,
+      invoiceNumber: linkedInvoice.invoiceNumber
+    };
+
+    // Save directly to 'payments' collection
+    await setDoc(doc(db, 'payments', payId), fullPaymentRecord, { merge: true });
 
     // 2. Update Invoice balance and status
     const newAmountPaid = linkedInvoice.amountPaid + payment.amount;
@@ -502,19 +515,13 @@ export async function recordPayment(payment: PaymentRecord, linkedInvoice: Invoi
     if (newBalance === 0) {
       await setDoc(doc(db, 'exam_eligibility', payment.studentId), {
         studentId: payment.studentId,
-        studentName: payment.studentName,
-        rollNo: payment.rollNo,
+        studentName: payment.studentName || linkedInvoice.studentName,
+        rollNo: payment.rollNo || linkedInvoice.studentRollNo,
         isEligible: true,
         blockReason: 'Fees Cleared',
         outstandingAmount: 0
       }, { merge: true });
     }
-
-    // 4. In-App Notification
-    await dispatchInAppNotification(
-      `Payment Received: ${payment.receiptNumber}`,
-      `Payment of PKR ${payment.amount.toLocaleString()} received from ${payment.studentName} (${payment.rollNo}) via ${payment.method}. Outstanding balance: PKR ${newBalance.toLocaleString()}.`
-    );
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `payments/${payId}`);
   }

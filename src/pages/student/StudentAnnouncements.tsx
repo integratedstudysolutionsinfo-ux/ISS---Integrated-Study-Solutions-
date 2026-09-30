@@ -67,6 +67,10 @@ export default function StudentAnnouncements() {
 
   const formattedAnnouncements = announcements
     .filter(a => {
+      // Exclude auto-generated payment/financial circulars from Campus Announcements feed
+      if (a.category === 'Financial Circular' || a.title?.startsWith('Payment Received:') || a.title?.startsWith('New Fee Invoice') || a.title?.startsWith('Bulk Invoices')) {
+        return false;
+      }
       // Hide exam blockage notices if dues are cleared
       if (calculatedBalance === 0 && (
         a.title?.includes('Exam Sitting Blocked') || 

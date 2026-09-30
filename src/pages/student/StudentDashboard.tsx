@@ -140,6 +140,10 @@ export default function StudentDashboard() {
   // Filter and format announcements dynamically using real student data
   const formattedAnnouncements = announcements
     .filter(a => {
+      // Exclude auto-generated payment/financial circulars from Campus Announcements feed
+      if (a.category === 'Financial Circular' || a.title?.startsWith('Payment Received:') || a.title?.startsWith('New Fee Invoice') || a.title?.startsWith('Bulk Invoices')) {
+        return false;
+      }
       // Hide exam blockage notices if student is currently eligible / cleared
       if (effectiveIsEligible && (
         a.title?.includes('Exam Sitting Blocked') || 
