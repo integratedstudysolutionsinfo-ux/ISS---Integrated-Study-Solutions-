@@ -8,6 +8,7 @@ interface ScheduleMeetingModalProps {
   guardianName: string;
   studentName: string;
   rollNo: string;
+  onMeetingScheduled?: () => void;
 }
 
 export default function ScheduleMeetingModal({
@@ -15,7 +16,8 @@ export default function ScheduleMeetingModal({
   onClose,
   guardianName,
   studentName,
-  rollNo
+  rollNo,
+  onMeetingScheduled
 }: ScheduleMeetingModalProps) {
   const [fullName, setFullName] = useState(guardianName || '');
   const [phone, setPhone] = useState('');
@@ -45,6 +47,9 @@ export default function ScheduleMeetingModal({
         reason
       });
       setSubmitted(true);
+      if (onMeetingScheduled) {
+        onMeetingScheduled();
+      }
     } catch (err) {
       console.error('Failed to submit meeting request:', err);
       alert('Failed to submit meeting request. Please try again.');

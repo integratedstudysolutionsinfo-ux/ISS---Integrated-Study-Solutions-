@@ -18,9 +18,12 @@ import {
 import { 
   searchParentStudentRecords, 
   fetchParentDashboardDetails, 
-  StudentAcademicSummary 
+  StudentAcademicSummary,
+  fetchParentMeetingRequestsForStudent,
+  ParentMeetingRequest
 } from '../services/parentService';
 import ScheduleMeetingModal from '../components/ScheduleMeetingModal';
+import { Mail, MessageSquare, Info } from 'lucide-react';
 
 export default function ParentHall() {
   const [studentName, setStudentName] = useState('');
@@ -33,6 +36,20 @@ export default function ParentHall() {
 
   const [expandResults, setExpandResults] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [meetingRequests, setMeetingRequests] = useState<ParentMeetingRequest[]>([]);
+  const [loadingRequests, setLoadingRequests] = useState(false);
+
+  const loadRequests = async (studentFullName: string, roll: string) => {
+    setLoadingRequests(true);
+    try {
+      const reqs = await fetchParentMeetingRequestsForStudent(studentFullName, roll);
+      setMeetingRequests(reqs);
+    } catch (err) {
+      console.error('Error loading parent meeting requests:', err);
+    } finally {
+      setLoadingRequests(false);
+    }
+  };
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +61,7 @@ export default function ParentHall() {
     setSearching(true);
     setSearchError(null);
     setSummaryData(null);
+    setMeetingRequests([]);
 
     try {
       const student = await searchParentStudentRecords(studentName, guardianName, rollNo);
@@ -52,6 +70,7 @@ export default function ParentHall() {
       } else {
         const details = await fetchParentDashboardDetails(student);
         setSummaryData(details);
+        await loadRequests(student.fullName || '', student.rollNo || '');
       }
     } catch (err) {
       console.error('Parent Hall Search Error:', err);
@@ -211,6 +230,109 @@ export default function ParentHall() {
             </button>
           </div>
 
+          {/* Live Email-style Parent-Academy Communication Center Banner */}
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-blue-500/10 rounded-xl text-blue-400">
+                  <Mail className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-white">Live Parent-Academy Communication Center</h3>
+                  <p className="text-xs text-slate-400">Real-time status updates for your 1-on-1 counselor and principal meetings.</p>
+                </div>
+              </div>
+              <span className="text-xs font-black bg-blue-900/40 text-blue-300 px-3 py-1 rounded-full border border-blue-800/60 uppercase tracking-widest">
+                {meetingRequests.length} {meetingRequests.length === 1 ? 'Request' : 'Requests'}
+              </span>
+            </div>
+
+            {loadingRequests ? (
+              <div className="py-8 text-center text-xs text-slate-400 space-y-2">
+                <div className="w-6 h-6 border-2 border-amber-500 border-t-transparent rounded-full animate-spin mx-auto"></div>
+                <p>Retrieving your meeting ledger...</p>
+              </div>
+            ) : meetingRequests.length === 0 ? (
+              <div className="py-8 text-center text-slate-400 space-y-2 border border-dashed border-slate-800 rounded-2xl bg-slate-950/20">
+                <MessageSquare className="w-8 h-8 text-slate-600 mx-auto" />
+                <h4 className="text-sm font-bold text-slate-300">Your Communication Inbox is Empty</h4>
+                <p className="text-xs text-slate-500 max-w-md mx-auto px-4">
+                  No active or past meeting requests found for this student record. To consult with the Principal or Academic Director, tap <strong className="text-amber-400">"Schedule 1-on-1 Meeting"</strong> above.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3.5 max-h-[380px] overflow-y-auto pr-1">
+                {meetingRequests.map((req) => {
+                  const isPending = req.status === 'pending';
+                  const isConfirmed = req.status === 'confirmed';
+                  const isCompleted = req.status === 'completed';
+                  const isCancelled = req.status === 'cancelled';
+
+                  return (
+                    <div 
+                      key={req.id} 
+                      className="p-4 rounded-2xl border bg-slate-950/40 hover:bg-slate-950/60 transition-all space-y-3 border-slate-800/80"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-bold text-amber-400 uppercase tracking-wider">
+                              Meeting Request
+                            </span>
+                            <span className="text-slate-600">•</span>
+                            <span className="text-xs font-semibold text-slate-400">
+                              Proposed: {req.preferredDate} ({req.preferredTime})
+                            </span>
+                          </div>
+                          <h4 className="text-sm font-bold text-slate-100">
+                            Subject: <span className="text-slate-300 font-normal italic">"{req.reason || 'General Academic Counseling Session'}"</span>
+                          </h4>
+                          <p className="text-[11px] text-slate-400">
+                            Contact Phone: <span className="font-semibold text-slate-300">{req.phone}</span>
+                          </p>
+                        </div>
+
+                        <div className="shrink-0">
+                          {isPending && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase bg-amber-500/10 text-amber-400 border border-amber-500/30 animate-pulse">
+                              <Clock className="w-3.5 h-3.5" />
+                              Pending Review
+                            </span>
+                          )}
+                          {isConfirmed && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Meeting Confirmed
+                            </span>
+                          )}
+                          {isCompleted && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase bg-blue-500/10 text-blue-400 border border-blue-500/30">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              Completed
+                            </span>
+                          )}
+                          {isCancelled && (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase bg-slate-800 text-slate-400 border border-slate-700">
+                              <XCircle className="w-3.5 h-3.5" />
+                              Cancelled
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {req.adminRemark && (
+                        <div className="bg-amber-400/5 border-l-2 border-amber-500 p-3 rounded-r-xl text-xs text-amber-200/90 leading-relaxed font-sans mt-1">
+                          <strong className="block text-[10px] uppercase tracking-wider text-amber-400 font-black mb-0.5">Academy Remark:</strong>
+                          "{req.adminRemark}"
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Grid Layout: Attendance, Results, Fee */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
@@ -363,6 +485,9 @@ export default function ParentHall() {
           guardianName={guardianName || summaryData.student.guardianName || summaryData.student.parentName || ''}
           studentName={summaryData.student.fullName || ''}
           rollNo={summaryData.student.rollNo || ''}
+          onMeetingScheduled={() => {
+            loadRequests(summaryData.student.fullName || '', summaryData.student.rollNo || '');
+          }}
         />
       )}
     </div>

@@ -27,6 +27,15 @@ const HIGHLIGHT_PROGRAMS = [
   "Class 9-12 Board Exam Distinction"
 ];
 
+const MANTRAS = [
+  { word: "Fides", sentence: "Fides est fundamentum omnium virtutum", isLatin: true },
+  { word: "Veritas", sentence: "Veritas vos liberabit", isLatin: true },
+  { word: "Ingenium", sentence: "Ingenium sine labore nihil est", isLatin: true },
+  { word: "Faith & Integrity", sentence: "Integrity is the foundation of all achievement", isLatin: false },
+  { word: "Truth", sentence: "Truth illuminates the path to wisdom", isLatin: false },
+  { word: "Genius", sentence: "Genius is born from relentless curiosity", isLatin: false },
+];
+
 export default function Home() {
   const { currentUser } = useAuth();
   const [courses, setCourses] = useState<Course[]>([]);
@@ -35,14 +44,23 @@ export default function Home() {
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [settings, setSettings] = useState<AcademySettings>(DEFAULT_ACADEMY_SETTINGS);
   const [studentCount, setStudentCount] = useState<number>(0);
-  const [loading, setLoading] = useState(true);
   const [activeProgramIndex, setActiveProgramIndex] = useState(0);
+  const [mantraIndex, setMantraIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
 
   // Cycle program highlights for dynamic hero banner
   useEffect(() => {
     const timer = setInterval(() => {
       setActiveProgramIndex((prev) => (prev + 1) % HIGHLIGHT_PROGRAMS.length);
     }, 3200);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Cycle philosophical mantras infinitely every 3500ms
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setMantraIndex((prev) => (prev + 1) % MANTRAS.length);
+    }, 3500);
     return () => clearInterval(timer);
   }, []);
 
@@ -284,25 +302,43 @@ export default function Home() {
               </div>
             </motion.div>
 
-            {/* Dynamic Cycling Highlight Banner */}
-            <motion.div variants={itemVariants} className="flex items-center gap-2 bg-blue-900/60 border border-blue-700/50 px-4 py-2.5 rounded-2xl max-w-xl shadow-inner backdrop-blur-sm">
-              <Zap className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="text-xs text-slate-300 font-medium shrink-0">Focus Track:</span>
-              <div className="h-6 overflow-hidden relative flex-1 text-xs font-semibold text-amber-300">
-                <AnimatePresence mode="wait">
-                  <motion.span
-                    key={activeProgramIndex}
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -15 }}
-                    transition={{ duration: 0.4 }}
-                    className="absolute inset-0 flex items-center truncate"
-                  >
-                    {HIGHLIGHT_PROGRAMS[activeProgramIndex]}
-                  </motion.span>
-                </AnimatePresence>
-              </div>
-            </motion.div>
+            {/* Custom Keyframes style block for smooth horizontal fade-slide transition */}
+            <style>{`
+              @keyframes fadeSlideIn {
+                0% {
+                  opacity: 0;
+                  transform: translateX(-4px);
+                }
+                100% {
+                  opacity: 1;
+                  transform: translateX(0);
+                }
+              }
+              .animate-fade-slide-in {
+                animation: fadeSlideIn 600ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+                will-change: transform, opacity;
+              }
+            `}</style>
+
+            {/* Animated Philosophical Mantra Pill (Core Values Cycle) - Single-line Horizontal Centered Pill */}
+            <div className="flex justify-center w-full">
+              <motion.div 
+                variants={itemVariants} 
+                className="inline-flex flex-row items-center px-6 py-3 rounded-full bg-blue-900/40 border border-blue-700/50 backdrop-blur-sm max-w-full overflow-hidden whitespace-nowrap shadow-lg"
+              >
+                <div key={mantraIndex} className="animate-fade-slide-in flex flex-row items-center overflow-hidden min-w-0">
+                  <span className="text-base md:text-lg font-serif italic text-amber-400 font-semibold tracking-wide shrink-0">
+                    {MANTRAS[mantraIndex].word}
+                  </span>
+
+                  <span className="text-slate-500 mx-2 text-base shrink-0">—</span>
+
+                  <span className="text-sm md:text-base text-slate-200 italic tracking-wide truncate">
+                    {MANTRAS[mantraIndex].sentence}
+                  </span>
+                </div>
+              </motion.div>
+            </div>
 
             {/* Description */}
             <motion.p variants={itemVariants} className="text-base sm:text-lg text-blue-100 max-w-2xl leading-relaxed">

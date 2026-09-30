@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { 
@@ -135,28 +135,150 @@ export default function LoginPage() {
     }
   };
 
+  // Infinite looping translation tagline logic (Latin -> English and back)
+  const [animationStep, setAnimationStep] = useState(0);
+
+  React.useEffect(() => {
+    // Increment step every 5.5 seconds (5500ms) to ensure text remains static for at least 4.3 seconds
+    const interval = setInterval(() => {
+      setAnimationStep((prev) => (prev + 1) % 7);
+    }, 5500);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Tagline sequence definition
+  const word1 = useMemo(() => {
+    if (animationStep === 1 || animationStep === 2 || animationStep === 3) {
+      return { text: 'Faith & Integrity', isLatin: false };
+    }
+    return { text: 'Fides', isLatin: true };
+  }, [animationStep]);
+
+  const word2 = useMemo(() => {
+    if (animationStep === 2 || animationStep === 3 || animationStep === 4) {
+      return { text: 'Truth', isLatin: false };
+    }
+    return { text: 'Veritas', isLatin: true };
+  }, [animationStep]);
+
+  const word3 = useMemo(() => {
+    if (animationStep === 3 || animationStep === 4 || animationStep === 5) {
+      return { text: 'Genius', isLatin: false };
+    }
+    return { text: 'Ingenium', isLatin: true };
+  }, [animationStep]);
+
+  // Philosophical sequence definition matching the 7 tagline states
+  const philosophicalLine = useMemo(() => {
+    switch (animationStep) {
+      case 1:
+        return "Integrity is the foundation of every achievement";
+      case 2:
+      case 4:
+        return "Truth illuminates the path to wisdom";
+      case 3:
+        return "Genius is born from relentless curiosity";
+      case 5:
+        return "Integrity is the foundation of every achievement";
+      case 0:
+      case 6:
+      default:
+        return "Where character is forged before careers";
+    }
+  }, [animationStep]);
+
+  const latinClass = "font-serif italic text-amber-400 tracking-widest text-xl md:text-3xl inline-block transform hover:scale-105 transition-transform duration-300";
+  const englishClass = "font-sans font-medium text-white/90 tracking-wider text-lg md:text-2xl inline-block transform hover:scale-105 transition-transform duration-300";
+
   const currentRoleConfig = ROLES.find(r => r.id === selectedRole)!;
   const ActiveIcon = currentRoleConfig.icon;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 px-4 font-['Poppins',sans-serif]">
-      {/* Centered Large Responsive Logo */}
+    <div className="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 flex flex-col justify-start pt-6 pb-12 sm:px-6 lg:px-8 px-4 font-['Poppins',sans-serif]">
+      {/* Centered Large Responsive Logo - Moved upward with smaller margins */}
       <img
         src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png"
         alt="Integrated Study Solutions Logo"
-        className="w-full max-w-[280px] md:max-w-[400px] lg:max-w-[500px] h-auto object-contain mx-auto mb-8"
+        className="w-full max-w-[280px] md:max-w-[400px] lg:max-w-[500px] h-auto object-contain mx-auto mb-2 mt-4"
       />
 
-      <div className="text-center mt-8 mb-8">
-        <p className="text-sm md:text-base text-slate-300 font-light tracking-[0.3em] uppercase mb-2">
-          You are going to experience
+      {/* Philosophical Experience Header Section - Shunted upward with compact margins and upgraded font sizes */}
+      <div className="w-full max-w-2xl mx-auto min-h-[150px] md:min-h-[170px] flex flex-col items-center justify-center text-center px-4 mt-1 mb-2">
+        
+        {/* Dynamic Philosophical Line - Slightly larger and bolder */}
+        <p 
+          key={philosophicalLine} 
+          className="text-sm md:text-base text-slate-300 font-normal tracking-[0.25em] uppercase mb-2 min-h-[24px] md:min-h-[28px] text-center animate-fade-in"
+        >
+          {philosophicalLine}
         </p>
-        <p className="text-2xl md:text-3xl font-serif italic text-amber-400 tracking-widest">
-          Fides, Veritas, Ingenium
-        </p>
+
+        {/* Custom CSS Animation for smooth vertical slide-up transitions and cross-fades */}
+        <style>{`
+          @keyframes slideUpIn {
+            0% {
+              transform: translateY(100%);
+              opacity: 0;
+            }
+            100% {
+              transform: translateY(0);
+              opacity: 1;
+            }
+          }
+          @keyframes fadeIn {
+            0% {
+              opacity: 0;
+            }
+            100% {
+              opacity: 1;
+            }
+          }
+          .animate-slide-up-in {
+            animation: slideUpIn 1200ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+            will-change: transform, opacity;
+          }
+          .animate-fade-in {
+            animation: fadeIn 1000ms ease-in-out forwards;
+            will-change: opacity;
+          }
+        `}</style>
+
+        {/* Infinite tagline translation animation */}
+        <div className="flex flex-wrap justify-center items-center gap-1 sm:gap-2 min-h-[52px] text-center mt-1">
+          <div className="overflow-hidden h-9 md:h-11 relative flex items-center justify-center">
+            <span 
+              key={word1.text} 
+              className={`${word1.isLatin ? latinClass : englishClass} animate-slide-up-in block`}
+            >
+              {word1.text}
+            </span>
+          </div>
+          
+          <span className="text-slate-500/70 select-none text-xl md:text-3xl font-serif self-center mx-0.5">,</span>
+          
+          <div className="overflow-hidden h-9 md:h-11 relative flex items-center justify-center">
+            <span 
+              key={word2.text} 
+              className={`${word2.isLatin ? latinClass : englishClass} animate-slide-up-in block`}
+            >
+              {word2.text}
+            </span>
+          </div>
+          
+          <span className="text-slate-500/70 select-none text-xl md:text-3xl font-serif self-center mx-0.5">,</span>
+          
+          <div className="overflow-hidden h-9 md:h-11 relative flex items-center justify-center">
+            <span 
+              key={word3.text} 
+              className={`${word3.isLatin ? latinClass : englishClass} animate-slide-up-in block`}
+            >
+              {word3.text}
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md -mt-2">
         <div className="bg-white/95 backdrop-blur-xl py-8 px-6 shadow-2xl sm:rounded-3xl sm:px-10 border border-white/20 space-y-6">
           
           {/* Three Roles Selector */}

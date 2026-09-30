@@ -238,3 +238,34 @@ export async function updateParentMeetingRequestStatus(
     throw error;
   }
 }
+
+/**
+ * Fetches all parent meeting requests for a specific student profile
+ */
+export async function fetchParentMeetingRequestsForStudent(studentName: string, rollNo: string): Promise<ParentMeetingRequest[]> {
+  try {
+    const q = query(
+      collection(db, 'parent_meeting_requests'),
+      where('studentName', '==', studentName)
+    );
+    const snap = await getDocs(q);
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as ParentMeetingRequest));
+    
+    // Also try to filter by rollNo just in case
+    const filtered = list.filter(r => {
+      if (rollNo && r.rollNo && r.rollNo !== 'N/A') {
+        return r.rollNo.trim().toLowerCase() === rollNo.trim().toLowerCase();
+      }
+      return true;
+    });
+
+    return filtered.sort((a, b) => {
+      const timeA = a.createdAt?.seconds || 0;
+      const timeB = b.createdAt?.seconds || 0;
+      return timeB - timeA;
+    });
+  } catch (error) {
+    console.error('Error fetching parent meeting requests for student:', error);
+    return [];
+  }
+}
