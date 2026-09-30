@@ -221,7 +221,7 @@ export default function Home() {
     <div className="space-y-20 pb-20 font-['Poppins',sans-serif]">
       
       {/* Animated Hero Section */}
-      <section className="relative bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-white overflow-hidden pt-8 md:pt-12 pb-20 sm:pb-28">
+      <section className="relative bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-white overflow-hidden pt-8 md:pt-12 pb-24 sm:pb-32">
 
         {/* Ambient Glowing Background Orbs */}
         <motion.div 
@@ -269,11 +269,18 @@ export default function Home() {
                 INTEGRATED STUDY SOLUTIONS
               </h1>
               
-              <div className="flex items-center gap-3">
-                <span className="text-xl sm:text-2xl md:text-3xl font-['Berkshire_Swash'] text-amber-400">
+              <div className="flex items-center justify-center gap-4 sm:gap-6 text-center mt-3">
+                <div 
+                  className="h-2 w-16 sm:w-20 md:w-28 bg-amber-400 shrink-0" 
+                  style={{ clipPath: 'polygon(0 0, 100% 50%, 0 100%)' }}
+                ></div>
+                <span className="text-amber-400 font-andalusia font-['Andalusia_Script',_'Andalusia',_'Great_Vibes',_font-serif,_italic] tracking-widest text-2xl sm:text-3xl md:text-4xl lg:text-5xl drop-shadow-lg font-medium leading-normal">
                   Fides, Veritas, Ingenium
                 </span>
-                <span className="h-0.5 w-16 bg-gradient-to-r from-amber-400 to-transparent rounded-full hidden sm:inline-block"></span>
+                <div 
+                  className="h-2 w-16 sm:w-20 md:w-28 bg-amber-400 shrink-0" 
+                  style={{ clipPath: 'polygon(100% 0, 0 50%, 100% 100%)' }}
+                ></div>
               </div>
             </motion.div>
 
@@ -401,6 +408,20 @@ export default function Home() {
             </div>
           </motion.div>
 
+        </div>
+
+        {/* Smooth Curved Bottom Arc Divider */}
+        <div className="absolute bottom-0 left-0 right-0 w-full overflow-hidden leading-none z-10 pointer-events-none">
+          <svg 
+            className="relative block w-full h-12 sm:h-16 md:h-20 lg:h-24 text-white" 
+            viewBox="0 0 1200 120" 
+            preserveAspectRatio="none"
+          >
+            <path 
+              d="M0,0 Q600,120 1200,0 L1200,120 L0,120 Z" 
+              fill="currentColor"
+            />
+          </svg>
         </div>
       </section>
 

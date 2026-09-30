@@ -14,3 +14,7 @@
   width: max-content;
   animation: marquee 35s linear infinite;
 }
+
+.font-andalusia {
+  font-family: 'Andalusia Script', 'Andalusia', 'Great Vibes', 'Alex Brush', 'Pinyon Script', cursive;
+}
