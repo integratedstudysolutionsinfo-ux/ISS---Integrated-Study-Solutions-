@@ -24,7 +24,7 @@ export default function AdminSettings() {
   const [phone, setPhone] = useState('+92 300 5491203');
   const [email, setEmail] = useState('integratedstudysolutionsinfo@gmail.com');
   const [address, setAddress] = useState('ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda');
-  const [logoUrl, setLogoUrl] = useState('https://i.postimg.cc/1zYPSGLy/5BEFA9AD-1359-4367-B772-C8291848C516.png');
+  const [logoUrl, setLogoUrl] = useState('https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png');
   
   // Banking & Financial Settings
   const [bankName, setBankName] = useState('Bank Al Habib Limited');

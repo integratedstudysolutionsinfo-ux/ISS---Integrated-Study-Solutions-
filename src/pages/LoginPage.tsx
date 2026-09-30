@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { 
   Lock, 
@@ -11,7 +11,8 @@ import {
   GraduationCap, 
   BookOpen, 
   ShieldCheck, 
-  Info 
+  Info,
+  ArrowLeft 
 } from 'lucide-react';
 
 type RoleType = 'student' | 'teacher' | 'admin';
@@ -63,7 +64,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [logoError, setLogoError] = useState(false);
   const { currentUser, userData, signIn } = useAuth();
   const navigate = useNavigate();
 
@@ -140,23 +140,12 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 flex flex-col justify-center py-12 sm:px-6 lg:px-8 px-4 font-['Poppins',sans-serif]">
-      {/* Centered Responsive Logo */}
-      <div className="w-full flex flex-col items-center justify-center">
-        {!logoError ? (
-          <img
-            src="https://imgshare.cc/04sif0ni"
-            alt="Integrated Study Solutions"
-            onError={() => setLogoError(true)}
-            className="w-full max-w-[280px] md:max-w-[400px] lg:max-w-[500px] h-auto object-contain mx-auto mb-8 block"
-          />
-        ) : (
-          <div className="w-full max-w-[280px] md:max-w-[400px] lg:max-w-[500px] mx-auto mb-8 text-center">
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-serif font-bold text-white tracking-wide">
-              Integrated Study Solutions
-            </h1>
-          </div>
-        )}
-      </div>
+      {/* Centered Large Responsive Logo */}
+      <img
+        src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png"
+        alt="Integrated Study Solutions Logo"
+        className="w-full max-w-[280px] md:max-w-[400px] lg:max-w-[500px] h-auto object-contain mx-auto mb-8"
+      />
 
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white/95 backdrop-blur-xl py-8 px-6 shadow-2xl sm:rounded-3xl sm:px-10 border border-white/20 space-y-6">
@@ -271,6 +260,15 @@ export default function LoginPage() {
           </form>
 
         </div>
+
+        {/* Back to Homepage Button */}
+        <Link
+          to="/"
+          className="mt-6 flex items-center justify-center gap-2 mx-auto text-white/80 hover:text-white bg-white/10 hover:bg-white/20 border border-white/30 px-6 py-2.5 rounded-lg transition-all duration-200 text-sm font-medium w-fit cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Homepage</span>
+        </Link>
       </div>
     </div>
   );

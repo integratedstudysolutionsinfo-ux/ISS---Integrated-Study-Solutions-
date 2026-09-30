@@ -5,7 +5,6 @@ import { db } from '../firebase';
 import { AcademySettings } from '../types';
 import { DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import { Phone, Mail, MapPin, Facebook, Instagram, MessageSquare, ArrowRight } from 'lucide-react';
-import Logo from './Logo';
 
 export default function Footer() {
   const [settings, setSettings] = useState<AcademySettings>(DEFAULT_ACADEMY_SETTINGS);
@@ -48,9 +47,22 @@ export default function Footer() {
         
         {/* Col 1: Brand & Tagline */}
         <div className="space-y-4">
-          <div className="bg-white/95 p-3 rounded-xl inline-block shadow-md">
-            <Logo />
+          <div className="flex flex-col items-start">
+            <Link to="/" className="inline-block">
+              <img 
+                src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png" 
+                alt="Integrated Study Solutions Logo" 
+                className="w-full max-w-[180px] md:max-w-[220px] h-auto object-contain mb-4" 
+              />
+            </Link>
+            <h3 className="text-xl md:text-2xl font-serif font-bold text-white tracking-wide mb-1">
+              Integrated Study Solutions
+            </h3>
+            <p className="text-xs md:text-sm font-medium text-amber-400 italic tracking-[0.2em] uppercase">
+              Fides, Veritas, Ingenium
+            </p>
           </div>
+
           <p className="text-sm text-slate-400 leading-relaxed">
             Integrated Study Solutions provides elite preparation for Cadet Colleges, ISSB, MDCAT, academic tuition, and international languages with uncompromised academic rigor and moral integrity.
           </p>

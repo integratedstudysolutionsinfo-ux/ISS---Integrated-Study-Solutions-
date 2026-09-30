@@ -3,11 +3,11 @@ import { initializeApp } from 'firebase/app';
 import { initializeFirestore, doc, setDoc } from 'firebase/firestore';
 
 async function updateLogo() {
-  console.log('Connecting to Firestore to update logo URL...');
+  console.log('Connecting to Firestore to update logo URL to ibb.co link...');
   const app = initializeApp(firebaseConfig);
   const db = initializeFirestore(app, {}, firebaseConfig.firestoreDatabaseId);
 
-  const NEW_LOGO_URL = 'https://i.postimg.cc/1zYPSGLy/5BEFA9AD-1359-4367-B772-C8291848C516.png';
+  const NEW_LOGO_URL = 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
 
   await setDoc(doc(db, 'settings', 'academy'), { logoUrl: NEW_LOGO_URL }, { merge: true });
   await setDoc(doc(db, 'settings', 'main'), { logoUrl: NEW_LOGO_URL }, { merge: true });

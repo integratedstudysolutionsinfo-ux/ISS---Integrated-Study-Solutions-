@@ -348,18 +348,20 @@ export default function Home() {
             animate="visible"
             className="lg:col-span-5"
           >
-            <div className="bg-slate-900/80 border border-white/15 rounded-3xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl relative overflow-hidden group hover:border-amber-500/40 transition-colors">
+            <div className="bg-slate-900/80 border border-white/15 rounded-3xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl relative group hover:border-amber-500/40 transition-colors">
               
-              {/* Top Highlight Badge */}
-              <div className="absolute -top-3 -right-3 bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 text-xs font-extrabold px-4 py-2 rounded-2xl shadow-lg flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-950 animate-ping"></span>
-                <span>Admissions Open 2026</span>
-              </div>
-
               <div className="space-y-4">
-                <div className="inline-flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Reserve Your Seat</span>
+                {/* Header row with Reserve Seat & Admissions Open pill badge */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="inline-flex items-center gap-2 text-amber-400 text-xs font-bold uppercase tracking-wider">
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>Reserve Your Seat</span>
+                  </div>
+
+                  <div className="bg-gradient-to-r from-amber-500 to-amber-400 text-slate-950 font-extrabold text-xs px-3.5 py-1.5 rounded-full shadow-md flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-emerald-950 animate-pulse"></span>
+                    <span>Admissions Open 2026</span>
+                  </div>
                 </div>
 
                 <h3 className="text-2xl font-bold text-white">Quick Admission Enquiry</h3>
@@ -373,7 +375,7 @@ export default function Home() {
                     to="/apply"
                     className="block w-full py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-center shadow-md hover:shadow-lg transition-all text-sm cursor-pointer"
                   >
-                    Online Admission Form (/apply)
+                    Online Admission Form
                   </Link>
                   
                   <Link 
