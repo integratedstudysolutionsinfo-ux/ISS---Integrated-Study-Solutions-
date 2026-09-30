@@ -162,42 +162,43 @@ export async function exportSubmissionsToPdf({
   const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
   const logoBase64 = await getBase64ImageFromUrl(logoUrl);
 
-  // 2. Top Header Navy Accent Bar
-  doc.setFillColor(30, 58, 138); // Deep Navy (#1E3A8A)
-  doc.rect(0, 0, pageWidth, 7, 'F');
+  // 2. Top Header Navy Accent Banner
+  doc.setFillColor(15, 28, 63); // Rich Navy
+  doc.rect(0, 0, pageWidth, 30, 'F');
 
-  // Draw Logo
-  let currentY = 12;
+  let currentY = 5;
+
+  // Draw Logo on dark navy
   if (logoBase64) {
     try {
-      doc.addImage(logoBase64, 'PNG', margin, currentY, 16, 16);
+      doc.addImage(logoBase64, 'PNG', margin, currentY + 2, 18, 18);
     } catch (e) {
       console.warn('Could not add logo to PDF:', e);
     }
   }
 
-  const headerTextX = logoBase64 ? margin + 20 : margin;
+  const headerTextX = logoBase64 ? margin + 22 : margin;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
-  doc.setTextColor(30, 58, 138);
-  doc.text(academy.name || 'INTEGRATED STUDY SOLUTIONS', headerTextX, currentY + 4);
+  doc.setTextColor(255, 255, 255);
+  doc.text(academy.name || 'INTEGRATED STUDY SOLUTIONS', headerTextX, currentY + 7);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
-  doc.setTextColor(71, 85, 105);
-  doc.text(`${academy.address || 'Charsadda Road, KP, Pakistan'} | Helpline: ${academy.phone || '+92 300 5491203'}`, headerTextX, currentY + 9);
-  doc.text(`Official Examination Portal • Report Generated on: ${new Date().toLocaleString('en-GB')}`, headerTextX, currentY + 13);
+  doc.setTextColor(226, 232, 240);
+  doc.text(`${academy.address || 'Charsadda Road, KP, Pakistan'} | Helpline: ${academy.phone || '+92 300 5491203'}`, headerTextX, currentY + 13);
+  doc.text(`Official Examination Portal • Report Generated on: ${new Date().toLocaleString('en-GB')}`, headerTextX, currentY + 18);
 
   // Right-side Report Title Badge
   const badgeWidth = 72;
   doc.setFillColor(245, 158, 11); // Amber
-  doc.roundedRect(pageWidth - margin - badgeWidth, currentY, badgeWidth, 8, 1.5, 1.5, 'F');
+  doc.roundedRect(pageWidth - margin - badgeWidth, currentY + 3, badgeWidth, 8, 1.5, 1.5, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
-  doc.text('CBT SUBMISSIONS & MERIT REPORT', pageWidth - margin - badgeWidth + 4, currentY + 5.5);
+  doc.text('CBT SUBMISSIONS & MERIT REPORT', pageWidth - margin - badgeWidth + 4, currentY + 8.5);
 
-  currentY += 18;
+  currentY += 28;
 
   // 3. Exam Meta & Statistics Summary Box
   const testTitle = selectedTest?.title || sorted[0]?.testTitle || 'Consolidated CBT Exam';
@@ -281,7 +282,7 @@ export async function exportSubmissionsToPdf({
     body: tableData,
     theme: 'grid',
     headStyles: {
-      fillColor: [30, 58, 138], // Navy
+      fillColor: [15, 28, 63], // Rich Navy
       textColor: [255, 255, 255],
       fontSize: 8,
       fontStyle: 'bold',

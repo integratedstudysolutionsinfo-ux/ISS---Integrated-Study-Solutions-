@@ -34,49 +34,50 @@ export async function generateResultCardPdf(submission: CbtSubmission): Promise<
   const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
   const logoBase64 = await getBase64ImageFromUrl(logoUrl);
 
-  // 3. Draw Header Accent Bar
-  doc.setFillColor(30, 58, 138); // Deep Navy (#1E3A8A)
-  doc.rect(0, 0, pageWidth, 8, 'F');
+  // 3. Draw Header Background Banner (Rich Navy Blue RGB: 15, 28, 63)
+  doc.setFillColor(15, 28, 63);
+  doc.rect(0, 0, pageWidth, 32, 'F');
 
-  // Draw Logo
-  let currentY = 14;
+  let currentY = 6;
+
+  // Draw Logo on dark navy
   if (logoBase64) {
     try {
-      doc.addImage(logoBase64, 'PNG', margin, currentY, 20, 20);
+      doc.addImage(logoBase64, 'PNG', margin, currentY + 2, 20, 20);
     } catch (e) {
       console.warn('Could not render logo in PDF:', e);
     }
   }
 
-  // Academy Name & Header
+  // Academy Name & Header in White
   const headerTextX = logoBase64 ? margin + 24 : margin;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
-  doc.setTextColor(30, 58, 138);
-  doc.text(academy.name || 'INTEGRATED STUDY SOLUTIONS', headerTextX, currentY + 5);
+  doc.setTextColor(255, 255, 255);
+  doc.text(academy.name || 'INTEGRATED STUDY SOLUTIONS', headerTextX, currentY + 7);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.setTextColor(71, 85, 105);
+  doc.setFontSize(8);
+  doc.setTextColor(226, 232, 240);
   const addressLine = academy.address || 'Charsadda Road, Near City Center, KP, Pakistan';
   const contactLine = `Phone: ${academy.phone || '+92 300 1234567'} | Email: ${academy.email || 'info@iss.edu.pk'}`;
-  doc.text(addressLine, headerTextX, currentY + 11);
-  doc.text(contactLine, headerTextX, currentY + 16);
+  doc.text(addressLine, headerTextX, currentY + 13);
+  doc.text(contactLine, headerTextX, currentY + 18);
 
   // Right-aligned Document Title Badge
   doc.setFillColor(245, 158, 11); // Amber-500
-  doc.roundedRect(pageWidth - margin - 52, currentY + 1, 52, 8, 1.5, 1.5, 'F');
+  doc.roundedRect(pageWidth - margin - 52, currentY + 3, 52, 8, 1.5, 1.5, 'F');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42); // Slate-900
-  doc.text('EXAM RESULT CARD', pageWidth - margin - 48, currentY + 6.2);
+  doc.text('EXAM RESULT CARD', pageWidth - margin - 48, currentY + 8.5);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text(`ROLL NO: ${submission.rollNo || 'N/A'}`, pageWidth - margin, currentY + 16, { align: 'right' });
+  doc.setTextColor(251, 191, 36); // Amber-400
+  doc.text(`ROLL NO: ${submission.rollNo || 'N/A'}`, pageWidth - margin, currentY + 18, { align: 'right' });
 
-  currentY += 24;
+  currentY += 28;
 
   // Thin separator line
   doc.setDrawColor(226, 232, 240);
@@ -97,7 +98,7 @@ export async function generateResultCardPdf(submission: CbtSubmission): Promise<
     startY: currentY,
     margin: { left: margin, right: margin },
     theme: 'grid',
-    head: [[{ content: 'CANDIDATE & EXAMINATION PARTICULARS', colSpan: 4, styles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', fontSize: 9 } }]],
+    head: [[{ content: 'CANDIDATE & EXAMINATION PARTICULARS', colSpan: 4, styles: { fillColor: [15, 28, 63], textColor: 255, fontStyle: 'bold', fontSize: 9 } }]],
     body: [
       [
         { content: 'Student Full Name:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
@@ -222,7 +223,7 @@ export async function generateResultCardPdf(submission: CbtSubmission): Promise<
         lineWidth: 0.15,
       },
       headStyles: {
-        fillColor: [30, 58, 138],
+        fillColor: [15, 28, 63],
         textColor: 255,
         fontStyle: 'bold',
       },

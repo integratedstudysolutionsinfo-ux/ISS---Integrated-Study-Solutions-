@@ -72,8 +72,8 @@ export async function generateTestPdf(test: CbtTest, questions: CbtQuestion[]): 
 
   // Function to draw header on current page
   const drawHeader = () => {
-    // Dark Navy Header Background (#0a0e1a)
-    doc.setFillColor(10, 14, 26);
+    // Rich Navy Header Background RGB(15, 28, 63)
+    doc.setFillColor(15, 28, 63);
     doc.rect(0, 0, pageWidth, 35, 'F');
 
     // Logo on left

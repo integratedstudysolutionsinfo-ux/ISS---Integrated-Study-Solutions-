@@ -34,7 +34,7 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-[#0a0e1a] font-['Poppins',sans-serif]">
+    <header className="sticky top-0 z-50 bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 font-['Poppins',sans-serif]">
       <div className="max-w-7xl mx-auto px-3 md:px-6 py-2 md:py-3 lg:py-4 min-h-20 md:min-h-24 flex items-center justify-between gap-3">
         
         {/* Logo Component */}
@@ -77,21 +77,21 @@ export default function Navbar() {
               <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
             {coursesOpen && (
-              <div className="absolute top-full left-0 w-72 bg-slate-900 rounded-xl shadow-2xl border border-slate-800 py-2 mt-1 animate-in fade-in slide-in-from-top-2 duration-150 z-50">
-                <div className="px-4 py-2 text-xs font-semibold text-slate-400 uppercase tracking-wider">Course Categories</div>
-                <Link to="/courses?category=cadet" className="block px-4 py-2.5 text-xs text-slate-200 hover:bg-slate-800 hover:text-amber-400 transition-colors">
+              <div className="absolute top-full left-0 w-72 bg-blue-950/95 backdrop-blur-md rounded-xl shadow-2xl border border-blue-800/60 py-2 mt-1 animate-in fade-in slide-in-from-top-2 duration-150 z-50">
+                <div className="px-4 py-2 text-xs font-semibold text-blue-200 uppercase tracking-wider">Course Categories</div>
+                <Link to="/courses?category=cadet" className="block px-4 py-2.5 text-xs text-slate-200 hover:bg-blue-900 hover:text-amber-400 transition-colors">
                   Cadet College Entry Prep
                 </Link>
-                <Link to="/courses?category=issb" className="block px-4 py-2.5 text-xs text-slate-200 hover:bg-slate-800 hover:text-amber-400 transition-colors">
+                <Link to="/courses?category=issb" className="block px-4 py-2.5 text-xs text-slate-200 hover:bg-blue-900 hover:text-amber-400 transition-colors">
                   ISSB Military Selection
                 </Link>
-                <Link to="/courses?category=medical" className="block px-4 py-2.5 text-xs text-slate-200 hover:bg-slate-800 hover:text-amber-400 transition-colors">
+                <Link to="/courses?category=medical" className="block px-4 py-2.5 text-xs text-slate-200 hover:bg-blue-900 hover:text-amber-400 transition-colors">
                   MDCAT &amp; NUMS Medical
                 </Link>
-                <Link to="/courses?category=language" className="block px-4 py-2.5 text-xs text-slate-200 hover:bg-slate-800 hover:text-amber-400 transition-colors">
+                <Link to="/courses?category=language" className="block px-4 py-2.5 text-xs text-slate-200 hover:bg-blue-900 hover:text-amber-400 transition-colors">
                   IELTS / PTE Language Mastery
                 </Link>
-                <div className="border-t border-slate-800 my-1"></div>
+                <div className="border-t border-blue-800/60 my-1"></div>
                 <Link to="/courses" className="block px-4 py-2 text-xs font-semibold text-amber-400 hover:text-amber-300">
                   View All Programs &rarr;
                 </Link>

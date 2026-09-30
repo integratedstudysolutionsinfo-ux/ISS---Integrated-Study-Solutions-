@@ -221,7 +221,7 @@ export default function Home() {
     <div className="space-y-20 pb-20 font-['Poppins',sans-serif]">
       
       {/* Animated Hero Section */}
-      <section className="relative bg-[#0a0e1a] text-white overflow-hidden pt-8 md:pt-12 pb-20 sm:pb-28">
+      <section className="relative bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-white overflow-hidden pt-8 md:pt-12 pb-20 sm:pb-28">
 
         {/* Ambient Glowing Background Orbs */}
         <motion.div 
@@ -278,7 +278,7 @@ export default function Home() {
             </motion.div>
 
             {/* Dynamic Cycling Highlight Banner */}
-            <motion.div variants={itemVariants} className="flex items-center gap-2 bg-slate-800/80 border border-slate-700/80 px-4 py-2.5 rounded-2xl max-w-xl shadow-inner backdrop-blur-sm">
+            <motion.div variants={itemVariants} className="flex items-center gap-2 bg-blue-900/60 border border-blue-700/50 px-4 py-2.5 rounded-2xl max-w-xl shadow-inner backdrop-blur-sm">
               <Zap className="w-4 h-4 text-amber-400 shrink-0" />
               <span className="text-xs text-slate-300 font-medium shrink-0">Focus Track:</span>
               <div className="h-6 overflow-hidden relative flex-1 text-xs font-semibold text-amber-300">
@@ -349,7 +349,7 @@ export default function Home() {
             animate="visible"
             className="lg:col-span-5"
           >
-            <div className="bg-slate-900/80 border border-white/15 rounded-3xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl relative group hover:border-amber-500/40 transition-colors">
+            <div className="bg-blue-950/80 border border-blue-400/20 rounded-3xl p-6 sm:p-8 backdrop-blur-xl shadow-2xl relative group hover:border-amber-500/40 transition-colors">
               
               <div className="space-y-4">
                 {/* Header row with Reserve Seat & Admissions Open pill badge */}

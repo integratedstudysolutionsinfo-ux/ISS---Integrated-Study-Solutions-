@@ -95,8 +95,8 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   const logoUrl = academy.logoUrl || 'https://i.imgur.com/uchKZQE.png';
   const logoBase64 = await getBase64ImageFromUrl(logoUrl);
 
-  // 3. Draw Header Background Banner (Dark Navy #0a0e1a)
-  doc.setFillColor(10, 14, 26); // #0a0e1a
+  // 3. Draw Header Background Banner (Rich Navy Blue RGB: 15, 28, 63)
+  doc.setFillColor(15, 28, 63);
   doc.rect(0, 0, pageWidth, 32, 'F');
 
   let currentY = 6;
@@ -188,7 +188,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
 
   doc.text(`Enrolled Program: `, infoX, currentY + 17);
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(30, 58, 138);
+  doc.setTextColor(15, 28, 63);
   doc.text(progText, infoX + 27, currentY + 17);
 
   doc.setFont('helvetica', 'normal');
@@ -209,7 +209,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
     startY: currentY,
     margin: { left: margin, right: margin },
     theme: 'grid',
-    head: [[{ content: 'A. PERSONAL INFORMATION', colSpan: 4, styles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
+    head: [[{ content: 'A. PERSONAL INFORMATION', colSpan: 4, styles: { fillColor: [15, 28, 63], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
     body: [
       [
         { content: 'Father / Guardian Name:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
@@ -261,7 +261,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
     startY: currentY,
     margin: { left: margin, right: margin },
     theme: 'grid',
-    head: [[{ content: 'B. ACADEMIC INFORMATION & RECORD', colSpan: 4, styles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
+    head: [[{ content: 'B. ACADEMIC INFORMATION & RECORD', colSpan: 4, styles: { fillColor: [15, 28, 63], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
     body: [
       [
         { content: 'Previous School/College:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
@@ -279,7 +279,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
         { content: 'Board / University:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
         { content: student.boardUniversity || 'N/A' },
         { content: 'Assigned Roll Number:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
-        { content: student.rollNo || 'N/A', styles: { fontStyle: 'bold', textColor: [30, 58, 138] } },
+        { content: student.rollNo || 'N/A', styles: { fontStyle: 'bold', textColor: [15, 28, 63] } },
       ],
       [
         { content: 'Enrolled Coaching Program:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
@@ -307,7 +307,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
     startY: currentY,
     margin: { left: margin, right: margin },
     theme: 'grid',
-    head: [[{ content: 'C. GUARDIAN & EMERGENCY CONTACT DETAILS', colSpan: 4, styles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
+    head: [[{ content: 'C. GUARDIAN & EMERGENCY CONTACT DETAILS', colSpan: 4, styles: { fillColor: [15, 28, 63], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
     body: [
       [
         { content: 'Guardian Name:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
@@ -347,11 +347,11 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
     startY: currentY,
     margin: { left: margin, right: margin },
     theme: 'grid',
-    head: [[{ content: 'D. STUDENT PORTAL CREDENTIALS & ACCOUNT', colSpan: 4, styles: { fillColor: [30, 58, 138], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
+    head: [[{ content: 'D. STUDENT PORTAL CREDENTIALS & ACCOUNT', colSpan: 4, styles: { fillColor: [15, 28, 63], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
     body: [
       [
         { content: 'Portal Login Email:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
-        { content: student.email || 'N/A', styles: { cellWidth: 49, fontStyle: 'bold', textColor: [30, 58, 138] } },
+        { content: student.email || 'N/A', styles: { cellWidth: 49, fontStyle: 'bold', textColor: [15, 28, 63] } },
         { content: 'Assigned Role:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
         { content: 'Cadet / Enrolled Student', styles: { cellWidth: 49 } },
       ],
