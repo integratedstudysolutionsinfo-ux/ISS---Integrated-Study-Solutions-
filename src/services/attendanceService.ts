@@ -193,6 +193,8 @@ export async function markIndividualAttendance(input: {
       performedByRole: author.role,
       details: {
         studentId: payload.studentId,
+        studentName: payload.studentName,
+        studentRollNo: payload.rollNo,
         date,
         status,
         previousStatus: existingSnap.exists() ? existingSnap.data()?.status : null,
@@ -491,6 +493,7 @@ export async function adminOverrideAttendance(input: {
     details: {
       studentId: previousData.studentId,
       studentName: previousData.studentName,
+      studentRollNo: previousData.rollNo || '',
       date: previousData.date,
       oldStatus: previousData.status,
       newStatus,
@@ -510,8 +513,48 @@ export async function adminOverrideAttendance(input: {
  */
 export async function fetchAttendanceAuditLogs(): Promise<AuditLogRecord[]> {
   try {
+    const studentsSnap = await getDocs(collection(db, 'students'));
+    const studentMap: { [id: string]: { fullName: string; rollNo: string } } = {};
+    studentsSnap.docs.forEach(doc => {
+      const data = doc.data();
+      studentMap[doc.id] = {
+        fullName: data.fullName || 'Unknown Student',
+        rollNo: data.rollNo || 'N/A'
+      };
+    });
+
     const snap = await getDocs(collection(db, 'audit_logs'));
-    const logs = snap.docs.map(d => ({ id: d.id, ...d.data() } as AuditLogRecord));
+    const logs = snap.docs.map(d => {
+      const data = d.data();
+      let detailsObj = data.details;
+      if (typeof detailsObj === 'string') {
+        try {
+          detailsObj = JSON.parse(detailsObj);
+        } catch (e) {
+          detailsObj = {};
+        }
+      }
+
+      // Dynamic lookup fallback to prevent blank name fields for historical logs
+      if (detailsObj && detailsObj.studentId) {
+        const stud = studentMap[detailsObj.studentId];
+        if (stud) {
+          if (!detailsObj.studentName) {
+            detailsObj.studentName = stud.fullName;
+          }
+          if (!detailsObj.studentRollNo) {
+            detailsObj.studentRollNo = stud.rollNo;
+          }
+        }
+      }
+
+      return { 
+        id: d.id, 
+        ...data, 
+        details: detailsObj 
+      } as AuditLogRecord;
+    });
+
     return logs.sort((a, b) => {
       const timeA = a.timestamp?.seconds || 0;
       const timeB = b.timestamp?.seconds || 0;

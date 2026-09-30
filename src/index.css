@@ -18,3 +18,9 @@
 .font-andalusia {
   font-family: 'Andalusia Script', 'Andalusia', 'Great Vibes', 'Alex Brush', 'Pinyon Script', cursive;
 }
+
+@keyframes loading {
+  0% { transform: translateX(-100%); }
+  50% { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}

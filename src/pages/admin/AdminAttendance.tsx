@@ -899,39 +899,104 @@ export default function AdminAttendance() {
 
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 font-bold text-slate-700 uppercase">
+              <thead className="bg-slate-50 border-b border-slate-200 font-bold text-slate-700 uppercase tracking-wider">
                 <tr>
-                  <th className="py-3 px-4">Action</th>
-                  <th className="py-3 px-4">Performed By</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Details</th>
-                  <th className="py-3 px-4">Timestamp</th>
+                  <th className="py-3.5 px-4">Change Date &amp; Time</th>
+                  <th className="py-3.5 px-4">Student Name &amp; Roll No</th>
+                  <th className="py-3.5 px-4">Action</th>
+                  <th className="py-3.5 px-4 text-center">Previous Status</th>
+                  <th className="py-3.5 px-4 text-center">New Status</th>
+                  <th className="py-3.5 px-4">Changed By</th>
+                  <th className="py-3.5 px-4">Remarks / Reason</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 font-mono text-[11px]">
-                {auditLogs.map((log, idx) => (
-                  <tr key={log.id || idx} className="hover:bg-slate-50">
-                    <td className="py-3 px-4">
-                      <span className={`px-2 py-0.5 rounded-md font-bold uppercase ${
-                        log.action.includes('OVERRIDE') ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
-                      }`}>
-                        {log.action}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 font-bold text-slate-900">{log.performedByName || 'Admin'}</td>
-                    <td className="py-3 px-4 uppercase text-slate-500">{log.performedByRole}</td>
-                    <td className="py-3 px-4 text-slate-700">
-                      {typeof log.details === 'object' ? JSON.stringify(log.details) : String(log.details)}
-                    </td>
-                    <td className="py-3 px-4 text-slate-500">
-                      {log.timestamp?.seconds ? new Date(log.timestamp.seconds * 1000).toLocaleString() : 'Just now'}
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-slate-200">
+                {auditLogs.map((log, idx) => {
+                  const details = log.details || {};
+                  const dateFriendly = details.date ? (
+                    (() => {
+                      const parts = details.date.split('-');
+                      if (parts.length !== 3) return details.date;
+                      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                      return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1] || parts[1]} ${parts[0]}`;
+                    })()
+                  ) : '';
+
+                  const getStatusLabel = (statusStr: string) => {
+                    if (!statusStr) return <span className="text-slate-400 font-medium">-</span>;
+                    const statusVal = statusStr.toLowerCase();
+                    if (statusVal === 'present') {
+                      return <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-200">Present</span>;
+                    }
+                    if (statusVal === 'absent') {
+                      return <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-800 border border-rose-200">Absent</span>;
+                    }
+                    if (statusVal === 'late') {
+                      return <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">Late</span>;
+                    }
+                    if (statusVal === 'leave') {
+                      return <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-800 border border-slate-200">Leave</span>;
+                    }
+                    return <span className="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-slate-50 text-slate-600 border border-slate-200 uppercase">{statusStr}</span>;
+                  };
+
+                  let actionLabel = 'Manual Entry';
+                  let actionClass = 'bg-blue-50 text-blue-700 border-blue-200';
+                  if (log.action === 'ATTENDANCE_UPDATED') {
+                    actionLabel = 'Status Override';
+                    actionClass = 'bg-indigo-50 text-indigo-700 border-indigo-200';
+                  } else if (log.action === 'ADMIN_ATTENDANCE_OVERRIDE') {
+                    actionLabel = 'Admin Override';
+                    actionClass = 'bg-amber-50 text-amber-700 border-amber-200';
+                  }
+
+                  return (
+                    <tr key={log.id || idx} className="hover:bg-slate-50 even:bg-slate-50/40 transition-colors">
+                      <td className="py-3 px-4 text-slate-500 font-medium whitespace-nowrap">
+                        {log.timestamp?.seconds ? (
+                          new Date(log.timestamp.seconds * 1000).toLocaleString('en-US', {
+                            day: '2-digit',
+                            month: 'short',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                            hour12: true
+                          })
+                        ) : 'Just now'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-col">
+                          <span className="font-bold text-slate-900">{details.studentName || 'Unknown Student'}</span>
+                          <span className="text-[10px] text-slate-500 font-semibold">Roll: {details.studentRollNo || 'N/A'} {dateFriendly && `• Date: ${dateFriendly}`}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`px-2 py-0.5 text-[10px] font-bold border rounded-md uppercase ${actionClass}`}>
+                          {actionLabel}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        {getStatusLabel(details.previousStatus || details.oldStatus || '')}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        {getStatusLabel(details.status || details.newStatus || '')}
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex flex-col">
+                          <span className="font-bold text-slate-900">{log.performedByName || 'Admin'}</span>
+                          <span className="text-[9px] uppercase tracking-wider text-slate-400 font-extrabold">{log.performedByRole}</span>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-slate-600 font-medium max-w-xs truncate" title={details.remarks || details.overrideReason || ''}>
+                        {details.remarks || details.overrideReason || <span className="text-slate-400">-</span>}
+                      </td>
+                    </tr>
+                  );
+                })}
                 {auditLogs.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-500 font-sans">
-                      No audit log records found yet.
+                    <td colSpan={7} className="py-12 text-center text-slate-500 font-medium font-sans">
+                      No attendance changes have been logged yet. Audit trails will appear here once attendance is modified.
                     </td>
                   </tr>
                 )}
