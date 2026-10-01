@@ -32,22 +32,36 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 border-b border-blue-900/60 shadow-md font-['Poppins',sans-serif]">
-      <div className="flex justify-between items-center w-full px-4 md:px-6 py-2.5">
+    <header className="sticky top-0 relative z-50 bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 border-b border-blue-900/60 shadow-md font-['Poppins',sans-serif]">
+      {/* Desktop Curved Shape Behind Logo - Protrudes below header */}
+      <div className="hidden md:flex absolute top-0 left-0 bg-white rounded-br-[40px] md:rounded-br-[60px] shadow-2xl z-30 px-4 pt-3 pb-5 md:px-6 md:pt-4 md:pb-6 border-b border-r border-slate-200/50 items-center justify-center transition-all duration-300">
+        <Link to="/" className="block focus:outline-hidden" aria-label="Home">
+          <img 
+            src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png" 
+            alt="Integrated Study Solutions Logo" 
+            className="h-12 md:h-16 lg:h-20 w-auto object-contain" 
+          />
+        </Link>
+      </div>
+
+      <div className="flex justify-between items-center w-full px-4 md:px-6 py-2.5 min-h-[58px] md:min-h-[66px]">
         
-        {/* Left Section (Logo ONLY - all text removed) */}
-        <div className="flex items-center flex-shrink-0">
+        {/* Mobile Logo (Standard inline layout without curved extension) */}
+        <div className="flex md:hidden items-center flex-shrink-0">
           <Link to="/" className="flex items-center py-1">
             <img 
               src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png" 
               alt="Integrated Study Solutions" 
-              className="h-10 md:h-12 w-auto object-contain" 
+              className="h-10 w-auto object-contain" 
             />
           </Link>
         </div>
 
+        {/* Desktop Spacer to reserve space for the curved logo badge */}
+        <div className="hidden md:block w-32 md:w-36 lg:w-44 xl:w-48 flex-shrink-0 pointer-events-none" />
+
         {/* Center Section (Navigation Links - cleanly spaced and centered) */}
-        <nav className="hidden md:flex items-center justify-center gap-3 lg:gap-4 xl:gap-6 flex-1 px-4 text-sm font-medium">
+        <nav className="hidden md:flex items-center justify-center gap-2.5 lg:gap-4 xl:gap-6 flex-1 px-2 text-sm font-medium">
           <Link 
             to="/" 
             className={`transition-colors whitespace-nowrap ${
@@ -159,7 +173,7 @@ export default function Navbar() {
         </nav>
 
         {/* Right Section (Login Button + Mobile Toggle) */}
-        <div className="flex items-center gap-3 flex-shrink-0">
+        <div className="flex items-center gap-3 flex-shrink-0 z-20">
           {currentUser ? (
             <button
               onClick={() => navigate(getUserPortalPath())}
