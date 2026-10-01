@@ -23,7 +23,9 @@ import {
   Layers,
   Sparkles,
   Handshake,
-  FolderTree
+  FolderTree,
+  Star,
+  HeartHandshake
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -50,10 +52,21 @@ export default function AdminLayout() {
     { to: '/admin/tests', icon: FileText, label: 'Tests & Results' },
     { to: '/admin/announcements', icon: Bell, label: 'Announcements' },
     { to: '/admin/gallery', icon: ImageIcon, label: 'Gallery' },
-    { to: '/admin/faqs', icon: HelpCircle, label: 'Manage FAQs' },
     { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox' },
     { to: '/admin/parent-meetings', icon: MessageSquare, label: 'Parent Meetings' },
     { to: '/admin/settings', icon: SettingsIcon, label: 'Academy Settings' },
+  ];
+
+  const recognitionItems = [
+    { to: '/admin/student-of-the-month', icon: Star, label: 'Student of the Month' },
+    { to: '/admin/certificates', icon: Award, label: 'Certificates' },
+    { to: '/admin/id-cards', icon: CreditCard, label: 'ID Cards' },
+  ];
+
+  const administrationItems = [
+    { to: '/admin/scholarships', icon: HeartHandshake, label: 'Scholarships' },
+    { to: '/admin/prospectus', icon: BookOpen, label: 'Prospectus' },
+    { to: '/admin/faqs', icon: HelpCircle, label: 'Manage FAQs' },
   ];
 
   const networkItems = [
@@ -68,6 +81,31 @@ export default function AdminLayout() {
 
   const displayName = userData?.displayName || 'Niaz Muhammad (Director)';
   const initial = displayName.charAt(0).toUpperCase();
+
+  const renderNavList = (items: Array<{ to: string; icon: any; label: string; end?: boolean }>) => (
+    <nav className="space-y-1">
+      {items.map((item) => {
+        const Icon = item.icon;
+        return (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.end}
+            onClick={() => setSidebarOpen(false)}
+            className={({ isActive }) => `
+              flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all
+              ${isActive 
+                ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
+                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}
+            `}
+          >
+            <Icon className="w-4 h-4 shrink-0" />
+            <span className="truncate">{item.label}</span>
+          </NavLink>
+        );
+      })}
+    </nav>
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-['Poppins',sans-serif]">
@@ -108,32 +146,31 @@ export default function AdminLayout() {
           top-16 sm:top-20 lg:top-0
         `}>
           <div className="p-3 pt-5 space-y-4">
+            
+            {/* Student Recognition Sidebar Group */}
             <div className="px-2">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">
-                Academy Administration
+              <p className="text-[11px] font-bold text-amber-800 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 text-amber-600" />
+                <span>Student Recognition</span>
               </p>
-              <nav className="space-y-1">
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.end}
-                      onClick={() => setSidebarOpen(false)}
-                      className={({ isActive }) => `
-                        flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all
-                        ${isActive 
-                          ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}
-                      `}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </nav>
+              {renderNavList(recognitionItems)}
+            </div>
+
+            {/* Administration Sidebar Group */}
+            <div className="px-2 pt-3 border-t border-slate-200/80">
+              <p className="text-[11px] font-bold text-sky-800 uppercase tracking-widest mb-3 flex items-center gap-1.5">
+                <HeartHandshake className="w-3.5 h-3.5 text-sky-600" />
+                <span>Administration</span>
+              </p>
+              {renderNavList(administrationItems)}
+            </div>
+
+            {/* Academy Operations Group */}
+            <div className="px-2 pt-3 border-t border-slate-200/80">
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">
+                Academy Operations
+              </p>
+              {renderNavList(navItems)}
             </div>
 
             {/* Our Network Sidebar Group */}
@@ -141,27 +178,7 @@ export default function AdminLayout() {
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">
                 Our Network
               </p>
-              <nav className="space-y-1">
-                {networkItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      onClick={() => setSidebarOpen(false)}
-                      className={({ isActive }) => `
-                        flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all
-                        ${isActive 
-                          ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}
-                      `}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </nav>
+              {renderNavList(networkItems)}
             </div>
 
             {/* Content Sidebar Group */}
@@ -169,27 +186,7 @@ export default function AdminLayout() {
               <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">
                 Content
               </p>
-              <nav className="space-y-1">
-                {contentItems.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      onClick={() => setSidebarOpen(false)}
-                      className={({ isActive }) => `
-                        flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all
-                        ${isActive 
-                          ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}
-                      `}
-                    >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
-                    </NavLink>
-                  );
-                })}
-              </nav>
+              {renderNavList(contentItems)}
             </div>
 
             {/* Profile & Logout placed directly below sidebar items */}

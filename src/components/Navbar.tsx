@@ -26,7 +26,7 @@ export default function Navbar() {
     return 'Student Portal';
   };
 
-  const isAboutActive = ['/about', '/blog', '/gallery', '/announcements', '/partners'].some(p => currentPath.startsWith(p));
+  const isAboutActive = ['/about', '/blog', '/student-of-the-month', '/scholarships', '/gallery', '/announcements', '/partners'].some(p => currentPath.startsWith(p));
   const isCoursesActive = ['/courses', '/programs', '/results'].some(p => currentPath.startsWith(p));
 
   const closeMobileMenu = () => {
@@ -36,7 +36,7 @@ export default function Navbar() {
   };
 
   return (
-    <header className="w-full bg-blue-950 sticky top-0 z-50 shadow-md">
+    <header className="w-full bg-blue-950 sticky top-0 z-50 shadow-md font-['Poppins',sans-serif]">
       <div className="w-full flex justify-between items-center px-4 md:px-6 py-3.5">
         
         {/* Left Section (Logo) */}
@@ -79,7 +79,7 @@ export default function Navbar() {
             </button>
 
             {/* Dropdown Menu */}
-            <div className="absolute top-full left-0 pt-2 hidden group-hover:block w-52 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute top-full left-0 pt-2 hidden group-hover:block w-56 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="bg-white rounded-xl shadow-xl border border-slate-100 py-2 text-slate-800 text-xs xl:text-sm overflow-hidden">
                 <Link 
                   to="/about" 
@@ -91,7 +91,19 @@ export default function Navbar() {
                   to="/blog" 
                   className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath.startsWith('/blog') ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
                 >
-                  Blog
+                  Blog & Articles
+                </Link>
+                <Link 
+                  to="/student-of-the-month" 
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-amber-700 transition-colors ${currentPath === '/student-of-the-month' ? 'text-amber-700 font-bold bg-amber-50/60' : ''}`}
+                >
+                  Student of the Month
+                </Link>
+                <Link 
+                  to="/scholarships" 
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/scholarships' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
+                >
+                  Scholarships & Aid
                 </Link>
                 <Link 
                   to="/gallery" 
@@ -162,13 +174,13 @@ export default function Navbar() {
           {/* 5. Prestige Wall */}
           <Link 
             to="/prestige-wall" 
-            className={`transition-colors py-1 flex items-center gap-1 font-semibold ${
+            className={`transition-colors py-1 ${
               currentPath === '/prestige-wall' 
-                ? 'text-amber-300 border-b-2 border-amber-300 pb-0.5' 
-                : 'text-amber-200 hover:text-amber-300'
+                ? 'text-amber-300 font-bold border-b-2 border-amber-300 pb-0.5' 
+                : 'text-amber-300/90 hover:text-amber-200'
             }`}
           >
-            <span>Prestige Wall</span>
+            Prestige Wall
           </Link>
 
           {/* 6. Parent's Hall */}
@@ -187,7 +199,7 @@ export default function Navbar() {
           <Link 
             to="/admissions" 
             className={`transition-colors py-1 ${
-              currentPath === '/admissions' || currentPath === '/apply' 
+              currentPath === '/admissions' || currentPath === '/apply' || currentPath === '/prospectus'
                 ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
                 : 'text-white/90 hover:text-sky-400'
             }`}
@@ -209,12 +221,12 @@ export default function Navbar() {
 
         </nav>
 
-        {/* Far Right Section (Login Button & Mobile Hamburger) */}
+        {/* Right Section: Auth Button & Mobile Trigger */}
         <div className="flex items-center gap-3 flex-shrink-0">
           {currentUser ? (
-            <button
-              onClick={() => navigate(getUserPortalPath())}
-              className="bg-sky-500 hover:bg-sky-400 text-white px-4 py-2 rounded-lg text-xs xl:text-sm font-bold transition-colors cursor-pointer"
+            <button 
+              onClick={() => navigate(getUserPortalPath())} 
+              className="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3.5 py-1.5 rounded-lg text-xs xl:text-sm font-bold shadow-xs transition-colors cursor-pointer"
             >
               {getPortalLabel()}
             </button>
@@ -266,7 +278,9 @@ export default function Navbar() {
             {mobileAboutOpen && (
               <div className="pl-4 py-1 space-y-2 border-l-2 border-sky-400/40 mt-1 text-xs text-slate-300">
                 <Link onClick={closeMobileMenu} to="/about" className="block py-1 hover:text-sky-400">Our Story</Link>
-                <Link onClick={closeMobileMenu} to="/blog" className="block py-1 hover:text-sky-400 font-medium">Blog</Link>
+                <Link onClick={closeMobileMenu} to="/blog" className="block py-1 hover:text-sky-400 font-medium">Blog & Articles</Link>
+                <Link onClick={closeMobileMenu} to="/student-of-the-month" className="block py-1 hover:text-amber-300 text-amber-300 font-medium">Student of the Month</Link>
+                <Link onClick={closeMobileMenu} to="/scholarships" className="block py-1 hover:text-sky-400">Scholarships & Aid</Link>
                 <Link onClick={closeMobileMenu} to="/gallery" className="block py-1 hover:text-sky-400">Gallery</Link>
                 <Link onClick={closeMobileMenu} to="/announcements" className="block py-1 hover:text-sky-400">Announcements</Link>
                 <Link onClick={closeMobileMenu} to="/partners" className="block py-1 hover:text-sky-400 text-sky-300 font-semibold">Partner Institutions</Link>

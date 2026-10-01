@@ -180,5 +180,36 @@ service cloud.firestore {
       allow read: if true;
       allow write, delete: if isAdmin();
     }
+
+    // 11. Student of the Month
+    match /students_of_month/{entryId} {
+      allow read: if true;
+      allow write, delete: if isAdmin();
+    }
+
+    // 12. Scholarship Applications
+    match /scholarship_applications/{applicationId} {
+      allow read: if isAdmin();
+      allow create: if true; // Public can apply
+      allow update, delete: if isAdmin();
+    }
+
+    // 13. Prospectus Versions
+    match /prospectus_versions/{versionId} {
+      allow read: if true;
+      allow write, delete: if isAdmin();
+    }
+
+    // 14. Student ID Cards
+    match /id_cards/{studentId} {
+      allow read: if true; // Public verification registry lookup
+      allow write, delete: if isAdmin();
+    }
+
+    // 15. Issued Certificates
+    match /certificates/{certificateId} {
+      allow read: if true; // Public verification registry lookup
+      allow write, delete: if isAdmin();
+    }
   }
 }

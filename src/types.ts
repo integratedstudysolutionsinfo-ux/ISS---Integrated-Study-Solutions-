@@ -155,3 +155,93 @@ export interface StudentReview {
 
 export type { StudentProfile } from './services/studentService';
 
+export interface StudentOfMonth {
+  id?: string;
+  studentId: string;
+  studentName: string;
+  studentPhotoBase64?: string;
+  rollNo: string;
+  program: string;
+  batch: string;
+  month: string;
+  year: number;
+  achievement: string;
+  quote?: string;
+  isFeatured: boolean;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface ScholarshipApplication {
+  id?: string;
+  applicantName: string;
+  fatherName: string;
+  cnic: string;
+  dob: string;
+  phone: string;
+  email: string;
+  address: string;
+  currentSchool: string;
+  lastExam: string;
+  obtainedMarks: number;
+  totalMarks: number;
+  percentage: number;
+  programAppliedFor: string;
+  scholarshipType: 'Merit' | 'Need-Based' | 'Sports' | 'Special Talent';
+  reason: string;
+  achievements?: string;
+  householdIncome?: string;
+  supportingDocumentsBase64?: string[];
+  applicantPhotoBase64?: string;
+  status: 'pending' | 'under_review' | 'approved' | 'rejected';
+  reviewerNotes?: string;
+  reviewedBy?: string;
+  reviewedAt?: any;
+  createdAt?: any;
+}
+
+export interface ProspectusVersion {
+  id?: string;
+  title: string;
+  year: string;
+  pdfUrl: string;
+  coverImageBase64?: string;
+  description: string;
+  isCurrent: boolean;
+  uploadedBy?: string;
+  uploadedAt?: any;
+}
+
+export interface StudentIdCard {
+  id?: string;
+  studentId: string;
+  studentName: string;
+  rollNo: string;
+  program: string;
+  batch: string;
+  dob: string;
+  bloodGroup: string;
+  cnic: string;
+  guardianName: string;
+  guardianPhone: string;
+  photoBase64?: string;
+  qrCodeData: string;
+  issuedAt?: any;
+  validUntil: string;
+  isActive: boolean;
+}
+
+export interface Certificate {
+  id?: string;
+  studentId: string;
+  studentName: string;
+  rollNo: string;
+  certificateType: 'Completion' | 'Merit' | 'Participation' | 'Character' | 'Attendance';
+  title: string;
+  description: string;
+  issuedBy: string;
+  issuedAt?: any;
+  certificateNumber: string;
+  qrCodeData: string;
+}
+

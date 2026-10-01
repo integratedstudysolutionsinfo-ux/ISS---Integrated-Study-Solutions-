@@ -4,7 +4,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import LoadingScreen from './components/LoadingScreen';
 
-// Lazy loaded page components
+// Lazy loaded public page components
 const Home = lazy(() => import('./pages/Home'));
 const AboutUs = lazy(() => import('./pages/AboutUs'));
 const Courses = lazy(() => import('./pages/Courses'));
@@ -20,9 +20,13 @@ const PrestigeWall = lazy(() => import('./pages/PrestigeWall'));
 const PartnerInstitutions = lazy(() => import('./pages/PartnerInstitutions'));
 const BlogList = lazy(() => import('./pages/BlogList'));
 const BlogPost = lazy(() => import('./pages/BlogPost'));
+const StudentOfMonthPage = lazy(() => import('./pages/StudentOfMonthPage'));
+const ScholarshipPage = lazy(() => import('./pages/ScholarshipPage'));
+const ProspectusPage = lazy(() => import('./pages/ProspectusPage'));
+const VerifyPage = lazy(() => import('./pages/VerifyPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
-// Phase 2A, 2B & 2C Portals & Auth
+// Portals & Auth
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 const LoginPage = lazy(() => import('./pages/LoginPage'));
@@ -59,7 +63,6 @@ const StudentForm = lazy(() => import('./pages/admin/StudentForm'));
 const ManageToppers = lazy(() => import('./pages/admin/ManageToppers'));
 const ManagePrograms = lazy(() => import('./pages/admin/ManagePrograms'));
 const ManageProgramCategories = lazy(() => import('./pages/admin/ManageProgramCategories'));
-const AdminAdmissions = lazy(() => import('./pages/admin/AdminAdmissions'));
 const AdminFaculty = lazy(() => import('./pages/admin/AdminFaculty'));
 const FacultyForm = lazy(() => import('./pages/admin/FacultyForm'));
 const AdminCourses = lazy(() => import('./pages/admin/AdminCourses'));
@@ -67,6 +70,7 @@ const AdminFees = lazy(() => import('./pages/admin/AdminFees'));
 const AdminTests = lazy(() => import('./pages/admin/AdminTests'));
 const AdminAnnouncements = lazy(() => import('./pages/admin/AdminAnnouncements'));
 const AdminGallery = lazy(() => import('./pages/admin/AdminGallery'));
+const AdminAdmissions = lazy(() => import('./pages/admin/AdminAdmissions'));
 const AdminFaq = lazy(() => import('./pages/admin/AdminFaq'));
 const AdminInquiries = lazy(() => import('./pages/admin/AdminInquiries'));
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
@@ -79,6 +83,11 @@ const PartnerForm = lazy(() => import('./pages/admin/PartnerForm'));
 const ManageBlog = lazy(() => import('./pages/admin/ManageBlog'));
 const BlogPostForm = lazy(() => import('./pages/admin/BlogPostForm'));
 const ManageBlogCategories = lazy(() => import('./pages/admin/ManageBlogCategories'));
+const ManageStudentOfMonth = lazy(() => import('./pages/admin/ManageStudentOfMonth'));
+const ManageScholarships = lazy(() => import('./pages/admin/ManageScholarships'));
+const ManageProspectus = lazy(() => import('./pages/admin/ManageProspectus'));
+const ManageIdCards = lazy(() => import('./pages/admin/ManageIdCards'));
+const ManageCertificates = lazy(() => import('./pages/admin/ManageCertificates'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -98,7 +107,7 @@ export default function App() {
             {/* Login Route */}
             <Route path="/login" element={<LoginPage />} />
 
-            {/* Teacher Portal Routes (Protected with TeacherLayout & allowedRoles={['teacher']}) */}
+            {/* Teacher Portal Routes */}
             <Route path="/teacher" element={
               <ProtectedRoute allowedRoles={['teacher']}>
                 <TeacherLayout />
@@ -113,7 +122,7 @@ export default function App() {
               <Route path="inquiries" element={<TeacherInquiries />} />
             </Route>
 
-            {/* Admin Portal Routes (Protected with AdminLayout & allowedRoles={['admin']}) */}
+            {/* Admin Portal Routes */}
             <Route path="/admin" element={
               <ProtectedRoute allowedRoles={['admin']}>
                 <AdminLayout />
@@ -151,9 +160,14 @@ export default function App() {
               <Route path="blog/create" element={<BlogPostForm />} />
               <Route path="blog/edit/:id" element={<BlogPostForm />} />
               <Route path="blog/categories" element={<ManageBlogCategories />} />
+              <Route path="student-of-the-month" element={<ManageStudentOfMonth />} />
+              <Route path="scholarships" element={<ManageScholarships />} />
+              <Route path="prospectus" element={<ManageProspectus />} />
+              <Route path="id-cards" element={<ManageIdCards />} />
+              <Route path="certificates" element={<ManageCertificates />} />
             </Route>
 
-            {/* Student Portal Routes (Protected with StudentLayout & allowedRoles={['student']}) */}
+            {/* Student Portal Routes */}
             <Route path="/student" element={
               <ProtectedRoute allowedRoles={['student']}>
                 <StudentLayout />
@@ -190,6 +204,11 @@ export default function App() {
                     <Route path="/partners" element={<PartnerInstitutions />} />
                     <Route path="/blog" element={<BlogList />} />
                     <Route path="/blog/:slug" element={<BlogPost />} />
+                    <Route path="/student-of-the-month" element={<StudentOfMonthPage />} />
+                    <Route path="/scholarships" element={<ScholarshipPage />} />
+                    <Route path="/prospectus" element={<ProspectusPage />} />
+                    <Route path="/verify/:id" element={<VerifyPage />} />
+                    <Route path="/verify" element={<VerifyPage />} />
                     <Route path="/programs" element={<Courses />} />
                     <Route path="/apply" element={<ApplyPage />} />
                     <Route path="/admission-form" element={<ApplyPage />} />

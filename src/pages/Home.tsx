@@ -13,10 +13,11 @@ import TestimonialsCarousel from '../components/TestimonialsCarousel';
 import FaqSection from '../components/FaqSection';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import EmptyState from '../components/common/EmptyState';
+import StudentOfMonthCard from '../components/StudentOfMonthCard';
 import { DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import { 
   GraduationCap, Award, Users, BookOpen, CheckCircle, 
-  ArrowRight, Sparkles, Phone, MapPin, ShieldCheck, Zap
+  ArrowRight, Sparkles, Phone, MapPin, ShieldCheck, Zap, Download
 } from 'lucide-react';
 
 const HIGHLIGHT_PROGRAMS = [
@@ -360,10 +361,20 @@ export default function Home() {
               <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
                 <Link 
                   to="/courses" 
-                  className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold px-8 py-4 rounded-2xl transition-all text-base backdrop-blur-md flex items-center gap-2 cursor-pointer"
+                  className="bg-white/10 hover:bg-white/20 border border-white/20 text-white font-semibold px-6 py-4 rounded-2xl transition-all text-base backdrop-blur-md flex items-center gap-2 cursor-pointer"
                 >
                   <BookOpen className="w-4 h-4 text-amber-400" />
                   Explore Programs
+                </Link>
+              </motion.div>
+
+              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }}>
+                <Link 
+                  to="/prospectus" 
+                  className="bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/30 text-sky-200 font-semibold px-6 py-4 rounded-2xl transition-all text-base backdrop-blur-md flex items-center gap-2 cursor-pointer"
+                >
+                  <Download className="w-4 h-4 text-sky-400" />
+                  Download Prospectus
                 </Link>
               </motion.div>
             </motion.div>
@@ -496,6 +507,9 @@ export default function Home() {
           </div>
         </div>
       </motion.section>
+
+      {/* Student of the Month Featured Honor Card */}
+      <StudentOfMonthCard />
 
       {/* Featured Coaching Programs */}
       <section className="max-w-7xl mx-auto px-4 sm:px-8">
