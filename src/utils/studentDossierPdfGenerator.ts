@@ -246,11 +246,11 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
       ],
       [
         { content: 'Permanent Address:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
-        { content: student.permanentAddress || 'N/A', colSpan: 3 },
+        { content: student.permanentAddress || (student as any).address || 'N/A', colSpan: 3 },
       ],
       [
         { content: 'Current / Postal Address:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
-        { content: student.sameAddress ? (student.permanentAddress || 'Same as Permanent') : (student.currentAddress || student.permanentAddress || 'N/A'), colSpan: 3 },
+        { content: student.sameAddress ? (student.permanentAddress || (student as any).address || 'Same as Permanent') : (student.currentAddress || student.permanentAddress || (student as any).address || 'N/A'), colSpan: 3 },
       ],
     ],
     styles: {
@@ -276,15 +276,15 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
     body: [
       [
         { content: 'Previous School/College:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
-        { content: student.previousSchool || 'N/A', styles: { cellWidth: 49 } },
+        { content: student.previousSchool || (student as any).lastSchool || 'N/A', styles: { cellWidth: 49 } },
         { content: 'Last Examination Passed:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
-        { content: student.lastExamPassed || 'N/A', styles: { cellWidth: 49 } },
+        { content: student.lastExamPassed || (student as any).lastExam || 'N/A', styles: { cellWidth: 49 } },
       ],
       [
         { content: 'Marks Obtained / Total:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
-        { content: student.obtainedMarks ? `${student.obtainedMarks} / ${student.totalMarks || 1100}` : 'N/A' },
+        { content: ((student.obtainedMarks !== undefined && student.obtainedMarks !== null) || (student as any).marksObtained !== undefined) ? `${student.obtainedMarks ?? (student as any).marksObtained} / ${student.totalMarks || 1100}` : 'N/A' },
         { content: 'Year of Passing:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
-        { content: student.passingYear || 'N/A' },
+        { content: student.passingYear || (student as any).yearOfPassing || 'N/A' },
       ],
       [
         { content: 'Board / University:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },

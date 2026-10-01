@@ -18,6 +18,15 @@ export default function Admissions() {
           <p className="text-base text-blue-200">
             Admissions open for Cadet College preparation, ISSB coaching, MDCAT, School & College tuition, and IELTS.
           </p>
+          <div className="mt-6">
+            <a 
+              href="/apply" 
+              className="inline-flex items-center gap-2 px-6 py-3 bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm rounded-xl shadow-lg transition-colors"
+            >
+              <span>Submit Complete Admission Application</span>
+              <span>&rarr;</span>
+            </a>
+          </div>
         </div>
       </section>
 

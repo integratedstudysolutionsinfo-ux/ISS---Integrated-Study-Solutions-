@@ -5,10 +5,12 @@ import {
   setDoc, 
   deleteDoc, 
   getDoc,
-  doc 
+  doc,
+  serverTimestamp
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { StudentProfile, Course, Announcement, Inquiry } from './studentService';
+import { createStudentWithSecondaryApp } from './secondaryAuth';
 
 export interface FaqItem {
   id: string;
@@ -611,4 +613,119 @@ export async function adminSaveFaq(data: FaqItem, id?: string): Promise<void> {
     throw err;
   }
 }
+
+/**
+ * Approves an online admission application and provisions a student account.
+ * Synchronizes 100% of the application fields to students/{uid} and users/{uid}
+ * so the Student Dossier PDF renders all personal, academic, and guardian data.
+ */
+export async function approveAdmissionAndCreateStudent(
+  app: any,
+  loginEmail: string,
+  loginPassword: string,
+  assignedRollNo: string
+): Promise<{ uid: string; rollNo: string }> {
+  const email = (loginEmail || app.email || '').trim().toLowerCase();
+  const password = loginPassword.trim();
+  const rollNo = (assignedRollNo || app.rollNo || `ISS-2026-${Math.floor(1000 + Math.random() * 9000)}`).trim();
+
+  if (!email) {
+    throw new Error('Student email is required for portal account creation.');
+  }
+  if (!password || password.length < 6) {
+    throw new Error('Temporary password must be at least 6 characters.');
+  }
+
+  // 1. Create student authentication via Secondary App
+  const user = await createStudentWithSecondaryApp(email, password);
+  const uid = user.uid;
+
+  // 2. Prepare comprehensive student dossier data (matching all StudentProfile fields)
+  const studentData: Record<string, any> = {
+    id: uid,
+    studentId: uid,
+    userId: uid,
+    uid,
+    fullName: (app.fullName || '').trim(),
+    name: (app.fullName || '').trim(),
+    fatherName: (app.fatherName || app.guardianName || '').trim(),
+    parentName: (app.fatherName || app.guardianName || '').trim(),
+    dob: app.dob || '',
+    gender: app.gender || 'Male',
+    cnic: (app.cnic || '').trim(),
+    bloodGroup: app.bloodGroup || 'A+',
+    nationality: (app.nationality || 'Pakistani').trim(),
+    domicile: (app.domicile || '').trim(),
+    permanentAddress: (app.permanentAddress || app.address || '').trim(),
+    currentAddress: app.sameAddress
+      ? (app.permanentAddress || app.address || '').trim()
+      : (app.currentAddress || app.permanentAddress || app.address || '').trim(),
+    sameAddress: app.sameAddress !== false,
+    photoBase64: app.photoBase64 || '',
+
+    // Academic Information
+    previousSchool: (app.previousSchool || app.lastSchool || '').trim(),
+    lastExamPassed: (app.lastExamPassed || app.lastExam || 'Matric (Science)').trim(),
+    obtainedMarks: Number(app.obtainedMarks) || Number(app.marksObtained) || 0,
+    marksObtained: Number(app.obtainedMarks) || Number(app.marksObtained) || 0,
+    totalMarks: Number(app.totalMarks) || 1100,
+    passingYear: String(app.passingYear || app.yearOfPassing || '2025'),
+    yearOfPassing: String(app.passingYear || app.yearOfPassing || '2025'),
+    boardUniversity: (app.boardUniversity || 'BISE Peshawar').trim(),
+    programId: app.programId || '',
+    enrolledProgram: app.enrolledProgram || app.courseTitle || 'General Academic Coaching',
+    courseTitle: app.enrolledProgram || app.courseTitle || 'General Academic Coaching',
+    batchId: app.batchId || 'general',
+    academicBatch: app.academicBatch || app.batch || 'Current Batch',
+    batch: app.academicBatch || app.batch || 'Current Batch',
+    courseIds: app.programId ? [app.programId] : [],
+    rollNo,
+    admissionDate: new Date().toISOString().split('T')[0],
+
+    // Guardian Information
+    guardianName: (app.guardianName || app.fatherName || '').trim(),
+    relationToStudent: (app.relationToStudent || 'Father').trim(),
+    guardianPhone: (app.guardianPhone || app.phone || '').trim(),
+    guardianCnic: (app.guardianCnic || '').trim(),
+    emergencyContactName: (app.emergencyContactName || app.guardianName || app.fatherName || '').trim(),
+    emergencyContactPhone: (app.emergencyContactPhone || app.guardianPhone || app.phone || '').trim(),
+
+    // Account & Credentials
+    email,
+    phone: (app.phone || app.guardianPhone || '').trim(),
+    role: 'student',
+    isActive: true,
+    status: 'active',
+    examEligible: true,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  // 3. Save to users/{uid} collection
+  await setDoc(doc(db, 'users', uid), {
+    uid,
+    email,
+    role: 'student',
+    displayName: (app.fullName || '').trim(),
+    fullName: (app.fullName || '').trim(),
+    photoBase64: app.photoBase64 || '',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  // 4. Save to students/{uid} collection
+  await setDoc(doc(db, 'students', uid), studentData);
+
+  // 5. Update admission_applications document to 'approved'
+  await setDoc(doc(db, 'admission_applications', app.id), {
+    status: 'approved',
+    studentId: uid,
+    rollNo,
+    reviewedAt: serverTimestamp(),
+    reviewedBy: 'Admin'
+  }, { merge: true });
+
+  return { uid, rollNo };
+}
+
 

@@ -166,6 +166,7 @@ export default function App() {
                     <Route path="/admissions" element={<Admissions />} />
                     <Route path="/parent-hall" element={<ParentHall />} />
                     <Route path="/apply" element={<ApplyPage />} />
+                    <Route path="/admission-form" element={<ApplyPage />} />
                     <Route path="/contact" element={<Contact />} />
                     <Route path="/announcements" element={<Announcements />} />
 
