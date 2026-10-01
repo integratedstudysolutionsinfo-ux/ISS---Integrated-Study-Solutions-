@@ -139,7 +139,6 @@ export default function LoginPage() {
   const [animationStep, setAnimationStep] = useState(0);
 
   React.useEffect(() => {
-    // Increment step every 5.5 seconds (5500ms) to ensure text remains static for at least 4.3 seconds
     const interval = setInterval(() => {
       setAnimationStep((prev) => (prev + 1) % 7);
     }, 5500);
@@ -187,65 +186,75 @@ export default function LoginPage() {
     }
   }, [animationStep]);
 
-  const latinClass = "font-serif italic text-amber-400 tracking-widest text-xl md:text-3xl inline-block transform hover:scale-105 transition-transform duration-300";
-  const englishClass = "font-sans font-medium text-white/90 tracking-wider text-lg md:text-2xl inline-block transform hover:scale-105 transition-transform duration-300";
+  const latinClass = "font-serif italic text-amber-400 tracking-widest text-lg md:text-2xl inline-block transform hover:scale-105 transition-transform duration-300";
+  const englishClass = "font-sans font-medium text-white/90 tracking-wider text-base md:text-xl inline-block transform hover:scale-105 transition-transform duration-300";
 
   const currentRoleConfig = ROLES.find(r => r.id === selectedRole)!;
   const ActiveIcon = currentRoleConfig.icon;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 flex flex-col justify-start pt-6 pb-12 sm:px-6 lg:px-8 px-4 font-['Poppins',sans-serif]">
-      {/* Centered Large Responsive Logo - Moved upward with smaller margins */}
-      <img
-        src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png"
-        alt="Integrated Study Solutions Logo"
-        className="w-full max-w-[280px] md:max-w-[400px] lg:max-w-[500px] h-auto object-contain mx-auto mb-2 mt-4"
-      />
+    <div className="bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 flex flex-col md:grid md:grid-cols-2 md:min-h-screen px-6 pt-12 pb-8 md:py-12 md:px-12 lg:px-20 gap-8 md:gap-12 items-center justify-center font-['Poppins',sans-serif]">
+      
+      {/* Custom CSS Animation for smooth vertical slide-up transitions and cross-fades */}
+      <style>{`
+        @keyframes slideUpIn {
+          0% {
+            transform: translateY(100%);
+            opacity: 0;
+          }
+          100% {
+            transform: translateY(0);
+            opacity: 1;
+          }
+        }
+        @keyframes fadeIn {
+          0% {
+            opacity: 0;
+          }
+          100% {
+            opacity: 1;
+          }
+        }
+        .animate-slide-up-in {
+          animation: slideUpIn 1200ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+          will-change: transform, opacity;
+        }
+        .animate-fade-in {
+          animation: fadeIn 1000ms ease-in-out forwards;
+          will-change: opacity;
+        }
+      `}</style>
 
-      {/* Philosophical Experience Header Section - Shunted upward with compact margins and upgraded font sizes */}
-      <div className="w-full max-w-2xl mx-auto min-h-[150px] md:min-h-[170px] flex flex-col items-center justify-center text-center px-4 mt-1 mb-2">
-        
-        {/* Dynamic Philosophical Line - Slightly larger and bolder */}
+      {/* Left Column (Branding) - Left aligned */}
+      <div className="flex flex-col items-start text-left justify-center py-2 md:py-8 max-w-xl w-full">
+        {/* Welcome to Text */}
+        <span className="text-sm md:text-base text-sky-300 font-light tracking-widest uppercase mb-4 block">
+          Welcome to
+        </span>
+
+        {/* Resized Logo */}
+        <img
+          src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png"
+          alt="Integrated Study Solutions Logo"
+          className="h-20 md:h-32 lg:h-40 w-auto object-contain mb-6"
+        />
+
+        {/* Academy Name */}
+        <h1 className="text-2xl md:text-3xl lg:text-4xl font-black text-white tracking-tight uppercase leading-tight mb-4">
+          Integrated Study Solutions
+        </h1>
+
+        {/* Dynamic Philosophical Line */}
         <p 
           key={philosophicalLine} 
-          className="text-sm md:text-base text-slate-300 font-normal tracking-[0.25em] uppercase mb-2 min-h-[24px] md:min-h-[28px] text-center animate-fade-in"
+          className="text-xs md:text-sm text-slate-300 font-normal tracking-[0.2em] uppercase mb-4 text-left animate-fade-in"
         >
           {philosophicalLine}
         </p>
 
-        {/* Custom CSS Animation for smooth vertical slide-up transitions and cross-fades */}
-        <style>{`
-          @keyframes slideUpIn {
-            0% {
-              transform: translateY(100%);
-              opacity: 0;
-            }
-            100% {
-              transform: translateY(0);
-              opacity: 1;
-            }
-          }
-          @keyframes fadeIn {
-            0% {
-              opacity: 0;
-            }
-            100% {
-              opacity: 1;
-            }
-          }
-          .animate-slide-up-in {
-            animation: slideUpIn 1200ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
-            will-change: transform, opacity;
-          }
-          .animate-fade-in {
-            animation: fadeIn 1000ms ease-in-out forwards;
-            will-change: opacity;
-          }
-        `}</style>
-
         {/* Infinite tagline translation animation */}
-        <div className="flex flex-wrap justify-center items-center gap-1 sm:gap-2 min-h-[52px] text-center mt-1">
-          <div className="overflow-hidden h-9 md:h-11 relative flex items-center justify-center">
+        <div className="flex flex-wrap items-center justify-start gap-1 sm:gap-2 min-h-[44px] text-left">
+          <div className="overflow-hidden h-8 md:h-10 relative flex items-center justify-start">
             <span 
               key={word1.text} 
               className={`${word1.isLatin ? latinClass : englishClass} animate-slide-up-in block`}
@@ -254,9 +263,9 @@ export default function LoginPage() {
             </span>
           </div>
           
-          <span className="text-slate-500/70 select-none text-xl md:text-3xl font-serif self-center mx-0.5">,</span>
+          <span className="text-slate-500/70 select-none text-lg md:text-2xl font-serif self-center mx-0.5">,</span>
           
-          <div className="overflow-hidden h-9 md:h-11 relative flex items-center justify-center">
+          <div className="overflow-hidden h-8 md:h-10 relative flex items-center justify-start">
             <span 
               key={word2.text} 
               className={`${word2.isLatin ? latinClass : englishClass} animate-slide-up-in block`}
@@ -265,9 +274,9 @@ export default function LoginPage() {
             </span>
           </div>
           
-          <span className="text-slate-500/70 select-none text-xl md:text-3xl font-serif self-center mx-0.5">,</span>
+          <span className="text-slate-500/70 select-none text-lg md:text-2xl font-serif self-center mx-0.5">,</span>
           
-          <div className="overflow-hidden h-9 md:h-11 relative flex items-center justify-center">
+          <div className="overflow-hidden h-8 md:h-10 relative flex items-center justify-start">
             <span 
               key={word3.text} 
               className={`${word3.isLatin ? latinClass : englishClass} animate-slide-up-in block`}
@@ -276,10 +285,20 @@ export default function LoginPage() {
             </span>
           </div>
         </div>
+
+        {/* Back to Homepage Button (Desktop only) */}
+        <Link
+          to="/"
+          className="mt-8 hidden md:inline-flex items-center gap-2 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 border border-white/20 px-5 py-2.5 rounded-xl transition-all duration-200 text-sm font-medium w-fit cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Homepage</span>
+        </Link>
       </div>
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md -mt-2">
-        <div className="bg-white/95 backdrop-blur-xl py-8 px-6 shadow-2xl sm:rounded-3xl sm:px-10 border border-white/20 space-y-6">
+      {/* Right Column (Form) - Centered */}
+      <div className="flex flex-col items-center justify-center w-full py-2 md:py-8">
+        <div className="w-full max-w-md bg-white/95 backdrop-blur-xl py-8 px-6 sm:px-10 shadow-2xl rounded-3xl border border-white/20 space-y-6">
           
           {/* Three Roles Selector */}
           <div>
@@ -392,15 +411,18 @@ export default function LoginPage() {
 
         </div>
 
-        {/* Back to Homepage Button */}
-        <Link
-          to="/"
-          className="mt-6 flex items-center justify-center gap-2 mx-auto text-white/80 hover:text-white bg-white/10 hover:bg-white/20 border border-white/30 px-6 py-2.5 rounded-lg transition-all duration-200 text-sm font-medium w-fit cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Homepage</span>
-        </Link>
+        {/* Back to Homepage Button (Mobile only) */}
+        <div className="md:hidden mt-6 flex justify-center w-full">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 text-white/80 hover:text-white bg-white/10 hover:bg-white/20 border border-white/20 px-5 py-2.5 rounded-xl transition-all duration-200 text-sm font-medium w-fit cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back to Homepage</span>
+          </Link>
+        </div>
       </div>
+
     </div>
   );
 }
