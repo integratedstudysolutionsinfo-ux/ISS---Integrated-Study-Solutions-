@@ -3,10 +3,12 @@ import { collection, addDoc, getDocs, query, where, serverTimestamp } from 'fire
 import { db } from '../firebase';
 import { CoachingProgram, ProgramBatch } from '../types';
 import imageCompression from 'browser-image-compression';
+import { generateUniqueRollNumber, isRollNumberTaken } from '../utils/rollNumber';
 import { 
   CheckCircle2, Loader2, Upload, User, BookOpen, GraduationCap, 
   ShieldCheck, ArrowRight, Camera, AlertCircle, Phone, Mail, 
-  MapPin, Calendar, Heart, Award, Home, Building2, Trash2 
+  MapPin, Calendar, Heart, Award, Home, Building2, Trash2, 
+  Sparkles, Copy, Check 
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
@@ -15,6 +17,11 @@ export default function AdmissionForm() {
   const [batches, setBatches] = useState<ProgramBatch[]>([]);
   const [loadingPrograms, setLoadingPrograms] = useState(true);
   const [loadingBatches, setLoadingBatches] = useState(false);
+
+  // Auto-Generated Roll Number State
+  const [rollNo, setRollNo] = useState<string>('');
+  const [loadingRollNo, setLoadingRollNo] = useState<boolean>(true);
+  const [copiedRollNo, setCopiedRollNo] = useState<boolean>(false);
 
   // Section A: Personal Information
   const [fullName, setFullName] = useState('');
@@ -61,7 +68,25 @@ export default function AdmissionForm() {
   const [successAppId, setSuccessAppId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Load programs on mount
+  // 1. Generate unique Roll Number on component mount
+  useEffect(() => {
+    async function initRollNo() {
+      try {
+        setLoadingRollNo(true);
+        const generated = await generateUniqueRollNumber();
+        setRollNo(generated);
+      } catch (err) {
+        console.warn("Failed to generate roll number on mount:", err);
+        const fallback = `ISS-${new Date().getFullYear()}-${Math.floor(101 + Math.random() * 898)}`;
+        setRollNo(fallback);
+      } finally {
+        setLoadingRollNo(false);
+      }
+    }
+    initRollNo();
+  }, []);
+
+  // 2. Load programs on mount
   useEffect(() => {
     async function fetchPrograms() {
       try {
@@ -81,7 +106,7 @@ export default function AdmissionForm() {
     fetchPrograms();
   }, []);
 
-  // Load batches when program changes
+  // 3. Load batches when program changes
   useEffect(() => {
     if (!selectedProgramId) {
       setBatches([]);
@@ -123,6 +148,14 @@ export default function AdmissionForm() {
     if (!emergencyContactPhone || emergencyContactPhone === guardianPhone) {
       setEmergencyContactPhone(val);
     }
+  };
+
+  // Copy roll number helper
+  const handleCopyRollNo = () => {
+    if (!rollNo) return;
+    navigator.clipboard.writeText(rollNo);
+    setCopiedRollNo(true);
+    setTimeout(() => setCopiedRollNo(false), 2000);
   };
 
   // Photo Upload & Compression (strictly under 300KB)
@@ -179,12 +212,22 @@ export default function AdmissionForm() {
     setErrorMsg(null);
 
     try {
+      // Conflict check safeguard: ensure roll number is still unique at submission moment
+      let finalRollNo = rollNo;
+      if (!finalRollNo || (await isRollNumberTaken(finalRollNo))) {
+        finalRollNo = await generateUniqueRollNumber();
+        setRollNo(finalRollNo);
+      }
+
       const selectedProg = programs.find(p => p.id === selectedProgramId);
       const selectedBtc = batches.find(b => b.id === selectedBatchId);
       const programTitle = selectedProg?.title || 'Academic Coaching';
       const batchTitle = selectedBtc?.name || 'General Batch';
 
       const applicationData = {
+        // Auto-Generated Application Roll Number
+        rollNo: finalRollNo,
+
         // Section A: Personal Information
         fullName: fullName.trim(),
         fatherName: fatherName.trim(),
@@ -258,19 +301,34 @@ export default function AdmissionForm() {
           <p className="text-sm text-slate-600 leading-relaxed max-w-md mx-auto">
             Your admission application has been recorded by Integrated Study Solutions Admissions Committee.
           </p>
-          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 text-xs space-y-1">
-            <p className="text-slate-500">Official Tracking Reference ID:</p>
-            <p className="text-base font-mono font-bold text-blue-950">{successAppId}</p>
+
+          <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 text-xs space-y-3">
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2 border-b border-slate-200 pb-3">
+              <span className="text-slate-500 font-medium">Application Tracking Reference:</span>
+              <span className="text-sm font-mono font-bold text-slate-900">{successAppId}</span>
+            </div>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
+              <span className="text-slate-500 font-medium">Auto-Generated Application Roll Number:</span>
+              <span className="text-base font-mono font-extrabold text-sky-600 bg-sky-50 px-3.5 py-1.5 rounded-xl border border-sky-200">
+                {rollNo}
+              </span>
+            </div>
           </div>
-          <p className="text-xs text-slate-500">
-            Upon administrative review, you will receive an account approval notice and portal credentials.
+
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            Please save or screenshot your Roll Number (<strong className="text-slate-800 font-mono">{rollNo}</strong>). Upon administrative review, this roll number will be confirmed on your Student Dossier and student portal account.
           </p>
+
           <div className="pt-4 flex flex-wrap justify-center gap-4">
             <Link to="/" className="px-6 py-3 bg-blue-950 text-white font-bold text-xs rounded-xl shadow-md hover:bg-blue-900 transition-colors">
               Return to Homepage
             </Link>
             <button 
-              onClick={() => { setSuccessAppId(null); setPhotoBase64(null); }} 
+              onClick={() => { 
+                setSuccessAppId(null); 
+                setPhotoBase64(null); 
+                generateUniqueRollNumber().then(setRollNo);
+              }} 
               className="px-6 py-3 bg-slate-100 text-slate-700 font-bold text-xs rounded-xl hover:bg-slate-200 transition-colors cursor-pointer"
             >
               Submit Another Application
@@ -306,6 +364,46 @@ export default function AdmissionForm() {
 
       <form onSubmit={handleSubmit} className="space-y-8 bg-white p-6 sm:p-10 rounded-3xl border border-slate-200 shadow-xl">
         
+        {/* Prominent Auto-Generated Roll Number Card */}
+        <div className="p-5 sm:p-6 bg-gradient-to-r from-sky-50 via-blue-50 to-indigo-50 border border-sky-200/90 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+          <div className="space-y-1">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-sky-800 bg-sky-100 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1">
+              <Sparkles className="w-3 h-3 text-sky-600" />
+              <span>Official Institutional Identifier</span>
+            </span>
+            <h3 className="text-base font-bold text-slate-900">Your Application Roll Number</h3>
+            <p className="text-xs text-slate-600 max-w-xl">
+              Please note this roll number for your records. It will be verified and permanently registered on your official Student Dossier upon admission approval.
+            </p>
+          </div>
+
+          <div className="flex-shrink-0 flex items-center sm:flex-col sm:items-end justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="font-mono text-lg sm:text-2xl font-extrabold text-sky-600 bg-white border border-sky-300 px-4 py-2 rounded-xl shadow-xs tracking-wider">
+                {loadingRollNo ? (
+                  <span className="inline-flex items-center gap-1.5 text-sm text-slate-400">
+                    <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
+                    <span>Assigning...</span>
+                  </span>
+                ) : (
+                  rollNo || 'ISS-2026-PENDING'
+                )}
+              </div>
+              {rollNo && (
+                <button
+                  type="button"
+                  onClick={handleCopyRollNo}
+                  className="p-2.5 bg-white border border-sky-200 hover:bg-sky-50 text-sky-700 rounded-xl transition-colors cursor-pointer"
+                  title="Copy Roll Number"
+                >
+                  {copiedRollNo ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                </button>
+              )}
+            </div>
+            <span className="text-[10px] text-slate-500 font-medium">Standard ISS Format</span>
+          </div>
+        </div>
+
         {/* Photo Upload Card */}
         <div className="p-6 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-center gap-6">
           <div className="w-28 h-36 rounded-xl overflow-hidden bg-slate-200 border-2 border-dashed border-slate-300 flex-shrink-0 flex items-center justify-center relative">

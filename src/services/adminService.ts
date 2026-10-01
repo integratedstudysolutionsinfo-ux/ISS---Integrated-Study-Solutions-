@@ -11,6 +11,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { StudentProfile, Course, Announcement, Inquiry } from './studentService';
 import { createStudentWithSecondaryApp } from './secondaryAuth';
+import { generateCandidateRollNumber } from '../utils/rollNumber';
 
 export interface FaqItem {
   id: string;
@@ -627,7 +628,8 @@ export async function approveAdmissionAndCreateStudent(
 ): Promise<{ uid: string; rollNo: string }> {
   const email = (loginEmail || app.email || '').trim().toLowerCase();
   const password = loginPassword.trim();
-  const rollNo = (assignedRollNo || app.rollNo || `ISS-2026-${Math.floor(1000 + Math.random() * 9000)}`).trim();
+  // 1. Use the pre-assigned roll number stored in admission_applications, or admin override, or fallback
+  const rollNo = (assignedRollNo || app.rollNo || generateCandidateRollNumber()).trim();
 
   if (!email) {
     throw new Error('Student email is required for portal account creation.');

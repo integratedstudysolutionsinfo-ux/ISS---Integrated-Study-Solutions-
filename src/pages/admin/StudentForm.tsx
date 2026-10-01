@@ -33,6 +33,7 @@ import {
   FileDown
 } from 'lucide-react';
 import { generateStudentDossierPdf } from '../../utils/studentDossierPdfGenerator';
+import { generateUniqueRollNumber } from '../../utils/rollNumber';
 
 export default function StudentForm() {
   const { id } = useParams<{ id: string }>();
@@ -168,9 +169,9 @@ export default function StudentForm() {
             setErrorMessage('Student record not found.');
           }
         } else {
-          // New student: Generate default roll number
-          const randomNum = Math.floor(100 + Math.random() * 900);
-          setRollNo(`ISS-2026-${randomNum}`);
+          // New student: Generate conflict-free roll number
+          const uniqueRoll = await generateUniqueRollNumber();
+          setRollNo(uniqueRoll);
           setPassword('issPass123@');
         }
       } catch (err) {

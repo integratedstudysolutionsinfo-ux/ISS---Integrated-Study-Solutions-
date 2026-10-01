@@ -50,10 +50,15 @@ export default function ReviewApplicationModal({
                 {app.status || 'Pending'}
               </span>
             </div>
-            <h2 className="text-2xl font-extrabold text-slate-900 mt-2">{app.fullName}</h2>
-            <p className="text-xs text-slate-500">
-              Application ID: <strong className="text-slate-700">{app.id}</strong> 
-              {app.rollNo && <> | Roll No: <strong className="text-blue-900">{app.rollNo}</strong></>}
+            <div className="flex flex-wrap items-center gap-3 mt-2">
+              <h2 className="text-2xl font-extrabold text-slate-900">{app.fullName}</h2>
+              <div className="flex items-center gap-1.5 font-mono text-sm font-bold text-sky-700 bg-sky-50 border border-sky-300 px-3.5 py-1 rounded-xl shadow-xs">
+                <span className="text-[10px] text-sky-600 uppercase font-sans font-bold tracking-wider">Candidate Roll No:</span>
+                <span>{app.rollNo || 'Pending Assignment'}</span>
+              </div>
+            </div>
+            <p className="text-xs text-slate-500 mt-1">
+              Application Tracking ID: <strong className="text-slate-700">{app.id}</strong> 
             </p>
           </div>
           <button 
@@ -80,7 +85,11 @@ export default function ReviewApplicationModal({
               )}
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 text-left space-y-2 text-xs">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 text-left space-y-2.5 text-xs">
+              <div className="bg-sky-50/80 p-2.5 rounded-xl border border-sky-200">
+                <span className="text-sky-800 font-bold block uppercase tracking-wider text-[10px]">Pre-Assigned Roll Number</span>
+                <span className="font-mono font-extrabold text-sky-700 text-sm">{app.rollNo || 'Not Assigned'}</span>
+              </div>
               <div>
                 <span className="text-slate-400 font-semibold block uppercase tracking-wider text-[10px]">Applied Program</span>
                 <span className="font-bold text-blue-950 text-sm">{app.enrolledProgram || app.programId || 'Academic Coaching'}</span>
@@ -141,7 +150,16 @@ export default function ReviewApplicationModal({
                 <div><span className="text-slate-500 block text-xs">Last Exam Passed</span> <strong className="text-slate-900">{app.lastExamPassed || app.lastExam || 'N/A'}</strong></div>
                 <div><span className="text-slate-500 block text-xs">Marks Obtained / Total</span> <strong className="text-slate-900">{obtained} / {total} ({percentage}%)</strong></div>
                 <div><span className="text-slate-500 block text-xs">Year of Passing</span> <strong className="text-slate-900">{app.passingYear || app.yearOfPassing || 'N/A'}</strong></div>
-                <div className="sm:col-span-2"><span className="text-slate-500 block text-xs">Board / University</span> <strong className="text-slate-900">{app.boardUniversity || 'N/A'}</strong></div>
+                <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
+                  <div>
+                    <span className="text-slate-500 block text-xs">Board / University</span> 
+                    <strong className="text-slate-900">{app.boardUniversity || 'N/A'}</strong>
+                  </div>
+                  <div className="text-left sm:text-right">
+                    <span className="text-slate-500 block text-xs">Application Roll Number</span>
+                    <span className="font-mono font-bold text-sky-700 text-xs bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">{app.rollNo || 'Pending'}</span>
+                  </div>
+                </div>
               </div>
             </div>
 
