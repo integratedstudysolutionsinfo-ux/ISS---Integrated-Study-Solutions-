@@ -33,33 +33,24 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 border-b border-blue-900/60 shadow-md font-['Poppins',sans-serif]">
-      <div className="flex flex-nowrap items-center justify-between w-full gap-2 px-3 md:px-5 lg:px-6 py-2.5">
+      <div className="flex justify-between items-center w-full px-4 md:px-6 py-2.5">
         
-        {/* Left Section (Logo + Text) */}
-        <div className="flex items-center gap-2 flex-shrink min-w-0">
-          <Link to="/" className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        {/* Left Section (Logo ONLY - all text removed) */}
+        <div className="flex items-center flex-shrink-0">
+          <Link to="/" className="flex items-center py-1">
             <img 
               src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png" 
               alt="Integrated Study Solutions" 
-              className="h-8 md:h-10 lg:h-12 w-auto object-contain shrink-0" 
+              className="h-10 md:h-12 w-auto object-contain" 
             />
-            <div className="flex flex-col justify-center min-w-0 md:max-w-[200px] xl:max-w-none">
-              <span className="text-xs sm:text-sm md:text-sm xl:text-base font-bold text-white leading-tight whitespace-nowrap">
-                <span className="block md:hidden">ISS Academy</span>
-                <span className="hidden md:block truncate">INTEGRATED STUDY SOLUTIONS</span>
-              </span>
-              <span className="text-[8px] sm:text-[9px] md:text-[10px] xl:text-xs text-amber-400 tracking-wider uppercase truncate whitespace-nowrap">
-                Fides, Veritas, Ingenium
-              </span>
-            </div>
           </Link>
         </div>
 
-        {/* Center Section (Navigation Links) */}
-        <div className="hidden md:flex items-center gap-1 lg:gap-2 xl:gap-4 flex-1 justify-center min-w-0">
+        {/* Center Section (Navigation Links - cleanly spaced and centered) */}
+        <nav className="hidden md:flex items-center justify-center gap-3 lg:gap-4 xl:gap-6 flex-1 px-4 text-sm font-medium">
           <Link 
             to="/" 
-            className={`px-1.5 py-1 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`transition-colors whitespace-nowrap ${
               location.pathname === '/' ? 'text-amber-400 font-semibold' : 'text-slate-200 hover:text-amber-400'
             }`}
           >
@@ -67,7 +58,7 @@ export default function Navbar() {
           </Link>
           <Link 
             to="/about" 
-            className={`px-1.5 py-1 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`transition-colors whitespace-nowrap ${
               location.pathname === '/about' ? 'text-amber-400 font-semibold' : 'text-slate-200 hover:text-amber-400'
             }`}
           >
@@ -79,15 +70,15 @@ export default function Navbar() {
             <button 
               onMouseEnter={() => setCoursesOpen(true)}
               onClick={() => navigate('/courses')}
-              className={`px-1.5 py-1 text-xs xl:text-sm font-medium transition-colors flex items-center gap-0.5 cursor-pointer whitespace-nowrap ${
+              className={`transition-colors flex items-center gap-1 cursor-pointer whitespace-nowrap ${
                 location.pathname.startsWith('/courses') ? 'text-amber-400 font-semibold' : 'text-slate-200 hover:text-amber-400'
               }`}
             >
               <span>Courses</span>
-              <ChevronDown className="w-3 h-3 text-slate-400" />
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
             </button>
             {coursesOpen && (
-              <div className="absolute top-full left-0 w-64 md:w-72 bg-blue-950/95 backdrop-blur-md rounded-xl shadow-2xl border border-blue-800/60 py-2 mt-1 animate-in fade-in slide-in-from-top-2 duration-150 z-50">
+              <div className="absolute top-full left-0 w-64 md:w-72 bg-blue-950/95 backdrop-blur-md rounded-xl shadow-2xl border border-blue-800/60 py-2 mt-2 animate-in fade-in slide-in-from-top-2 duration-150 z-50">
                 <div className="px-4 py-2 text-xs font-semibold text-blue-200 uppercase tracking-wider">Course Categories</div>
                 <Link to="/courses?category=cadet" onClick={() => setCoursesOpen(false)} className="block px-4 py-2 text-xs text-slate-200 hover:bg-blue-900 hover:text-amber-400 transition-colors">
                   Cadet College Entry Prep
@@ -111,7 +102,7 @@ export default function Navbar() {
 
           <Link 
             to="/faculty" 
-            className={`px-1.5 py-1 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`transition-colors whitespace-nowrap ${
               location.pathname === '/faculty' ? 'text-amber-400 font-semibold' : 'text-slate-200 hover:text-amber-400'
             }`}
           >
@@ -119,7 +110,7 @@ export default function Navbar() {
           </Link>
           <Link 
             to="/results" 
-            className={`px-1.5 py-1 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`transition-colors whitespace-nowrap ${
               location.pathname === '/results' ? 'text-amber-400 font-semibold' : 'text-slate-200 hover:text-amber-400'
             }`}
           >
@@ -127,7 +118,7 @@ export default function Navbar() {
           </Link>
           <Link 
             to="/gallery" 
-            className={`px-1.5 py-1 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`transition-colors whitespace-nowrap ${
               location.pathname === '/gallery' ? 'text-amber-400 font-semibold' : 'text-slate-200 hover:text-amber-400'
             }`}
           >
@@ -135,7 +126,7 @@ export default function Navbar() {
           </Link>
           <Link 
             to="/admissions" 
-            className={`px-1.5 py-1 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`transition-colors whitespace-nowrap ${
               location.pathname === '/admissions' ? 'text-amber-400 font-semibold' : 'text-slate-200 hover:text-amber-400'
             }`}
           >
@@ -143,7 +134,7 @@ export default function Navbar() {
           </Link>
           <Link 
             to="/parent-hall" 
-            className={`px-1.5 py-1 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`transition-colors whitespace-nowrap ${
               location.pathname === '/parent-hall' ? 'text-amber-400 font-semibold' : 'text-slate-200 hover:text-amber-400'
             }`}
           >
@@ -151,7 +142,7 @@ export default function Navbar() {
           </Link>
           <Link 
             to="/announcements" 
-            className={`px-1.5 py-1 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`transition-colors whitespace-nowrap ${
               location.pathname === '/announcements' ? 'text-amber-400 font-semibold' : 'text-slate-200 hover:text-amber-400'
             }`}
           >
@@ -159,20 +150,20 @@ export default function Navbar() {
           </Link>
           <Link 
             to="/contact" 
-            className={`px-1.5 py-1 text-xs xl:text-sm font-medium transition-colors whitespace-nowrap ${
+            className={`transition-colors whitespace-nowrap ${
               location.pathname === '/contact' ? 'text-amber-400 font-semibold' : 'text-slate-200 hover:text-amber-400'
             }`}
           >
             Contact
           </Link>
-        </div>
+        </nav>
 
         {/* Right Section (Login Button + Mobile Toggle) */}
-        <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0">
+        <div className="flex items-center gap-3 flex-shrink-0">
           {currentUser ? (
             <button
               onClick={() => navigate(getUserPortalPath())}
-              className="bg-sky-500 hover:bg-sky-600 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 shadow-xs"
+              className="bg-sky-500 hover:bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 shadow-xs"
             >
               {getUserPortalIcon()}
               <span>{getPortalLabel()}</span>
@@ -180,9 +171,9 @@ export default function Navbar() {
           ) : (
             <button
               onClick={() => navigate('/login')}
-              className="bg-sky-500 hover:bg-sky-600 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 shadow-xs"
+              className="bg-sky-500 hover:bg-sky-600 text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 shadow-xs"
             >
-              <LogIn className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              <LogIn className="w-4 h-4" />
               <span>Login</span>
             </button>
           )}
@@ -190,10 +181,10 @@ export default function Navbar() {
           {/* Mobile Menu Button - ONLY visible on mobile screens (< md) */}
           <button 
             onClick={() => setIsOpen(!isOpen)} 
-            className="md:hidden p-1.5 sm:p-2 rounded-lg text-slate-300 hover:bg-white/10 transition-colors cursor-pointer"
+            className="md:hidden p-2 rounded-lg text-slate-300 hover:bg-white/10 transition-colors cursor-pointer"
             aria-label="Toggle Menu"
           >
-            {isOpen ? <X className="w-5 h-5 sm:w-6 sm:h-6 text-white" /> : <Menu className="w-5 h-5 sm:w-6 sm:h-6 text-white" />}
+            {isOpen ? <X className="w-6 h-6 text-white" /> : <Menu className="w-6 h-6 text-white" />}
           </button>
         </div>
 
