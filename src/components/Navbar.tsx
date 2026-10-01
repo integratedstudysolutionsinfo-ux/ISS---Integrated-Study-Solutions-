@@ -26,7 +26,7 @@ export default function Navbar() {
     return 'Student Portal';
   };
 
-  const isAboutActive = ['/about', '/gallery', '/announcements', '/partners'].includes(currentPath);
+  const isAboutActive = ['/about', '/blog', '/gallery', '/announcements', '/partners'].some(p => currentPath.startsWith(p));
   const isCoursesActive = ['/courses', '/programs', '/results'].some(p => currentPath.startsWith(p));
 
   const closeMobileMenu = () => {
@@ -86,6 +86,12 @@ export default function Navbar() {
                   className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/about' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
                 >
                   Our Story
+                </Link>
+                <Link 
+                  to="/blog" 
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath.startsWith('/blog') ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
+                >
+                  Blog
                 </Link>
                 <Link 
                   to="/gallery" 
@@ -260,6 +266,7 @@ export default function Navbar() {
             {mobileAboutOpen && (
               <div className="pl-4 py-1 space-y-2 border-l-2 border-sky-400/40 mt-1 text-xs text-slate-300">
                 <Link onClick={closeMobileMenu} to="/about" className="block py-1 hover:text-sky-400">Our Story</Link>
+                <Link onClick={closeMobileMenu} to="/blog" className="block py-1 hover:text-sky-400 font-medium">Blog</Link>
                 <Link onClick={closeMobileMenu} to="/gallery" className="block py-1 hover:text-sky-400">Gallery</Link>
                 <Link onClick={closeMobileMenu} to="/announcements" className="block py-1 hover:text-sky-400">Announcements</Link>
                 <Link onClick={closeMobileMenu} to="/partners" className="block py-1 hover:text-sky-400 text-sky-300 font-semibold">Partner Institutions</Link>

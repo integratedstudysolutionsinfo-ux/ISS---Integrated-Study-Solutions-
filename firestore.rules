@@ -169,5 +169,16 @@ service cloud.firestore {
       allow read: if true;
       allow write, delete: if isAdmin();
     }
+
+    // 10. Blog Posts & Blog Categories
+    match /blog_posts/{postId} {
+      allow read: if resource.data.isPublished == true || isAdmin();
+      allow write, delete: if isAdmin();
+    }
+
+    match /blog_categories/{categoryId} {
+      allow read: if true;
+      allow write, delete: if isAdmin();
+    }
   }
 }

@@ -18,6 +18,8 @@ const Contact = lazy(() => import('./pages/Contact'));
 const Announcements = lazy(() => import('./pages/Announcements'));
 const PrestigeWall = lazy(() => import('./pages/PrestigeWall'));
 const PartnerInstitutions = lazy(() => import('./pages/PartnerInstitutions'));
+const BlogList = lazy(() => import('./pages/BlogList'));
+const BlogPost = lazy(() => import('./pages/BlogPost'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Phase 2A, 2B & 2C Portals & Auth
@@ -74,6 +76,9 @@ const ManagePrestigeWall = lazy(() => import('./pages/admin/ManagePrestigeWall')
 const PrestigeWallForm = lazy(() => import('./pages/admin/PrestigeWallForm'));
 const ManagePartners = lazy(() => import('./pages/admin/ManagePartners'));
 const PartnerForm = lazy(() => import('./pages/admin/PartnerForm'));
+const ManageBlog = lazy(() => import('./pages/admin/ManageBlog'));
+const BlogPostForm = lazy(() => import('./pages/admin/BlogPostForm'));
+const ManageBlogCategories = lazy(() => import('./pages/admin/ManageBlogCategories'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -142,6 +147,10 @@ export default function App() {
               <Route path="partners" element={<ManagePartners />} />
               <Route path="partners/new" element={<PartnerForm />} />
               <Route path="partners/edit/:id" element={<PartnerForm />} />
+              <Route path="blog" element={<ManageBlog />} />
+              <Route path="blog/create" element={<BlogPostForm />} />
+              <Route path="blog/edit/:id" element={<BlogPostForm />} />
+              <Route path="blog/categories" element={<ManageBlogCategories />} />
             </Route>
 
             {/* Student Portal Routes (Protected with StudentLayout & allowedRoles={['student']}) */}
@@ -179,6 +188,8 @@ export default function App() {
                     <Route path="/parent-hall" element={<ParentHall />} />
                     <Route path="/prestige-wall" element={<PrestigeWall />} />
                     <Route path="/partners" element={<PartnerInstitutions />} />
+                    <Route path="/blog" element={<BlogList />} />
+                    <Route path="/blog/:slug" element={<BlogPost />} />
                     <Route path="/programs" element={<Courses />} />
                     <Route path="/apply" element={<ApplyPage />} />
                     <Route path="/admission-form" element={<ApplyPage />} />
