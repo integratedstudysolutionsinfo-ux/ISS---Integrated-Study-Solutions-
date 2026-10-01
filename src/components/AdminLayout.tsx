@@ -20,7 +20,9 @@ import {
   Menu, 
   X, 
   GraduationCap,
-  Layers
+  Layers,
+  Sparkles,
+  Handshake
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -51,6 +53,11 @@ export default function AdminLayout() {
     { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox' },
     { to: '/admin/parent-meetings', icon: MessageSquare, label: 'Parent Meetings' },
     { to: '/admin/settings', icon: SettingsIcon, label: 'Academy Settings' },
+  ];
+
+  const networkItems = [
+    { to: '/admin/prestige-wall', icon: Sparkles, label: 'Prestige Wall' },
+    { to: '/admin/partners', icon: Handshake, label: 'Partner Institutions' },
   ];
 
   const displayName = userData?.displayName || 'Niaz Muhammad (Director)';
@@ -107,6 +114,34 @@ export default function AdminLayout() {
                       key={item.to}
                       to={item.to}
                       end={item.end}
+                      onClick={() => setSidebarOpen(false)}
+                      className={({ isActive }) => `
+                        flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all
+                        ${isActive 
+                          ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}
+                      `}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </nav>
+            </div>
+
+            {/* Our Network Sidebar Group */}
+            <div className="px-2 pt-3 border-t border-slate-200/80">
+              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">
+                Our Network
+              </p>
+              <nav className="space-y-1">
+                {networkItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
                       onClick={() => setSidebarOpen(false)}
                       className={({ isActive }) => `
                         flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all

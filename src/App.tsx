@@ -16,6 +16,8 @@ const Admissions = lazy(() => import('./pages/Admissions'));
 const ApplyPage = lazy(() => import('./pages/ApplyPage'));
 const Contact = lazy(() => import('./pages/Contact'));
 const Announcements = lazy(() => import('./pages/Announcements'));
+const PrestigeWall = lazy(() => import('./pages/PrestigeWall'));
+const PartnerInstitutions = lazy(() => import('./pages/PartnerInstitutions'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Phase 2A, 2B & 2C Portals & Auth
@@ -68,6 +70,10 @@ const AdminInquiries = lazy(() => import('./pages/admin/AdminInquiries'));
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
 const AdminAttendance = lazy(() => import('./pages/admin/AdminAttendance'));
 const AdminParentMeetings = lazy(() => import('./pages/admin/AdminParentMeetings'));
+const ManagePrestigeWall = lazy(() => import('./pages/admin/ManagePrestigeWall'));
+const PrestigeWallForm = lazy(() => import('./pages/admin/PrestigeWallForm'));
+const ManagePartners = lazy(() => import('./pages/admin/ManagePartners'));
+const PartnerForm = lazy(() => import('./pages/admin/PartnerForm'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -130,6 +136,12 @@ export default function App() {
               <Route path="inquiries" element={<AdminInquiries />} />
               <Route path="parent-meetings" element={<AdminParentMeetings />} />
               <Route path="settings" element={<AdminSettings />} />
+              <Route path="prestige-wall" element={<ManagePrestigeWall />} />
+              <Route path="prestige-wall/new" element={<PrestigeWallForm />} />
+              <Route path="prestige-wall/edit/:id" element={<PrestigeWallForm />} />
+              <Route path="partners" element={<ManagePartners />} />
+              <Route path="partners/new" element={<PartnerForm />} />
+              <Route path="partners/edit/:id" element={<PartnerForm />} />
             </Route>
 
             {/* Student Portal Routes (Protected with StudentLayout & allowedRoles={['student']}) */}
@@ -165,6 +177,9 @@ export default function App() {
                     <Route path="/gallery" element={<Gallery />} />
                     <Route path="/admissions" element={<Admissions />} />
                     <Route path="/parent-hall" element={<ParentHall />} />
+                    <Route path="/prestige-wall" element={<PrestigeWall />} />
+                    <Route path="/partners" element={<PartnerInstitutions />} />
+                    <Route path="/programs" element={<Courses />} />
                     <Route path="/apply" element={<ApplyPage />} />
                     <Route path="/admission-form" element={<ApplyPage />} />
                     <Route path="/contact" element={<Contact />} />

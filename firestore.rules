@@ -158,5 +158,16 @@ service cloud.firestore {
     match /parent_meeting_requests/{requestId} {
       allow read, write: if true;
     }
+
+    // 9. Prestige Wall (Homage to Excellence) & Partner Institutions
+    match /prestige_wall/{entryId} {
+      allow read: if true;
+      allow write, delete: if isAdmin();
+    }
+
+    match /partner_institutions/{partnerId} {
+      allow read: if true;
+      allow write, delete: if isAdmin();
+    }
   }
 }
