@@ -239,7 +239,7 @@ export default function Home() {
     <div className="space-y-20 pb-20 font-['Poppins',sans-serif]">
       
       {/* Animated Hero Section */}
-      <section className="relative z-10 bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-white overflow-hidden pt-8 md:pt-12 pb-24 sm:pb-32">
+      <section className="relative bg-blue-950 text-white overflow-hidden pb-24 sm:pb-32">
 
         {/* Ambient Glowing Background Orbs */}
         <motion.div 
