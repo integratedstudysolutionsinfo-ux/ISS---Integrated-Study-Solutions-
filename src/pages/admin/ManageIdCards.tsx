@@ -1172,34 +1172,26 @@ export default function ManageIdCards() {
             {previewFace === 'front' ? (
               /* FRONT FACE */
               <div className="rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-lg p-5 space-y-3 relative">
+                {/* Centered Background Watermark (18% Opacity) */}
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                  <img
+                    src="https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png"
+                    alt="ISS Logo Watermark"
+                    className="w-32 h-32 object-contain opacity-[0.18] select-none"
+                  />
+                </div>
+
                 {/* Header Navy Band */}
-                <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500">
+                <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500 relative z-10">
                   <span className="font-serif font-bold text-xs">INTEGRATED STUDY SOLUTIONS</span>
                   <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${previewCard.isRevoked ? 'bg-rose-500 text-white' : 'bg-amber-400 text-slate-950'}`}>
                     {previewCard.isRevoked ? 'REVOKED' : 'OFFICIAL ID'}
                   </span>
                 </div>
 
-                {/* Top Section: Left Details & Right Picture */}
-                <div className="flex items-start justify-between gap-3 pt-1">
-                  {/* Left Column (In front of Picture): Name, Roll No, DOB */}
-                  <div className="flex-1 space-y-2">
-                    <div>
-                      <div className="font-bold text-sm text-slate-900 leading-tight">{previewCard.studentName}</div>
-                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">Ref: {previewCard.studentId || previewCard.rollNo}</div>
-                    </div>
-
-                    <div className="inline-block bg-amber-50 border border-amber-300 text-amber-900 font-mono font-bold text-xs px-2.5 py-0.5 rounded-md">
-                      ROLL: {previewCard.rollNo}
-                    </div>
-
-                    <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">DOB:</span>
-                      <span className="font-semibold text-slate-800">{previewCard.dob || 'N/A'}</span>
-                    </div>
-                  </div>
-
-                  {/* Right Column: Picture (Width reduced by 1 point) */}
+                {/* Top Section: Left Picture & Right Details (In front of picture) */}
+                <div className="flex items-start gap-3 pt-1 relative z-10">
+                  {/* Left Column: Picture (Width reduced by 1 point) */}
                   <div className="w-18 h-22 rounded-lg bg-slate-100 border-2 border-amber-400 overflow-hidden shrink-0 flex items-center justify-center">
                     {previewCard.photoBase64 ? (
                       <img src={previewCard.photoBase64} alt={previewCard.studentName} className="w-full h-full object-cover" />
@@ -1210,30 +1202,50 @@ export default function ManageIdCards() {
                       </div>
                     )}
                   </div>
+
+                  {/* Right Column (In front of Picture): Name, Roll No, DOB, Blood Group */}
+                  <div className="flex-1 space-y-1 text-xs">
+                    <div>
+                      <div className="font-bold text-sm text-slate-900 leading-tight">{previewCard.studentName}</div>
+                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">Ref: {previewCard.studentId || previewCard.rollNo}</div>
+                    </div>
+
+                    <div className="inline-block bg-amber-50 border border-amber-300 text-amber-900 font-mono font-bold text-xs px-2.5 py-0.5 rounded-md">
+                      ROLL: {previewCard.rollNo}
+                    </div>
+
+                    <div className="text-slate-600 flex items-center gap-1 text-[11px]">
+                      <span className="font-bold text-slate-500 uppercase">DOB:</span>
+                      <span className="font-semibold text-slate-800">{previewCard.dob || 'N/A'}</span>
+                    </div>
+
+                    <div className="text-slate-600 flex items-center gap-1 text-[11px]">
+                      <span className="font-bold text-slate-500 uppercase">BG:</span>
+                      <span className="font-bold text-rose-600 font-mono">{previewCard.bloodGroup || 'O+'}</span>
+                    </div>
+
+                    <div className="text-slate-600 flex items-center gap-1 text-[11px]">
+                      <span className="font-bold text-slate-500 uppercase">CNIC:</span>
+                      <span className="font-mono text-slate-800">{previewCard.cnic || 'N/A'}</span>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Bottom Section: Program, Batch, Blood Group, and Validity BELOW the Picture */}
-                <div className="pt-2 border-t border-slate-100 space-y-1.5 text-xs">
+                {/* Bottom Section: Program, Batch, and Validity BELOW the Picture with gap from dividing line */}
+                <div className="pt-2.5 border-t border-slate-200 space-y-1 text-xs relative z-10">
                   <div className="flex items-baseline gap-1.5">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase">PROGRAM:</span>
+                    <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">PROGRAM:</span>
                     <span className="font-semibold text-slate-900 truncate">{previewCard.program}</span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">BATCH:</span>
-                      <span className="font-semibold text-slate-800">{previewCard.batch}</span>
-                    </div>
-
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">BLOOD:</span>
-                      <span className="font-bold text-rose-600 font-mono">{previewCard.bloodGroup || 'O+'}</span>
-                    </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">BATCH:</span>
+                    <span className="font-semibold text-slate-800">{previewCard.batch}</span>
                   </div>
 
-                  <div className="flex items-center justify-between text-[11px] pt-1">
+                  <div className="flex items-center justify-between pt-0.5">
                     <div className="flex items-baseline gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase">VALIDITY:</span>
+                      <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">VALID THRU:</span>
                       <span className="font-bold text-emerald-700 font-mono">{previewCard.validUntil || 'DEC 2027'}</span>
                     </div>
                     <span className="text-[10px] text-slate-400 font-mono">iss.edu.pk/verify</span>
@@ -1243,26 +1255,41 @@ export default function ManageIdCards() {
             ) : (
               /* BACK FACE */
               <div className="rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-lg p-5 space-y-3 relative">
+                {/* Centered Background Watermark (18% Opacity) */}
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                  <img
+                    src="https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png"
+                    alt="ISS Logo Watermark"
+                    className="w-32 h-32 object-contain opacity-[0.18] select-none"
+                  />
+                </div>
+
                 {/* Header Band */}
-                <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500">
+                <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500 relative z-10">
                   <span className="font-serif font-bold text-xs">EMERGENCY &amp; VERIFICATION DETAILS</span>
                   <span className="text-[10px] font-bold uppercase text-amber-400">BACK FACE</span>
                 </div>
 
-                <div className="flex items-start justify-between gap-4 pt-1">
-                  {/* Left Column: Contacts & Identity */}
-                  <div className="flex-1 space-y-1.5 text-xs">
-                    <div>
-                      <span className="text-[10px] font-bold text-slate-400 block uppercase">Guardian Name</span>
-                      <span className="font-bold text-slate-900">{previewCard.guardianName || 'Parent / Guardian'}</span>
+                <div className="flex items-start justify-between gap-4 pt-1 relative z-10">
+                  {/* Left Column: Contacts & Identity (strictly max width to prevent QR overlap) */}
+                  <div className="flex-1 space-y-1.5 text-xs max-w-[280px]">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">GUARDIAN:</span>
+                      <span className="font-bold text-slate-900 truncate">{previewCard.guardianName || 'Parent / Guardian'}</span>
                     </div>
-                    <div>
-                      <span className="text-[10px] font-bold text-slate-400 block uppercase">Emergency Phone</span>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">EMERGENCY PHONE:</span>
                       <span className="font-semibold font-mono text-slate-800">{previewCard.guardianPhone || 'N/A'}</span>
                     </div>
-                    <div>
-                      <span className="text-[10px] font-bold text-slate-400 block uppercase">CNIC / B-Form</span>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">CNIC / B-FORM:</span>
                       <span className="font-mono text-slate-700">{previewCard.cnic || 'N/A'}</span>
+                    </div>
+
+                    <div className="pt-1.5 border-t border-slate-100 text-[10px] text-slate-500 space-y-0.5">
+                      <div className="font-bold text-slate-800">INTEGRATED STUDY SOLUTIONS</div>
+                      <div className="truncate">Phone: +92 300 5020980</div>
+                      <div className="truncate text-slate-400">Campus: Yousaf Plaza, Mardan Road Charsadda</div>
                     </div>
                   </div>
 
