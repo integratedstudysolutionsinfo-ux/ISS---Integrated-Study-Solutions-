@@ -11,9 +11,9 @@ export async function generateQrCodeDataUrl(text: string): Promise<string> {
   try {
     return await QRCode.toDataURL(text, {
       margin: 1,
-      width: 180,
+      width: 200,
       color: {
-        dark: '#0a192f',
+        dark: '#000000',
         light: '#ffffff'
       }
     });
@@ -57,28 +57,44 @@ export async function drawIdCardFront(
   let textLeft = startX + 4;
   if (logoBase64) {
     try {
-      doc.addImage(logoBase64, 'PNG', startX + 3, startY + 1.5, 10, 10);
-      textLeft = startX + 15;
+      doc.addImage(logoBase64, 'PNG', startX + 2.5, startY + 1.5, 10, 10);
+      textLeft = startX + 13.5;
     } catch {
       // ignore image failure
     }
   }
 
-  doc.setTextColor(255, 255, 255);
+  // Remove short form '(ISS)' and any parentheses, leaving full name only
+  let cleanAcademyName = (academyName || 'INTEGRATED STUDY SOLUTIONS')
+    .replace(/\s*\([^)]*\)/g, '')
+    .trim()
+    .toUpperCase();
+  if (!cleanAcademyName || cleanAcademyName.includes('ATLAS')) {
+    cleanAcademyName = 'INTEGRATED STUDY SOLUTIONS';
+  }
+
+  // Ensure full academy name fits without wrapping or truncating
+  const maxHeaderWidth = w - (textLeft - startX) - 3;
+  let titleFontSize = 6.8;
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
-  doc.text(academyName.toUpperCase().slice(0, 30), textLeft, startY + 5.5);
+  doc.setFontSize(titleFontSize);
+  while (doc.getTextWidth(cleanAcademyName) > maxHeaderWidth && titleFontSize > 4.5) {
+    titleFontSize -= 0.2;
+    doc.setFontSize(titleFontSize);
+  }
+  doc.setTextColor(255, 255, 255);
+  doc.text(cleanAcademyName, textLeft, startY + 5.5);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5.5);
+  doc.setFontSize(5);
   doc.setTextColor(245, 158, 11);
   doc.text('OFFICIAL STUDENT IDENTITY CARD', textLeft, startY + 9.5);
 
   // 4. Student Photo (Right side)
   const photoW = 18;
-  const photoH = 22;
-  const photoX = startX + w - photoW - 4;
-  const photoY = startY + 16;
+  const photoH = 21;
+  const photoX = startX + w - photoW - 3.5;
+  const photoY = startY + 15.5;
 
   // Photo frame
   doc.setFillColor(241, 245, 249);
@@ -95,17 +111,17 @@ export async function drawIdCardFront(
     } catch {
       doc.setFontSize(5);
       doc.setTextColor(148, 163, 184);
-      doc.text('PHOTO', photoX + 5, photoY + 12);
+      doc.text('PHOTO', photoX + 5, photoY + 11);
     }
   } else {
     doc.setFontSize(5);
     doc.setTextColor(148, 163, 184);
-    doc.text('PHOTO', photoX + 5, photoY + 12);
+    doc.text('PHOTO', photoX + 5, photoY + 11);
   }
 
   // 5. Student Details (Left side)
   const infoX = startX + 4;
-  let currY = startY + 19;
+  let currY = startY + 18.5;
 
   // Name
   doc.setFont('helvetica', 'bold');
@@ -124,47 +140,65 @@ export async function drawIdCardFront(
   doc.text(`ROLL: ${card.rollNo || 'N/A'}`, infoX + 2, currY + 0.5);
   currY += 5;
 
-  // Program & Batch
+  // Program
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5.5);
+  doc.setFontSize(5);
   doc.setTextColor(100, 116, 139); // slate-500
   doc.text('PROGRAM:', infoX, currY);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(30, 41, 59);
-  doc.text((card.program || 'N/A').slice(0, 24), infoX + 13, currY);
-  currY += 3.5;
+  doc.text((card.program || 'N/A').slice(0, 26), infoX + 17, currY);
+  currY += 3.2;
 
+  // Batch
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
   doc.text('BATCH:', infoX, currY);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(30, 41, 59);
-  doc.text((card.batch || 'N/A').slice(0, 24), infoX + 13, currY);
-  currY += 3.5;
+  doc.text((card.batch || 'N/A').slice(0, 26), infoX + 17, currY);
+  currY += 3.2;
 
+  // Separate Blood Group row
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(100, 116, 139);
-  doc.text('BLOOD / DOB:', infoX, currY);
+  doc.text('BLOOD GROUP:', infoX, currY);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(220, 38, 38); // blood red
-  doc.text(`${card.bloodGroup || 'N/A'}  `, infoX + 15, currY);
-  doc.setTextColor(30, 41, 59);
-  doc.text(`|  ${card.dob || 'N/A'}`, infoX + 22, currY);
-  currY += 3.5;
+  doc.text(card.bloodGroup || 'N/A', infoX + 17, currY);
+  currY += 3.2;
 
-  // 6. Valid Until & QR Code
+  // Separate Date of Birth row
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text('DATE OF BIRTH:', infoX, currY);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5);
-  doc.setTextColor(15, 23, 42);
-  doc.text(`VALID THRU: ${card.validUntil || 'DEC 2027'}`, infoX, currY + 1.5);
+  doc.setTextColor(30, 41, 59);
+  doc.text(card.dob || 'N/A', infoX + 17, currY);
+  currY += 3.2;
 
-  // QR Code on bottom right
-  const qrX = startX + w - 16;
-  const qrY = startY + h - 14.5;
+  // Valid Thru row
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 116, 139);
+  doc.text('VALID THRU:', infoX, currY);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(15, 23, 42);
+  doc.text(card.validUntil || 'DEC 2027', infoX + 17, currY);
+
+  // 6. QR Code on bottom right with white backing box
+  const qrSize = 13;
+  const qrX = startX + w - qrSize - 3.5;
+  const qrY = startY + h - qrSize - 3.5;
+
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.2);
+  doc.roundedRect(qrX - 0.5, qrY - 0.5, qrSize + 1, qrSize + 1, 0.5, 0.5, 'FD');
+
   const qrDataUrl = await generateQrCodeDataUrl(card.qrCodeData || `https://iss.edu.pk/verify/${card.rollNo}`);
   if (qrDataUrl) {
     try {
-      doc.addImage(qrDataUrl, 'PNG', qrX, qrY, 13, 13);
+      doc.addImage(qrDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
     } catch {
       // ignore
     }
@@ -242,18 +276,23 @@ export async function drawIdCardBack(
   currY += 3.5;
 
   // 3. Academy Details
+  const backAcademyName = (academySettings.name || 'INTEGRATED STUDY SOLUTIONS')
+    .replace(/\s*\([^)]*\)/g, '')
+    .trim()
+    .toUpperCase();
+
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(5.5);
   doc.setTextColor(11, 25, 44);
-  doc.text(academySettings.name || 'THE ATLAS ACADEMY', leftX, currY);
+  doc.text(backAcademyName, leftX, currY);
   currY += 3.2;
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Phone: ${academySettings.phone || '+92 300 0000000'} | Email: ${academySettings.email || 'info@iss.edu.pk'}`, leftX, currY);
+  doc.text(`Phone: ${academySettings.phone || '+92 300 5491203'} | Email: ${academySettings.email || 'info@iss.edu.pk'}`, leftX, currY);
   currY += 3;
-  doc.text(`Campus: ${academySettings.address || 'Integrated Study Solutions Campus'}`, leftX, currY);
+  doc.text(`Campus: ${academySettings.address || 'ISS Academy, Yousaf Plaza, Mardan Road Charsadda'}`, leftX, currY);
   currY += 4.5;
 
   // 4. Instructions Notice Box
@@ -333,7 +372,6 @@ export async function generateBulkIdCardsPdf(cards: StudentIdCard[]): Promise<vo
 
   // 8 cards per page (2 columns x 4 rows)
   for (let i = 0; i < cards.length; i++) {
-    const pageIndex = Math.floor(i / 8);
     const posInPage = i % 8;
 
     if (i > 0 && posInPage === 0) {
