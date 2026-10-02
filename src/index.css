@@ -24,3 +24,145 @@
   50% { transform: translateX(100%); }
   100% { transform: translateX(-100%); }
 }
+
+/* ==========================================================================
+   3D FLIP CARD ANIMATION UTILITIES FOR ID CARD PREVIEWS
+   ========================================================================== */
+.card-flip-stage {
+  perspective: 1200px;
+}
+
+.card-flip-inner {
+  position: relative;
+  width: 100%;
+  transition: transform 0.65s cubic-bezier(0.4, 0, 0.2, 1);
+  transform-style: preserve-3d;
+}
+
+.card-flip-stage.flip-hover:hover .card-flip-inner,
+.card-flip-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.card-face-front,
+.card-face-back {
+  width: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.card-face-front {
+  transform: rotateY(0deg);
+}
+
+.card-face-back {
+  transform: rotateY(180deg);
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+/* ==========================================================================
+   PRINT MEDIA STYLES FOR STUDENT ID CARDS & CERTIFICATES
+   Standard CR-80 Dimensions: 85.6mm (width) x 54.0mm (height)
+   ========================================================================== */
+@media print {
+  @page {
+    size: auto;
+    margin: 8mm;
+  }
+
+  /* Foolproof print isolation: Hide all body children by default */
+  body * {
+    visibility: hidden !important;
+  }
+
+  /* Make only the ID card print modal and its contents visible */
+  .id-card-print-modal-card,
+  .id-card-print-modal-card * {
+    visibility: visible !important;
+  }
+
+  .id-card-print-modal-card {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Hide buttons, toggles, and non-printable elements */
+  nav,
+  header,
+  aside,
+  footer,
+  button,
+  input,
+  select,
+  .no-print,
+  .print-hidden,
+  .toast-notification {
+    display: none !important;
+  }
+
+  /* Reset 3D flip card animation in print so both faces render flat */
+  .card-flip-stage,
+  .card-flip-inner,
+  .card-face-front,
+  .card-face-back {
+    perspective: none !important;
+    transform: none !important;
+    transform-style: flat !important;
+    backface-visibility: visible !important;
+    -webkit-backface-visibility: visible !important;
+    position: static !important;
+    display: block !important;
+  }
+
+  /* Fixed CR-80 Standard ID Card Physical Dimensions */
+  .id-card-physical-frame {
+    width: 85.6mm !important;
+    min-width: 85.6mm !important;
+    max-width: 85.6mm !important;
+    height: 54mm !important;
+    min-height: 54mm !important;
+    max-height: 54mm !important;
+    border-radius: 3.2mm !important;
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    background-color: #ffffff !important;
+    position: relative !important;
+    border: 0.3mm solid #cbd5e1 !important;
+    margin: 0 auto 6mm auto !important;
+    box-shadow: none !important;
+  }
+
+  /* Container for printing Front & Back side-by-side or 2-up sheet */
+  .id-card-print-sheet {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    gap: 6mm !important;
+    justify-content: center !important;
+    align-items: center !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+  }
+}

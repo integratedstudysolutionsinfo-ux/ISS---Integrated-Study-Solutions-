@@ -216,9 +216,11 @@ export interface StudentIdCard {
   id?: string;
   studentId: string;
   studentName: string;
+  fatherName?: string;
   rollNo: string;
   program: string;
   batch: string;
+  session?: string;
   dob: string;
   bloodGroup: string;
   cnic: string;
@@ -227,6 +229,7 @@ export interface StudentIdCard {
   photoBase64?: string;
   qrCodeData: string;
   issuedAt?: any;
+  issuedDate?: string;
   validUntil: string;
   isActive: boolean;
   isRevoked?: boolean;

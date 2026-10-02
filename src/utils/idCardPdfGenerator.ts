@@ -198,16 +198,16 @@ export async function drawIdCardFront(
   const rightColX = photoX + photoW + 3.0; // approx startX + 23.5mm
   const rightColMaxW = (startX + w - 3.5) - rightColX; // approx 58.6mm width
 
-  // Top Section: Name, Roll Number, Date of Birth, Blood Group, and CNIC
-  let topY = startY + 16.5;
+  // Top Section: Name, Roll Number, Father Name, Date of Birth, Blood Group, and CNIC
+  let topY = startY + 15.8;
 
   // A. Student Name (Auto-scaled so no cutting/overlapping)
   const studentNameStr = (card.studentName || 'STUDENT NAME').toUpperCase();
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(11, 25, 44); // dark navy
-  fitTextSize(doc, studentNameStr, rightColMaxW, 7.8, 4.8);
+  fitTextSize(doc, studentNameStr, rightColMaxW, 7.5, 4.6);
   doc.text(studentNameStr, rightColX, topY);
-  topY += 3.8;
+  topY += 3.6;
 
   // B. Roll Number Badge
   const rollStr = `ROLL: ${card.rollNo || 'ISS-2026-000'}`;
@@ -216,34 +216,49 @@ export async function drawIdCardFront(
   doc.setLineWidth(0.25);
   
   doc.setFont('helvetica', 'bold');
-  const rollFontSize = fitTextSize(doc, rollStr, rightColMaxW - 4, 5.8, 4.5);
+  const rollFontSize = fitTextSize(doc, rollStr, rightColMaxW - 4, 5.5, 4.4);
   const badgeWidth = Math.min(rightColMaxW, doc.getTextWidth(rollStr) + 3.5);
-  doc.roundedRect(rightColX, topY - 2.6, badgeWidth, 3.6, 0.8, 0.8, 'FD');
+  doc.roundedRect(rightColX, topY - 2.5, badgeWidth, 3.4, 0.8, 0.8, 'FD');
   
   doc.setTextColor(180, 83, 9); // amber-700
   doc.setFontSize(rollFontSize);
   doc.text(rollStr, rightColX + 1.8, topY);
-  topY += 4.0;
+  topY += 3.6;
 
-  // C. Date of Birth (DOB) - Natural tight spacing between label & text
+  // C. Father Name (Below Roll Number)
+  const fLabel = 'F/NAME: ';
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(4.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(fLabel, rightColX, topY);
+  const fLabelW = doc.getTextWidth(fLabel);
+
+  const fNameVal = card.fatherName || card.guardianName || 'Parent / Guardian';
+  doc.setFont('helvetica', 'bold');
+  fitTextSize(doc, fNameVal, rightColMaxW - fLabelW, 4.6, 3.8);
+  doc.setTextColor(30, 41, 59);
+  doc.text(fNameVal, rightColX + fLabelW, topY);
+  topY += 2.8;
+
+  // D. Date of Birth (DOB) - Natural tight spacing
   const dobLabel = 'DOB: ';
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.6);
+  doc.setFontSize(4.5);
   doc.setTextColor(100, 116, 139); // slate-500
   doc.text(dobLabel, rightColX, topY);
   const dobLabelW = doc.getTextWidth(dobLabel);
 
   const dobVal = card.dob || 'N/A';
   doc.setFont('helvetica', 'bold');
-  fitTextSize(doc, dobVal, rightColMaxW - dobLabelW, 4.8, 3.8);
+  fitTextSize(doc, dobVal, rightColMaxW - dobLabelW, 4.6, 3.8);
   doc.setTextColor(30, 41, 59);
   doc.text(dobVal, rightColX + dobLabelW, topY);
-  topY += 3.0;
+  topY += 2.8;
 
-  // D. Blood Group (BG) - Natural tight spacing between label & text
+  // E. Blood Group (BG) - Natural tight spacing
   const bgLabel = 'BG: ';
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.6);
+  doc.setFontSize(4.5);
   doc.setTextColor(100, 116, 139);
   doc.text(bgLabel, rightColX, topY);
   const bgLabelW = doc.getTextWidth(bgLabel);
@@ -251,14 +266,14 @@ export async function drawIdCardFront(
   const bloodVal = card.bloodGroup || 'O+';
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(220, 38, 38); // bold red
-  doc.setFontSize(4.8);
+  doc.setFontSize(4.6);
   doc.text(bloodVal, rightColX + bgLabelW, topY);
-  topY += 3.0;
+  topY += 2.8;
 
-  // E. CNIC - Natural tight spacing between label & text
+  // F. CNIC - Natural tight spacing
   const cnicLabel = 'CNIC: ';
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.6);
+  doc.setFontSize(4.5);
   doc.setTextColor(100, 116, 139);
   doc.text(cnicLabel, rightColX, topY);
   const cnicLabelW = doc.getTextWidth(cnicLabel);
@@ -266,7 +281,7 @@ export async function drawIdCardFront(
   const cnicVal = card.cnic || 'N/A';
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(30, 41, 59);
-  fitTextSize(doc, cnicVal, rightColMaxW - cnicLabelW, 4.8, 3.8);
+  fitTextSize(doc, cnicVal, rightColMaxW - cnicLabelW, 4.6, 3.8);
   doc.text(cnicVal, rightColX + cnicLabelW, topY);
 
   // 7. Fields BELOW the Picture & Dividing line (with clean gap)
@@ -274,18 +289,18 @@ export async function drawIdCardFront(
   const fullContentWidth = w - 7.0; // 78.6mm
 
   // Clean Dividing line below picture
-  const lineY = startY + 36.0;
+  const lineY = startY + 35.0;
   doc.setDrawColor(226, 232, 240); // slate-200
   doc.setLineWidth(0.25);
   doc.line(bottomX, lineY, startX + w - 3.5, lineY);
 
-  // Start fields with a small gap from dividing line (at lineY + 3.0mm)
-  let bottomY = lineY + 3.0;
+  // Start fields with a small gap from dividing line (at lineY + 2.4mm)
+  let bottomY = lineY + 2.4;
 
-  // Row 1: PROGRAM - Natural tight spacing
+  // Row 1: PROGRAM
   const programLabel = 'PROGRAM: ';
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.8);
+  doc.setFontSize(4.6);
   doc.setTextColor(100, 116, 139);
   doc.text(programLabel, bottomX, bottomY);
   const progLabelW = doc.getTextWidth(programLabel);
@@ -293,29 +308,59 @@ export async function drawIdCardFront(
   const progVal = card.program || 'Cadet Wing & Academic Excellence';
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42); // slate-900
-  fitTextSize(doc, progVal, fullContentWidth - progLabelW, 5.0, 4.0);
+  fitTextSize(doc, progVal, fullContentWidth - progLabelW, 4.8, 3.8);
   doc.text(progVal, bottomX + progLabelW, bottomY);
-  bottomY += 3.4;
+  bottomY += 2.9;
 
-  // Row 2: BATCH - Natural tight spacing
+  // Row 2: BATCH
   const batchLabel = 'BATCH: ';
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.8);
+  doc.setFontSize(4.6);
   doc.setTextColor(100, 116, 139);
   doc.text(batchLabel, bottomX, bottomY);
   const batchLabelW = doc.getTextWidth(batchLabel);
 
-  const batchVal = card.batch || '2026-2027';
+  const batchVal = card.batch || 'IELTS';
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(30, 41, 59);
-  fitTextSize(doc, batchVal, fullContentWidth - batchLabelW, 4.8, 3.8);
+  fitTextSize(doc, batchVal, fullContentWidth - batchLabelW, 4.6, 3.8);
   doc.text(batchVal, bottomX + batchLabelW, bottomY);
-  bottomY += 3.4;
+  bottomY += 2.9;
 
-  // Row 3: VALID THRU - Natural tight spacing (with verification URL on right)
+  // Row 3: SESSION (Below Batch)
+  const sessionLabel = 'SESSION: ';
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(4.6);
+  doc.setTextColor(100, 116, 139);
+  doc.text(sessionLabel, bottomX, bottomY);
+  const sessionLabelW = doc.getTextWidth(sessionLabel);
+
+  const sessionVal = card.session || card.batch || '2026-2027';
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(30, 41, 59);
+  fitTextSize(doc, sessionVal, fullContentWidth - sessionLabelW, 4.6, 3.8);
+  doc.text(sessionVal, bottomX + sessionLabelW, bottomY);
+  bottomY += 2.9;
+
+  // Row 4: ISSUED (Above Valid Thru)
+  const issuedLabel = 'ISSUED: ';
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(4.6);
+  doc.setTextColor(100, 116, 139);
+  doc.text(issuedLabel, bottomX, bottomY);
+  const issuedLabelW = doc.getTextWidth(issuedLabel);
+
+  const issuedVal = card.issuedDate || 'JAN 2026';
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(30, 41, 59);
+  fitTextSize(doc, issuedVal, fullContentWidth - issuedLabelW, 4.6, 3.8);
+  doc.text(issuedVal, bottomX + issuedLabelW, bottomY);
+  bottomY += 2.9;
+
+  // Row 5: VALID THRU (with verification URL on right)
   const validLabel = 'VALID THRU: ';
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.8);
+  doc.setFontSize(4.6);
   doc.setTextColor(100, 116, 139);
   doc.text(validLabel, bottomX, bottomY);
   const validLabelW = doc.getTextWidth(validLabel);
@@ -323,12 +368,12 @@ export async function drawIdCardFront(
   const validVal = card.validUntil || 'DEC 2027';
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(5, 150, 105); // emerald-600
-  fitTextSize(doc, validVal, 32, 4.8, 3.8);
+  fitTextSize(doc, validVal, 32, 4.6, 3.8);
   doc.text(validVal, bottomX + validLabelW, bottomY);
 
   // Verification URL hint on bottom right
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.2);
+  doc.setFontSize(4.0);
   doc.setTextColor(148, 163, 184);
   const verifyHint = `Verify: iss.edu.pk/verify/${card.rollNo}`;
   const verifyHintW = doc.getTextWidth(verifyHint);
