@@ -162,7 +162,7 @@ export async function adminFetchStudents(): Promise<StudentProfile[]> {
   try {
     const snap = await getDocs(collection(db, 'students'));
     if (!snap.empty) {
-      return snap.docs.map(d => ({ studentId: d.id, ...d.data() } as StudentProfile));
+      return snap.docs.map(d => ({ id: d.id, studentId: d.id, ...d.data() } as StudentProfile));
     }
     return [];
   } catch (err) {

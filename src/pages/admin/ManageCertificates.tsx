@@ -39,10 +39,13 @@ export default function ManageCertificates() {
     studentId: '',
     studentName: '',
     rollNo: '',
-    certificateType: 'Merit' as 'Completion' | 'Merit' | 'Participation' | 'Character' | 'Attendance',
+    certificateType: 'Academic Excellence',
     title: 'Certificate of Academic Excellence',
-    description: 'For demonstrating exceptional dedication, intellectual rigor, and attaining meritorious distinction throughout the academic session.',
-    issuedBy: 'Niaz Muhammad (Director)'
+    description: 'In recognition of exceptional dedication, intellectual rigor, and consistent academic excellence demonstrated throughout the academic session.',
+    issuedBy: 'Niaz Muhammad (Director)',
+    cnic: '',
+    program: '',
+    session: '2025–2026'
   });
   const [issuing, setIssuing] = useState(false);
 
@@ -74,13 +77,18 @@ export default function ManageCertificates() {
 
   const handleStudentSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const sId = e.target.value;
-    const selected = students.find(s => s.id === sId || s.studentId === sId);
+    const selected = students.find(s => (s.id && s.id === sId) || (s.studentId && s.studentId === sId) || ((s as any).userId && (s as any).userId === sId));
     if (selected) {
+      const sCnic = (selected as any).cnic || (selected as any).cnicNumber || (selected as any).guardianCnic || (selected as any).studentCnic || (selected as any).bformNumber || '';
+      const sStudentId = selected.id || selected.studentId || (selected as any).userId || sId;
       setFormData(prev => ({
         ...prev,
-        studentId: selected.id || selected.studentId,
-        studentName: selected.fullName || selected.studentId,
-        rollNo: selected.rollNo || ''
+        studentId: sStudentId,
+        studentName: selected.fullName || selected.studentId || '',
+        rollNo: selected.rollNo || '',
+        cnic: sCnic,
+        program: selected.enrolledProgram || selected.courseTitle || prev.program || '',
+        session: selected.academicBatch || prev.session || '2025–2026'
       }));
     } else {
       setFormData(prev => ({ ...prev, studentId: sId }));
@@ -130,7 +138,10 @@ export default function ManageCertificates() {
         certificateType: formData.certificateType,
         title: formData.title.trim(),
         description: formData.description.trim(),
-        issuedBy: formData.issuedBy.trim()
+        issuedBy: formData.issuedBy.trim(),
+        cnic: formData.cnic,
+        program: formData.program,
+        session: formData.session
       });
 
       // Automatically generate PDF
@@ -218,10 +229,13 @@ export default function ManageCertificates() {
               studentId: '',
               studentName: '',
               rollNo: '',
-              certificateType: 'Merit',
+              certificateType: 'Academic Excellence',
               title: 'Certificate of Academic Excellence',
-              description: 'For demonstrating exceptional dedication, intellectual rigor, and attaining meritorious distinction throughout the academic session.',
-              issuedBy: 'Niaz Muhammad (Director)'
+              description: 'In recognition of exceptional dedication, intellectual rigor, and consistent academic excellence demonstrated throughout the academic session.',
+              issuedBy: 'Niaz Muhammad (Director)',
+              cnic: '',
+              program: '',
+              session: '2025–2026'
             });
             setModalOpen(true);
           }}
@@ -378,11 +392,14 @@ export default function ManageCertificates() {
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-amber-500"
                 >
                   <option value="">-- Choose Student from Directory or Custom --</option>
-                  {students.map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.fullName || 'Student'} ({s.rollNo || 'No Roll'}) - {s.enrolledProgram || s.courseTitle || 'Program'}
-                    </option>
-                  ))}
+                  {students.map((s, idx) => {
+                    const studentValue = s.studentId || s.id || `student-${idx}`;
+                    return (
+                      <option key={studentValue} value={studentValue}>
+                        {s.fullName || 'Student'} ({s.rollNo || 'No Roll'}) - {s.enrolledProgram || s.courseTitle || 'Program'}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
@@ -416,17 +433,14 @@ export default function ManageCertificates() {
                   <label className="block text-xs font-bold text-slate-700 mb-1">
                     Certificate Type *
                   </label>
-                  <select
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g., Academic Excellence, Merit, Completion"
                     value={formData.certificateType}
-                    onChange={handleTypeChange}
+                    onChange={(e) => setFormData(p => ({ ...p, certificateType: e.target.value }))}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-amber-500 text-xs sm:text-sm"
-                  >
-                    <option value="Merit">Merit & Academic Excellence</option>
-                    <option value="Completion">Course Completion</option>
-                    <option value="Participation">Symposium / Participation</option>
-                    <option value="Character">Character & Conduct</option>
-                    <option value="Attendance">Punctuality & Attendance</option>
-                  </select>
+                  />
                 </div>
 
                 <div>

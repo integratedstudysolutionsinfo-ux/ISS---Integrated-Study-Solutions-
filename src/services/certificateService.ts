@@ -122,47 +122,60 @@ export async function getCertificateById(id: string): Promise<Certificate | null
 }
 
 /**
- * Verify / Lookup certificate by certificate number or ID
+ * Public Verification function: Query certificate by certificateNumber
  */
-export async function verifyCertificate(queryStr: string): Promise<Certificate | null> {
+export async function verifyCertificateById(certificateId: string): Promise<Certificate | null> {
+  const cleanId = (certificateId || '').trim().toUpperCase();
+  if (!cleanId) return null;
+
   try {
-    const trimmed = queryStr.trim();
-    // 0. Check default sample
-    if (trimmed.toUpperCase() === DEFAULT_CERTIFICATE.certificateNumber || trimmed === DEFAULT_CERTIFICATE.rollNo) {
-      return DEFAULT_CERTIFICATE;
+    const q = query(
+      collection(db, 'certificates'),
+      where('certificateNumber', '==', cleanId)
+    );
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      const d = snap.docs[0];
+      return { id: d.id, ...d.data() } as Certificate;
     }
 
-    // 1. Direct doc ID
-    const directSnap = await getDoc(doc(db, COLLECTION_NAME, trimmed));
+    // Roll number fallback
+    const qRoll = query(
+      collection(db, 'certificates'),
+      where('rollNo', '==', cleanId)
+    );
+    const snapRoll = await getDocs(qRoll);
+    if (!snapRoll.empty) {
+      const d = snapRoll.docs[0];
+      return { id: d.id, ...d.data() } as Certificate;
+    }
+
+    // Direct doc ID fallback
+    const directSnap = await getDoc(doc(db, COLLECTION_NAME, cleanId));
     if (directSnap.exists()) {
       return { id: directSnap.id, ...directSnap.data() } as Certificate;
     }
 
-    // 2. Query certificateNumber (exact or case-insensitive)
-    const qCert = query(collection(db, COLLECTION_NAME), where('certificateNumber', '==', trimmed));
-    const snapCert = await getDocs(qCert);
-    if (!snapCert.empty) {
-      const d = snapCert.docs[0];
-      return { id: d.id, ...d.data() } as Certificate;
-    }
-
-    // 3. Check upper case variation
-    const qCertUpper = query(collection(db, COLLECTION_NAME), where('certificateNumber', '==', trimmed.toUpperCase()));
-    const snapCertUpper = await getDocs(qCertUpper);
-    if (!snapCertUpper.empty) {
-      const d = snapCertUpper.docs[0];
-      return { id: d.id, ...d.data() } as Certificate;
+    // Default sample fallback for offline / mock testing
+    if (cleanId === DEFAULT_CERTIFICATE.certificateNumber.toUpperCase() || cleanId === 'ISS-CERT-2026-0001') {
+      return DEFAULT_CERTIFICATE;
     }
 
     return null;
   } catch (error) {
-    console.warn('Error verifying certificate from Firestore:', error);
-    const trimmed = queryStr.trim().toUpperCase();
-    if (trimmed === DEFAULT_CERTIFICATE.certificateNumber || trimmed === DEFAULT_CERTIFICATE.rollNo) {
+    console.error('Error in verifyCertificateById:', error);
+    if (cleanId === DEFAULT_CERTIFICATE.certificateNumber.toUpperCase() || cleanId === 'ISS-CERT-2026-0001') {
       return DEFAULT_CERTIFICATE;
     }
     return null;
   }
+}
+
+/**
+ * Verify / Lookup certificate by certificate number or ID
+ */
+export async function verifyCertificate(queryStr: string): Promise<Certificate | null> {
+  return verifyCertificateById(queryStr);
 }
 
 /**

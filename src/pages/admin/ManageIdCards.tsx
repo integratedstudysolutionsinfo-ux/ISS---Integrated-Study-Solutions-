@@ -5,19 +5,40 @@ import {
   Download, 
   Eye, 
   CheckCircle2, 
+  AlertTriangle,
   AlertCircle, 
   Loader2, 
   RefreshCw, 
   Check, 
-  X,
-  FileDown,
-  Printer,
-  QrCode
+  X, 
+  Plus, 
+  Edit3, 
+  Trash2, 
+  ShieldAlert, 
+  ShieldCheck, 
+  Printer, 
+  FileText,
+  User,
+  Upload,
+  Calendar,
+  Phone,
+  Droplet,
+  Layers,
+  Sparkles
 } from 'lucide-react';
 import { StudentProfile } from '../../services/studentService';
 import { adminFetchStudents } from '../../services/adminService';
 import { StudentIdCard } from '../../types';
-import { getAllIdCards, saveIdCard } from '../../services/idCardService';
+import { 
+  getAllIdCards, 
+  getAllIdCardsList, 
+  saveIdCard, 
+  createIdCard, 
+  updateIdCard, 
+  revokeIdCard, 
+  reinstateIdCard, 
+  deleteIdCard 
+} from '../../services/idCardService';
 import { generateSingleIdCardPdf, generateBulkIdCardsPdf } from '../../utils/idCardPdfGenerator';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
 
@@ -26,13 +47,45 @@ export default function ManageIdCards() {
   const [idCardsMap, setIdCardsMap] = useState<Record<string, StudentIdCard>>({});
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'revoked' | 'unissued'>('all');
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   
-  // Generating states
+  // Generating / Loading states
   const [generatingId, setGeneratingId] = useState<string | null>(null);
   const [bulkGenerating, setBulkGenerating] = useState(false);
   const [previewCard, setPreviewCard] = useState<StudentIdCard | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  // Issue / Edit Modal State
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
+  const [editingCardId, setEditingCardId] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  // Revocation Modal State
+  const [isRevokeModalOpen, setIsRevokeModalOpen] = useState(false);
+  const [revokingCard, setRevokingCard] = useState<StudentIdCard | null>(null);
+  const [revokeReason, setRevokeReason] = useState('Administrative Revocation');
+  const [isRevoking, setIsRevoking] = useState(false);
+
+  // Form Fields (All Plain Text)
+  const [formFields, setFormFields] = useState({
+    studentId: '',
+    studentName: '',
+    rollNo: '',
+    program: '',
+    batch: '',
+    dob: '',
+    bloodGroup: '',
+    cnic: '',
+    guardianName: '',
+    guardianPhone: '',
+    validUntil: 'DEC 2027',
+    photoBase64: '',
+    isActive: true,
+    isRevoked: false,
+    revokedReason: ''
+  });
 
   const loadData = async () => {
     try {
@@ -55,41 +108,256 @@ export default function ManageIdCards() {
     loadData();
   }, []);
 
-  const constructIdCardObject = (student: StudentProfile): StudentIdCard => {
+  const constructDefaultCardFromStudent = (student: StudentProfile): StudentIdCard => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://iss.edu.pk';
-    const studentIdentifier = student.id || student.studentId;
+    const studentIdentifier = student.id || student.studentId || `STU-${Date.now()}`;
+    const roll = student.rollNo || 'ISS-2026-000';
     return {
       studentId: studentIdentifier,
-      studentName: student.fullName || 'Student',
-      rollNo: student.rollNo || 'ISS-2026-000',
-      program: student.enrolledProgram || student.courseTitle || 'Cadet Wing',
-      batch: student.academicBatch || student.batch || '2026',
+      studentName: student.fullName || 'Student Name',
+      rollNo: roll,
+      program: student.enrolledProgram || student.courseTitle || 'Cadet Wing & Academic Excellence',
+      batch: student.academicBatch || student.batch || '2026-2027',
       dob: student.dob || '2008-01-01',
-      bloodGroup: student.bloodGroup || 'B+',
+      bloodGroup: student.bloodGroup || 'O+',
       cnic: student.cnic || 'N/A',
       guardianName: student.guardianName || student.parentName || student.fatherName || 'Parent / Guardian',
       guardianPhone: student.guardianPhone || student.emergencyContactPhone || student.phone || '0300-0000000',
       photoBase64: student.photoBase64 || '',
-      qrCodeData: `${origin}/verify/${student.rollNo || studentIdentifier}`,
+      qrCodeData: `${origin}/verify/${roll}`,
       validUntil: 'DEC 2027',
-      isActive: true
+      isActive: true,
+      isRevoked: false
     };
   };
 
-  const handleGenerateSingle = async (student: StudentProfile) => {
-    const sId = student.id || student.studentId;
+  const handleOpenCreateModal = () => {
+    setModalMode('create');
+    setEditingCardId(null);
+    setFormFields({
+      studentId: `STU-${Math.floor(1000 + Math.random() * 9000)}`,
+      studentName: '',
+      rollNo: `ISS-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+      program: 'Cadet College Entry Prep (Senior Wing)',
+      batch: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
+      dob: '2008-05-15',
+      bloodGroup: 'B+',
+      cnic: '',
+      guardianName: '',
+      guardianPhone: '',
+      validUntil: `DEC ${new Date().getFullYear() + 1}`,
+      photoBase64: '',
+      isActive: true,
+      isRevoked: false,
+      revokedReason: ''
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEditModal = (card: StudentIdCard) => {
+    setModalMode('edit');
+    setEditingCardId(card.id || card.studentId || card.rollNo);
+    setFormFields({
+      studentId: card.studentId || '',
+      studentName: card.studentName || '',
+      rollNo: card.rollNo || '',
+      program: card.program || '',
+      batch: card.batch || '',
+      dob: card.dob || '',
+      bloodGroup: card.bloodGroup || '',
+      cnic: card.cnic || '',
+      guardianName: card.guardianName || '',
+      guardianPhone: card.guardianPhone || '',
+      validUntil: card.validUntil || 'DEC 2027',
+      photoBase64: card.photoBase64 || '',
+      isActive: card.isActive !== undefined ? card.isActive : true,
+      isRevoked: Boolean(card.isRevoked),
+      revokedReason: card.revokedReason || ''
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleAutofillFromStudent = (studentId: string) => {
+    const student = students.find(s => (s.id || s.studentId) === studentId);
+    if (!student) return;
+    const defaultData = constructDefaultCardFromStudent(student);
+    setFormFields({
+      studentId: student.id || student.studentId || '',
+      studentName: student.fullName || defaultData.studentName,
+      rollNo: student.rollNo || defaultData.rollNo,
+      program: student.enrolledProgram || student.courseTitle || defaultData.program,
+      batch: student.academicBatch || student.batch || defaultData.batch,
+      dob: student.dob || defaultData.dob,
+      bloodGroup: student.bloodGroup || defaultData.bloodGroup,
+      cnic: student.cnic || defaultData.cnic,
+      guardianName: student.guardianName || student.parentName || student.fatherName || defaultData.guardianName,
+      guardianPhone: student.guardianPhone || student.emergencyContactPhone || student.phone || defaultData.guardianPhone,
+      validUntil: defaultData.validUntil,
+      photoBase64: student.photoBase64 || '',
+      isActive: true,
+      isRevoked: false,
+      revokedReason: ''
+    });
+  };
+
+  const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFormFields(prev => ({ ...prev, photoBase64: reader.result as string }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSaveModal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formFields.studentName.trim() || !formFields.rollNo.trim()) {
+      setToast({ type: 'error', text: 'Student Name and Roll Number are required.' });
+      return;
+    }
+
+    try {
+      setIsSaving(true);
+      const origin = typeof window !== 'undefined' ? window.location.origin : 'https://iss.edu.pk';
+      const cleanRoll = formFields.rollNo.trim();
+      const targetCardId = editingCardId || formFields.studentId.trim() || cleanRoll;
+
+      const cardData: StudentIdCard = {
+        id: targetCardId,
+        studentId: formFields.studentId.trim() || targetCardId,
+        studentName: formFields.studentName.trim(),
+        rollNo: cleanRoll,
+        program: formFields.program.trim(),
+        batch: formFields.batch.trim(),
+        dob: formFields.dob.trim(),
+        bloodGroup: formFields.bloodGroup.trim(),
+        cnic: formFields.cnic.trim(),
+        guardianName: formFields.guardianName.trim(),
+        guardianPhone: formFields.guardianPhone.trim(),
+        validUntil: formFields.validUntil.trim(),
+        photoBase64: formFields.photoBase64,
+        qrCodeData: `${origin}/verify/${cleanRoll}`,
+        isActive: formFields.isActive,
+        isRevoked: formFields.isRevoked,
+        revokedReason: formFields.isRevoked ? formFields.revokedReason.trim() : ''
+      };
+
+      await saveIdCard(targetCardId, cardData);
+
+      setIdCardsMap(prev => ({
+        ...prev,
+        [targetCardId]: cardData,
+        [cleanRoll]: cardData,
+        [formFields.studentId.trim()]: cardData
+      }));
+
+      setToast({ 
+        type: 'success', 
+        text: modalMode === 'create' 
+          ? `Successfully issued Smart ID Card for ${formFields.studentName}` 
+          : `Updated ID Card for ${formFields.studentName}` 
+      });
+
+      setIsModalOpen(false);
+      await loadData();
+    } catch (err) {
+      console.error(err);
+      setToast({ type: 'error', text: 'Failed to save ID Card record.' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleOpenRevokeModal = (card: StudentIdCard) => {
+    setRevokingCard(card);
+    setRevokeReason(card.revokedReason || 'Administrative Revocation');
+    setIsRevokeModalOpen(true);
+  };
+
+  const handleConfirmRevoke = async () => {
+    if (!revokingCard) return;
+    const cardId = revokingCard.id || revokingCard.studentId || revokingCard.rollNo;
+    try {
+      setIsRevoking(true);
+      await revokeIdCard(cardId, revokeReason.trim() || 'Administrative Revocation');
+      
+      const updatedCard = {
+        ...revokingCard,
+        isActive: false,
+        isRevoked: true,
+        revokedReason: revokeReason.trim() || 'Administrative Revocation'
+      };
+
+      setIdCardsMap(prev => ({ ...prev, [cardId]: updatedCard }));
+      setToast({ type: 'success', text: `Revoked ID Card for ${revokingCard.studentName}` });
+      setIsRevokeModalOpen(false);
+      await loadData();
+    } catch (err) {
+      console.error(err);
+      setToast({ type: 'error', text: 'Failed to revoke ID card.' });
+    } finally {
+      setIsRevoking(false);
+    }
+  };
+
+  const handleReinstate = async (card: StudentIdCard) => {
+    const cardId = card.id || card.studentId || card.rollNo;
+    try {
+      await reinstateIdCard(cardId);
+      const updatedCard = {
+        ...card,
+        isActive: true,
+        isRevoked: false,
+        revokedReason: ''
+      };
+      setIdCardsMap(prev => ({ ...prev, [cardId]: updatedCard }));
+      setToast({ type: 'success', text: `Reinstated ID Card for ${card.studentName} (Active)` });
+      await loadData();
+    } catch (err) {
+      console.error(err);
+      setToast({ type: 'error', text: 'Failed to reinstate ID card.' });
+    }
+  };
+
+  const handleDelete = async (card: StudentIdCard) => {
+    if (!window.confirm(`Are you sure you want to permanently delete the ID card record for ${card.studentName}?`)) {
+      return;
+    }
+    const cardId = card.id || card.studentId || card.rollNo;
+    try {
+      await deleteIdCard(cardId);
+      setIdCardsMap(prev => {
+        const next = { ...prev };
+        delete next[cardId];
+        delete next[card.rollNo];
+        delete next[card.studentId];
+        return next;
+      });
+      setToast({ type: 'success', text: `Deleted ID Card record for ${card.studentName}` });
+      await loadData();
+    } catch (err) {
+      console.error(err);
+      setToast({ type: 'error', text: 'Failed to delete ID card record.' });
+    }
+  };
+
+  const handleGenerateSingle = async (cardOrStudent: StudentIdCard | StudentProfile) => {
+    const sId = (cardOrStudent as any).id || (cardOrStudent as any).studentId || (cardOrStudent as any).rollNo;
     try {
       setGeneratingId(sId);
-      const cardData = constructIdCardObject(student);
-      
-      // Save / Update in Firestore
-      await saveIdCard(sId, cardData);
+      let cardData: StudentIdCard;
+      if ('guardianPhone' in cardOrStudent) {
+        cardData = cardOrStudent as StudentIdCard;
+      } else {
+        cardData = idCardsMap[sId] || constructDefaultCardFromStudent(cardOrStudent as StudentProfile);
+        await saveIdCard(sId, cardData);
+      }
 
-      // Generate & Download PDF
       await generateSingleIdCardPdf(cardData);
-
       setIdCardsMap(prev => ({ ...prev, [sId]: cardData }));
-      setToast({ type: 'success', text: `ID Card generated & downloaded for ${student.fullName}` });
+      setToast({ type: 'success', text: `ID Card generated & downloaded for ${cardData.studentName}` });
     } catch (err) {
       console.error(err);
       setToast({ type: 'error', text: 'Failed to generate ID card PDF.' });
@@ -109,11 +377,16 @@ export default function ManageIdCards() {
       const cardsToGenerate: StudentIdCard[] = [];
 
       for (const sId of selectedStudentIds) {
-        const student = students.find(s => (s.id || s.studentId) === sId);
-        if (student) {
-          const cardData = idCardsMap[sId] || constructIdCardObject(student);
-          await saveIdCard(sId, cardData);
-          cardsToGenerate.push(cardData);
+        const existingCard = idCardsMap[sId];
+        if (existingCard) {
+          cardsToGenerate.push(existingCard);
+        } else {
+          const student = students.find(s => (s.id || s.studentId) === sId);
+          if (student) {
+            const cardData = constructDefaultCardFromStudent(student);
+            await saveIdCard(sId, cardData);
+            cardsToGenerate.push(cardData);
+          }
         }
       }
 
@@ -132,10 +405,10 @@ export default function ManageIdCards() {
   };
 
   const handleSelectAll = () => {
-    if (selectedStudentIds.length === filtered.length) {
+    if (selectedStudentIds.length === filteredList.length) {
       setSelectedStudentIds([]);
     } else {
-      setSelectedStudentIds(filtered.map(s => s.id || s.studentId));
+      setSelectedStudentIds(filteredList.map(item => item.id));
     }
   };
 
@@ -145,77 +418,167 @@ export default function ManageIdCards() {
     );
   };
 
-  const filtered = students.filter(st => {
+  // Build a consolidated list combining registered students and standalone issued cards
+  const allCardRecordsList: StudentIdCard[] = Object.values(idCardsMap).reduce((acc: StudentIdCard[], card) => {
+    if (!acc.some(c => c.rollNo === card.rollNo || (c.id && c.id === card.id))) {
+      acc.push(card);
+    }
+    return acc;
+  }, []);
+
+  // Filter list
+  const filteredList = students.map(st => {
+    const sId = st.id || st.studentId;
+    const existingCard = idCardsMap[sId] || idCardsMap[st.rollNo || ''];
+    return {
+      isFromRoster: true,
+      studentProfile: st,
+      card: existingCard || constructDefaultCardFromStudent(st),
+      hasCard: Boolean(existingCard),
+      id: sId
+    };
+  }).concat(
+    allCardRecordsList
+      .filter(card => !students.some(st => (st.id || st.studentId) === card.studentId || st.rollNo === card.rollNo))
+      .map(standaloneCard => ({
+        isFromRoster: false,
+        studentProfile: null as any,
+        card: standaloneCard,
+        hasCard: true,
+        id: standaloneCard.id || standaloneCard.rollNo
+      }))
+  ).filter(item => {
     const s = search.toLowerCase();
-    return (
-      (st.fullName || '').toLowerCase().includes(s) ||
-      (st.rollNo || '').toLowerCase().includes(s) ||
-      (st.enrolledProgram || st.courseTitle || '').toLowerCase().includes(s)
-    );
+    const nameMatch = (item.card.studentName || '').toLowerCase().includes(s);
+    const rollMatch = (item.card.rollNo || '').toLowerCase().includes(s);
+    const progMatch = (item.card.program || '').toLowerCase().includes(s);
+    const cnicMatch = (item.card.cnic || '').toLowerCase().includes(s);
+
+    if (!nameMatch && !rollMatch && !progMatch && !cnicMatch) return false;
+
+    if (statusFilter === 'active') return item.hasCard && item.card.isActive && !item.card.isRevoked;
+    if (statusFilter === 'revoked') return item.hasCard && Boolean(item.card.isRevoked);
+    if (statusFilter === 'unissued') return !item.hasCard;
+    return true;
   });
 
   return (
     <div className="space-y-6">
       
       {/* Header */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold uppercase tracking-wider mb-1">
             <CreditCard className="w-3.5 h-3.5 text-amber-600" />
-            <span>Student Credentials</span>
+            <span>Official Student Credentials</span>
           </div>
           <h1 className="text-2xl font-serif font-bold text-slate-900">
-            Student ID Cards Generator
+            Student Smart ID Card Management
           </h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Generate print-quality PVC format cards or multi-student A4 sheets (8 cards per page) with verification QR codes.
+            Issue, edit, revoke, and print high-resolution biometric Smart ID cards. All fields editable in plain text for administrators.
           </p>
         </div>
 
-        {/* Bulk Action Button */}
-        <div className="flex items-center gap-3">
+        {/* Action Buttons */}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={loadData}
+            disabled={loading}
+            className="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition-colors cursor-pointer"
+            title="Refresh ID Cards"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+
+          <button
+            onClick={handleOpenCreateModal}
+            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm transition-all shadow-md inline-flex items-center gap-2 cursor-pointer"
+          >
+            <Plus className="w-4 h-4 text-slate-950" />
+            <span>+ Issue New ID Card</span>
+          </button>
+
           <button
             onClick={handleBulkGenerate}
             disabled={bulkGenerating || selectedStudentIds.length === 0}
             className="px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs sm:text-sm transition-all shadow-md inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
           >
-            {bulkGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4" />}
-            <span>Print Selected ({selectedStudentIds.length}) Bulk A4</span>
+            {bulkGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Printer className="w-4 h-4 text-amber-400" />}
+            <span>Print Bulk A4 ({selectedStudentIds.length})</span>
           </button>
         </div>
       </div>
 
-      {/* Search & Actions Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+      {/* Filter Tabs & Search Bar */}
+      <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+        {/* Search */}
         <div className="relative flex-1 w-full max-w-md">
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by student name, roll number, or program..."
-            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-amber-500 outline-none"
+            placeholder="Search by student name, roll number, program, CNIC..."
+            className="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:ring-2 focus:ring-amber-500 outline-none shadow-2xs"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-slate-600 font-semibold self-end sm:self-auto">
-          <span>{students.length} Total Enrolled</span>
-          <span>•</span>
-          <span className="text-emerald-700">{Object.keys(idCardsMap).length} Active Generated</span>
+        {/* Status Filters */}
+        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-semibold self-stretch md:self-auto overflow-x-auto">
+          <button
+            onClick={() => setStatusFilter('all')}
+            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              statusFilter === 'all' ? 'bg-white text-slate-900 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            All ({filteredList.length})
+          </button>
+          <button
+            onClick={() => setStatusFilter('active')}
+            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              statusFilter === 'active' ? 'bg-white text-emerald-700 shadow-2xs font-bold' : 'text-slate-600 hover:text-emerald-700'
+            }`}
+          >
+            Active &amp; Issued
+          </button>
+          <button
+            onClick={() => setStatusFilter('revoked')}
+            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              statusFilter === 'revoked' ? 'bg-white text-rose-700 shadow-2xs font-bold' : 'text-slate-600 hover:text-rose-700'
+            }`}
+          >
+            Revoked
+          </button>
+          <button
+            onClick={() => setStatusFilter('unissued')}
+            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+              statusFilter === 'unissued' ? 'bg-white text-slate-800 shadow-2xs font-bold' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Pending Issue
+          </button>
         </div>
       </div>
 
-      {/* Students Table */}
+      {/* ID Cards Table */}
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
         {loading ? (
           <div className="p-12 text-center">
             <Loader2 className="w-8 h-8 animate-spin text-amber-500 mx-auto mb-2" />
-            <span className="text-xs text-slate-500">Loading student roster...</span>
+            <span className="text-xs text-slate-500">Loading student ID cards...</span>
           </div>
-        ) : filtered.length === 0 ? (
+        ) : filteredList.length === 0 ? (
           <div className="p-12 text-center text-slate-500">
             <CreditCard className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <p className="font-semibold text-sm">No students found matching search query.</p>
+            <p className="font-semibold text-sm">No student ID cards found matching filter criteria.</p>
+            <button
+              onClick={handleOpenCreateModal}
+              className="mt-4 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Issue First ID Card</span>
+            </button>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -225,33 +588,36 @@ export default function ManageIdCards() {
                   <th className="py-3.5 px-4 w-10 text-center">
                     <input
                       type="checkbox"
-                      checked={selectedStudentIds.length > 0 && selectedStudentIds.length === filtered.length}
+                      checked={selectedStudentIds.length > 0 && selectedStudentIds.length === filteredList.length}
                       onChange={handleSelectAll}
                       className="rounded text-amber-600 focus:ring-amber-400"
                     />
                   </th>
-                  <th className="py-3.5 px-4">Student</th>
+                  <th className="py-3.5 px-4">Student &amp; Guardian</th>
                   <th className="py-3.5 px-4">Roll Number</th>
-                  <th className="py-3.5 px-4">Program & Batch</th>
-                  <th className="py-3.5 px-4 text-center">ID Card Status</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
+                  <th className="py-3.5 px-4">Program &amp; Batch</th>
+                  <th className="py-3.5 px-4">Card Validity</th>
+                  <th className="py-3.5 px-4 text-center">Status</th>
+                  <th className="py-3.5 px-4 text-right">Admin Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filtered.map(st => {
-                  const sId = st.id || st.studentId;
-                  const isGenerated = Boolean(idCardsMap[sId]);
-                  const isSelected = selectedStudentIds.includes(sId);
+                {filteredList.map((item) => {
+                  const { card, hasCard, id } = item;
+                  const isSelected = selectedStudentIds.includes(id);
+                  const isRevoked = Boolean(card.isRevoked);
 
                   return (
-                    <tr key={sId} className={`hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-amber-50/30' : ''}`}>
-                      
+                    <tr 
+                      key={id} 
+                      className={`hover:bg-slate-50/80 transition-colors ${isSelected ? 'bg-amber-50/30' : ''} ${isRevoked ? 'bg-red-50/20' : ''}`}
+                    >
                       {/* Checkbox */}
                       <td className="py-3.5 px-4 text-center">
                         <input
                           type="checkbox"
                           checked={isSelected}
-                          onChange={() => toggleSelectStudent(sId)}
+                          onChange={() => toggleSelectStudent(id)}
                           className="rounded text-amber-600 focus:ring-amber-400"
                         />
                       </td>
@@ -260,78 +626,136 @@ export default function ManageIdCards() {
                       <td className="py-3.5 px-4">
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
-                            {st.photoBase64 ? (
+                            {card.photoBase64 ? (
                               <img
-                                src={st.photoBase64}
-                                alt={st.fullName}
+                                src={card.photoBase64}
+                                alt={card.studentName}
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center font-bold font-serif text-slate-700">
-                                {st.fullName?.charAt(0) || 'S'}
+                              <div className="w-full h-full flex items-center justify-center font-bold font-serif text-slate-700 bg-sky-50 text-sky-700">
+                                {card.studentName?.charAt(0) || 'S'}
                               </div>
                             )}
                           </div>
                           <div>
-                            <div className="font-bold text-slate-900">{st.fullName}</div>
-                            <div className="text-[11px] text-slate-400">{st.fatherName ? `S/D of ${st.fatherName}` : st.email}</div>
+                            <div className="font-bold text-slate-900">{card.studentName}</div>
+                            <div className="text-[11px] text-slate-400">
+                              {card.guardianName ? `Guardian: ${card.guardianName}` : (card.cnic || 'CNIC: N/A')}
+                            </div>
                           </div>
                         </div>
                       </td>
 
                       {/* Roll No */}
                       <td className="py-3.5 px-4 font-mono font-bold text-sky-700">
-                        {st.rollNo || 'Pending'}
+                        {card.rollNo || 'Pending'}
                       </td>
 
                       {/* Program */}
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-800">{st.enrolledProgram || st.courseTitle || 'Cadet Wing'}</div>
-                        <div className="text-[11px] text-slate-400">Batch: {st.academicBatch || st.batch || '2026'}</div>
+                        <div className="font-semibold text-slate-800">{card.program || 'Cadet Wing'}</div>
+                        <div className="text-[11px] text-slate-400">Batch: {card.batch || '2026'}</div>
+                      </td>
+
+                      {/* Validity */}
+                      <td className="py-3.5 px-4 text-xs font-mono text-slate-600">
+                        {card.validUntil || 'DEC 2027'}
                       </td>
 
                       {/* Status */}
                       <td className="py-3.5 px-4 text-center">
-                        {isGenerated ? (
+                        {isRevoked ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold rounded-full">
+                            <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                            <span>Revoked</span>
+                          </span>
+                        ) : hasCard ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold rounded-full">
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>Generated</span>
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                            <span>Active</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-slate-100 text-slate-600 text-xs font-medium rounded-full">
-                            <span>Not Generated</span>
+                            <span>Pending Issue</span>
                           </span>
                         )}
                       </td>
 
                       {/* Actions */}
                       <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
+                        <div className="flex items-center justify-end gap-1.5">
+                          
+                          {/* Preview Button */}
                           <button
                             type="button"
-                            onClick={() => setPreviewCard(idCardsMap[sId] || constructIdCardObject(st))}
+                            onClick={() => setPreviewCard(card)}
                             className="p-1.5 rounded-lg text-slate-500 hover:text-sky-600 hover:bg-sky-50 transition-colors cursor-pointer"
                             title="Preview ID Card"
                           >
                             <Eye className="w-4 h-4" />
                           </button>
 
+                          {/* Edit Button */}
                           <button
                             type="button"
-                            disabled={generatingId === sId}
-                            onClick={() => handleGenerateSingle(st)}
-                            className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition-colors shadow-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                            onClick={() => handleOpenEditModal(card)}
+                            className="p-1.5 rounded-lg text-slate-600 hover:text-amber-700 hover:bg-amber-50 transition-colors cursor-pointer"
+                            title="Edit / Update ID Card (Plain Text)"
                           >
-                            {generatingId === sId ? (
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+
+                          {/* Revoke / Reinstate Toggle */}
+                          {isRevoked ? (
+                            <button
+                              type="button"
+                              onClick={() => handleReinstate(card)}
+                              className="px-2 py-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-200 rounded-lg text-xs transition-colors cursor-pointer inline-flex items-center gap-1"
+                              title="Reinstate ID Card to Active Status"
+                            >
+                              <ShieldCheck className="w-3.5 h-3.5" />
+                              <span>Reinstate</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenRevokeModal(card)}
+                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                              title="Revoke / Deactivate ID Card"
+                            >
+                              <ShieldAlert className="w-4 h-4" />
+                            </button>
+                          )}
+
+                          {/* Download / Generate Single PDF */}
+                          <button
+                            type="button"
+                            disabled={generatingId === id}
+                            onClick={() => handleGenerateSingle(card)}
+                            className="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition-colors shadow-2xs inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            title="Download Printable ID Card PDF"
+                          >
+                            {generatingId === id ? (
                               <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             ) : (
                               <Download className="w-3.5 h-3.5" />
                             )}
-                            <span>{isGenerated ? 'Download' : 'Generate'}</span>
+                            <span className="hidden sm:inline">PDF</span>
                           </button>
+
+                          {/* Delete Card Record */}
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(card)}
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                            title="Delete ID Card Record"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+
                         </div>
                       </td>
-
                     </tr>
                   );
                 })}
@@ -341,6 +765,362 @@ export default function ManageIdCards() {
         )}
       </div>
 
+      {/* ISSUE / EDIT ID CARD MODAL (ALL PLAIN TEXT INPUTS) */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-200 my-8 animate-in zoom-in-95 duration-150">
+            
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-600">
+                  {modalMode === 'create' ? 'Issue New Credential' : 'Update Credential'}
+                </span>
+                <h3 className="font-serif font-bold text-xl text-slate-900">
+                  {modalMode === 'create' ? 'Issue Student Smart ID Card' : `Update ID Card: ${formFields.studentName}`}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  All fields are editable plain text for complete administrative flexibility.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Quick Autofill Helper for Roster Students */}
+            {modalMode === 'create' && students.length > 0 && (
+              <div className="mb-6 p-4 bg-amber-50/60 border border-amber-200/80 rounded-2xl">
+                <label className="block text-xs font-bold text-amber-900 mb-1.5 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+                  <span>Autofill from Enrolled Student Roster (Optional)</span>
+                </label>
+                <select
+                  onChange={(e) => handleAutofillFromStudent(e.target.value)}
+                  defaultValue=""
+                  className="w-full bg-white border border-amber-200 rounded-xl px-3.5 py-2 text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-amber-400"
+                >
+                  <option value="">-- Choose enrolled student to autofill or type freely below --</option>
+                  {students.map(s => (
+                    <option key={s.id || s.studentId} value={s.id || s.studentId}>
+                      {s.fullName} ({s.rollNo || 'No Roll'}) - {s.enrolledProgram || 'General'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <form onSubmit={handleSaveModal} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                
+                {/* Student Full Name (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Student Full Name <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formFields.studentName}
+                    onChange={(e) => setFormFields({ ...formFields, studentName: e.target.value })}
+                    placeholder="e.g., Muhammad Ali Khan"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* Roll Number (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Student Roll Number <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formFields.rollNo}
+                    onChange={(e) => setFormFields({ ...formFields, rollNo: e.target.value })}
+                    placeholder="e.g., ISS-2026-105"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold text-sky-700 focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* Enrolled Program / Department (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Program / Wing / Department
+                  </label>
+                  <input
+                    type="text"
+                    value={formFields.program}
+                    onChange={(e) => setFormFields({ ...formFields, program: e.target.value })}
+                    placeholder="e.g., Cadet College Entry Prep (Pre-Cadet)"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* Batch / Session (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Academic Batch / Session
+                  </label>
+                  <input
+                    type="text"
+                    value={formFields.batch}
+                    onChange={(e) => setFormFields({ ...formFields, batch: e.target.value })}
+                    placeholder="e.g., 2026-2027"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* Blood Group (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Blood Group (Plain Text)
+                  </label>
+                  <input
+                    type="text"
+                    value={formFields.bloodGroup}
+                    onChange={(e) => setFormFields({ ...formFields, bloodGroup: e.target.value })}
+                    placeholder="e.g., O+, B+, A-, AB+"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* Date of Birth (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Date of Birth (Plain Text)
+                  </label>
+                  <input
+                    type="text"
+                    value={formFields.dob}
+                    onChange={(e) => setFormFields({ ...formFields, dob: e.target.value })}
+                    placeholder="e.g., 2008-04-15"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* CNIC / B-Form (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Student CNIC / B-Form (Plain Text)
+                  </label>
+                  <input
+                    type="text"
+                    value={formFields.cnic}
+                    onChange={(e) => setFormFields({ ...formFields, cnic: e.target.value })}
+                    placeholder="e.g., 37405-1234567-1"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* Valid Until (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Card Validity / Expiry (Plain Text)
+                  </label>
+                  <input
+                    type="text"
+                    value={formFields.validUntil}
+                    onChange={(e) => setFormFields({ ...formFields, validUntil: e.target.value })}
+                    placeholder="e.g., DEC 2027 or Graduation"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* Guardian Name (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Guardian / Father Name (Plain Text)
+                  </label>
+                  <input
+                    type="text"
+                    value={formFields.guardianName}
+                    onChange={(e) => setFormFields({ ...formFields, guardianName: e.target.value })}
+                    placeholder="e.g., Tariq Mahmood Khan"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* Guardian Phone (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Guardian Emergency Phone (Plain Text)
+                  </label>
+                  <input
+                    type="text"
+                    value={formFields.guardianPhone}
+                    onChange={(e) => setFormFields({ ...formFields, guardianPhone: e.target.value })}
+                    placeholder="e.g., 0300-1234567"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* Student ID / Internal Reference (Plain Text) */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Student System ID / Reference (Plain Text)
+                  </label>
+                  <input
+                    type="text"
+                    value={formFields.studentId}
+                    onChange={(e) => setFormFields({ ...formFields, studentId: e.target.value })}
+                    placeholder="e.g., STU-1049"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono text-slate-600 focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
+                {/* Photo Upload & Preview */}
+                <div className="sm:col-span-2 p-4 bg-slate-50 border border-slate-200 rounded-2xl flex flex-col sm:flex-row items-center gap-4">
+                  <div className="w-16 h-20 rounded-xl bg-slate-200 border border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
+                    {formFields.photoBase64 ? (
+                      <img src={formFields.photoBase64} alt="Student Preview" className="w-full h-full object-cover" />
+                    ) : (
+                      <User className="w-8 h-8 text-slate-400" />
+                    )}
+                  </div>
+
+                  <div className="flex-1 space-y-1 text-center sm:text-left">
+                    <span className="block text-xs font-bold text-slate-800">Student ID Photo (Optional)</span>
+                    <p className="text-[11px] text-slate-500">Upload portrait photo for PVC printed card. (Concealed on public verification for privacy).</p>
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <label className="px-3 py-1.5 bg-white hover:bg-slate-100 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 cursor-pointer shadow-2xs inline-flex items-center gap-1.5">
+                        <Upload className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Upload Photo File</span>
+                        <input type="file" accept="image/*" onChange={handlePhotoUpload} className="hidden" />
+                      </label>
+                      {formFields.photoBase64 && (
+                        <button
+                          type="button"
+                          onClick={() => setFormFields(prev => ({ ...prev, photoBase64: '' }))}
+                          className="px-2.5 py-1 text-rose-600 hover:bg-rose-50 rounded-lg text-xs font-semibold cursor-pointer"
+                        >
+                          Remove Photo
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Revocation Status in Edit Mode */}
+                {modalMode === 'edit' && (
+                  <div className="sm:col-span-2 p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="block text-xs font-bold text-slate-800">ID Card Revocation State</span>
+                        <span className="text-[11px] text-slate-500">Deactivate card verification if student departed or card was reported lost.</span>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={formFields.isRevoked}
+                          onChange={(e) => setFormFields({ ...formFields, isRevoked: e.target.checked, isActive: !e.target.checked })}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-rose-600"></div>
+                      </label>
+                    </div>
+
+                    {formFields.isRevoked && (
+                      <div>
+                        <label className="block text-xs font-bold text-rose-700 mb-1">
+                          Revocation Reason (Plain Text Notice)
+                        </label>
+                        <input
+                          type="text"
+                          value={formFields.revokedReason}
+                          onChange={(e) => setFormFields({ ...formFields, revokedReason: e.target.value })}
+                          placeholder="e.g., Replacement Card Issued / Student Graduated"
+                          className="w-full px-3.5 py-2 bg-rose-50/60 border border-rose-200 rounded-xl text-xs font-medium text-rose-900 outline-none focus:ring-2 focus:ring-rose-400"
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              </div>
+
+              {/* Modal Actions */}
+              <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm transition-all shadow-md inline-flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  <span>{modalMode === 'create' ? 'Save & Issue ID Card' : 'Update ID Card Record'}</span>
+                </button>
+              </div>
+            </form>
+
+          </div>
+        </div>
+      )}
+
+      {/* REVOKE REASON MODAL */}
+      {isRevokeModalOpen && revokingCard && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl border border-rose-200 space-y-4 animate-in zoom-in-95 duration-150">
+            <div className="w-12 h-12 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+              <ShieldAlert className="w-6 h-6" />
+            </div>
+
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-rose-600">
+                Revoke Credential
+              </span>
+              <h3 className="font-serif font-bold text-xl text-slate-900 mt-0.5">
+                Revoke {revokingCard.studentName}'s ID Card
+              </h3>
+              <p className="text-xs text-slate-500 mt-1">
+                Revoking this Smart ID Card will immediately flag it as <strong className="text-rose-600">Revoked / Inactive</strong> on the central verification portal.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Reason for Revocation (Plain Text)
+              </label>
+              <input
+                type="text"
+                value={revokeReason}
+                onChange={(e) => setRevokeReason(e.target.value)}
+                placeholder="e.g., Lost Card Replacement, Completed Term, Disciplinary Action"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:ring-2 focus:ring-rose-500 outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsRevokeModalOpen(false)}
+                className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isRevoking}
+                onClick={handleConfirmRevoke}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-500 text-white font-bold rounded-xl text-xs transition-colors shadow-md inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isRevoking ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ShieldAlert className="w-3.5 h-3.5" />}
+                <span>Confirm Revocation</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Preview Modal */}
       {previewCard && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
@@ -348,7 +1128,7 @@ export default function ManageIdCards() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
-                  ID Card Preview
+                  Smart ID Card Preview
                 </span>
                 <h3 className="font-serif font-bold text-xl text-slate-900">
                   {previewCard.studentName}
@@ -365,8 +1145,10 @@ export default function ManageIdCards() {
             {/* Front Preview Simulation */}
             <div className="rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-lg p-5 space-y-3 relative">
               <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500">
-                <span className="font-serif font-bold text-xs">THE ATLAS ACADEMY</span>
-                <span className="text-[10px] text-amber-400 font-bold uppercase">OFFICIAL ID</span>
+                <span className="font-serif font-bold text-xs">INTEGRATED STUDY SOLUTIONS</span>
+                <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${previewCard.isRevoked ? 'bg-rose-500 text-white' : 'bg-amber-400 text-slate-950'}`}>
+                  {previewCard.isRevoked ? 'REVOKED' : 'OFFICIAL ID'}
+                </span>
               </div>
 
               <div className="flex items-center gap-4 pt-1">
@@ -374,7 +1156,7 @@ export default function ManageIdCards() {
                   {previewCard.photoBase64 ? (
                     <img src={previewCard.photoBase64} alt={previewCard.studentName} className="w-full h-full object-cover" />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center font-bold text-slate-400">PHOTO</div>
+                    <div className="w-full h-full flex items-center justify-center font-bold text-slate-400 text-xs">PHOTO</div>
                   )}
                 </div>
 
@@ -383,7 +1165,7 @@ export default function ManageIdCards() {
                   <div className="text-amber-800 font-mono font-bold bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-200">
                     Roll: {previewCard.rollNo}
                   </div>
-                  <div className="text-slate-600">Prog: {previewCard.program}</div>
+                  <div className="text-slate-600 font-medium">Prog: {previewCard.program}</div>
                   <div className="text-slate-600">Blood: <span className="text-red-600 font-bold">{previewCard.bloodGroup}</span> | DOB: {previewCard.dob}</div>
                 </div>
               </div>
@@ -398,9 +1180,9 @@ export default function ManageIdCards() {
               <button
                 type="button"
                 onClick={() => setPreviewCard(null)}
-                className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+                className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
-                Close Preview
+                Close
               </button>
               <button
                 type="button"

@@ -1,8 +1,10 @@
-import { useEffect, lazy, Suspense } from 'react';
+import { useEffect, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import LoadingScreen from './components/LoadingScreen';
+import ErrorBoundary from './components/ErrorBoundary';
+import { lazyWithRetry as lazy } from './utils/lazyWithRetry';
 
 // Lazy loaded public page components
 const Home = lazy(() => import('./pages/Home'));
@@ -24,6 +26,7 @@ const StudentOfMonthPage = lazy(() => import('./pages/StudentOfMonthPage'));
 const ScholarshipPage = lazy(() => import('./pages/ScholarshipPage'));
 const ProspectusPage = lazy(() => import('./pages/ProspectusPage'));
 const VerifyPage = lazy(() => import('./pages/VerifyPage'));
+const VerifyCertificate = lazy(() => import('./pages/public/VerifyCertificate'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Portals & Auth
@@ -102,8 +105,9 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <ScrollToTop />
-        <Suspense fallback={<LoadingScreen />}>
-          <Routes>
+        <ErrorBoundary>
+          <Suspense fallback={<LoadingScreen />}>
+            <Routes>
             {/* Login Route */}
             <Route path="/login" element={<LoginPage />} />
 
@@ -207,8 +211,8 @@ export default function App() {
                     <Route path="/student-of-the-month" element={<StudentOfMonthPage />} />
                     <Route path="/scholarships" element={<ScholarshipPage />} />
                     <Route path="/prospectus" element={<ProspectusPage />} />
-                    <Route path="/verify/:id" element={<VerifyPage />} />
-                    <Route path="/verify" element={<VerifyPage />} />
+                    <Route path="/verify/:id" element={<VerifyCertificate />} />
+                    <Route path="/verify" element={<VerifyCertificate />} />
                     <Route path="/programs" element={<Courses />} />
                     <Route path="/apply" element={<ApplyPage />} />
                     <Route path="/admission-form" element={<ApplyPage />} />
@@ -223,7 +227,8 @@ export default function App() {
             } />
           </Routes>
         </Suspense>
-      </BrowserRouter>
-    </AuthProvider>
-  );
+      </ErrorBoundary>
+    </BrowserRouter>
+  </AuthProvider>
+);
 }

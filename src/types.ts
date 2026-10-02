@@ -229,6 +229,9 @@ export interface StudentIdCard {
   issuedAt?: any;
   validUntil: string;
   isActive: boolean;
+  isRevoked?: boolean;
+  revokedReason?: string;
+  revokedAt?: any;
 }
 
 export interface Certificate {
@@ -236,12 +239,25 @@ export interface Certificate {
   studentId: string;
   studentName: string;
   rollNo: string;
-  certificateType: 'Completion' | 'Merit' | 'Participation' | 'Character' | 'Attendance';
+  certificateType: string;
   title: string;
   description: string;
+  program?: string;
+  courseTitle?: string;
+  session?: string;
+  cnic?: string;
+  studentCnic?: string;
+  guardianCnic?: string;
+  signedBy?: string;
+  signatureBase64?: string;
+  sealBase64?: string;
+  registrationNo?: string;
+  logoBase64?: string;
   issuedBy: string;
   issuedAt?: any;
   certificateNumber: string;
   qrCodeData: string;
+  isRevoked?: boolean;
+  revokedReason?: string;
 }
 

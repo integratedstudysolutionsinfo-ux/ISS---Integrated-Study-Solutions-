@@ -94,6 +94,7 @@ export default function Footer() {
             <li><Link to="/faculty" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Faculty Directory</Link></li>
             <li><Link to="/results" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Hall of Fame</Link></li>
             <li><Link to="/gallery" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Campus Gallery</Link></li>
+            <li><Link to="/verify" className="hover:text-amber-400 text-amber-300 font-semibold transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-400" /> Verify Certificate / ID</Link></li>
           </ul>
         </div>
 

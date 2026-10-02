@@ -123,6 +123,12 @@ export default function Navbar() {
                 >
                   Partner Institutions
                 </Link>
+                <Link 
+                  to="/verify" 
+                  className={`block px-4 py-2 hover:bg-amber-50 hover:text-amber-700 font-semibold border-t border-slate-100 transition-colors ${currentPath.startsWith('/verify') ? 'text-amber-700 font-bold bg-amber-50/60' : 'text-amber-600'}`}
+                >
+                  Verify Credentials
+                </Link>
               </div>
             </div>
           </div>
@@ -284,6 +290,7 @@ export default function Navbar() {
                 <Link onClick={closeMobileMenu} to="/gallery" className="block py-1 hover:text-sky-400">Gallery</Link>
                 <Link onClick={closeMobileMenu} to="/announcements" className="block py-1 hover:text-sky-400">Announcements</Link>
                 <Link onClick={closeMobileMenu} to="/partners" className="block py-1 hover:text-sky-400 text-sky-300 font-semibold">Partner Institutions</Link>
+                <Link onClick={closeMobileMenu} to="/verify" className="block py-1 hover:text-amber-400 text-amber-300 font-semibold">Verify Credentials</Link>
               </div>
             )}
           </div>
