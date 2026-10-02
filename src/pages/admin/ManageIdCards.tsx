@@ -54,6 +54,7 @@ export default function ManageIdCards() {
   const [generatingId, setGeneratingId] = useState<string | null>(null);
   const [bulkGenerating, setBulkGenerating] = useState(false);
   const [previewCard, setPreviewCard] = useState<StudentIdCard | null>(null);
+  const [previewFace, setPreviewFace] = useState<'front' | 'back'>('front');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   // Issue / Edit Modal State
@@ -1121,7 +1122,7 @@ export default function ManageIdCards() {
         </div>
       )}
 
-      {/* Preview Modal */}
+      {/* Preview Modal (Front & Back Interactive Simulation) */}
       {previewCard && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
           <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-slate-200 space-y-6 animate-in zoom-in-95 duration-150">
@@ -1135,60 +1136,175 @@ export default function ManageIdCards() {
                 </h3>
               </div>
               <button
-                onClick={() => setPreviewCard(null)}
+                onClick={() => {
+                  setPreviewCard(null);
+                  setPreviewFace('front');
+                }}
                 className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            {/* Front Preview Simulation */}
-            <div className="rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-lg p-5 space-y-3 relative">
-              <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500">
-                <span className="font-serif font-bold text-xs">INTEGRATED STUDY SOLUTIONS</span>
-                <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${previewCard.isRevoked ? 'bg-rose-500 text-white' : 'bg-amber-400 text-slate-950'}`}>
-                  {previewCard.isRevoked ? 'REVOKED' : 'OFFICIAL ID'}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-4 pt-1">
-                <div className="w-20 h-24 rounded-lg bg-slate-100 border border-amber-400/80 overflow-hidden shrink-0">
-                  {previewCard.photoBase64 ? (
-                    <img src={previewCard.photoBase64} alt={previewCard.studentName} className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center font-bold text-slate-400 text-xs">PHOTO</div>
-                  )}
-                </div>
-
-                <div className="text-xs space-y-1">
-                  <div className="font-bold text-sm text-slate-900">{previewCard.studentName}</div>
-                  <div className="text-amber-800 font-mono font-bold bg-amber-50 px-2 py-0.5 rounded-md inline-block border border-amber-200">
-                    Roll: {previewCard.rollNo}
-                  </div>
-                  <div className="text-slate-600 font-medium">Prog: {previewCard.program}</div>
-                  <div className="text-slate-600">Blood: <span className="text-red-600 font-bold">{previewCard.bloodGroup}</span> | DOB: {previewCard.dob}</div>
-                </div>
-              </div>
-
-              <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[10px] text-slate-400">
-                <span>Valid Until: {previewCard.validUntil}</span>
-                <span className="text-sky-600 font-mono">iss.edu.pk/verify/{previewCard.rollNo}</span>
-              </div>
+            {/* Front / Back Toggle */}
+            <div className="flex items-center justify-center p-1 bg-slate-100 rounded-xl max-w-xs mx-auto">
+              <button
+                type="button"
+                onClick={() => setPreviewFace('front')}
+                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  previewFace === 'front' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Front Face (Photo &amp; Details)
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreviewFace('back')}
+                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  previewFace === 'back' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                Back Face (QR &amp; Contacts)
+              </button>
             </div>
 
+            {/* Simulated Card Container */}
+            {previewFace === 'front' ? (
+              /* FRONT FACE */
+              <div className="rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-lg p-5 space-y-3 relative">
+                {/* Header Navy Band */}
+                <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500">
+                  <span className="font-serif font-bold text-xs">INTEGRATED STUDY SOLUTIONS</span>
+                  <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${previewCard.isRevoked ? 'bg-rose-500 text-white' : 'bg-amber-400 text-slate-950'}`}>
+                    {previewCard.isRevoked ? 'REVOKED' : 'OFFICIAL ID'}
+                  </span>
+                </div>
+
+                {/* Top Section: Left Details & Right Picture */}
+                <div className="flex items-start justify-between gap-3 pt-1">
+                  {/* Left Column (In front of Picture): Name, Roll No, DOB */}
+                  <div className="flex-1 space-y-2">
+                    <div>
+                      <div className="font-bold text-sm text-slate-900 leading-tight">{previewCard.studentName}</div>
+                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">Ref: {previewCard.studentId || previewCard.rollNo}</div>
+                    </div>
+
+                    <div className="inline-block bg-amber-50 border border-amber-300 text-amber-900 font-mono font-bold text-xs px-2.5 py-0.5 rounded-md">
+                      ROLL: {previewCard.rollNo}
+                    </div>
+
+                    <div className="text-xs text-slate-600 flex items-center gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">DOB:</span>
+                      <span className="font-semibold text-slate-800">{previewCard.dob || 'N/A'}</span>
+                    </div>
+                  </div>
+
+                  {/* Right Column: Picture (Width reduced by 1 point) */}
+                  <div className="w-18 h-22 rounded-lg bg-slate-100 border-2 border-amber-400 overflow-hidden shrink-0 flex items-center justify-center">
+                    {previewCard.photoBase64 ? (
+                      <img src={previewCard.photoBase64} alt={previewCard.studentName} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center font-bold text-slate-400 text-[10px]">
+                        <User className="w-6 h-6 mb-1" />
+                        <span>PHOTO</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Bottom Section: Program, Batch, Blood Group, and Validity BELOW the Picture */}
+                <div className="pt-2 border-t border-slate-100 space-y-1.5 text-xs">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-[10px] font-bold text-slate-400 uppercase">PROGRAM:</span>
+                    <span className="font-semibold text-slate-900 truncate">{previewCard.program}</span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">BATCH:</span>
+                      <span className="font-semibold text-slate-800">{previewCard.batch}</span>
+                    </div>
+
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">BLOOD:</span>
+                      <span className="font-bold text-rose-600 font-mono">{previewCard.bloodGroup || 'O+'}</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between text-[11px] pt-1">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase">VALIDITY:</span>
+                      <span className="font-bold text-emerald-700 font-mono">{previewCard.validUntil || 'DEC 2027'}</span>
+                    </div>
+                    <span className="text-[10px] text-slate-400 font-mono">iss.edu.pk/verify</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* BACK FACE */
+              <div className="rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-lg p-5 space-y-3 relative">
+                {/* Header Band */}
+                <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500">
+                  <span className="font-serif font-bold text-xs">EMERGENCY &amp; VERIFICATION DETAILS</span>
+                  <span className="text-[10px] font-bold uppercase text-amber-400">BACK FACE</span>
+                </div>
+
+                <div className="flex items-start justify-between gap-4 pt-1">
+                  {/* Left Column: Contacts & Identity */}
+                  <div className="flex-1 space-y-1.5 text-xs">
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 block uppercase">Guardian Name</span>
+                      <span className="font-bold text-slate-900">{previewCard.guardianName || 'Parent / Guardian'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 block uppercase">Emergency Phone</span>
+                      <span className="font-semibold font-mono text-slate-800">{previewCard.guardianPhone || 'N/A'}</span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] font-bold text-slate-400 block uppercase">CNIC / B-Form</span>
+                      <span className="font-mono text-slate-700">{previewCard.cnic || 'N/A'}</span>
+                    </div>
+                  </div>
+
+                  {/* Right Column: QR Code on Back Face */}
+                  <div className="flex flex-col items-center shrink-0">
+                    <div className="w-18 h-18 bg-white border-2 border-amber-400 rounded-xl p-1.5 flex items-center justify-center shadow-xs">
+                      <div className="w-full h-full bg-slate-900 rounded-lg flex items-center justify-center text-white text-[9px] font-mono text-center p-1">
+                        [QR CODE]
+                      </div>
+                    </div>
+                    <span className="text-[9px] font-bold text-slate-700 uppercase mt-1 bg-slate-100 px-2 py-0.5 rounded">
+                      SCAN TO VERIFY
+                    </span>
+                  </div>
+                </div>
+
+                {/* Instructions Disclaimer */}
+                <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[10px] text-slate-500 italic space-y-0.5">
+                  <p>1. Official institutional property of Integrated Study Solutions.</p>
+                  <p>2. If found, please return to any nearest post office or academy reception.</p>
+                </div>
+              </div>
+            )}
+
+            {/* Footer Buttons */}
             <div className="flex items-center justify-end gap-3 pt-2">
               <button
                 type="button"
-                onClick={() => setPreviewCard(null)}
+                onClick={() => {
+                  setPreviewCard(null);
+                  setPreviewFace('front');
+                }}
                 className="px-4 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
               >
-                Close
+                Close Preview
               </button>
               <button
                 type="button"
                 onClick={() => {
                   generateSingleIdCardPdf(previewCard);
                   setPreviewCard(null);
+                  setPreviewFace('front');
                 }}
                 className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-colors shadow-md inline-flex items-center gap-1.5 cursor-pointer"
               >
