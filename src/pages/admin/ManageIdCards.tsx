@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { 
   CreditCard, 
   Search, 
@@ -41,8 +41,73 @@ import {
   reinstateIdCard, 
   deleteIdCard 
 } from '../../services/idCardService';
-import { generateSingleIdCardPdf, generateBulkIdCardsPdf, IdCardTheme, ID_CARD_THEMES } from '../../utils/idCardPdfGenerator';
+import { 
+  generateSingleIdCardPdf, 
+  generateBulkIdCardsPdf, 
+  IdCardTheme, 
+  ID_CARD_THEMES, 
+  ThemeConfig, 
+  buildCustomThemeConfig, 
+  getThemeConfig 
+} from '../../utils/idCardPdfGenerator';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
+
+const PALETTE_PRESETS = [
+  {
+    name: 'Navy & Amber Gold',
+    headerBgHex: '#0F172A',
+    accentHex: '#F59E0B',
+    bodyBgHex: '#F8FAFC',
+    labelHex: '#475569',
+    valueHex: '#0F172A',
+    badgeLabel: 'NAVY & GOLD PREP WING'
+  },
+  {
+    name: 'Deep Crimson & Platinum',
+    headerBgHex: '#4C0519',
+    accentHex: '#E2E8F0',
+    bodyBgHex: '#FFF1F2',
+    labelHex: '#881337',
+    valueHex: '#1E293B',
+    badgeLabel: 'CRIMSON HONORS ACADEMY'
+  },
+  {
+    name: 'Emerald & Bronze',
+    headerBgHex: '#064E3B',
+    accentHex: '#D97706',
+    bodyBgHex: '#ECFDF5',
+    labelHex: '#047857',
+    valueHex: '#064E3B',
+    badgeLabel: 'EMERALD CADET WING'
+  },
+  {
+    name: 'Imperial Purple & Soft Gold',
+    headerBgHex: '#3B0764',
+    accentHex: '#FBBF24',
+    bodyBgHex: '#FAF5FF',
+    labelHex: '#6B21A8',
+    valueHex: '#1E1B4B',
+    badgeLabel: 'IMPERIAL ENTRANCE WING'
+  },
+  {
+    name: 'Ocean Teal & Silver',
+    headerBgHex: '#0F4C5C',
+    accentHex: '#38BDF8',
+    bodyBgHex: '#F0FDFA',
+    labelHex: '#134E4A',
+    valueHex: '#0F172A',
+    badgeLabel: 'INTERNATIONAL LANGUAGES WING'
+  },
+  {
+    name: 'Onyx Black & Scarlet',
+    headerBgHex: '#18181B',
+    accentHex: '#EF4444',
+    bodyBgHex: '#FAFAFA',
+    labelHex: '#52525B',
+    valueHex: '#09090B',
+    badgeLabel: 'EXECUTIVE ADMISSIONS WING'
+  }
+];
 
 export default function ManageIdCards() {
   const [students, setStudents] = useState<StudentProfile[]>([]);
@@ -52,6 +117,51 @@ export default function ManageIdCards() {
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'revoked' | 'unissued'>('all');
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
   const [selectedTheme, setSelectedTheme] = useState<IdCardTheme>('cadet_college');
+  
+  // Custom Theme State
+  const [customTheme, setCustomTheme] = useState(() => {
+    if (typeof localStorage !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('iss_custom_id_card_theme');
+        if (saved) return JSON.parse(saved);
+      } catch {
+        // ignore
+      }
+    }
+    return {
+      name: '🎨 Custom Admin Theme',
+      category: 'Customized Institutional Color Theme',
+      headerBgHex: '#0F172A',
+      accentHex: '#F59E0B',
+      bodyBgHex: '#F8FAFC',
+      labelHex: '#475569',
+      valueHex: '#0F172A',
+      badgeLabel: 'OFFICIAL STUDENT ID CARD'
+    };
+  });
+
+  const [isCustomizerOpen, setIsCustomizerOpen] = useState(false);
+
+  const activeThemeConfig: ThemeConfig = useMemo(() => {
+    if (selectedTheme === 'custom') {
+      return buildCustomThemeConfig(customTheme);
+    }
+    return ID_CARD_THEMES[selectedTheme as Exclude<IdCardTheme, 'custom'>] || ID_CARD_THEMES.cadet_college;
+  }, [selectedTheme, customTheme]);
+
+  const handleSaveCustomTheme = (updated: typeof customTheme) => {
+    setCustomTheme(updated);
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem('iss_custom_id_card_theme', JSON.stringify(updated));
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    setSelectedTheme('custom');
+    setIsCustomizerOpen(false);
+    setToast({ type: 'success', text: 'Customized color theme saved and activated!' });
+  };
   
   // Generating / Loading states
   const [generatingId, setGeneratingId] = useState<string | null>(null);
@@ -80,8 +190,11 @@ export default function ManageIdCards() {
     fatherName: '',
     rollNo: '',
     program: '',
-    batch: '',
-    session: '',
+    group: 'Pre-Cadet Alpha',
+    address: 'Charsadda, KPK',
+    serialNo: 'ISS-SN-2026-0001',
+    batch: 'General',
+    session: '2026-2027',
     dob: '',
     bloodGroup: '',
     allergies: 'None',
@@ -95,6 +208,21 @@ export default function ManageIdCards() {
     isRevoked: false,
     revokedReason: ''
   });
+
+  const generateNextSerialNo = (cardsMap: Record<string, StudentIdCard>): string => {
+    let maxNum = 0;
+    Object.values(cardsMap).forEach(c => {
+      if (c.serialNo) {
+        const match = c.serialNo.match(/(\d+)$/);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (num > maxNum) maxNum = num;
+        }
+      }
+    });
+    const nextSeq = String(maxNum + 1).padStart(4, '0');
+    return `ISS-SN-${new Date().getFullYear()}-${nextSeq}`;
+  };
 
   const loadData = async () => {
     try {
@@ -121,13 +249,17 @@ export default function ManageIdCards() {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://iss.edu.pk';
     const studentIdentifier = student.id || student.studentId || `STU-${Date.now()}`;
     const roll = student.rollNo || 'ISS-2026-000';
+    const autoSerial = (student as any).serialNo || generateNextSerialNo(idCardsMap);
     return {
       studentId: studentIdentifier,
       studentName: student.fullName || 'Student Name',
       fatherName: student.fatherName || student.parentName || student.guardianName || 'Parent / Guardian',
       rollNo: roll,
       program: student.enrolledProgram || student.courseTitle || 'Cadet Wing & Academic Excellence',
-      batch: student.academicBatch || student.batch || 'IELTS',
+      group: student.group || (student as any).section || 'Pre-Cadet Alpha',
+      address: student.currentAddress || student.permanentAddress || 'Charsadda, KPK',
+      serialNo: autoSerial,
+      batch: student.academicBatch || student.batch || 'General',
       session: student.academicBatch || student.batch || '2026-2027',
       dob: student.dob || '2008-01-01',
       bloodGroup: student.bloodGroup || 'O+',
@@ -136,7 +268,7 @@ export default function ManageIdCards() {
       guardianName: student.guardianName || student.parentName || student.fatherName || 'Parent / Guardian',
       guardianPhone: student.guardianPhone || student.emergencyContactPhone || student.phone || '0300-0000000',
       photoBase64: student.photoBase64 || '',
-      qrCodeData: `${origin}/verify/${roll}`,
+      qrCodeData: `${origin}/verify/${roll}?sn=${autoSerial}`,
       issuedDate: student.admissionDate || 'JAN 2026',
       validUntil: 'DEC 2027',
       isActive: true,
@@ -153,7 +285,10 @@ export default function ManageIdCards() {
       fatherName: '',
       rollNo: `ISS-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
       program: 'Cadet College Entry Prep (Senior Wing)',
-      batch: 'IELTS',
+      group: 'Pre-Cadet Alpha',
+      address: 'Charsadda, KPK',
+      serialNo: generateNextSerialNo(idCardsMap),
+      batch: 'General',
       session: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
       dob: '2008-05-15',
       bloodGroup: 'B+',
@@ -180,8 +315,11 @@ export default function ManageIdCards() {
       fatherName: card.fatherName || card.guardianName || '',
       rollNo: card.rollNo || '',
       program: card.program || '',
-      batch: card.batch || '',
-      session: card.session || card.batch || '',
+      group: card.group || (card as any).section || 'Pre-Cadet Alpha',
+      address: card.address || (card as any).studentAddress || (card as any).currentAddress || 'Charsadda, KPK',
+      serialNo: card.serialNo || generateNextSerialNo(idCardsMap),
+      batch: card.batch || 'General',
+      session: card.session || card.batch || '2026-2027',
       dob: card.dob || '',
       bloodGroup: card.bloodGroup || '',
       allergies: card.allergies || 'None',
@@ -208,6 +346,9 @@ export default function ManageIdCards() {
       fatherName: student.fatherName || student.parentName || student.guardianName || defaultData.fatherName || '',
       rollNo: student.rollNo || defaultData.rollNo,
       program: student.enrolledProgram || student.courseTitle || defaultData.program,
+      group: student.group || (student as any).section || defaultData.group || 'Pre-Cadet Alpha',
+      address: student.currentAddress || student.permanentAddress || defaultData.address || 'Charsadda, KPK',
+      serialNo: defaultData.serialNo || generateNextSerialNo(idCardsMap),
       batch: student.academicBatch || student.batch || defaultData.batch,
       session: student.academicBatch || student.batch || defaultData.session || '2026-2027',
       dob: student.dob || defaultData.dob,
@@ -248,6 +389,7 @@ export default function ManageIdCards() {
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://iss.edu.pk';
       const cleanRoll = formFields.rollNo.trim();
       const targetCardId = editingCardId || formFields.studentId.trim() || cleanRoll;
+      const cleanSerial = formFields.serialNo.trim() || generateNextSerialNo(idCardsMap);
 
       const cardData: StudentIdCard = {
         id: targetCardId,
@@ -256,8 +398,11 @@ export default function ManageIdCards() {
         fatherName: formFields.fatherName.trim(),
         rollNo: cleanRoll,
         program: formFields.program.trim(),
-        batch: formFields.batch.trim(),
-        session: formFields.session.trim(),
+        group: formFields.group.trim(),
+        address: formFields.address.trim(),
+        serialNo: cleanSerial,
+        batch: formFields.batch.trim() || 'General',
+        session: formFields.session.trim() || '2026-2027',
         dob: formFields.dob.trim(),
         bloodGroup: formFields.bloodGroup.trim(),
         allergies: formFields.allergies.trim() || 'None',
@@ -267,7 +412,7 @@ export default function ManageIdCards() {
         issuedDate: formFields.issuedDate.trim(),
         validUntil: formFields.validUntil.trim(),
         photoBase64: formFields.photoBase64,
-        qrCodeData: `${origin}/verify/${cleanRoll}`,
+        qrCodeData: `${origin}/verify/${cleanRoll}?sn=${cleanSerial}`,
         isActive: formFields.isActive,
         isRevoked: formFields.isRevoked,
         revokedReason: formFields.isRevoked ? formFields.revokedReason.trim() : ''
@@ -384,9 +529,9 @@ export default function ManageIdCards() {
         await saveIdCard(sId, cardData);
       }
 
-      await generateSingleIdCardPdf(cardData, selectedTheme);
+      await generateSingleIdCardPdf(cardData, activeThemeConfig);
       setIdCardsMap(prev => ({ ...prev, [sId]: cardData }));
-      setToast({ type: 'success', text: `ID Card generated & downloaded (${ID_CARD_THEMES[selectedTheme]?.name}) for ${cardData.studentName}` });
+      setToast({ type: 'success', text: `ID Card generated & downloaded (${activeThemeConfig.name}) for ${cardData.studentName}` });
     } catch (err) {
       console.error(err);
       setToast({ type: 'error', text: 'Failed to generate ID card PDF.' });
@@ -405,24 +550,44 @@ export default function ManageIdCards() {
       setBulkGenerating(true);
       const cardsToGenerate: StudentIdCard[] = [];
 
+      let currentMax = 0;
+      Object.values(idCardsMap).forEach(c => {
+        if (c.serialNo) {
+          const match = c.serialNo.match(/(\d+)$/);
+          if (match) {
+            const num = parseInt(match[1], 10);
+            if (num > currentMax) currentMax = num;
+          }
+        }
+      });
+
       for (const sId of selectedStudentIds) {
-        const existingCard = idCardsMap[sId];
-        if (existingCard) {
-          cardsToGenerate.push(existingCard);
-        } else {
+        let existingCard = idCardsMap[sId];
+        if (!existingCard) {
           const student = students.find(s => (s.id || s.studentId) === sId);
           if (student) {
-            const cardData = constructDefaultCardFromStudent(student);
-            await saveIdCard(sId, cardData);
-            cardsToGenerate.push(cardData);
+            existingCard = constructDefaultCardFromStudent(student);
           }
+        }
+
+        if (existingCard) {
+          if (!existingCard.serialNo) {
+            currentMax += 1;
+            const seqStr = String(currentMax).padStart(4, '0');
+            existingCard = {
+              ...existingCard,
+              serialNo: `ISS-SN-${new Date().getFullYear()}-${seqStr}`
+            };
+            await saveIdCard(sId, existingCard);
+          }
+          cardsToGenerate.push(existingCard);
         }
       }
 
-      await generateBulkIdCardsPdf(cardsToGenerate, selectedTheme);
+      await generateBulkIdCardsPdf(cardsToGenerate, activeThemeConfig);
       setToast({ 
         type: 'success', 
-        text: `Generated printable 8-per-page A4 PDF (${ID_CARD_THEMES[selectedTheme]?.name}) for ${cardsToGenerate.length} students!` 
+        text: `Generated printable 8-per-page A4 PDF (${activeThemeConfig.name}) with sequential serial tracking for ${cardsToGenerate.length} students!` 
       });
       await loadData();
     } catch (err) {
@@ -511,15 +676,15 @@ export default function ManageIdCards() {
 
         {/* Action Buttons & Theme Selector */}
         <div className="flex flex-wrap items-center gap-3">
-          {/* Theme Selector Dropdown */}
-          <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200 shadow-2xs">
+          {/* Theme Selector Dropdown & Customize Button */}
+          <div className="flex flex-wrap items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200 shadow-2xs">
             <Palette className="w-4 h-4 text-amber-600 ml-1 shrink-0" />
             <span className="text-xs font-bold text-slate-700 hidden sm:inline">Theme:</span>
             <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1">
               <div 
                 className="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0" 
-                style={{ backgroundColor: ID_CARD_THEMES[selectedTheme]?.headerBgHex || '#1B3A2F' }}
-                title={ID_CARD_THEMES[selectedTheme]?.category}
+                style={{ backgroundColor: activeThemeConfig.headerBgHex || '#1B3A2F' }}
+                title={activeThemeConfig.category}
               />
               <select
                 value={selectedTheme}
@@ -531,8 +696,19 @@ export default function ManageIdCards() {
                     {t.name} ({t.category})
                   </option>
                 ))}
+                <option value="custom">🎨 Custom Color Theme ({customTheme.name || 'Custom'})</option>
               </select>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setIsCustomizerOpen(true)}
+              className="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition-all shadow-2xs inline-flex items-center gap-1 cursor-pointer"
+              title="Design Custom Palette"
+            >
+              <Palette className="w-3.5 h-3.5" />
+              <span>Customize</span>
+            </button>
           </div>
 
           <button
@@ -899,6 +1075,29 @@ export default function ManageIdCards() {
                   />
                 </div>
 
+                {/* Card Serial Number (Sequential Batch Tracking) */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-slate-700">
+                      Card Serial Number (Sequential)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setFormFields({ ...formFields, serialNo: generateNextSerialNo(idCardsMap) })}
+                      className="text-[10px] font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-2 py-0.5 rounded cursor-pointer"
+                    >
+                      ⚡ Auto-Next Sequence
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={formFields.serialNo}
+                    onChange={(e) => setFormFields({ ...formFields, serialNo: e.target.value })}
+                    placeholder="e.g., ISS-SN-2026-0001"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold text-slate-800 focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
                 {/* Father Name (Plain Text) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -927,30 +1126,30 @@ export default function ManageIdCards() {
                   />
                 </div>
 
-                {/* Batch (Plain Text) */}
+                {/* Academic Group (Plain Text) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Academic Batch
+                    Academic Group / Section
                   </label>
                   <input
                     type="text"
-                    value={formFields.batch}
-                    onChange={(e) => setFormFields({ ...formFields, batch: e.target.value })}
-                    placeholder="e.g., IELTS or Batch-A"
+                    value={formFields.group}
+                    onChange={(e) => setFormFields({ ...formFields, group: e.target.value })}
+                    placeholder="e.g., Pre-Cadet Alpha or Medical"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
                   />
                 </div>
 
-                {/* Session (Plain Text) */}
-                <div>
+                {/* Residential Address (Plain Text) */}
+                <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Session
+                    Student Permanent / Residential Address
                   </label>
                   <input
                     type="text"
-                    value={formFields.session}
-                    onChange={(e) => setFormFields({ ...formFields, session: e.target.value })}
-                    placeholder="e.g., 2026-2027"
+                    value={formFields.address}
+                    onChange={(e) => setFormFields({ ...formFields, address: e.target.value })}
+                    placeholder="e.g., House #12, St #4, Main Bazar, Charsadda, KPK"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
                   />
                 </div>
@@ -1291,7 +1490,7 @@ export default function ManageIdCards() {
                 <Palette className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                 <div 
                   className="w-3 h-3 rounded-full border border-slate-300 shrink-0" 
-                  style={{ backgroundColor: ID_CARD_THEMES[selectedTheme]?.headerBgHex || '#1B3A2F' }}
+                  style={{ backgroundColor: activeThemeConfig.headerBgHex || '#1B3A2F' }}
                 />
                 <span className="text-[11px] font-bold text-slate-600">Theme:</span>
                 <select
@@ -1304,7 +1503,15 @@ export default function ManageIdCards() {
                       {t.name} ({t.category})
                     </option>
                   ))}
+                  <option value="custom">🎨 Custom Color Theme ({customTheme.name || 'Custom'})</option>
                 </select>
+                <button
+                  type="button"
+                  onClick={() => setIsCustomizerOpen(true)}
+                  className="px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-900 rounded font-bold text-[10px] transition-colors cursor-pointer"
+                >
+                  Palette
+                </button>
               </div>
             </div>
 
@@ -1320,7 +1527,7 @@ export default function ManageIdCards() {
                   <div className={`card-flip-inner ${previewFace === 'back' ? 'is-flipped' : ''}`}>
                     {/* FRONT FACE */}
                     {(() => {
-                      const theme = ID_CARD_THEMES[selectedTheme] || ID_CARD_THEMES.cadet_college;
+                      const theme = activeThemeConfig;
                       return (
                         <div 
                           className="card-face-front id-card-physical-frame w-full rounded-2xl border-2 overflow-hidden shadow-lg p-5 space-y-3 relative text-left transition-all"
@@ -1340,15 +1547,20 @@ export default function ManageIdCards() {
                             className="text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 relative z-10"
                             style={{ backgroundColor: theme.headerBgHex, borderBottomColor: theme.accentHex }}
                           >
-                            <div>
-                              <span className="font-serif font-bold text-xs block">INTEGRATED STUDY SOLUTIONS</span>
-                              <span className="text-[9px] font-bold tracking-wider block" style={{ color: theme.accentHex }}>
+                            <div className="flex-1 pr-2 min-w-0">
+                              <span className="font-serif font-bold text-xs block truncate">INTEGRATED STUDY SOLUTIONS</span>
+                              <span className="text-[9px] font-bold tracking-wider block truncate" style={{ color: theme.accentHex }}>
                                 {theme.badgeLabel}
                               </span>
                             </div>
-                            <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${previewCard.isRevoked ? 'bg-rose-500 text-white' : 'bg-white/20 text-white'}`}>
-                              {previewCard.isRevoked ? 'REVOKED' : 'OFFICIAL'}
-                            </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className="text-[9px] font-mono font-bold bg-white/20 text-white px-2 py-0.5 rounded-full border border-white/20 whitespace-nowrap">
+                                SN: {(previewCard.serialNo || 'ISS-SN-2026-0001').replace(/^ISS-SN-/, '')}
+                              </span>
+                              <span className={`text-[9px] font-bold uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${previewCard.isRevoked ? 'bg-rose-500 text-white' : 'bg-white/20 text-white'}`}>
+                                {previewCard.isRevoked ? 'REVOKED' : 'OFFICIAL'}
+                              </span>
+                            </div>
                           </div>
 
                           {/* Top Section: Left Picture & Right Details */}
@@ -1411,34 +1623,38 @@ export default function ManageIdCards() {
                             </div>
                           </div>
 
-                          {/* Bottom Section: Program, Batch, Session, Issued, and Validity */}
+                          {/* Bottom Section: Program, Group, Valid Thru, Issued, and Address */}
                           <div className="pt-2 border-t space-y-1 text-xs relative z-10" style={{ borderColor: theme.accentHex }}>
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>PROGRAM:</span>
-                              <span className="font-semibold truncate" style={{ color: theme.valueHex }}>{previewCard.program}</span>
-                            </div>
-
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>BATCH:</span>
-                              <span className="font-semibold" style={{ color: theme.valueHex }}>{previewCard.batch}</span>
-                            </div>
-
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>SESSION:</span>
-                              <span className="font-semibold" style={{ color: theme.valueHex }}>{previewCard.session || previewCard.batch || '2026-2027'}</span>
-                            </div>
-
-                            <div className="flex items-baseline gap-1.5">
-                              <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>ISSUED:</span>
-                              <span className="font-semibold" style={{ color: theme.valueHex }}>{previewCard.issuedDate || 'JAN 2026'}</span>
-                            </div>
-
-                            <div className="flex items-center justify-between pt-0.5">
-                              <div className="flex items-baseline gap-1.5">
-                                <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>VALID THRU:</span>
-                                <span className="font-bold font-mono" style={{ color: theme.headerBgHex }}>{previewCard.validUntil || 'DEC 2027'}</span>
+                            {/* Grid Row 1: PROGRAM & GROUP */}
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="flex items-baseline gap-1">
+                                <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>PROGRAM:</span>
+                                <span className="font-semibold truncate text-[11px]" style={{ color: theme.valueHex }}>{previewCard.program}</span>
                               </div>
-                              <span className="text-[10px] font-mono" style={{ color: theme.labelHex }}>iss.edu.pk/verify</span>
+                              <div className="flex items-baseline gap-1">
+                                <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>GROUP:</span>
+                                <span className="font-semibold truncate text-[11px]" style={{ color: theme.valueHex }}>{previewCard.group || 'N/A'}</span>
+                              </div>
+                            </div>
+
+                            {/* Grid Row 2: ISSUED & VALID THRU */}
+                            <div className="grid grid-cols-2 gap-2">
+                              <div className="flex items-baseline gap-1">
+                                <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>ISSUED:</span>
+                                <span className="font-semibold text-[11px]" style={{ color: theme.valueHex }}>{previewCard.issuedDate || 'JAN 2026'}</span>
+                              </div>
+                              <div className="flex items-baseline gap-1">
+                                <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>VALID THRU:</span>
+                                <span className="font-bold font-mono text-[11px]" style={{ color: theme.headerBgHex }}>{previewCard.validUntil || 'DEC 2027'}</span>
+                              </div>
+                            </div>
+
+                            {/* Row 3: Dynamic Multi-Line ADDRESS */}
+                            <div className="flex items-start gap-1 pt-0.5 leading-tight">
+                              <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>ADDRESS:</span>
+                              <span className="font-semibold text-[10px] break-words flex-1" style={{ color: theme.valueHex }}>
+                                {previewCard.address || (previewCard as any).studentAddress || (previewCard as any).currentAddress || 'Charsadda, KPK'}
+                              </span>
                             </div>
                           </div>
                         </div>
@@ -1447,7 +1663,7 @@ export default function ManageIdCards() {
 
                     {/* BACK FACE */}
                     {(() => {
-                      const theme = ID_CARD_THEMES[selectedTheme] || ID_CARD_THEMES.cadet_college;
+                      const theme = activeThemeConfig;
                       return (
                         <div 
                           className="card-face-back id-card-physical-frame w-full rounded-2xl border-2 overflow-hidden shadow-lg p-5 space-y-3 relative text-left transition-all"
@@ -1565,10 +1781,15 @@ export default function ManageIdCards() {
 
                   {/* Header Navy Band */}
                   <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500 relative z-10">
-                    <span className="font-serif font-bold text-xs">INTEGRATED STUDY SOLUTIONS</span>
-                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${previewCard.isRevoked ? 'bg-rose-500 text-white' : 'bg-amber-400 text-slate-950'}`}>
-                      {previewCard.isRevoked ? 'REVOKED' : 'OFFICIAL ID'}
-                    </span>
+                    <span className="font-serif font-bold text-xs truncate flex-1 pr-2 min-w-0">INTEGRATED STUDY SOLUTIONS</span>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="text-[9px] font-mono font-bold bg-white/20 text-white px-2 py-0.5 rounded-full border border-white/20 whitespace-nowrap">
+                        SN: {(previewCard.serialNo || 'ISS-SN-2026-0001').replace(/^ISS-SN-/, '')}
+                      </span>
+                      <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full whitespace-nowrap ${previewCard.isRevoked ? 'bg-rose-500 text-white' : 'bg-amber-400 text-slate-950'}`}>
+                        {previewCard.isRevoked ? 'REVOKED' : 'OFFICIAL'}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Top Section: Left Picture & Right Details (In front of picture) */}
@@ -1612,40 +1833,49 @@ export default function ManageIdCards() {
                       </div>
 
                       <div className="text-slate-600 flex items-center gap-1 text-[11px]">
+                        <span className="font-bold text-slate-500 uppercase">ALLERGIES:</span>
+                        <span className="font-semibold text-rose-700">{previewCard.allergies || 'None'}</span>
+                      </div>
+
+                      <div className="text-slate-600 flex items-center gap-1 text-[11px]">
                         <span className="font-bold text-slate-500 uppercase">CNIC:</span>
                         <span className="font-mono text-slate-800">{previewCard.cnic || 'N/A'}</span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Bottom Section: Program, Batch, Session, Issued, and Validity BELOW the Picture with gap from dividing line */}
+                  {/* Bottom Section: Program, Group, Valid Thru, Issued, and Address */}
                   <div className="pt-2 border-t border-slate-200 space-y-1 text-xs relative z-10">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">PROGRAM:</span>
-                      <span className="font-semibold text-slate-900 truncate">{previewCard.program}</span>
-                    </div>
-
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">BATCH:</span>
-                      <span className="font-semibold text-slate-800">{previewCard.batch}</span>
-                    </div>
-
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">SESSION:</span>
-                      <span className="font-semibold text-slate-800">{previewCard.session || previewCard.batch || '2026-2027'}</span>
-                    </div>
-
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">ISSUED:</span>
-                      <span className="font-semibold text-slate-800">{previewCard.issuedDate || 'JAN 2026'}</span>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-0.5">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">VALID THRU:</span>
-                        <span className="font-bold text-emerald-700 font-mono">{previewCard.validUntil || 'DEC 2027'}</span>
+                    {/* Grid Row 1: PROGRAM & GROUP */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">PROGRAM:</span>
+                        <span className="font-semibold text-slate-900 truncate text-[11px]">{previewCard.program}</span>
                       </div>
-                      <span className="text-[10px] text-slate-400 font-mono">iss.edu.pk/verify</span>
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">GROUP:</span>
+                        <span className="font-semibold text-slate-900 truncate text-[11px]">{previewCard.group || 'N/A'}</span>
+                      </div>
+                    </div>
+
+                    {/* Grid Row 2: ISSUED & VALID THRU */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">ISSUED:</span>
+                        <span className="font-semibold text-slate-800 text-[11px]">{previewCard.issuedDate || 'JAN 2026'}</span>
+                      </div>
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">VALID THRU:</span>
+                        <span className="font-bold text-emerald-700 font-mono text-[11px]">{previewCard.validUntil || 'DEC 2027'}</span>
+                      </div>
+                    </div>
+
+                    {/* Row 3: Dynamic Multi-Line ADDRESS */}
+                    <div className="flex items-start gap-1 pt-0.5 leading-tight">
+                      <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">ADDRESS:</span>
+                      <span className="font-semibold text-[10px] text-slate-800 break-words flex-1">
+                        {previewCard.address || (previewCard as any).studentAddress || 'Charsadda, KPK'}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1693,7 +1923,7 @@ export default function ManageIdCards() {
                     {/* Right Column: QR Code on Back Face */}
                     <div className="flex flex-col items-center shrink-0">
                       {(() => {
-                        const activeTheme = ID_CARD_THEMES[selectedTheme] || ID_CARD_THEMES.cadet_college;
+                        const activeTheme = activeThemeConfig;
                         return (
                           <>
                             <div 
@@ -1748,14 +1978,324 @@ export default function ManageIdCards() {
               <button
                 type="button"
                 onClick={() => {
-                  generateSingleIdCardPdf(previewCard, selectedTheme);
+                  generateSingleIdCardPdf(previewCard, activeThemeConfig);
                   setPreviewCard(null);
                   setPreviewFace('front');
                 }}
                 className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-colors shadow-md inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                <span>Download PDF ({ID_CARD_THEMES[selectedTheme]?.name || 'Official'})</span>
+                <span>Download PDF ({activeThemeConfig.name})</span>
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* CUSTOM COLOR THEME CUSTOMIZER MODAL */}
+      {isCustomizerOpen && (
+        <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-8 space-y-6 shadow-2xl border border-slate-100 my-8">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 bg-amber-50 rounded-2xl border border-amber-200 text-amber-600">
+                  <Palette className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-xl font-serif font-bold text-slate-900">
+                    Custom ID Card Color Theme Generator
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Design a custom color theme for printed PVC ID cards and PDF exports.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsCustomizerOpen(false)}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Content: Split View (Live Minified Card Preview + Color Controls) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              
+              {/* Left Column: Live Card Preview (5 cols) */}
+              <div className="lg:col-span-5 bg-slate-100/70 rounded-2xl p-4 border border-slate-200 flex flex-col items-center justify-center space-y-4">
+                <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                  Live Custom Card Preview
+                </span>
+
+                {/* Minified Front Face Preview */}
+                {(() => {
+                  const previewThemeConfig = buildCustomThemeConfig(customTheme);
+                  return (
+                    <div className="w-full max-w-[300px] space-y-3">
+                      {/* FRONT CARD PREVIEW */}
+                      <div 
+                        className="rounded-2xl border-2 overflow-hidden shadow-md p-4 space-y-2 relative text-left transition-all"
+                        style={{ backgroundColor: previewThemeConfig.bodyBgHex, borderColor: previewThemeConfig.accentHex }}
+                      >
+                        {/* Header Band */}
+                        <div 
+                          className="text-white p-2 -mx-4 -mt-4 rounded-t-xl flex items-center justify-between border-b-2 relative z-10"
+                          style={{ backgroundColor: previewThemeConfig.headerBgHex, borderBottomColor: previewThemeConfig.accentHex }}
+                        >
+                          <div>
+                            <span className="font-serif font-bold text-[11px] block">INTEGRATED STUDY SOLUTIONS</span>
+                            <span className="text-[8px] font-bold tracking-wider block" style={{ color: previewThemeConfig.accentHex }}>
+                              {previewThemeConfig.badgeLabel || 'CUSTOM ACADEMY WING'}
+                            </span>
+                          </div>
+                          <span className="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-white/20 text-white">
+                            PREVIEW
+                          </span>
+                        </div>
+
+                        {/* Card Content */}
+                        <div className="flex items-start gap-3 pt-1 relative z-10">
+                          {/* Photo */}
+                          <div 
+                            className="w-12 h-15 bg-slate-200 border-2 rounded-lg shrink-0 flex items-center justify-center"
+                            style={{ borderColor: previewThemeConfig.accentHex }}
+                          >
+                            <User className="w-6 h-6 text-slate-400" />
+                          </div>
+
+                          {/* Data Fields */}
+                          <div className="flex-1 space-y-0.5 text-[10px]">
+                            <div className="font-bold text-xs font-serif uppercase truncate" style={{ color: previewThemeConfig.headerBgHex }}>
+                              Muhammad Ali Khan
+                            </div>
+                            <div 
+                              className="inline-block border font-mono font-bold text-[9px] px-1.5 py-0.2 rounded"
+                              style={{ backgroundColor: '#ffffff', borderColor: previewThemeConfig.accentHex, color: previewThemeConfig.headerBgHex }}
+                            >
+                              ROLL: ISS-2026-105
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <span className="font-bold uppercase" style={{ color: previewThemeConfig.labelHex }}>PROGRAM:</span>
+                              <span className="font-semibold truncate" style={{ color: previewThemeConfig.valueHex }}>Pre-Cadet Prep</span>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <span className="font-bold uppercase" style={{ color: previewThemeConfig.labelHex }}>BG:</span>
+                              <span className="font-bold" style={{ color: previewThemeConfig.headerBgHex }}>B+</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Bottom bar */}
+                        <div className="pt-1 border-t flex items-center justify-between text-[9px]" style={{ borderColor: previewThemeConfig.accentHex }}>
+                          <span className="font-bold" style={{ color: previewThemeConfig.headerBgHex }}>VALID: DEC 2027</span>
+                          <span style={{ color: previewThemeConfig.labelHex }}>iss.edu.pk/verify</span>
+                        </div>
+                      </div>
+
+                      <div className="text-center">
+                        <span className="text-[11px] text-slate-500 font-medium">
+                          Primary Header: <span className="font-mono font-bold text-slate-800">{previewThemeConfig.headerBgHex}</span> | Accent: <span className="font-mono font-bold text-slate-800">{previewThemeConfig.accentHex}</span>
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Right Column: Customizer Controls & Preset Swatches (7 cols) */}
+              <div className="lg:col-span-7 space-y-5">
+                
+                {/* Presets Grid */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Quick Preset Color Swatches
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {PALETTE_PRESETS.map((p, idx) => (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => {
+                          setCustomTheme((prev: any) => ({
+                            ...prev,
+                            headerBgHex: p.headerBgHex,
+                            accentHex: p.accentHex,
+                            bodyBgHex: p.bodyBgHex,
+                            labelHex: p.labelHex,
+                            valueHex: p.valueHex,
+                            badgeLabel: p.badgeLabel
+                          }));
+                        }}
+                        className="p-2 bg-slate-50 hover:bg-white border border-slate-200 hover:border-amber-400 rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-2xs group text-left"
+                      >
+                        <div className="flex flex-col gap-0.5 shrink-0">
+                          <div className="w-4 h-2.5 rounded-t" style={{ backgroundColor: p.headerBgHex }} />
+                          <div className="w-4 h-1.5 rounded-b" style={{ backgroundColor: p.accentHex }} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <span className="block text-[11px] font-bold text-slate-800 truncate group-hover:text-amber-700">
+                            {p.name}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Custom Color Controls */}
+                <div className="space-y-3 pt-2 border-t border-slate-100">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Custom Theme Color Settings
+                  </label>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    
+                    {/* Header Primary Color */}
+                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                      <label className="block text-[11px] font-bold text-slate-700">
+                        Header / Primary Color
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={customTheme.headerBgHex}
+                          onChange={(e) => setCustomTheme({ ...customTheme, headerBgHex: e.target.value })}
+                          className="w-8 h-8 rounded-lg cursor-pointer border border-slate-300 p-0"
+                        />
+                        <input
+                          type="text"
+                          value={customTheme.headerBgHex}
+                          onChange={(e) => setCustomTheme({ ...customTheme, headerBgHex: e.target.value })}
+                          className="flex-1 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono uppercase font-bold text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Accent / Metallic Border Color */}
+                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                      <label className="block text-[11px] font-bold text-slate-700">
+                        Accent / Border Color
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={customTheme.accentHex}
+                          onChange={(e) => setCustomTheme({ ...customTheme, accentHex: e.target.value })}
+                          className="w-8 h-8 rounded-lg cursor-pointer border border-slate-300 p-0"
+                        />
+                        <input
+                          type="text"
+                          value={customTheme.accentHex}
+                          onChange={(e) => setCustomTheme({ ...customTheme, accentHex: e.target.value })}
+                          className="flex-1 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono uppercase font-bold text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Label Text Color */}
+                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                      <label className="block text-[11px] font-bold text-slate-700">
+                        Field Label Text Color
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={customTheme.labelHex}
+                          onChange={(e) => setCustomTheme({ ...customTheme, labelHex: e.target.value })}
+                          className="w-8 h-8 rounded-lg cursor-pointer border border-slate-300 p-0"
+                        />
+                        <input
+                          type="text"
+                          value={customTheme.labelHex}
+                          onChange={(e) => setCustomTheme({ ...customTheme, labelHex: e.target.value })}
+                          className="flex-1 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono uppercase font-bold text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Value Text Color */}
+                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1">
+                      <label className="block text-[11px] font-bold text-slate-700">
+                        Data Value Text Color
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={customTheme.valueHex}
+                          onChange={(e) => setCustomTheme({ ...customTheme, valueHex: e.target.value })}
+                          className="w-8 h-8 rounded-lg cursor-pointer border border-slate-300 p-0"
+                        />
+                        <input
+                          type="text"
+                          value={customTheme.valueHex}
+                          onChange={(e) => setCustomTheme({ ...customTheme, valueHex: e.target.value })}
+                          className="flex-1 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono uppercase font-bold text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Background Color */}
+                    <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1 sm:col-span-2">
+                      <label className="block text-[11px] font-bold text-slate-700">
+                        Card Background Color
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          value={customTheme.bodyBgHex}
+                          onChange={(e) => setCustomTheme({ ...customTheme, bodyBgHex: e.target.value })}
+                          className="w-8 h-8 rounded-lg cursor-pointer border border-slate-300 p-0"
+                        />
+                        <input
+                          type="text"
+                          value={customTheme.bodyBgHex}
+                          onChange={(e) => setCustomTheme({ ...customTheme, bodyBgHex: e.target.value })}
+                          className="flex-1 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-mono uppercase font-bold text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+                      </div>
+                    </div>
+
+                  </div>
+
+                  {/* Badge Label Title */}
+                  <div className="pt-2">
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Header Subtitle / Wing Name
+                    </label>
+                    <input
+                      type="text"
+                      value={customTheme.badgeLabel}
+                      onChange={(e) => setCustomTheme({ ...customTheme, badgeLabel: e.target.value })}
+                      placeholder="e.g., OFFICIAL STUDENT ID CARD or SPECIAL CAMPUS WING"
+                      className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
+                    />
+                  </div>
+
+                </div>
+
+              </div>
+
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setIsCustomizerOpen(false)}
+                className="px-4 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSaveCustomTheme(customTheme)}
+                className="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm transition-all shadow-md inline-flex items-center gap-2 cursor-pointer"
+              >
+                <Check className="w-4 h-4" />
+                <span>Save &amp; Activate Custom Theme</span>
               </button>
             </div>
 

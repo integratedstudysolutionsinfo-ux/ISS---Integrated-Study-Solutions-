@@ -227,6 +227,8 @@ export interface StudentIdCard {
   guardianName: string;
   guardianPhone: string;
   group?: string;
+  address?: string;
+  serialNo?: string;
   allergies?: string;
   cnicNumber?: string;
   guardianCnic?: string;
