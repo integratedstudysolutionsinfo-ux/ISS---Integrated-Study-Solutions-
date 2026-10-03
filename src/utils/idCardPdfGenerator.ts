@@ -457,10 +457,10 @@ export async function drawIdCardBack(
   doc.setFillColor(...t.accentColor);
   doc.rect(startX, startY + 7.0, w, 0.6, 'F');
 
-  // 4. QR Code on BACK SIDE (Size 15mm)
-  const qrSize = 15.0;
-  const qrX = startX + w - qrSize - 4.5;
-  const qrY = startY + 9.0;
+  // 4. QR Code on BACK SIDE (Reduced size: 11.5mm)
+  const qrSize = 11.5;
+  const qrX = startX + w - qrSize - 4.0;
+  const qrY = startY + 9.5;
 
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(...t.accentColor);
@@ -479,19 +479,19 @@ export async function drawIdCardBack(
     }
   }
 
-  // Scan instruction badge below QR Code
+  // Scan instruction badge below QR Code (Compact 4.5pt normal text)
   const badgeW = qrSize + 2;
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(...t.accentColor);
   doc.setLineWidth(0.2);
-  doc.roundedRect(qrX - 1, qrY + qrSize + 1.0, badgeW, 3.2, 0.8, 0.8, 'FD');
+  doc.roundedRect(qrX - 1, qrY + qrSize + 0.8, badgeW, 2.2, 0.4, 0.4, 'FD');
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(4.5);
   doc.setTextColor(...t.headerBg);
   const scanText = 'SCAN TO VERIFY';
   const scanTextW = doc.getTextWidth(scanText);
-  doc.text(scanText, (qrX - 1) + (badgeW - scanTextW) / 2, qrY + qrSize + 3.2);
+  doc.text(scanText, (qrX - 1) + (badgeW - scanTextW) / 2, qrY + qrSize + 2.3);
 
   // 5. Contact & Identity Information (Left Column)
   const leftX = startX + 3.5;

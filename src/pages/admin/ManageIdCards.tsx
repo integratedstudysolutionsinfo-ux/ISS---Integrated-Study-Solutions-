@@ -84,6 +84,7 @@ export default function ManageIdCards() {
     session: '',
     dob: '',
     bloodGroup: '',
+    allergies: 'None',
     cnic: '',
     guardianName: '',
     guardianPhone: '',
@@ -130,6 +131,7 @@ export default function ManageIdCards() {
       session: student.academicBatch || student.batch || '2026-2027',
       dob: student.dob || '2008-01-01',
       bloodGroup: student.bloodGroup || 'O+',
+      allergies: (student as any).allergies || (student as any).medicalNotes || 'None',
       cnic: student.cnic || 'N/A',
       guardianName: student.guardianName || student.parentName || student.fatherName || 'Parent / Guardian',
       guardianPhone: student.guardianPhone || student.emergencyContactPhone || student.phone || '0300-0000000',
@@ -155,6 +157,7 @@ export default function ManageIdCards() {
       session: `${new Date().getFullYear()}-${new Date().getFullYear() + 1}`,
       dob: '2008-05-15',
       bloodGroup: 'B+',
+      allergies: 'None',
       cnic: '',
       guardianName: '',
       guardianPhone: '',
@@ -181,6 +184,7 @@ export default function ManageIdCards() {
       session: card.session || card.batch || '',
       dob: card.dob || '',
       bloodGroup: card.bloodGroup || '',
+      allergies: card.allergies || 'None',
       cnic: card.cnic || '',
       guardianName: card.guardianName || '',
       guardianPhone: card.guardianPhone || '',
@@ -208,6 +212,7 @@ export default function ManageIdCards() {
       session: student.academicBatch || student.batch || defaultData.session || '2026-2027',
       dob: student.dob || defaultData.dob,
       bloodGroup: student.bloodGroup || defaultData.bloodGroup,
+      allergies: (student as any).allergies || (student as any).medicalNotes || defaultData.allergies || 'None',
       cnic: student.cnic || defaultData.cnic,
       guardianName: student.guardianName || student.parentName || student.fatherName || defaultData.guardianName,
       guardianPhone: student.guardianPhone || student.emergencyContactPhone || student.phone || defaultData.guardianPhone,
@@ -255,6 +260,7 @@ export default function ManageIdCards() {
         session: formFields.session.trim(),
         dob: formFields.dob.trim(),
         bloodGroup: formFields.bloodGroup.trim(),
+        allergies: formFields.allergies.trim() || 'None',
         cnic: formFields.cnic.trim(),
         guardianName: formFields.guardianName.trim(),
         guardianPhone: formFields.guardianPhone.trim(),
@@ -977,6 +983,20 @@ export default function ManageIdCards() {
                   />
                 </div>
 
+                {/* Allergies / Medical Notes (Plain Text) */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Allergies / Medical Notes (Plain Text)
+                  </label>
+                  <input
+                    type="text"
+                    value={formFields.allergies}
+                    onChange={(e) => setFormFields({ ...formFields, allergies: e.target.value })}
+                    placeholder="e.g., None or Dust / Penicillin Allergy"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-medium focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
+                  />
+                </div>
+
                 {/* Date of Birth (Plain Text) */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
@@ -1380,6 +1400,11 @@ export default function ManageIdCards() {
                               </div>
 
                               <div className="flex items-center gap-1 text-[11px]">
+                                <span className="font-bold uppercase" style={{ color: theme.labelHex }}>ALLERGIES:</span>
+                                <span className="font-semibold text-rose-700" style={{ color: theme.valueHex }}>{previewCard.allergies || 'None'}</span>
+                              </div>
+
+                              <div className="flex items-center gap-1 text-[11px]">
                                 <span className="font-bold uppercase" style={{ color: theme.labelHex }}>CNIC:</span>
                                 <span className="font-mono" style={{ color: theme.valueHex }}>{previewCard.cnic || 'N/A'}</span>
                               </div>
@@ -1472,15 +1497,15 @@ export default function ManageIdCards() {
                             {/* Right Column: QR Code on Back Face */}
                             <div className="flex flex-col items-center shrink-0">
                               <div 
-                                className="w-18 h-18 bg-white border-2 rounded-xl p-1.5 flex items-center justify-center shadow-2xs"
+                                className="w-13 h-13 bg-white border-2 rounded-lg p-1 flex items-center justify-center shadow-2xs"
                                 style={{ borderColor: theme.accentHex }}
                               >
-                                <div className="w-full h-full rounded-lg flex items-center justify-center text-white text-[9px] font-mono text-center p-1" style={{ backgroundColor: theme.headerBgHex }}>
+                                <div className="w-full h-full rounded-md flex items-center justify-center text-white text-[8px] font-mono text-center p-0.5" style={{ backgroundColor: theme.headerBgHex }}>
                                   [QR CODE]
                                 </div>
                               </div>
                               <span 
-                                className="text-[9px] font-bold uppercase mt-1 px-2 py-0.5 rounded border"
+                                className="text-[7px] font-normal uppercase mt-1 px-1.5 py-[1px] rounded border tracking-tight"
                                 style={{ backgroundColor: '#ffffff', borderColor: theme.accentHex, color: theme.headerBgHex }}
                               >
                                 SCAN TO VERIFY
@@ -1667,14 +1692,27 @@ export default function ManageIdCards() {
 
                     {/* Right Column: QR Code on Back Face */}
                     <div className="flex flex-col items-center shrink-0">
-                      <div className="w-18 h-18 bg-white border-2 border-amber-400 rounded-xl p-1.5 flex items-center justify-center shadow-xs">
-                        <div className="w-full h-full bg-slate-900 rounded-lg flex items-center justify-center text-white text-[9px] font-mono text-center p-1">
-                          [QR CODE]
-                        </div>
-                      </div>
-                      <span className="text-[9px] font-bold text-slate-700 uppercase mt-1 bg-slate-100 px-2 py-0.5 rounded">
-                        SCAN TO VERIFY
-                      </span>
+                      {(() => {
+                        const activeTheme = ID_CARD_THEMES[selectedTheme] || ID_CARD_THEMES.cadet_college;
+                        return (
+                          <>
+                            <div 
+                              className="w-13 h-13 bg-white border-2 rounded-lg p-1 flex items-center justify-center shadow-2xs"
+                              style={{ borderColor: activeTheme.accentHex }}
+                            >
+                              <div className="w-full h-full rounded-md flex items-center justify-center text-white text-[8px] font-mono text-center p-0.5" style={{ backgroundColor: activeTheme.headerBgHex }}>
+                                [QR CODE]
+                              </div>
+                            </div>
+                            <span 
+                              className="text-[7px] font-normal uppercase mt-1 px-1.5 py-[1px] rounded border tracking-tight"
+                              style={{ backgroundColor: '#ffffff', borderColor: activeTheme.accentHex, color: activeTheme.headerBgHex }}
+                            >
+                              SCAN TO VERIFY
+                            </span>
+                          </>
+                        );
+                      })()}
                     </div>
                   </div>
 
