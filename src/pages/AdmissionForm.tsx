@@ -45,6 +45,7 @@ export default function AdmissionForm() {
   const [totalMarks, setTotalMarks] = useState('1100');
   const [passingYear, setPassingYear] = useState('2025');
   const [boardUniversity, setBoardUniversity] = useState('BISE Peshawar');
+  const [group, setGroup] = useState('');
 
   // Section C: Program & Batch Selection
   const [selectedProgramId, setSelectedProgramId] = useState('');
@@ -253,6 +254,7 @@ export default function AdmissionForm() {
         passingYear,
         yearOfPassing: passingYear,
         boardUniversity: boardUniversity.trim(),
+        group: group.trim(),
 
         // Section C: Program Selection
         programId: selectedProgramId,
@@ -716,7 +718,7 @@ export default function AdmissionForm() {
               </select>
             </div>
 
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Board / University *</label>
               <input 
                 type="text" 
@@ -724,6 +726,17 @@ export default function AdmissionForm() {
                 value={boardUniversity} 
                 onChange={e => setBoardUniversity(e.target.value)} 
                 placeholder="e.g. BISE Peshawar / Federal Board (FBISE)" 
+                className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-hidden" 
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Group / Section (Optional)</label>
+              <input 
+                type="text" 
+                value={group} 
+                onChange={e => setGroup(e.target.value)} 
+                placeholder="e.g. Group A, Section 1" 
                 className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-hidden" 
               />
             </div>

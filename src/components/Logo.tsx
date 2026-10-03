@@ -28,7 +28,7 @@ export default function Logo({
           Integrated Study Solutions
         </span>
         {showTagline && (
-          <span className={`text-[10px] sm:text-xs md:text-sm ${taglineColor} font-semibold tracking-wider font-serif italic truncate mt-0.5`}>
+          <span className={`text-[10px] sm:text-xs md:text-sm ${taglineColor} font-semibold tracking-wider font-serif italic truncate mt-0.5 hidden sm:inline-block`}>
             Fides, Veritas, Ingenium
           </span>
         )}

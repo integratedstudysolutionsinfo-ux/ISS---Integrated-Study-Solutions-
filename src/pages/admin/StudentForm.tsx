@@ -81,6 +81,7 @@ export default function StudentForm() {
   const [admissionDate, setAdmissionDate] = useState(
     new Date().toISOString().split('T')[0]
   );
+  const [group, setGroup] = useState('');
 
   // Section C: Guardian & Emergency Contact
   const [guardianName, setGuardianName] = useState('');
@@ -156,6 +157,7 @@ export default function StudentForm() {
             setSelectedBatchId(studentData.batchId || '');
             setRollNo(studentData.rollNo || '');
             setAdmissionDate(studentData.admissionDate || new Date().toISOString().split('T')[0]);
+            setGroup(studentData.group || '');
 
             setGuardianName(studentData.guardianName || studentData.parentName || '');
             setRelationToStudent(studentData.relationToStudent || 'Father');
@@ -288,6 +290,7 @@ export default function StudentForm() {
         academicBatch: academicBatchName,
         rollNo: rollNo.trim(),
         admissionDate,
+        group: group.trim(),
 
         guardianName: guardianName.trim() || fatherName.trim(),
         relationToStudent,
@@ -853,6 +856,19 @@ export default function StudentForm() {
                 value={boardUniversity}
                 onChange={(e) => setBoardUniversity(e.target.value)}
                 placeholder="e.g. BISE Peshawar, FBISE Islamabad, Cambridge"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Group / Section
+              </label>
+              <input
+                type="text"
+                value={group}
+                onChange={(e) => setGroup(e.target.value)}
+                placeholder="e.g. Group A, Section 1, Morning"
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
               />
             </div>

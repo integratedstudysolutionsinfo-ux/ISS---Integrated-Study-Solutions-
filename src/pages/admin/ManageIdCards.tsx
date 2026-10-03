@@ -25,7 +25,8 @@ import {
   Phone,
   Droplet,
   Layers,
-  Sparkles
+  Sparkles,
+  Palette
 } from 'lucide-react';
 import { StudentProfile } from '../../services/studentService';
 import { adminFetchStudents } from '../../services/adminService';
@@ -40,7 +41,7 @@ import {
   reinstateIdCard, 
   deleteIdCard 
 } from '../../services/idCardService';
-import { generateSingleIdCardPdf, generateBulkIdCardsPdf } from '../../utils/idCardPdfGenerator';
+import { generateSingleIdCardPdf, generateBulkIdCardsPdf, IdCardTheme, ID_CARD_THEMES } from '../../utils/idCardPdfGenerator';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
 
 export default function ManageIdCards() {
@@ -50,6 +51,7 @@ export default function ManageIdCards() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'revoked' | 'unissued'>('all');
   const [selectedStudentIds, setSelectedStudentIds] = useState<string[]>([]);
+  const [selectedTheme, setSelectedTheme] = useState<IdCardTheme>('cadet_college');
   
   // Generating / Loading states
   const [generatingId, setGeneratingId] = useState<string | null>(null);
@@ -376,9 +378,9 @@ export default function ManageIdCards() {
         await saveIdCard(sId, cardData);
       }
 
-      await generateSingleIdCardPdf(cardData);
+      await generateSingleIdCardPdf(cardData, selectedTheme);
       setIdCardsMap(prev => ({ ...prev, [sId]: cardData }));
-      setToast({ type: 'success', text: `ID Card generated & downloaded for ${cardData.studentName}` });
+      setToast({ type: 'success', text: `ID Card generated & downloaded (${ID_CARD_THEMES[selectedTheme]?.name}) for ${cardData.studentName}` });
     } catch (err) {
       console.error(err);
       setToast({ type: 'error', text: 'Failed to generate ID card PDF.' });
@@ -411,10 +413,10 @@ export default function ManageIdCards() {
         }
       }
 
-      await generateBulkIdCardsPdf(cardsToGenerate);
+      await generateBulkIdCardsPdf(cardsToGenerate, selectedTheme);
       setToast({ 
         type: 'success', 
-        text: `Generated printable 8-per-page A4 PDF for ${cardsToGenerate.length} students!` 
+        text: `Generated printable 8-per-page A4 PDF (${ID_CARD_THEMES[selectedTheme]?.name}) for ${cardsToGenerate.length} students!` 
       });
       await loadData();
     } catch (err) {
@@ -501,8 +503,32 @@ export default function ManageIdCards() {
           </p>
         </div>
 
-        {/* Action Buttons */}
+        {/* Action Buttons & Theme Selector */}
         <div className="flex flex-wrap items-center gap-3">
+          {/* Theme Selector Dropdown */}
+          <div className="flex items-center gap-2 bg-slate-100 p-1.5 rounded-xl border border-slate-200 shadow-2xs">
+            <Palette className="w-4 h-4 text-amber-600 ml-1 shrink-0" />
+            <span className="text-xs font-bold text-slate-700 hidden sm:inline">Theme:</span>
+            <div className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1">
+              <div 
+                className="w-3.5 h-3.5 rounded-full border border-slate-300 shrink-0" 
+                style={{ backgroundColor: ID_CARD_THEMES[selectedTheme]?.headerBgHex || '#1B3A2F' }}
+                title={ID_CARD_THEMES[selectedTheme]?.category}
+              />
+              <select
+                value={selectedTheme}
+                onChange={(e) => setSelectedTheme(e.target.value as IdCardTheme)}
+                className="bg-transparent text-slate-900 text-xs font-bold focus:outline-none cursor-pointer"
+              >
+                {Object.values(ID_CARD_THEMES).map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name} ({t.category})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           <button
             onClick={loadData}
             disabled={loading}
@@ -1208,35 +1234,58 @@ export default function ManageIdCards() {
               </button>
             </div>
 
-            {/* Switch between Front, Back, or Both (Print Sheet) */}
-            <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl no-print">
-              <button
-                type="button"
-                onClick={() => setPreviewFace('front')}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  previewFace === 'front' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Front Face
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewFace('back')}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  previewFace === 'back' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Back Face
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewFace('both')}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  previewFace === 'both' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
-                }`}
-              >
-                Both Faces (Print Layout)
-              </button>
+            {/* Switch between Front, Back, or Both (Print Sheet) & Theme Selector */}
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-100 p-1.5 rounded-xl no-print">
+              <div className="flex items-center gap-1 flex-1">
+                <button
+                  type="button"
+                  onClick={() => setPreviewFace('front')}
+                  className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    previewFace === 'front' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Front Face
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewFace('back')}
+                  className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    previewFace === 'back' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Back Face
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewFace('both')}
+                  className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                    previewFace === 'both' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  Both Faces (Print Layout)
+                </button>
+              </div>
+
+              {/* Theme Selector inside Modal */}
+              <div className="flex items-center gap-2 px-2.5 py-1 bg-white rounded-lg border border-slate-200">
+                <Palette className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <div 
+                  className="w-3 h-3 rounded-full border border-slate-300 shrink-0" 
+                  style={{ backgroundColor: ID_CARD_THEMES[selectedTheme]?.headerBgHex || '#1B3A2F' }}
+                />
+                <span className="text-[11px] font-bold text-slate-600">Theme:</span>
+                <select
+                  value={selectedTheme}
+                  onChange={(e) => setSelectedTheme(e.target.value as IdCardTheme)}
+                  className="bg-transparent text-slate-900 text-xs font-bold focus:outline-none cursor-pointer"
+                >
+                  {Object.values(ID_CARD_THEMES).map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name} ({t.category})
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             {/* Interactive 3D Flip Card Container */}
@@ -1250,162 +1299,206 @@ export default function ManageIdCards() {
                 >
                   <div className={`card-flip-inner ${previewFace === 'back' ? 'is-flipped' : ''}`}>
                     {/* FRONT FACE */}
-                    <div className="card-face-front id-card-physical-frame w-full rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-lg p-5 space-y-3 relative text-left">
-                      {/* Centered Background Watermark (18% Opacity) */}
-                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
-                        <img
-                          src="https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png"
-                          alt="ISS Logo Watermark"
-                          className="w-32 h-32 object-contain opacity-[0.18] select-none"
-                        />
-                      </div>
+                    {(() => {
+                      const theme = ID_CARD_THEMES[selectedTheme] || ID_CARD_THEMES.cadet_college;
+                      return (
+                        <div 
+                          className="card-face-front id-card-physical-frame w-full rounded-2xl border-2 overflow-hidden shadow-lg p-5 space-y-3 relative text-left transition-all"
+                          style={{ backgroundColor: theme.bodyBgHex, borderColor: theme.accentHex }}
+                        >
+                          {/* Centered Background Watermark */}
+                          <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                            <img
+                              src="https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png"
+                              alt="ISS Logo Watermark"
+                              className="w-32 h-32 object-contain opacity-[0.18] select-none"
+                            />
+                          </div>
 
-                      {/* Header Navy Band */}
-                      <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500 relative z-10">
-                        <span className="font-serif font-bold text-xs">INTEGRATED STUDY SOLUTIONS</span>
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${previewCard.isRevoked ? 'bg-rose-500 text-white' : 'bg-amber-400 text-slate-950'}`}>
-                          {previewCard.isRevoked ? 'REVOKED' : 'OFFICIAL ID'}
-                        </span>
-                      </div>
-
-                      {/* Top Section: Left Picture & Right Details (In front of picture) */}
-                      <div className="flex items-start gap-3 pt-1 relative z-10">
-                        {/* Left Column: Picture (Width reduced by 1 point) */}
-                        <div className="w-18 h-22 rounded-lg bg-slate-100 border-2 border-amber-400 overflow-hidden shrink-0 flex items-center justify-center">
-                          {previewCard.photoBase64 ? (
-                            <img src={previewCard.photoBase64} alt={previewCard.studentName} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex flex-col items-center justify-center font-bold text-slate-400 text-[10px]">
-                              <User className="w-6 h-6 mb-1" />
-                              <span>PHOTO</span>
+                          {/* Header Band */}
+                          <div 
+                            className="text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 relative z-10"
+                            style={{ backgroundColor: theme.headerBgHex, borderBottomColor: theme.accentHex }}
+                          >
+                            <div>
+                              <span className="font-serif font-bold text-xs block">INTEGRATED STUDY SOLUTIONS</span>
+                              <span className="text-[9px] font-bold tracking-wider block" style={{ color: theme.accentHex }}>
+                                {theme.badgeLabel}
+                              </span>
                             </div>
-                          )}
-                        </div>
-
-                        {/* Right Column (In front of Picture): Name, Roll No, Father Name, DOB, Blood Group, CNIC */}
-                        <div className="flex-1 space-y-1 text-xs">
-                          <div>
-                            <div className="font-bold text-sm text-slate-900 leading-tight">{previewCard.studentName}</div>
-                            <div className="text-[10px] text-slate-400 font-mono mt-0.5">Ref: {previewCard.studentId || previewCard.rollNo}</div>
+                            <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${previewCard.isRevoked ? 'bg-rose-500 text-white' : 'bg-white/20 text-white'}`}>
+                              {previewCard.isRevoked ? 'REVOKED' : 'OFFICIAL'}
+                            </span>
                           </div>
 
-                          <div className="inline-block bg-amber-50 border border-amber-300 text-amber-900 font-mono font-bold text-xs px-2.5 py-0.5 rounded-md">
-                            ROLL: {previewCard.rollNo}
+                          {/* Top Section: Left Picture & Right Details */}
+                          <div className="flex items-start gap-3 pt-1 relative z-10">
+                            <div 
+                              className="w-18 h-22 rounded-lg bg-white border-2 overflow-hidden shrink-0 flex items-center justify-center shadow-2xs"
+                              style={{ borderColor: theme.accentHex }}
+                            >
+                              {previewCard.photoBase64 ? (
+                                <img src={previewCard.photoBase64} alt={previewCard.studentName} className="w-full h-full object-cover" />
+                              ) : (
+                                <div className="w-full h-full flex flex-col items-center justify-center font-bold text-slate-400 text-[10px]">
+                                  <User className="w-6 h-6 mb-1" />
+                                  <span>PHOTO</span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex-1 space-y-1 text-xs">
+                              <div>
+                                <div className="font-bold text-sm leading-tight uppercase font-serif" style={{ color: theme.headerBgHex }}>
+                                  {previewCard.studentName}
+                                </div>
+                                <div className="text-[10px] font-mono mt-0.5" style={{ color: theme.labelHex }}>
+                                  Ref: {previewCard.studentId || previewCard.rollNo}
+                                </div>
+                              </div>
+
+                              <div 
+                                className="inline-block border font-mono font-bold text-xs px-2.5 py-0.5 rounded-md"
+                                style={{ backgroundColor: '#ffffff', borderColor: theme.accentHex, color: theme.headerBgHex }}
+                              >
+                                ROLL: {previewCard.rollNo}
+                              </div>
+
+                              <div className="flex items-center gap-1 text-[11px]">
+                                <span className="font-bold uppercase" style={{ color: theme.labelHex }}>F/NAME:</span>
+                                <span className="font-semibold" style={{ color: theme.valueHex }}>{previewCard.fatherName || previewCard.guardianName || 'Parent / Guardian'}</span>
+                              </div>
+
+                              <div className="flex items-center gap-1 text-[11px]">
+                                <span className="font-bold uppercase" style={{ color: theme.labelHex }}>DOB:</span>
+                                <span className="font-semibold" style={{ color: theme.valueHex }}>{previewCard.dob || 'N/A'}</span>
+                              </div>
+
+                              <div className="flex items-center gap-1 text-[11px]">
+                                <span className="font-bold uppercase" style={{ color: theme.labelHex }}>BG:</span>
+                                <span className="font-bold font-mono" style={{ color: theme.headerBgHex }}>{previewCard.bloodGroup || 'O+'}</span>
+                              </div>
+
+                              <div className="flex items-center gap-1 text-[11px]">
+                                <span className="font-bold uppercase" style={{ color: theme.labelHex }}>CNIC:</span>
+                                <span className="font-mono" style={{ color: theme.valueHex }}>{previewCard.cnic || 'N/A'}</span>
+                              </div>
+                            </div>
                           </div>
 
-                          <div className="text-slate-600 flex items-center gap-1 text-[11px]">
-                            <span className="font-bold text-slate-500 uppercase">F/NAME:</span>
-                            <span className="font-semibold text-slate-800">{previewCard.fatherName || previewCard.guardianName || 'Parent / Guardian'}</span>
+                          {/* Bottom Section: Program, Batch, Session, Issued, and Validity */}
+                          <div className="pt-2 border-t space-y-1 text-xs relative z-10" style={{ borderColor: theme.accentHex }}>
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>PROGRAM:</span>
+                              <span className="font-semibold truncate" style={{ color: theme.valueHex }}>{previewCard.program}</span>
+                            </div>
+
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>BATCH:</span>
+                              <span className="font-semibold" style={{ color: theme.valueHex }}>{previewCard.batch}</span>
+                            </div>
+
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>SESSION:</span>
+                              <span className="font-semibold" style={{ color: theme.valueHex }}>{previewCard.session || previewCard.batch || '2026-2027'}</span>
+                            </div>
+
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>ISSUED:</span>
+                              <span className="font-semibold" style={{ color: theme.valueHex }}>{previewCard.issuedDate || 'JAN 2026'}</span>
+                            </div>
+
+                            <div className="flex items-center justify-between pt-0.5">
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>VALID THRU:</span>
+                                <span className="font-bold font-mono" style={{ color: theme.headerBgHex }}>{previewCard.validUntil || 'DEC 2027'}</span>
+                              </div>
+                              <span className="text-[10px] font-mono" style={{ color: theme.labelHex }}>iss.edu.pk/verify</span>
+                            </div>
                           </div>
-
-                          <div className="text-slate-600 flex items-center gap-1 text-[11px]">
-                            <span className="font-bold text-slate-500 uppercase">DOB:</span>
-                            <span className="font-semibold text-slate-800">{previewCard.dob || 'N/A'}</span>
-                          </div>
-
-                          <div className="text-slate-600 flex items-center gap-1 text-[11px]">
-                            <span className="font-bold text-slate-500 uppercase">BG:</span>
-                            <span className="font-bold text-rose-600 font-mono">{previewCard.bloodGroup || 'O+'}</span>
-                          </div>
-
-                          <div className="text-slate-600 flex items-center gap-1 text-[11px]">
-                            <span className="font-bold text-slate-500 uppercase">CNIC:</span>
-                            <span className="font-mono text-slate-800">{previewCard.cnic || 'N/A'}</span>
-                          </div>
                         </div>
-                      </div>
-
-                      {/* Bottom Section: Program, Batch, Session, Issued, and Validity BELOW the Picture with gap from dividing line */}
-                      <div className="pt-2 border-t border-slate-200 space-y-1 text-xs relative z-10">
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">PROGRAM:</span>
-                          <span className="font-semibold text-slate-900 truncate">{previewCard.program}</span>
-                        </div>
-
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">BATCH:</span>
-                          <span className="font-semibold text-slate-800">{previewCard.batch}</span>
-                        </div>
-
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">SESSION:</span>
-                          <span className="font-semibold text-slate-800">{previewCard.session || previewCard.batch || '2026-2027'}</span>
-                        </div>
-
-                        <div className="flex items-baseline gap-1.5">
-                          <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">ISSUED:</span>
-                          <span className="font-semibold text-slate-800">{previewCard.issuedDate || 'JAN 2026'}</span>
-                        </div>
-
-                        <div className="flex items-center justify-between pt-0.5">
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">VALID THRU:</span>
-                            <span className="font-bold text-emerald-700 font-mono">{previewCard.validUntil || 'DEC 2027'}</span>
-                          </div>
-                          <span className="text-[10px] text-slate-400 font-mono">iss.edu.pk/verify</span>
-                        </div>
-                      </div>
-                    </div>
+                      );
+                    })()}
 
                     {/* BACK FACE */}
-                    <div className="card-face-back id-card-physical-frame w-full rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-lg p-5 space-y-3 relative text-left">
-                      {/* Centered Background Watermark (18% Opacity) */}
-                      <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
-                        <img
-                          src="https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png"
-                          alt="ISS Logo Watermark"
-                          className="w-32 h-32 object-contain opacity-[0.18] select-none"
-                        />
-                      </div>
-
-                      {/* Header Band */}
-                      <div className="bg-slate-950 text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 border-amber-500 relative z-10">
-                        <span className="font-serif font-bold text-xs">EMERGENCY &amp; VERIFICATION DETAILS</span>
-                        <span className="text-[10px] font-bold uppercase text-amber-400">BACK FACE</span>
-                      </div>
-
-                      <div className="flex items-start justify-between gap-4 pt-1 relative z-10">
-                        {/* Left Column: Contacts & Identity (strictly max width to prevent QR overlap) */}
-                        <div className="flex-1 space-y-1.5 text-xs max-w-[280px]">
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">GUARDIAN:</span>
-                            <span className="font-bold text-slate-900 truncate">{previewCard.guardianName || 'Parent / Guardian'}</span>
-                          </div>
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">EMERGENCY PHONE:</span>
-                            <span className="font-semibold font-mono text-slate-800">{previewCard.guardianPhone || 'N/A'}</span>
-                          </div>
-                          <div className="flex items-baseline gap-1.5">
-                            <span className="text-[10px] font-bold text-slate-400 uppercase shrink-0">CNIC / B-FORM:</span>
-                            <span className="font-mono text-slate-700">{previewCard.cnic || 'N/A'}</span>
+                    {(() => {
+                      const theme = ID_CARD_THEMES[selectedTheme] || ID_CARD_THEMES.cadet_college;
+                      return (
+                        <div 
+                          className="card-face-back id-card-physical-frame w-full rounded-2xl border-2 overflow-hidden shadow-lg p-5 space-y-3 relative text-left transition-all"
+                          style={{ backgroundColor: theme.bodyBgHex, borderColor: theme.accentHex }}
+                        >
+                          {/* Centered Background Watermark */}
+                          <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
+                            <img
+                              src="https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png"
+                              alt="ISS Logo Watermark"
+                              className="w-32 h-32 object-contain opacity-[0.18] select-none"
+                            />
                           </div>
 
-                          <div className="pt-1.5 border-t border-slate-100 text-[10px] text-slate-500 space-y-0.5">
-                            <div className="font-bold text-slate-800">INTEGRATED STUDY SOLUTIONS</div>
-                            <div className="truncate">Phone: +92 300 5020980</div>
-                            <div className="truncate text-slate-400">Campus: Yousaf Plaza, Mardan Road Charsadda</div>
+                          {/* Header Band */}
+                          <div 
+                            className="text-white p-2.5 -mx-5 -mt-5 rounded-t-xl flex items-center justify-between border-b-2 relative z-10"
+                            style={{ backgroundColor: theme.headerBgHex, borderBottomColor: theme.accentHex }}
+                          >
+                            <span className="font-serif font-bold text-xs">EMERGENCY &amp; VERIFICATION DETAILS</span>
+                            <span className="text-[10px] font-bold uppercase" style={{ color: theme.accentHex }}>BACK FACE</span>
                           </div>
-                        </div>
 
-                        {/* Right Column: QR Code on Back Face */}
-                        <div className="flex flex-col items-center shrink-0">
-                          <div className="w-18 h-18 bg-white border-2 border-amber-400 rounded-xl p-1.5 flex items-center justify-center shadow-xs">
-                            <div className="w-full h-full bg-slate-900 rounded-lg flex items-center justify-center text-white text-[9px] font-mono text-center p-1">
-                              [QR CODE]
+                          <div className="flex items-start justify-between gap-4 pt-1 relative z-10">
+                            {/* Left Column: Contacts & Identity */}
+                            <div className="flex-1 space-y-1.5 text-xs max-w-[280px]">
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>GUARDIAN:</span>
+                                <span className="font-bold truncate" style={{ color: theme.valueHex }}>{previewCard.guardianName || 'Parent / Guardian'}</span>
+                              </div>
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>EMERGENCY PHONE:</span>
+                                <span className="font-semibold font-mono" style={{ color: theme.valueHex }}>{previewCard.guardianPhone || 'N/A'}</span>
+                              </div>
+                              <div className="flex items-baseline gap-1.5">
+                                <span className="text-[10px] font-bold uppercase shrink-0" style={{ color: theme.labelHex }}>CNIC / B-FORM:</span>
+                                <span className="font-mono" style={{ color: theme.valueHex }}>{previewCard.cnic || 'N/A'}</span>
+                              </div>
+
+                              <div className="pt-1.5 border-t text-[10px] space-y-0.5" style={{ borderColor: theme.accentHex }}>
+                                <div className="font-bold" style={{ color: theme.headerBgHex }}>INTEGRATED STUDY SOLUTIONS</div>
+                                <div className="truncate" style={{ color: theme.labelHex }}>Phone: +92 300 5020980</div>
+                                <div className="truncate" style={{ color: theme.labelHex }}>Campus: Yousaf Plaza, Mardan Road Charsadda</div>
+                              </div>
+                            </div>
+
+                            {/* Right Column: QR Code on Back Face */}
+                            <div className="flex flex-col items-center shrink-0">
+                              <div 
+                                className="w-18 h-18 bg-white border-2 rounded-xl p-1.5 flex items-center justify-center shadow-2xs"
+                                style={{ borderColor: theme.accentHex }}
+                              >
+                                <div className="w-full h-full rounded-lg flex items-center justify-center text-white text-[9px] font-mono text-center p-1" style={{ backgroundColor: theme.headerBgHex }}>
+                                  [QR CODE]
+                                </div>
+                              </div>
+                              <span 
+                                className="text-[9px] font-bold uppercase mt-1 px-2 py-0.5 rounded border"
+                                style={{ backgroundColor: '#ffffff', borderColor: theme.accentHex, color: theme.headerBgHex }}
+                              >
+                                SCAN TO VERIFY
+                              </span>
                             </div>
                           </div>
-                          <span className="text-[9px] font-bold text-slate-700 uppercase mt-1 bg-slate-100 px-2 py-0.5 rounded">
-                            SCAN TO VERIFY
-                          </span>
-                        </div>
-                      </div>
 
-                      {/* Instructions Disclaimer */}
-                      <div className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-[10px] text-slate-500 italic space-y-0.5">
-                        <p>1. Official institutional property of Integrated Study Solutions.</p>
-                        <p>2. If found, please return to any nearest post office or academy reception.</p>
-                      </div>
-                    </div>
+                          {/* Instructions Disclaimer */}
+                          <div 
+                            className="p-2.5 border rounded-xl text-[10px] italic space-y-0.5"
+                            style={{ backgroundColor: '#ffffff', borderColor: theme.accentHex, color: theme.labelHex }}
+                          >
+                            <p>1. Official institutional property of Integrated Study Solutions.</p>
+                            <p>2. If found, please return to any nearest post office or academy reception.</p>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -1617,14 +1710,14 @@ export default function ManageIdCards() {
               <button
                 type="button"
                 onClick={() => {
-                  generateSingleIdCardPdf(previewCard);
+                  generateSingleIdCardPdf(previewCard, selectedTheme);
                   setPreviewCard(null);
                   setPreviewFace('front');
                 }}
                 className="px-5 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-xs transition-colors shadow-md inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Download className="w-4 h-4" />
-                <span>Download Printable PDF</span>
+                <span>Download PDF ({ID_CARD_THEMES[selectedTheme]?.name || 'Official'})</span>
               </button>
             </div>
 

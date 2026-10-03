@@ -42,6 +42,7 @@ export interface StudentProfile {
   batchId?: string;
   academicBatch?: string;
   admissionDate?: string;
+  group?: string;
 
   // Guardian & Emergency Contact
   guardianName?: string;

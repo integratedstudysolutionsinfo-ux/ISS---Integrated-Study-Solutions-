@@ -6,6 +6,112 @@ import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
 
 export const ID_CARD_WATERMARK_URL = 'https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png';
 
+export type IdCardTheme = 'cadet_college' | 'coaching_students' | 'english_languages' | 'entrance_tests';
+
+export interface ThemeConfig {
+  id: IdCardTheme;
+  name: string;
+  category: string;
+  description: string;
+  headerBgHex: string;
+  headerBg: [number, number, number];
+  accentHex: string;
+  accentColor: [number, number, number];
+  bodyBgHex: string;
+  bodyBg: [number, number, number];
+  labelHex: string;
+  labelColor: [number, number, number];
+  valueHex: string;
+  valueColor: [number, number, number];
+  subtitleColorHex: string;
+  subtitleColor: [number, number, number];
+  badgeLabel: string;
+  watermarkOpacity: number;
+}
+
+export const ID_CARD_THEMES: Record<IdCardTheme, ThemeConfig> = {
+  cadet_college: {
+    id: 'cadet_college',
+    name: '1. Cadet Colleges Admissions Test',
+    category: 'Discipline, Honor, Military Tradition',
+    description: 'Deep Army Green & Antique Gold palette for cadet college prep',
+    headerBgHex: '#1B3A2F',
+    headerBg: [27, 58, 47],
+    accentHex: '#C9A961',
+    accentColor: [201, 169, 97],
+    bodyBgHex: '#FAF8F0',
+    bodyBg: [250, 248, 240],
+    labelHex: '#3D4A3D',
+    labelColor: [61, 74, 61],
+    valueHex: '#1A1A1A',
+    valueColor: [26, 26, 26],
+    subtitleColorHex: '#C9A961',
+    subtitleColor: [201, 169, 97],
+    badgeLabel: 'CADET COLLEGE ADMISSIONS WING',
+    watermarkOpacity: 0.18
+  },
+  coaching_students: {
+    id: 'coaching_students',
+    name: '2. Coaching Students',
+    category: 'Academic Excellence, Classic',
+    description: 'Deep Burgundy & Gold Oxbridge classic university palette',
+    headerBgHex: '#5C1A1B',
+    headerBg: [92, 26, 27],
+    accentHex: '#D4AF37',
+    accentColor: [212, 175, 55],
+    bodyBgHex: '#FDFBF7',
+    bodyBg: [253, 251, 247],
+    labelHex: '#3D1010',
+    labelColor: [61, 16, 16],
+    valueHex: '#1A1A1A',
+    valueColor: [26, 26, 26],
+    subtitleColorHex: '#D4AF37',
+    subtitleColor: [212, 175, 55],
+    badgeLabel: 'ACADEMIC COACHING WING',
+    watermarkOpacity: 0.18
+  },
+  english_languages: {
+    id: 'english_languages',
+    name: '3. English Languages',
+    category: 'Modern, International, Global',
+    description: 'Deep Teal & Soft Silver Blue modern international learning palette',
+    headerBgHex: '#0F4C5C',
+    headerBg: [15, 76, 92],
+    accentHex: '#A8C6D6',
+    accentColor: [168, 198, 214],
+    bodyBgHex: '#F8FAFB',
+    bodyBg: [248, 250, 251],
+    labelHex: '#3A5566',
+    labelColor: [58, 85, 102],
+    valueHex: '#1A1A1A',
+    valueColor: [26, 26, 26],
+    subtitleColorHex: '#A8C6D6',
+    subtitleColor: [168, 198, 214],
+    badgeLabel: 'INTERNATIONAL LANGUAGES WING',
+    watermarkOpacity: 0.15
+  },
+  entrance_tests: {
+    id: 'entrance_tests',
+    name: '4. Entrance Tests',
+    category: 'Prestige, High-Stakes, Competitive',
+    description: 'Deep Royal Purple & Bright Gold prestige prep palette',
+    headerBgHex: '#2E1A47',
+    headerBg: [46, 26, 71],
+    accentHex: '#E5B53B',
+    accentColor: [229, 181, 59],
+    bodyBgHex: '#FDFCF8',
+    bodyBg: [253, 252, 248],
+    labelHex: '#3D2050',
+    labelColor: [61, 32, 80],
+    valueHex: '#1A1A1A',
+    valueColor: [26, 26, 26],
+    subtitleColorHex: '#E5B53B',
+    subtitleColor: [229, 181, 59],
+    badgeLabel: 'COMPETITIVE ENTRANCE TEST WING',
+    watermarkOpacity: 0.18
+  }
+};
+
 /**
  * Helper to generate QR Code as Base64 Data URL
  */
@@ -28,24 +134,18 @@ export async function generateQrCodeDataUrl(text: string): Promise<string> {
 /**
  * Helper to auto-fit text size within maxWidth without overlap or truncation
  */
-function fitTextSize(
-  doc: jsPDF, 
-  text: string, 
-  maxWidth: number, 
-  initialSize: number, 
-  minSize: number = 3.8
-): number {
-  let size = initialSize;
-  doc.setFontSize(size);
-  while (doc.getTextWidth(text) > maxWidth && size > minSize) {
-    size -= 0.15;
-    doc.setFontSize(size);
+function fitText(doc: jsPDF, text: string, maxWidth: number, baseFontSize: number): number {
+  doc.setFontSize(baseFontSize);
+  let fontSize = baseFontSize;
+  while (doc.getTextWidth(text) > maxWidth && fontSize > 5) {
+    fontSize -= 0.4;
+    doc.setFontSize(fontSize);
   }
-  return size;
+  return fontSize;
 }
 
 /**
- * Draws the centered background watermark with 18% opacity
+ * Draws the centered background watermark with opacity based on theme
  */
 function drawCenteredWatermark(
   doc: jsPDF,
@@ -53,22 +153,22 @@ function drawCenteredWatermark(
   startX: number,
   startY: number,
   w: number,
-  h: number
+  h: number,
+  opacity: number = 0.18
 ): void {
   if (!watermarkBase64) return;
   try {
     const size = 30; // 30mm width x 30mm height
     const x = startX + (w - size) / 2;
-    const y = startY + (h - size) / 2 + 2; // centered in card body
+    const y = startY + (h - size) / 2 + 1;
 
-    // Apply 18% opacity via GState
     const hasGState = typeof (doc as any).saveGraphicsState === 'function' && typeof (doc as any).setGState === 'function';
     if (hasGState) {
       (doc as any).saveGraphicsState();
       try {
         const GState = (doc as any).GState;
         if (GState) {
-          (doc as any).setGState(new GState({ opacity: 0.18 }));
+          (doc as any).setGState(new GState({ opacity }));
         }
       } catch (e) {
         // continue
@@ -88,20 +188,6 @@ function drawCenteredWatermark(
 /**
  * Draws the front face of an ID card onto a jsPDF context at (startX, startY)
  * Standard size: 85.6mm width, 54mm height
- *
- * Requirements:
- * - Academy logo centered with 18% opacity in background
- * - Picture on the LEFT side, reduced width by 1pt (17.0mm x 20.5mm)
- * - In front of (to the right of) Picture with NO LARGE GAPS between labels & text:
- *    1. Name
- *    2. Roll Number Badge
- *    3. DOB: <dob>
- *    4. BG: <bloodGroup>
- *    5. CNIC: <cnic>
- * - Below the Picture & Dividing line (with a clean gap, NO LARGE GAPS):
- *    1. PROGRAM: <program>
- *    2. BATCH: <batch>
- *    3. VALID THRU: <validUntil> + Verify URL
  */
 export async function drawIdCardFront(
   doc: jsPDF,
@@ -110,36 +196,39 @@ export async function drawIdCardFront(
   startY: number,
   academyName: string,
   logoBase64: string | null,
-  watermarkBase64: string | null = null
+  watermarkBase64: string | null = null,
+  theme: IdCardTheme = 'cadet_college'
 ): Promise<void> {
+  const t = ID_CARD_THEMES[theme] || ID_CARD_THEMES.cadet_college;
   const w = 85.6;
   const h = 54;
 
-  // 1. Card Base & Outline
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(203, 213, 225); // slate-300
+  // 1. Card Base & Outline with Theme Body Color
+  doc.setFillColor(...t.bodyBg);
+  doc.setDrawColor(...t.accentColor);
+  doc.setLineWidth(0.3);
   doc.roundedRect(startX, startY, w, h, 3, 3, 'FD');
 
-  // 2. Centered Background Watermark (18% Opacity)
+  // 2. Centered Background Watermark
   if (watermarkBase64) {
-    drawCenteredWatermark(doc, watermarkBase64, startX, startY, w, h);
+    drawCenteredWatermark(doc, watermarkBase64, startX, startY, w, h, t.watermarkOpacity);
   }
 
-  // 3. Header Navy Band (12.5mm height)
-  doc.setFillColor(11, 25, 44); // dark navy
-  doc.roundedRect(startX, startY, w, 12.5, 3, 3, 'F');
-  doc.rect(startX, startY + 8, w, 4.5, 'F');
+  // 3. Primary Header Band (11mm height)
+  doc.setFillColor(...t.headerBg);
+  doc.roundedRect(startX, startY, w, 11.0, 3, 3, 'F');
+  doc.rect(startX, startY + 7, w, 4.0, 'F');
 
-  // Gold accent line under header
-  doc.setFillColor(245, 158, 11); // amber-500
-  doc.rect(startX, startY + 12.5, w, 0.8, 'F');
+  // Secondary Accent line under header
+  doc.setFillColor(...t.accentColor);
+  doc.rect(startX, startY + 11.0, w, 0.6, 'F');
 
   // 4. Academy Logo and Title
   let textLeft = startX + 3.5;
   if (logoBase64) {
     try {
-      doc.addImage(logoBase64, 'PNG', startX + 2.5, startY + 1.25, 10, 10);
-      textLeft = startX + 13.5;
+      doc.addImage(logoBase64, 'PNG', startX + 2.5, startY + 1.25, 8.5, 8.5);
+      textLeft = startX + 12.0;
     } catch {
       // ignore logo failure
     }
@@ -153,28 +242,26 @@ export async function drawIdCardFront(
     cleanAcademyName = 'INTEGRATED STUDY SOLUTIONS';
   }
 
-  // Ensure academy name fits in header without wrapping or overlapping
   const maxHeaderWidth = w - (textLeft - startX) - 3;
   doc.setFont('helvetica', 'bold');
-  fitTextSize(doc, cleanAcademyName, maxHeaderWidth, 6.8, 4.8);
+  fitText(doc, cleanAcademyName, maxHeaderWidth, 8.5);
   doc.setTextColor(255, 255, 255);
-  doc.text(cleanAcademyName, textLeft, startY + 5.2);
+  doc.text(cleanAcademyName, textLeft, startY + 4.8);
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(4.8);
-  doc.setTextColor(245, 158, 11); // gold
-  doc.text('OFFICIAL STUDENT IDENTITY CARD', textLeft, startY + 9.2);
+  doc.setFontSize(6.8);
+  doc.setTextColor(...t.subtitleColor);
+  doc.text(t.badgeLabel, textLeft, startY + 8.5);
 
-  // 5. Picture on the LEFT SIDE (reduced width by 1pt: 17mm x 20.5mm)
-  const photoW = 17.0; // reduced by 1 point
-  const photoH = 20.5;
+  // 5. Picture on the LEFT SIDE (16.5mm x 21mm)
+  const photoW = 16.5;
+  const photoH = 21.0;
   const photoX = startX + 3.5;
-  const photoY = startY + 14.5;
+  const photoY = startY + 13.5;
 
-  // Photo frame / placeholder
-  doc.setFillColor(241, 245, 249); // slate-100
-  doc.setDrawColor(245, 158, 11); // gold accent frame
-  doc.setLineWidth(0.35);
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(...t.accentColor);
+  doc.setLineWidth(0.3);
   doc.rect(photoX, photoY, photoW, photoH, 'FD');
 
   if (card.photoBase64) {
@@ -184,214 +271,153 @@ export async function drawIdCardFront(
         doc.addImage(cleanPhoto, 'JPEG', photoX, photoY, photoW, photoH);
       }
     } catch {
-      doc.setFontSize(5);
+      doc.setFontSize(7);
       doc.setTextColor(148, 163, 184);
-      doc.text('PHOTO', photoX + 5, photoY + 11);
+      doc.text('PHOTO', photoX + 3.5, photoY + 11);
     }
   } else {
-    doc.setFontSize(5);
+    doc.setFontSize(7);
     doc.setTextColor(148, 163, 184);
-    doc.text('PHOTO', photoX + 5, photoY + 11);
+    doc.text('PHOTO', photoX + 3.5, photoY + 11);
   }
 
-  // 6. Fields in front of (beside / to the right of) the Picture
-  const rightColX = photoX + photoW + 3.0; // approx startX + 23.5mm
-  const rightColMaxW = (startX + w - 3.5) - rightColX; // approx 58.6mm width
+  // 6. Dynamic Two-Column Data Layout for Top Section (Font size 7.0pt)
+  const leftColumnX = photoX + photoW + 2.5; // approx startX + 22.5mm
 
-  // Top Section: Name, Roll Number, Father Name, Date of Birth, Blood Group, and CNIC
-  let topY = startY + 15.8;
-
-  // A. Student Name (Auto-scaled so no cutting/overlapping)
+  // A. Student Name (Font size 8.0pt, bold in Primary Header Color)
+  let nameY = startY + 16.8;
   const studentNameStr = (card.studentName || 'STUDENT NAME').toUpperCase();
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(11, 25, 44); // dark navy
-  fitTextSize(doc, studentNameStr, rightColMaxW, 7.5, 4.6);
-  doc.text(studentNameStr, rightColX, topY);
-  topY += 3.6;
+  doc.setFont('times', 'bold');
+  doc.setFontSize(8.0);
+  doc.setTextColor(...t.headerBg);
+  const nameFontSize = fitText(doc, studentNameStr, (startX + w - 3.5) - leftColumnX, 8.0);
+  doc.setFontSize(nameFontSize);
+  doc.text(studentNameStr, leftColumnX, nameY);
 
-  // B. Roll Number Badge
-  const rollStr = `ROLL: ${card.rollNo || 'ISS-2026-000'}`;
-  doc.setFillColor(254, 243, 199); // amber-100
-  doc.setDrawColor(217, 119, 6); // amber-600
-  doc.setLineWidth(0.25);
-  
-  doc.setFont('helvetica', 'bold');
-  const rollFontSize = fitTextSize(doc, rollStr, rightColMaxW - 4, 5.5, 4.4);
-  const badgeWidth = Math.min(rightColMaxW, doc.getTextWidth(rollStr) + 3.5);
-  doc.roundedRect(rightColX, topY - 2.5, badgeWidth, 3.4, 0.8, 0.8, 'FD');
-  
-  doc.setTextColor(180, 83, 9); // amber-700
-  doc.setFontSize(rollFontSize);
-  doc.text(rollStr, rightColX + 1.8, topY);
-  topY += 3.6;
+  const topRows = [
+    ['F/NAME:', card.fatherName || card.guardianName || 'N/A', 'BG:', card.bloodGroup || 'N/A'],
+    ['DOB:', card.dob || 'N/A', 'ISS ID:', card.rollNo || 'N/A'],
+    ['ALLERGIES:', card.allergies || 'None', 'CNIC:', card.cnic || card.cnicNumber || card.guardianCnic || 'N/A'],
+  ];
 
-  // C. Father Name (Below Roll Number)
-  const fLabel = 'F/NAME: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text(fLabel, rightColX, topY);
-  const fLabelW = doc.getTextWidth(fLabel);
+  // Measure longest left-column label+value
+  let maxLeftWidth = 0;
+  topRows.forEach(([lLabel, lValue]) => {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(7.0);
+    const labelWidth = doc.getTextWidth(lLabel + ' ');
+    doc.setFont('times', 'bold');
+    doc.setFontSize(7.0);
+    const valueWidth = doc.getTextWidth(lValue);
+    const totalWidth = labelWidth + valueWidth;
+    if (totalWidth > maxLeftWidth) maxLeftWidth = totalWidth;
+  });
 
-  const fNameVal = card.fatherName || card.guardianName || 'Parent / Guardian';
-  doc.setFont('helvetica', 'bold');
-  fitTextSize(doc, fNameVal, rightColMaxW - fLabelW, 4.6, 3.8);
-  doc.setTextColor(30, 41, 59);
-  doc.text(fNameVal, rightColX + fLabelW, topY);
-  topY += 2.8;
+  const columnGap = 3.0;
+  let rightColumnX = leftColumnX + maxLeftWidth + columnGap;
+  const maxRightXStart = startX + w - 28.0;
+  if (rightColumnX > maxRightXStart) {
+    rightColumnX = maxRightXStart;
+  }
 
-  // D. Date of Birth (DOB) - Natural tight spacing
-  const dobLabel = 'DOB: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.5);
-  doc.setTextColor(100, 116, 139); // slate-500
-  doc.text(dobLabel, rightColX, topY);
-  const dobLabelW = doc.getTextWidth(dobLabel);
+  const rowY1 = startY + 21.0;
+  const rowY2 = startY + 25.2; // 4.2mm spacing
+  const rowY3 = startY + 29.4; // 4.2mm spacing
+  const rowYs = [rowY1, rowY2, rowY3];
 
-  const dobVal = card.dob || 'N/A';
-  doc.setFont('helvetica', 'bold');
-  fitTextSize(doc, dobVal, rightColMaxW - dobLabelW, 4.6, 3.8);
-  doc.setTextColor(30, 41, 59);
-  doc.text(dobVal, rightColX + dobLabelW, topY);
-  topY += 2.8;
+  const renderTopField = (x: number, y: number, label: string, value: string, maxW: number) => {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(7.0);
+    doc.setTextColor(...t.labelColor);
+    doc.text(label, x, y);
+    const labelW = doc.getTextWidth(label + ' ');
 
-  // E. Blood Group (BG) - Natural tight spacing
-  const bgLabel = 'BG: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text(bgLabel, rightColX, topY);
-  const bgLabelW = doc.getTextWidth(bgLabel);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(7.0);
+    doc.setTextColor(...t.valueColor);
+    const valStr = value || 'N/A';
+    const valFontSize = fitText(doc, valStr, maxW - labelW, 7.0);
+    doc.setFontSize(valFontSize);
+    doc.text(valStr, x + labelW, y);
+  };
 
-  const bloodVal = card.bloodGroup || 'O+';
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(220, 38, 38); // bold red
-  doc.setFontSize(4.6);
-  doc.text(bloodVal, rightColX + bgLabelW, topY);
-  topY += 2.8;
+  const rightColMaxW = (startX + w - 3.5) - rightColumnX;
 
-  // F. CNIC - Natural tight spacing
-  const cnicLabel = 'CNIC: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.5);
-  doc.setTextColor(100, 116, 139);
-  doc.text(cnicLabel, rightColX, topY);
-  const cnicLabelW = doc.getTextWidth(cnicLabel);
+  topRows.forEach(([lLabel, lVal, rLabel, rVal], idx) => {
+    const currentY = rowYs[idx];
+    renderTopField(leftColumnX, currentY, lLabel, lVal, rightColumnX - leftColumnX - 2);
+    renderTopField(rightColumnX, currentY, rLabel, rVal, rightColMaxW);
+  });
 
-  const cnicVal = card.cnic || 'N/A';
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(30, 41, 59);
-  fitTextSize(doc, cnicVal, rightColMaxW - cnicLabelW, 4.6, 3.8);
-  doc.text(cnicVal, rightColX + cnicLabelW, topY);
-
-  // 7. Fields BELOW the Picture & Dividing line (with clean gap)
+  // 7. Bottom Section Below Divider Line
   const bottomX = startX + 3.5;
-  const fullContentWidth = w - 7.0; // 78.6mm
-
-  // Clean Dividing line below picture
-  const lineY = startY + 35.0;
-  doc.setDrawColor(226, 232, 240); // slate-200
-  doc.setLineWidth(0.25);
+  const lineY = startY + 35.5;
+  doc.setDrawColor(...t.accentColor);
+  doc.setLineWidth(0.2);
   doc.line(bottomX, lineY, startX + w - 3.5, lineY);
 
-  // Start fields with a small gap from dividing line (at lineY + 2.4mm)
-  let bottomY = lineY + 2.4;
+  const groupVal = (card as any).group || (card as any).studyGroup || (card as any).section || 'N/A';
+  const bottomRows = [
+    ['PROGRAM:', card.program || 'Cadet Wing', 'BATCH:', card.batch || 'IELTS'],
+    ['SESSION:', card.session || card.batch || '2026-2027', 'ISSUED:', card.issuedDate || 'JAN 2026'],
+    ['VALID THRU:', card.validUntil || 'DEC 2027', 'GROUP:', groupVal],
+  ];
 
-  // Row 1: PROGRAM
-  const programLabel = 'PROGRAM: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.6);
-  doc.setTextColor(100, 116, 139);
-  doc.text(programLabel, bottomX, bottomY);
-  const progLabelW = doc.getTextWidth(programLabel);
+  let maxBottomLeftWidth = 0;
+  bottomRows.forEach(([lLabel, lValue]) => {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(7.0);
+    const labelWidth = doc.getTextWidth(lLabel + ' ');
+    doc.setFont('times', 'bold');
+    doc.setFontSize(7.0);
+    const valueWidth = doc.getTextWidth(lValue);
+    const totalWidth = labelWidth + valueWidth;
+    if (totalWidth > maxBottomLeftWidth) maxBottomLeftWidth = totalWidth;
+  });
 
-  const progVal = card.program || 'Cadet Wing & Academic Excellence';
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42); // slate-900
-  fitTextSize(doc, progVal, fullContentWidth - progLabelW, 4.8, 3.8);
-  doc.text(progVal, bottomX + progLabelW, bottomY);
-  bottomY += 2.9;
+  const bottomColGap = 3.0;
+  let botRightColX = bottomX + maxBottomLeftWidth + bottomColGap;
+  const maxBotRightXStart = startX + w - 28.0;
+  if (botRightColX > maxBotRightXStart) {
+    botRightColX = maxBotRightXStart;
+  }
 
-  // Row 2: BATCH
-  const batchLabel = 'BATCH: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.6);
-  doc.setTextColor(100, 116, 139);
-  doc.text(batchLabel, bottomX, bottomY);
-  const batchLabelW = doc.getTextWidth(batchLabel);
+  const botRowY1 = lineY + 3.2;
+  const botRowY2 = lineY + 7.4; // 4.2mm spacing
+  const botRowY3 = lineY + 11.6; // 4.2mm spacing
+  const botRowYs = [botRowY1, botRowY2, botRowY3];
+  const botRightMaxW = (startX + w - 3.5) - botRightColX;
 
-  const batchVal = card.batch || 'IELTS';
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(30, 41, 59);
-  fitTextSize(doc, batchVal, fullContentWidth - batchLabelW, 4.6, 3.8);
-  doc.text(batchVal, bottomX + batchLabelW, bottomY);
-  bottomY += 2.9;
+  const renderBottomField = (x: number, y: number, label: string, value: string, maxW: number) => {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(7.0);
+    doc.setTextColor(...t.labelColor);
+    doc.text(label, x, y);
+    const labelW = doc.getTextWidth(label + ' ');
 
-  // Row 3: SESSION (Below Batch)
-  const sessionLabel = 'SESSION: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.6);
-  doc.setTextColor(100, 116, 139);
-  doc.text(sessionLabel, bottomX, bottomY);
-  const sessionLabelW = doc.getTextWidth(sessionLabel);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(7.0);
+    doc.setTextColor(...t.valueColor);
+    const valStr = value || 'N/A';
+    const valFontSize = fitText(doc, valStr, maxW - labelW, 7.0);
+    doc.setFontSize(valFontSize);
+    doc.text(valStr, x + labelW, y);
+  };
 
-  const sessionVal = card.session || card.batch || '2026-2027';
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(30, 41, 59);
-  fitTextSize(doc, sessionVal, fullContentWidth - sessionLabelW, 4.6, 3.8);
-  doc.text(sessionVal, bottomX + sessionLabelW, bottomY);
-  bottomY += 2.9;
+  bottomRows.forEach(([lLabel, lVal, rLabel, rVal], idx) => {
+    const currentY = botRowYs[idx];
+    renderBottomField(bottomX, currentY, lLabel, lVal, botRightColX - bottomX - 2);
+    renderBottomField(botRightColX, currentY, rLabel, rVal, botRightMaxW);
+  });
 
-  // Row 4: ISSUED (Above Valid Thru)
-  const issuedLabel = 'ISSUED: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.6);
-  doc.setTextColor(100, 116, 139);
-  doc.text(issuedLabel, bottomX, bottomY);
-  const issuedLabelW = doc.getTextWidth(issuedLabel);
-
-  const issuedVal = card.issuedDate || 'JAN 2026';
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(30, 41, 59);
-  fitTextSize(doc, issuedVal, fullContentWidth - issuedLabelW, 4.6, 3.8);
-  doc.text(issuedVal, bottomX + issuedLabelW, bottomY);
-  bottomY += 2.9;
-
-  // Row 5: VALID THRU (with verification URL on right)
-  const validLabel = 'VALID THRU: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.6);
-  doc.setTextColor(100, 116, 139);
-  doc.text(validLabel, bottomX, bottomY);
-  const validLabelW = doc.getTextWidth(validLabel);
-
-  const validVal = card.validUntil || 'DEC 2027';
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(5, 150, 105); // emerald-600
-  fitTextSize(doc, validVal, 32, 4.6, 3.8);
-  doc.text(validVal, bottomX + validLabelW, bottomY);
-
-  // Verification URL hint on bottom right
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.0);
-  doc.setTextColor(148, 163, 184);
-  const verifyHint = `Verify: iss.edu.pk/verify/${card.rollNo}`;
-  const verifyHintW = doc.getTextWidth(verifyHint);
-  doc.text(verifyHint, startX + w - 3.5 - verifyHintW, bottomY);
-
-  // Bottom dark navy footer bar
-  doc.setFillColor(11, 25, 44);
+  // Bottom footer bar in primary header color
+  doc.setFillColor(...t.headerBg);
   doc.roundedRect(startX, startY + h - 1.8, w, 1.8, 0.5, 0.5, 'F');
 }
 
 /**
  * Draws the back face of an ID card onto a jsPDF context at (startX, startY)
  * Standard size: 85.6mm width, 54mm height
- *
- * Requirements:
- * - Academy logo centered with 18% opacity in background
- * - QR code on the back side with "SCAN TO VERIFY" container
- * - Emergency information on back side with natural tight spacing (no extra blank gaps)
  */
 export async function drawIdCardBack(
   doc: jsPDF,
@@ -399,44 +425,46 @@ export async function drawIdCardBack(
   startX: number,
   startY: number,
   academySettings: any,
-  watermarkBase64: string | null = null
+  watermarkBase64: string | null = null,
+  theme: IdCardTheme = 'cadet_college'
 ): Promise<void> {
+  const t = ID_CARD_THEMES[theme] || ID_CARD_THEMES.cadet_college;
   const w = 85.6;
   const h = 54;
 
-  // 1. Base card & border
-  doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(203, 213, 225);
+  // 1. Base card & border with theme background
+  doc.setFillColor(...t.bodyBg);
+  doc.setDrawColor(...t.accentColor);
+  doc.setLineWidth(0.3);
   doc.roundedRect(startX, startY, w, h, 3, 3, 'FD');
 
-  // 2. Centered Background Watermark (18% Opacity)
+  // 2. Centered Background Watermark
   if (watermarkBase64) {
-    drawCenteredWatermark(doc, watermarkBase64, startX, startY, w, h);
+    drawCenteredWatermark(doc, watermarkBase64, startX, startY, w, h, t.watermarkOpacity);
   }
 
   // 3. Top Header Band
-  doc.setFillColor(11, 25, 44); // dark navy
-  doc.roundedRect(startX, startY, w, 7.5, 3, 3, 'F');
-  doc.rect(startX, startY + 4, w, 3.5, 'F');
+  doc.setFillColor(...t.headerBg);
+  doc.roundedRect(startX, startY, w, 7.0, 3, 3, 'F');
+  doc.rect(startX, startY + 4, w, 3.0, 'F');
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(6.2);
-  doc.text('EMERGENCY & VERIFICATION DETAILS', startX + 3.5, startY + 5.2);
+  doc.setFontSize(7.5);
+  doc.text('EMERGENCY & VERIFICATION DETAILS', startX + 3.5, startY + 4.8);
 
-  // Gold accent line
-  doc.setFillColor(245, 158, 11);
-  doc.rect(startX, startY + 7.5, w, 0.8, 'F');
+  // Secondary Accent line
+  doc.setFillColor(...t.accentColor);
+  doc.rect(startX, startY + 7.0, w, 0.6, 'F');
 
-  // 4. QR Code on BACK SIDE (Right Column)
-  const qrSize = 17.5;
-  const qrX = startX + w - qrSize - 4.0; // approx startX + 64.1mm
-  const qrY = startY + 10.5;
+  // 4. QR Code on BACK SIDE (Size 15mm)
+  const qrSize = 15.0;
+  const qrX = startX + w - qrSize - 4.5;
+  const qrY = startY + 9.0;
 
-  // White backing box with gold accent frame
   doc.setFillColor(255, 255, 255);
-  doc.setDrawColor(245, 158, 11); // amber border
-  doc.setLineWidth(0.35);
+  doc.setDrawColor(...t.accentColor);
+  doc.setLineWidth(0.3);
   doc.roundedRect(qrX - 1, qrY - 1, qrSize + 2, qrSize + 2, 1, 1, 'FD');
 
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://iss.edu.pk';
@@ -452,123 +480,108 @@ export async function drawIdCardBack(
   }
 
   // Scan instruction badge below QR Code
-  doc.setFillColor(241, 245, 249);
-  doc.setDrawColor(203, 213, 225);
+  const badgeW = qrSize + 2;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(...t.accentColor);
   doc.setLineWidth(0.2);
-  doc.roundedRect(qrX - 1, qrY + qrSize + 1.8, qrSize + 2, 3.8, 0.8, 0.8, 'FD');
+  doc.roundedRect(qrX - 1, qrY + qrSize + 1.0, badgeW, 3.2, 0.8, 0.8, 'FD');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(4.2);
-  doc.setTextColor(11, 25, 44);
-  doc.text('SCAN TO VERIFY', qrX + 1.2, qrY + qrSize + 4.3);
+  doc.setFontSize(6.5);
+  doc.setTextColor(...t.headerBg);
+  const scanText = 'SCAN TO VERIFY';
+  const scanTextW = doc.getTextWidth(scanText);
+  doc.text(scanText, (qrX - 1) + (badgeW - scanTextW) / 2, qrY + qrSize + 3.2);
 
-  // 5. Contact & Identity Information (Left Column in front of QR)
-  // Strictly bounded to (qrX - 3.5) with NO EXTRA GAPS between labels & values
+  // 5. Contact & Identity Information (Left Column)
   const leftX = startX + 3.5;
-  const leftMaxW = (qrX - 3.5) - leftX; // approx 57mm max width
-  let currY = startY + 11.5;
+  const leftMaxW = (qrX - 3.5) - leftX;
+  let currY = startY + 11.0;
 
-  // Guardian Name - tight spacing
-  const gLabel = 'GUARDIAN: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.8);
-  doc.setTextColor(100, 116, 139);
-  doc.text(gLabel, leftX, currY);
-  const gLabelW = doc.getTextWidth(gLabel);
+  const renderBackField = (label: string, val: string) => {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(7.0);
+    doc.setTextColor(...t.labelColor);
+    doc.text(label, leftX, currY);
+    const labelW = doc.getTextWidth(label + ' ');
 
-  const gNameVal = card.guardianName || 'Parent / Guardian';
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  fitTextSize(doc, gNameVal, leftMaxW - gLabelW, 4.8, 3.8);
-  doc.text(gNameVal, leftX + gLabelW, currY);
-  currY += 3.3;
+    doc.setFont('times', 'bold');
+    doc.setFontSize(7.0);
+    doc.setTextColor(...t.valueColor);
+    const vStr = val || 'N/A';
+    fitText(doc, vStr, leftMaxW - labelW, 7.0);
+    doc.text(vStr, leftX + labelW, currY);
+    currY += 4.2;
+  };
 
-  // Guardian Phone - tight spacing
-  const pLabel = 'EMERGENCY PHONE: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.8);
-  doc.setTextColor(100, 116, 139);
-  doc.text(pLabel, leftX, currY);
-  const pLabelW = doc.getTextWidth(pLabel);
+  renderBackField('GUARDIAN:', card.guardianName || 'Parent / Guardian');
+  renderBackField('EMERGENCY PHONE:', card.guardianPhone || 'N/A');
+  renderBackField('CNIC / B-FORM:', card.cnic || 'N/A');
 
-  const gPhoneVal = card.guardianPhone || 'N/A';
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  fitTextSize(doc, gPhoneVal, leftMaxW - pLabelW, 4.8, 3.8);
-  doc.text(gPhoneVal, leftX + pLabelW, currY);
-  currY += 3.3;
-
-  // Student CNIC / B-Form - tight spacing
-  const cLabel = 'CNIC / B-FORM: ';
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(4.8);
-  doc.setTextColor(100, 116, 139);
-  doc.text(cLabel, leftX, currY);
-  const cLabelW = doc.getTextWidth(cLabel);
-
-  const cnicVal = card.cnic || 'N/A';
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  fitTextSize(doc, cnicVal, leftMaxW - cLabelW, 4.8, 3.8);
-  doc.text(cnicVal, leftX + cLabelW, currY);
-  currY += 3.8;
-
-  // Divider line (strictly within left column)
-  doc.setDrawColor(226, 232, 240);
+  currY += 0.5;
+  doc.setDrawColor(...t.accentColor);
   doc.setLineWidth(0.2);
-  doc.line(leftX, currY, qrX - 3.0, currY);
+  doc.line(leftX, currY, qrX - 2.0, currY);
   currY += 3.0;
 
-  // Academy Info
   const backAcademyName = (academySettings.name || 'INTEGRATED STUDY SOLUTIONS')
     .replace(/\s*\([^)]*\)/g, '')
     .trim()
     .toUpperCase();
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(5.0);
-  doc.setTextColor(11, 25, 44);
-  fitTextSize(doc, backAcademyName, leftMaxW, 5.0, 3.8);
+  doc.setFontSize(7.5);
+  doc.setTextColor(...t.headerBg);
+  fitText(doc, backAcademyName, leftMaxW, 7.5);
   doc.text(backAcademyName, leftX, currY);
   currY += 2.8;
 
-  // Phone and Email (Auto-fitted within leftMaxW)
   const contactLine = `Phone: ${academySettings.phone || '+92 300 5491203'} | ${academySettings.email || 'info@iss.edu.pk'}`;
   doc.setFont('helvetica', 'normal');
-  fitTextSize(doc, contactLine, leftMaxW, 4.4, 3.5);
-  doc.setTextColor(100, 116, 139);
+  fitText(doc, contactLine, leftMaxW, 6.8);
+  doc.setTextColor(...t.labelColor);
   doc.text(contactLine, leftX, currY);
   currY += 2.6;
 
-  // Campus Address (Auto-fitted strictly within leftMaxW so "Charsadda" NEVER overflows into QR container!)
   const addressLine = `Campus: ${academySettings.address || 'ISS Academy, Charsadda, KPK'}`;
   doc.setFont('helvetica', 'normal');
-  fitTextSize(doc, addressLine, leftMaxW, 4.4, 3.4);
-  doc.setTextColor(100, 116, 139);
+  fitText(doc, addressLine, leftMaxW, 6.8);
+  doc.setTextColor(...t.labelColor);
   doc.text(addressLine, leftX, currY);
 
-  // 6. Instructions Notice Box at Bottom (Full width across card)
-  const boxY = startY + 38.5;
-  doc.setFillColor(248, 250, 252);
-  doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(leftX, boxY, w - 7.0, 10.5, 1, 1, 'FD');
+  // 6. Instructions Notice Box at Bottom
+  const boxY = startY + 36.5;
+  const boxW = w - 7.0;
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(...t.accentColor);
+  doc.roundedRect(leftX, boxY, boxW, 11.2, 1, 1, 'FD');
 
   doc.setFont('helvetica', 'italic');
-  doc.setFontSize(4.4);
-  doc.setTextColor(100, 116, 139);
-  doc.text('1. This card is official property of ISS and must be displayed on campus at all times.', leftX + 2, boxY + 3.5);
-  doc.text('2. In case of loss, report immediately to the Registrar Desk.', leftX + 2, boxY + 6.2);
-  doc.text('3. If found, please return to any nearest post office or academy reception.', leftX + 2, boxY + 8.9);
+  doc.setFontSize(6.5);
+  doc.setTextColor(...t.labelColor);
+
+  const notices = [
+    '1. This card is official property of ISS and must be displayed on campus at all times.',
+    '2. In case of loss, report immediately to the Registrar Desk.',
+    '3. If found, please return to any nearest post office or academy reception.'
+  ];
+
+  let noticeY = boxY + 2.8;
+  notices.forEach((notice) => {
+    const wrappedLines = doc.splitTextToSize(notice, boxW - 3.0);
+    doc.text(wrappedLines, leftX + 1.5, noticeY);
+    noticeY += wrappedLines.length * 2.5;
+  });
 
   // Bottom footer bar
-  doc.setFillColor(11, 25, 44);
+  doc.setFillColor(...t.headerBg);
   doc.roundedRect(startX, startY + h - 1.8, w, 1.8, 0.5, 0.5, 'F');
 }
 
 /**
  * Generate a single Student ID Card PDF (Front on Page 1, Back on Page 2)
  */
-export async function generateSingleIdCardPdf(card: StudentIdCard): Promise<void> {
+export async function generateSingleIdCardPdf(card: StudentIdCard, theme: IdCardTheme = 'cadet_college'): Promise<void> {
   const doc = new jsPDF({
     orientation: 'landscape',
     unit: 'mm',
@@ -590,19 +603,19 @@ export async function generateSingleIdCardPdf(card: StudentIdCard): Promise<void
   const watermarkBase64 = await getBase64ImageFromUrl(ID_CARD_WATERMARK_URL);
 
   // Page 1: Front
-  await drawIdCardFront(doc, card, 0, 0, academy.name, logoBase64, watermarkBase64);
+  await drawIdCardFront(doc, card, 0, 0, academy.name, logoBase64, watermarkBase64, theme);
 
   // Page 2: Back
   doc.addPage([85.6, 54], 'landscape');
-  await drawIdCardBack(doc, card, 0, 0, academy, watermarkBase64);
+  await drawIdCardBack(doc, card, 0, 0, academy, watermarkBase64, theme);
 
-  doc.save(`Student_ID_${card.rollNo || 'Card'}.pdf`);
+  doc.save(`Student_ID_${card.rollNo || 'Card'}_${theme}.pdf`);
 }
 
 /**
  * Generate bulk ID cards on A4 sheets (8 cards per page: 2 columns x 4 rows)
  */
-export async function generateBulkIdCardsPdf(cards: StudentIdCard[]): Promise<void> {
+export async function generateBulkIdCardsPdf(cards: StudentIdCard[], theme: IdCardTheme = 'cadet_college'): Promise<void> {
   if (!cards.length) return;
 
   const doc = new jsPDF({
@@ -646,7 +659,7 @@ export async function generateBulkIdCardsPdf(cards: StudentIdCard[]): Promise<vo
     const x = startX + col * (cardW + colGap);
     const y = startY + row * (cardH + rowGap);
 
-    await drawIdCardFront(doc, cards[i], x, y, academy.name, logoBase64, watermarkBase64);
+    await drawIdCardFront(doc, cards[i], x, y, academy.name, logoBase64, watermarkBase64, theme);
 
     // Cutting guide dotted lines around the card
     doc.setDrawColor(203, 213, 225);
@@ -655,5 +668,11 @@ export async function generateBulkIdCardsPdf(cards: StudentIdCard[]): Promise<vo
     doc.setLineDashPattern([], 0); // reset
   }
 
-  doc.save(`Bulk_Student_ID_Cards_${cards.length}_Students.pdf`);
+  doc.save(`Bulk_Student_ID_Cards_${cards.length}_Students_${theme}.pdf`);
 }
+
+/**
+ * Alias for generateSingleIdCardPdf accepting theme parameter
+ */
+export const generateIdCard = generateSingleIdCardPdf;
+

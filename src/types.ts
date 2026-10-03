@@ -226,6 +226,11 @@ export interface StudentIdCard {
   cnic: string;
   guardianName: string;
   guardianPhone: string;
+  group?: string;
+  allergies?: string;
+  cnicNumber?: string;
+  guardianCnic?: string;
+  bformNumber?: string;
   photoBase64?: string;
   qrCodeData: string;
   issuedAt?: any;
