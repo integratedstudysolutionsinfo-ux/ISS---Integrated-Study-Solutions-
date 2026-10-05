@@ -78,13 +78,16 @@
     visibility: hidden !important;
   }
 
-  /* Make only the ID card print modal and its contents visible */
+  /* Make only designated print containers visible */
   .id-card-print-modal-card,
-  .id-card-print-modal-card * {
+  .id-card-print-modal-card *,
+  .course-print-document,
+  .course-print-document * {
     visibility: visible !important;
   }
 
-  .id-card-print-modal-card {
+  .id-card-print-modal-card,
+  .course-print-document {
     position: absolute !important;
     left: 0 !important;
     top: 0 !important;

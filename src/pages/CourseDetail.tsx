@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { getProgramBySlug, getBatchesByProgram } from '../services/programService';
-import { getCourseBySlug, getFaculty } from '../services/db';
+import { getCourseBySlug, getFaculty, getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+import { generateCourseDetailPdf } from '../utils/courseDetailPdfGenerator';
 import { 
   CoachingProgram, 
   ProgramBatch, 
@@ -10,13 +11,14 @@ import {
   FeeItem, 
   SubjectCurriculum, 
   CourseBook,
+  AcademySettings,
   getPaymentFrequencyMeta 
 } from '../types';
 import { 
   Clock, BookOpen, UserCheck, CheckCircle2, 
   ArrowLeft, Calendar, ShieldCheck, Phone, Users, Sparkles, Loader2, CreditCard,
   Receipt, BookMarked, ListChecks, Award, FileText, Check, HelpCircle, Info,
-  Printer, Download, Calculator, ChevronRight, GraduationCap, School
+  Printer, Download, Calculator, ChevronRight, GraduationCap, School, X, Share2, MapPin, Mail
 } from 'lucide-react';
 
 export default function CourseDetail() {
@@ -26,8 +28,14 @@ export default function CourseDetail() {
   const [legacyCourse, setLegacyCourse] = useState<Course | null>(null);
   const [batches, setBatches] = useState<ProgramBatch[]>([]);
   const [facultyMembers, setFacultyMembers] = useState<FacultyMember[]>([]);
+  const [settings, setSettings] = useState<AcademySettings>(DEFAULT_ACADEMY_SETTINGS);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'fee' | 'curriculum' | 'books' | 'eligibility' | 'batches' | 'faculty'>('fee');
+
+  // Print & Document Modal State
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [printNotice, setPrintNotice] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadData() {
@@ -35,10 +43,15 @@ export default function CourseDetail() {
       setLoading(true);
 
       try {
-        const [prog, allFaculty] = await Promise.all([
+        const [prog, allFaculty, academySettings] = await Promise.all([
           getProgramBySlug(slug),
-          getFaculty()
+          getFaculty(),
+          getSettings()
         ]);
+
+        if (academySettings) {
+          setSettings({ ...DEFAULT_ACADEMY_SETTINGS, ...academySettings });
+        }
 
         if (prog) {
           setProgram(prog);
@@ -227,8 +240,289 @@ export default function CourseDetail() {
     );
   }
 
-  const handlePrint = () => {
-    window.print();
+  // Generate Real Vector PDF
+  const handleDownloadPdf = async () => {
+    setGeneratingPdf(true);
+    try {
+      await generateCourseDetailPdf({
+        program,
+        legacyCourse,
+        feeItems,
+        feeNotes,
+        subjects,
+        books,
+        eligibilityCriteria,
+        learningOutcomes,
+        pedagogyMethodology,
+        classScheduleDetails,
+        certificateAwarded
+      });
+    } catch (err) {
+      console.error("PDF generation failed:", err);
+      // Fallback to HTML download
+      handleDownloadHtmlDoc();
+    } finally {
+      setGeneratingPdf(false);
+    }
+  };
+
+  // Robust Print Handler
+  const handleOpenPrintModal = () => {
+    setPrintNotice(null);
+    setIsPrintModalOpen(true);
+  };
+
+  const handleTriggerBrowserPrint = () => {
+    try {
+      window.print();
+    } catch (err) {
+      console.warn("Direct browser print error:", err);
+      setPrintNotice("Direct iframe printing is restricted by your browser. Please use 'Download Official PDF' below.");
+    }
+  };
+
+  // Standalone HTML/PDF Document Exporter with Dynamic Academy Settings
+  const handleDownloadHtmlDoc = () => {
+    const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const refNo = `ISS-PROS-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+
+    const subjectsHtml = subjects.map((s, idx) => `
+      <div style="margin-bottom: 14px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; background: #fafafa;">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 8px;">
+          <div>
+            <strong style="color: #0f172a; font-size: 13px;">${idx + 1}. ${s.name}</strong>
+            ${s.code ? `<span style="color: #64748b; font-size: 11px; margin-left: 8px;">Code: ${s.code}</span>` : ''}
+          </div>
+          <span style="font-size: 11px; background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 4px; font-weight: bold;">
+            ${s.totalHours || '30 Hours'}
+          </span>
+        </div>
+        <div style="font-size: 11px; color: #334155; line-height: 1.6;">
+          <strong>Topics:</strong> ${(s.topics || []).join(' • ')}
+        </div>
+      </div>
+    `).join('');
+
+    const feeRowsHtml = feeItems.map(item => `
+      <tr style="border-bottom: 1px solid #f1f5f9;">
+        <td style="padding: 10px 12px; font-weight: bold; color: #1e293b;">
+          ${item.title}
+          ${item.description ? `<div style="font-weight: normal; font-size: 10px; color: #64748b; margin-top: 2px;">${item.description}</div>` : ''}
+        </td>
+        <td style="padding: 10px 12px; text-align: center; text-transform: capitalize; color: #475569;">
+          ${item.periodicity || 'One-time'}
+        </td>
+        <td style="padding: 10px 12px; text-align: center; color: #047857; font-weight: bold;">
+          ${item.isOptional ? 'Optional Add-on' : 'Included'}
+        </td>
+        <td style="padding: 10px 12px; text-align: right; font-weight: bold; color: #0f172a;">
+          PKR ${Number(item.amount).toLocaleString()}
+        </td>
+      </tr>
+    `).join('');
+
+    const booksHtml = books.map(b => `
+      <li style="margin-bottom: 6px; font-size: 11px; color: #334155;">
+        <strong>${b.title}</strong> — ${b.authorOrPublisher} 
+        <span style="color: #0369a1; font-size: 10px;">(${b.type || 'Textbook'})</span>
+        ${b.isProvidedByAcademy ? '<span style="color: #059669; font-weight: bold;">[Provided in Kit]</span>' : ''}
+      </li>
+    `).join('');
+
+    const htmlContent = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>${title} - ${settings.name} Official Prospectus</title>
+  <style>
+    @page { size: A4 portrait; margin: 10mm; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: #0f172a;
+      background: #ffffff;
+      margin: 0;
+      padding: 24px;
+      line-height: 1.4;
+    }
+    .header-banner {
+      background: #0f1c3f;
+      color: #ffffff;
+      padding: 16px 20px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 4px solid #f59e0b;
+    }
+    .logo-container {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .logo-img {
+      width: 64px;
+      height: 64px;
+      object-fit: contain;
+      background: white;
+      border-radius: 8px;
+      padding: 2px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: bold;
+      text-transform: uppercase;
+    }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12px; }
+    th { background: #f8fafc; text-align: left; padding: 8px 12px; border-bottom: 2px solid #cbd5e1; font-size: 11px; text-transform: uppercase; }
+    .section-title {
+      font-size: 13px;
+      font-weight: bold;
+      color: #0f1c3f;
+      border-left: 4px solid #f59e0b;
+      padding-left: 8px;
+      margin: 18px 0 10px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .footer-seal {
+      margin-top: 26px;
+      padding-top: 12px;
+      border-top: 1px solid #e2e8f0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      font-size: 10px;
+      color: #64748b;
+    }
+    @media print {
+      body { padding: 0; }
+      .no-print-btn { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div style="text-align: right; margin-bottom: 10px;" class="no-print-btn">
+    <button onclick="window.print()" style="background: #0f1c3f; color: white; border: none; padding: 8px 16px; font-weight: bold; border-radius: 6px; cursor: pointer;">
+      🖨️ Print Document
+    </button>
+  </div>
+
+  <div class="header-banner">
+    <div class="logo-container">
+      <img src="${settings.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png'}" alt="Logo" class="logo-img" />
+      <div>
+        <div style="font-size: 18px; font-weight: 900; color: #ffffff; letter-spacing: 0.5px;">
+          ${settings.name || 'INTEGRATED STUDY SOLUTIONS (ISS)'}
+        </div>
+        <div style="font-size: 11px; color: #f59e0b; font-style: italic; margin-top: 2px;">
+          ${settings.tagline || 'Integrated Study Solutions — Fides, Veritas, Ingenium'}
+        </div>
+        <div style="font-size: 9.5px; color: #cbd5e1; margin-top: 3px;">
+          <strong>Campus:</strong> ${settings.address || 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda'}
+        </div>
+        <div style="font-size: 9.5px; color: #cbd5e1;">
+          <strong>Helpline / WhatsApp:</strong> ${settings.phone || '+92 300 5491203'} | <strong>Email:</strong> ${settings.email || 'integratedstudysolutionsinfo@gmail.com'}
+        </div>
+      </div>
+    </div>
+    <div style="text-align: right;">
+      <div style="font-size: 10px; font-weight: bold; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; padding: 4px 8px; border-radius: 4px;">
+        OFFICIAL BLUEPRINT
+      </div>
+      <div style="font-size: 10px; color: #94a3b8; margin-top: 4px;">Ref: ${refNo}</div>
+      <div style="font-size: 10px; color: #94a3b8;">Date: ${today}</div>
+    </div>
+  </div>
+
+  <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 12px; border-radius: 8px; margin-bottom: 14px;">
+    <div style="font-size: 17px; font-weight: 800; color: #0f172a; margin-bottom: 4px;">${title}</div>
+    <div style="font-size: 11px; color: #475569; margin-bottom: 8px;">${description}</div>
+    <div style="display: flex; gap: 16px; font-size: 11px; color: #1e293b; border-top: 1px solid #e2e8f0; padding-top: 8px;">
+      <div><strong>Category:</strong> ${category}</div>
+      <div><strong>Duration:</strong> ${duration}</div>
+      <div><strong>Billing Plan:</strong> ${freqMeta.label} (${freqMeta.periodText})</div>
+      <div><strong>Total Fee:</strong> <span style="color: #0f1c3f; font-weight: bold;">${feeDisplay} ${freqMeta.key !== 'total-course' ? freqMeta.suffix : ''}</span></div>
+    </div>
+  </div>
+
+  <div class="section-title">1. Itemized Fee Structure &amp; Policies</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Fee Component</th>
+        <th style="text-align: center;">Frequency</th>
+        <th style="text-align: center;">Status</th>
+        <th style="text-align: right;">Amount (PKR)</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${feeRowsHtml}
+    </tbody>
+    <tfoot>
+      <tr style="border-top: 2px solid #cbd5e1; font-weight: bold; background: #f8fafc;">
+        <td colspan="3" style="padding: 10px 12px;">Total Stated Investment (${freqMeta.label})</td>
+        <td style="padding: 10px 12px; text-align: right; color: #0f1c3f; font-size: 13px;">${feeDisplay}</td>
+      </tr>
+    </tfoot>
+  </table>
+  <div style="font-size: 10px; color: #78350f; margin-top: 6px; padding: 6px 10px; background: #fef3c7; border: 1px solid #fde68a; border-radius: 4px;">
+    <strong>Financial Terms:</strong> ${feeNotes}
+  </div>
+
+  <div class="section-title">2. Curriculum &amp; Subject Details</div>
+  <div>
+    ${subjectsHtml}
+  </div>
+
+  <div class="section-title">3. Prescribed Textbooks &amp; Study Materials</div>
+  <ul style="margin: 0; padding-left: 20px;">
+    ${booksHtml}
+  </ul>
+
+  <div class="section-title">4. Admission Prerequisites &amp; Teaching Model</div>
+  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 11px;">
+    <div style="border: 1px solid #e2e8f0; padding: 10px; border-radius: 6px; background: #fafafa;">
+      <strong style="color: #0f1c3f; display: block; margin-bottom: 4px;">Eligibility Criteria:</strong>
+      <ul style="margin: 0; padding-left: 16px; color: #475569;">
+        ${eligibilityCriteria.map(c => `<li>${c}</li>`).join('')}
+      </ul>
+    </div>
+    <div style="border: 1px solid #e2e8f0; padding: 10px; border-radius: 6px; background: #fafafa;">
+      <strong style="color: #0f1c3f; display: block; margin-bottom: 4px;">Expected Learning Outcomes:</strong>
+      <ul style="margin: 0; padding-left: 16px; color: #475569;">
+        ${learningOutcomes.map(o => `<li>${o}</li>`).join('')}
+      </ul>
+    </div>
+  </div>
+
+  <div class="footer-seal">
+    <div>
+      <div><strong>Official Campus:</strong> ${settings.address || 'Charsadda, Khyber Pakhtunkhwa'}</div>
+      <div><strong>Helpline:</strong> ${settings.phone || '+92 300 5491203'} | <strong>Email:</strong> ${settings.email || 'integratedstudysolutionsinfo@gmail.com'}</div>
+      <div><strong>Academic Session:</strong> 2026-2027 · Verified Institutional Publication</div>
+    </div>
+    <div style="text-align: center;">
+      <div style="border-top: 1px dashed #94a3b8; width: 140px; margin: 0 auto 4px auto;"></div>
+      <div style="font-weight: bold; color: #0f172a;">Director Admissions</div>
+      <div style="font-size: 9px; color: #64748b;">${settings.name || 'ISS Academic Secretariat'}</div>
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `ISS_Academy_${title.replace(/[^a-zA-Z0-9_-]/g, '_')}_Overview.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -270,6 +564,14 @@ export default function CourseDetail() {
                 Admissions Ongoing
               </span>
             )}
+
+            <button
+              onClick={handleOpenPrintModal}
+              className="text-xs font-bold text-slate-100 bg-white/10 hover:bg-white/20 border border-white/20 px-3 py-1 rounded-full inline-flex items-center gap-1.5 ml-auto transition-colors cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5 text-amber-400" />
+              <span>Print / Download PDF</span>
+            </button>
           </div>
 
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight mb-4 max-w-4xl font-serif text-white leading-tight">
@@ -539,7 +841,7 @@ export default function CourseDetail() {
 
               <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
                 <span className="text-[11px] text-slate-500">
-                  Payments accepted via Bank Transfer (Meezan/HBL), JazzCash, EasyPaisa, or Cash at Campus Office.
+                  Payments accepted via Bank Transfer (Meezan/HBL/Bank Al Habib), JazzCash, EasyPaisa, or Cash at Campus Office.
                 </span>
                 <Link
                   to="/scholarship"
@@ -939,11 +1241,25 @@ export default function CourseDetail() {
                 Apply For Admission
               </Link>
 
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={generatingPdf}
+                className="w-full py-3 bg-blue-900 hover:bg-blue-800 text-white font-bold rounded-xl text-center shadow-sm transition-all text-sm cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                {generatingPdf ? (
+                  <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
+                ) : (
+                  <Download className="w-4 h-4 text-amber-400" />
+                )}
+                <span>{generatingPdf ? 'Generating PDF...' : 'Download Official PDF Prospectus'}</span>
+              </button>
+
               <Link 
                 to="/scholarship"
-                className="block w-full py-3 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold rounded-xl text-center border border-emerald-200 transition-all text-sm cursor-pointer flex items-center justify-center gap-2"
+                className="block w-full py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 font-bold rounded-xl text-center border border-emerald-200 transition-all text-xs cursor-pointer flex items-center justify-center gap-2"
               >
-                <Award className="w-4 h-4 text-emerald-700" />
+                <Award className="w-3.5 h-3.5 text-emerald-700" />
                 <span>Apply for Scholarship (Up to 50%)</span>
               </Link>
 
@@ -952,19 +1268,20 @@ export default function CourseDetail() {
                   to="/prospectus"
                   className="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-center transition-all text-xs cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <Download className="w-3.5 h-3.5" /> Prospectus
+                  <BookOpen className="w-3.5 h-3.5" /> Full Prospectus
                 </Link>
                 <button 
-                  onClick={handlePrint}
-                  className="py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-center transition-all text-xs cursor-pointer flex items-center justify-center gap-1.5"
+                  onClick={handleOpenPrintModal}
+                  className="py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold rounded-xl text-center border border-blue-200 transition-all text-xs cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+                  title="Open Print &amp; PDF Overview"
                 >
-                  <Printer className="w-3.5 h-3.5" /> Print Overview
+                  <Printer className="w-3.5 h-3.5 text-blue-700" /> Print Overview
                 </button>
               </div>
 
               <Link 
                 to="/contact"
-                className="block w-full py-2.5 text-slate-600 hover:text-blue-900 text-center text-xs font-semibold hover:underline"
+                className="block w-full py-2 text-slate-600 hover:text-blue-900 text-center text-xs font-semibold hover:underline"
               >
                 Have questions? Speak to Admissions Counselor →
               </Link>
@@ -980,6 +1297,312 @@ export default function CourseDetail() {
         </div>
 
       </section>
+
+      {/* PRINT OVERVIEW MODAL & HIGH-RESOLUTION DOCUMENT VIEW */}
+      {isPrintModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/75 backdrop-blur-xs font-['Poppins',sans-serif] animate-in fade-in duration-150 overflow-y-auto">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden my-auto">
+            
+            {/* Modal Control Header (Hidden from printer) */}
+            <div className="px-6 py-4 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 no-print">
+              <div>
+                <h3 className="text-base sm:text-lg font-bold flex items-center gap-2">
+                  <Printer className="w-5 h-5 text-amber-400" />
+                  Official Program Prospectus &amp; Fee Blueprint
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Print directly to your printer or download high-resolution official PDF.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  disabled={generatingPdf}
+                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-60"
+                  title="Download Vector PDF"
+                >
+                  {generatingPdf ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Download className="w-4 h-4" />
+                  )}
+                  <span>Download PDF Document</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleTriggerBrowserPrint}
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                  title="Print using Browser Print Dialog"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>Print Document (Ctrl+P)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsPrintModalOpen(false)}
+                  className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
+                  title="Close Window"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Print notice if iframe restricts direct window.print */}
+            {printNotice && (
+              <div className="bg-amber-50 border-b border-amber-200 px-6 py-2.5 text-xs text-amber-900 flex items-center justify-between no-print">
+                <span>{printNotice}</span>
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  className="underline font-bold hover:text-amber-950 ml-2"
+                >
+                  Click here to download PDF
+                </button>
+              </div>
+            )}
+
+            {/* Printable Document Body Container */}
+            <div className="p-6 sm:p-10 overflow-y-auto bg-slate-100/60 flex-1">
+              
+              {/* Paper Sheet Preview (.course-print-document is isolated for @media print) */}
+              <div className="course-print-document bg-white border border-slate-300 rounded-2xl shadow-lg p-6 sm:p-10 max-w-3xl mx-auto space-y-6 text-slate-900">
+                
+                {/* Official Institutional Letterhead with Real Logo, Name, Tagline & Address */}
+                <div className="bg-[#0f1c3f] text-white p-5 sm:p-6 rounded-2xl border-b-4 border-amber-500 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-center gap-4">
+                    <img 
+                      src={settings.logoUrl || "https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png"} 
+                      alt="ISS Academy Logo" 
+                      className="w-16 h-16 sm:w-20 sm:h-20 object-contain rounded-xl p-1 bg-white shrink-0 shadow-sm"
+                    />
+                    <div className="space-y-1">
+                      <h1 className="text-lg sm:text-xl font-black text-white tracking-tight font-serif">
+                        {settings.name || 'INTEGRATED STUDY SOLUTIONS (ISS)'}
+                      </h1>
+                      <p className="text-xs text-amber-400 italic font-medium">
+                        {settings.tagline || 'Integrated Study Solutions — Fides, Veritas, Ingenium'}
+                      </p>
+                      <p className="text-[11px] text-slate-200 flex items-start gap-1 mt-1">
+                        <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                        <span>{settings.address || 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda'}</span>
+                      </p>
+                      <p className="text-[11px] text-slate-300 flex items-center gap-2">
+                        <span className="flex items-center gap-1">
+                          <Phone className="w-3 h-3 text-emerald-400" /> {settings.phone || '+92 300 5491203'}
+                        </span>
+                        <span>•</span>
+                        <span className="flex items-center gap-1">
+                          <Mail className="w-3 h-3 text-blue-300" /> {settings.email || 'integratedstudysolutionsinfo@gmail.com'}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-left sm:text-right shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-blue-800/80">
+                    <span className="inline-block text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200 uppercase">
+                      Official Curriculum Blueprint
+                    </span>
+                    <div className="text-xs text-slate-300 font-mono mt-1">Ref: ISS-{Date.now().toString(36).toUpperCase()}</div>
+                    <div className="text-[11px] text-slate-300">Issue Date: {new Date().toLocaleDateString('en-GB')}</div>
+                  </div>
+                </div>
+
+                {/* Program Summary Banner */}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 sm:p-5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-lg sm:text-xl font-extrabold text-slate-950 font-serif">
+                      {title}
+                    </h2>
+                    <span className={`text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full border ${freqMeta.pillBg} ${freqMeta.pillText} ${freqMeta.pillBorder}`}>
+                      {freqMeta.badge} ({freqMeta.label})
+                    </span>
+                  </div>
+                  
+                  <p className="text-xs text-slate-700 leading-relaxed">
+                    {description}
+                  </p>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-200 text-xs">
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Category</span>
+                      <strong className="text-slate-800">{category}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Duration</span>
+                      <strong className="text-slate-800">{duration}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Billing Cycle</span>
+                      <strong className="text-slate-800">{freqMeta.periodText}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Stated Investment</span>
+                      <strong className="text-blue-900 font-black">{feeDisplay} {freqMeta.key !== 'total-course' ? freqMeta.suffix : ''}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 1: Itemized Fee Schedule */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <h3 className="text-xs sm:text-sm font-bold text-blue-950 uppercase tracking-wide flex items-center gap-1.5">
+                      <Receipt className="w-4 h-4 text-emerald-700" /> 1. Itemized Fee Structure
+                    </h3>
+                    <span className="text-[11px] text-slate-500 font-medium">All Dues in PKR</span>
+                  </div>
+
+                  <table className="w-full text-left border-collapse text-xs border border-slate-200 rounded-lg overflow-hidden">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700 font-bold uppercase text-[10px]">
+                        <th className="py-2.5 px-3">Fee Component</th>
+                        <th className="py-2.5 px-3 text-center">Frequency</th>
+                        <th className="py-2.5 px-3 text-center">Inclusion</th>
+                        <th className="py-2.5 px-3 text-right">Amount (PKR)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {feeItems.map((item, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50">
+                          <td className="py-2.5 px-3 font-semibold text-slate-900">
+                            {item.title}
+                            {item.description && (
+                              <div className="text-[10px] text-slate-500 font-normal mt-0.5">{item.description}</div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-center capitalize text-slate-600">
+                            {item.periodicity || (paymentFrequency === 'total-course' ? 'one-time' : paymentFrequency)}
+                          </td>
+                          <td className="py-2.5 px-3 text-center">
+                            <span className="text-[10px] font-bold text-emerald-800">
+                              {item.isOptional ? 'Optional' : 'Mandatory'}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-bold text-slate-900">
+                            PKR {Number(item.amount).toLocaleString()}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="bg-slate-50 border-t border-slate-200 font-bold text-slate-900">
+                        <td colSpan={3} className="py-2.5 px-3">
+                          Total Program Investment ({freqMeta.label} Basis)
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-blue-900 text-sm font-black">
+                          {feeDisplay}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+
+                  <div className="bg-amber-50/60 border border-amber-200 p-3 rounded-lg text-[11px] text-amber-950 space-y-1">
+                    <strong>Financial Terms &amp; Scholarships:</strong>
+                    <p className="text-slate-700 leading-relaxed">{feeNotes}</p>
+                  </div>
+                </div>
+
+                {/* Section 2: Complete Curriculum & Subjects */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <h3 className="text-xs sm:text-sm font-bold text-blue-950 uppercase tracking-wide flex items-center gap-1.5">
+                      <ListChecks className="w-4 h-4 text-blue-800" /> 2. Subjects &amp; Detailed Curriculum
+                    </h3>
+                    <span className="text-[11px] text-slate-500 font-medium">{subjects.length} Subjects ({totalTopicsCount} Topics)</span>
+                  </div>
+
+                  <div className="space-y-2.5 text-xs">
+                    {subjects.map((subj, sIdx) => (
+                      <div key={sIdx} className="p-3 rounded-lg border border-slate-200 bg-slate-50/50 space-y-1.5">
+                        <div className="flex items-center justify-between font-bold text-slate-900">
+                          <span className="flex items-center gap-1.5">
+                            <span className="w-4 h-4 rounded-full bg-blue-900 text-white text-[10px] flex items-center justify-center">
+                              {sIdx + 1}
+                            </span>
+                            <span>{subj.name}</span>
+                            {subj.code && <span className="text-[10px] font-mono text-slate-500">[{subj.code}]</span>}
+                          </span>
+                          <span className="text-[10px] font-semibold text-blue-800 bg-blue-100 px-2 py-0.5 rounded">
+                            {subj.totalHours || '30 Hours'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 pl-6 leading-relaxed">
+                          <strong>Topics Covered:</strong> {(subj.topics || []).join(' • ')}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Section 3: Prescribed Books */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                    <h3 className="text-xs sm:text-sm font-bold text-blue-950 uppercase tracking-wide flex items-center gap-1.5">
+                      <BookMarked className="w-4 h-4 text-amber-700" /> 3. Prescribed Textbooks &amp; Materials
+                    </h3>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {books.map((b, idx) => (
+                      <div key={idx} className="p-2.5 rounded-lg border border-slate-200 bg-white space-y-1">
+                        <div className="font-bold text-slate-900 line-clamp-1">{b.title}</div>
+                        <div className="text-[10px] text-slate-500 flex items-center justify-between">
+                          <span>{b.authorOrPublisher}</span>
+                          {b.isProvidedByAcademy && (
+                            <span className="text-emerald-700 font-bold">[Included in Kit]</span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Section 4: Eligibility & Timings */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs pt-2">
+                  <div className="p-3 border border-slate-200 rounded-lg bg-slate-50/50 space-y-1">
+                    <strong className="text-slate-900 uppercase text-[10px] block font-bold">Admission Eligibility:</strong>
+                    <ul className="list-disc list-inside space-y-0.5 text-slate-600 text-[11px]">
+                      {eligibilityCriteria.map((c, i) => (
+                        <li key={i}>{c}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="p-3 border border-slate-200 rounded-lg bg-slate-50/50 space-y-1">
+                    <strong className="text-slate-900 uppercase text-[10px] block font-bold">Class Timings &amp; Certification:</strong>
+                    <p className="text-slate-600 text-[11px] leading-relaxed">
+                      <strong>Timings:</strong> {classScheduleDetails}<br />
+                      <strong>Award:</strong> {certificateAwarded}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Institutional Seal & Signatures Footer */}
+                <div className="border-t-2 border-slate-300 pt-6 flex items-end justify-between text-xs text-slate-500">
+                  <div className="space-y-1">
+                    <p className="font-bold text-slate-800">{settings.name || 'ISS Academic Secretariat'}</p>
+                    <p className="text-[10px]">Official Campus: {settings.address || 'Charsadda, Khyber Pakhtunkhwa'} · Helpline: {settings.phone || '+92 300 5491203'}</p>
+                    <p className="text-[10px] text-slate-400">Computer-generated institutional prospectus. Valid for 2026-2027 admissions.</p>
+                  </div>
+
+                  <div className="text-center shrink-0">
+                    <div className="w-32 border-b border-dashed border-slate-400 mb-1"></div>
+                    <span className="text-[11px] font-bold text-slate-800 block">Director Admissions</span>
+                    <span className="text-[9px] text-slate-400">{settings.name || 'Integrated Study Solutions'}</span>
+                  </div>
+                </div>
+
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      )}
 
     </div>
   );
