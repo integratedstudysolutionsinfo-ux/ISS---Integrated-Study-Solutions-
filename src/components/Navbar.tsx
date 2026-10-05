@@ -5,9 +5,6 @@ import { ChevronDown } from 'lucide-react';
 
 export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [mobileAboutOpen, setMobileAboutOpen] = useState(false);
-  const [mobileCoursesOpen, setMobileCoursesOpen] = useState(false);
-  const [mobileAdmissionsOpen, setMobileAdmissionsOpen] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -33,9 +30,6 @@ export default function Navbar() {
 
   const closeMobileMenu = () => {
     setMobileOpen(false);
-    setMobileAboutOpen(false);
-    setMobileCoursesOpen(false);
-    setMobileAdmissionsOpen(false);
   };
 
   return (
@@ -53,16 +47,16 @@ export default function Navbar() {
           </Link>
         </div>
 
-        {/* Center/Right Section (Exactly 8 Visible Nav Items) */}
-        <nav className="hidden lg:flex items-center gap-3 xl:gap-4 text-xs xl:text-sm font-medium">
+        {/* Center/Right Section (Desktop Menu with Crisp Pure White Text) */}
+        <nav className="hidden lg:flex items-center gap-3 xl:gap-4 text-xs xl:text-sm font-semibold">
           
           {/* 1. Home */}
           <Link 
             to="/" 
             className={`transition-colors py-1 ${
               currentPath === '/' 
-                ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
-                : 'text-white/90 hover:text-sky-400'
+                ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
+                : 'text-white hover:text-sky-400'
             }`}
           >
             Home
@@ -73,8 +67,8 @@ export default function Navbar() {
             <button 
               className={`flex items-center gap-1 transition-colors cursor-pointer ${
                 isAboutActive 
-                  ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
-                  : 'text-white/90 group-hover:text-sky-400'
+                  ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
+                  : 'text-white group-hover:text-sky-400'
               }`}
             >
               <span>About Us</span>
@@ -141,8 +135,8 @@ export default function Navbar() {
             <button 
               className={`flex items-center gap-1 transition-colors cursor-pointer ${
                 isCoursesActive 
-                  ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
-                  : 'text-white/90 group-hover:text-sky-400'
+                  ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
+                  : 'text-white group-hover:text-sky-400'
               }`}
             >
               <span>Courses</span>
@@ -173,8 +167,8 @@ export default function Navbar() {
             to="/faculty" 
             className={`transition-colors py-1 ${
               currentPath === '/faculty' 
-                ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
-                : 'text-white/90 hover:text-sky-400'
+                ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
+                : 'text-white hover:text-sky-400'
             }`}
           >
             Faculty
@@ -185,8 +179,8 @@ export default function Navbar() {
             to="/prestige-wall" 
             className={`transition-colors py-1 ${
               currentPath === '/prestige-wall' 
-                ? 'text-amber-300 font-bold border-b-2 border-amber-300 pb-0.5' 
-                : 'text-amber-300/90 hover:text-amber-200'
+                ? 'text-amber-300 font-extrabold border-b-2 border-amber-300 pb-0.5' 
+                : 'text-amber-300 hover:text-amber-200 font-bold'
             }`}
           >
             Prestige Wall
@@ -197,8 +191,8 @@ export default function Navbar() {
             to="/parent-hall" 
             className={`transition-colors py-1 ${
               currentPath === '/parent-hall' 
-                ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
-                : 'text-white/90 hover:text-sky-400'
+                ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
+                : 'text-white hover:text-sky-400'
             }`}
           >
             Parent's Hall
@@ -209,8 +203,8 @@ export default function Navbar() {
             <button 
               className={`flex items-center gap-1 transition-colors cursor-pointer ${
                 isAdmissionsActive 
-                  ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
-                  : 'text-white/90 group-hover:text-sky-400'
+                  ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
+                  : 'text-white group-hover:text-sky-400'
               }`}
             >
               <span>Admissions</span>
@@ -240,13 +234,13 @@ export default function Navbar() {
                 </Link>
                 <Link 
                   to="/scholarship-tests" 
-                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-amber-700 font-semibold transition-colors ${currentPath === '/scholarship-tests' ? 'text-amber-700 font-bold bg-amber-50/60' : ''}`}
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-amber-700 font-bold transition-colors ${currentPath === '/scholarship-tests' ? 'text-amber-700 font-extrabold bg-amber-50/60' : ''}`}
                 >
                   Scholarship Tests (Guest)
                 </Link>
                 <Link 
                   to="/scholarship-results" 
-                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-amber-700 font-semibold transition-colors ${currentPath === '/scholarship-results' ? 'text-amber-700 font-bold bg-amber-50/60' : ''}`}
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-amber-700 font-bold transition-colors ${currentPath === '/scholarship-results' ? 'text-amber-700 font-extrabold bg-amber-50/60' : ''}`}
                 >
                   Scholarship Results
                 </Link>
@@ -265,8 +259,8 @@ export default function Navbar() {
             to="/newsletter" 
             className={`transition-colors py-1 ${
               currentPath === '/newsletter' 
-                ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
-                : 'text-white/90 hover:text-sky-400'
+                ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
+                : 'text-white hover:text-sky-400'
             }`}
           >
             Newsletter
@@ -277,8 +271,8 @@ export default function Navbar() {
             to="/contact" 
             className={`transition-colors py-1 ${
               currentPath === '/contact' 
-                ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
-                : 'text-white/90 hover:text-sky-400'
+                ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
+                : 'text-white hover:text-sky-400'
             }`}
           >
             Contact
@@ -322,100 +316,276 @@ export default function Navbar() {
 
       </div>
 
-      {/* Mobile Drawer (Accordion Structure) */}
+      {/* Mobile Drawer (Organized 2-Column Grid Layout with Crisp Legible Cards) */}
       {mobileOpen && (
-        <div className="lg:hidden bg-blue-950 px-6 py-4 space-y-3 border-t border-blue-900/40 text-white text-sm font-medium animate-in fade-in slide-in-from-top-2 duration-150">
+        <div className="lg:hidden bg-blue-950 px-5 py-5 space-y-5 border-t border-blue-900/60 text-white animate-in fade-in slide-in-from-top-2 duration-150">
           
-          {/* Mobile 1. Home */}
-          <Link onClick={closeMobileMenu} to="/" className="block py-1 text-white/90 hover:text-sky-400">
-            Home
-          </Link>
-
-          {/* Mobile 2. About Us Accordion */}
-          <div>
-            <button 
-              onClick={() => setMobileAboutOpen(!mobileAboutOpen)}
-              className="w-full flex items-center justify-between py-1 text-white/90 hover:text-sky-400 text-left cursor-pointer"
-            >
-              <span>About Us</span>
-              <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${mobileAboutOpen ? 'rotate-180 text-sky-400' : ''}`} />
-            </button>
-            {mobileAboutOpen && (
-              <div className="pl-4 py-1 space-y-2 border-l-2 border-sky-400/40 mt-1 text-xs text-slate-300">
-                <Link onClick={closeMobileMenu} to="/about" className="block py-1 hover:text-sky-400">Our Story</Link>
-                <Link onClick={closeMobileMenu} to="/blog" className="block py-1 hover:text-sky-400 font-medium">Blog & Articles</Link>
-                <Link onClick={closeMobileMenu} to="/student-of-the-month" className="block py-1 hover:text-amber-300 text-amber-300 font-medium">Student of the Month</Link>
-                <Link onClick={closeMobileMenu} to="/gallery" className="block py-1 hover:text-sky-400">Gallery</Link>
-                <Link onClick={closeMobileMenu} to="/announcements" className="block py-1 hover:text-sky-400">Announcements</Link>
-                <Link onClick={closeMobileMenu} to="/newsletter" className="block py-1 hover:text-sky-400 text-sky-300 font-semibold">Monthly Newsletter</Link>
-                <Link onClick={closeMobileMenu} to="/partners" className="block py-1 hover:text-sky-400 text-sky-300 font-semibold">Partner Institutions</Link>
-                <Link onClick={closeMobileMenu} to="/verify" className="block py-1 hover:text-amber-400 text-amber-300 font-semibold">Verify Credentials</Link>
-              </div>
-            )}
+          {/* Section 1: Quick Navigation */}
+          <div className="space-y-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-widest text-sky-400 block px-1">
+              Quick Links
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                onClick={closeMobileMenu}
+                to="/"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Home
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/faculty"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/faculty' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Faculty
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/prestige-wall"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/prestige-wall' 
+                    ? 'bg-amber-500/25 border-amber-400 text-amber-300' 
+                    : 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                }`}
+              >
+                Prestige Wall
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/parent-hall"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/parent-hall' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Parent's Hall
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/newsletter"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/newsletter' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Newsletter
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/contact"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/contact' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Contact
+              </Link>
+            </div>
           </div>
 
-          {/* Mobile 3. Courses Accordion */}
-          <div>
-            <button 
-              onClick={() => setMobileCoursesOpen(!mobileCoursesOpen)}
-              className="w-full flex items-center justify-between py-1 text-white/90 hover:text-sky-400 text-left cursor-pointer"
-            >
-              <span>Courses</span>
-              <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${mobileCoursesOpen ? 'rotate-180 text-sky-400' : ''}`} />
-            </button>
-            {mobileCoursesOpen && (
-              <div className="pl-4 py-1 space-y-2 border-l-2 border-sky-400/40 mt-1 text-xs text-slate-300">
-                <Link onClick={closeMobileMenu} to="/programs" className="block py-1 hover:text-sky-400">All Programs</Link>
-                <Link onClick={closeMobileMenu} to="/results" className="block py-1 hover:text-sky-400">Results / Toppers</Link>
-              </div>
-            )}
+          {/* Section 2: Admissions & Scholarships */}
+          <div className="space-y-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-widest text-sky-400 block px-1">
+              Admissions & Scholarships
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                onClick={closeMobileMenu}
+                to="/admissions"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/admissions' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Admissions Overview
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/apply"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/apply' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Apply Online
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/scholarships"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/scholarships' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Scholarships & Aid
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/scholarship-tests"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-extrabold transition-all ${
+                  currentPath === '/scholarship-tests' 
+                    ? 'bg-amber-500/25 border-amber-400 text-amber-300' 
+                    : 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                }`}
+              >
+                Scholarship Tests
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/scholarship-results"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-extrabold transition-all ${
+                  currentPath === '/scholarship-results' 
+                    ? 'bg-amber-500/25 border-amber-400 text-amber-300' 
+                    : 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                }`}
+              >
+                Scholarship Results
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/prospectus"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/prospectus' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Prospectus
+              </Link>
+            </div>
           </div>
 
-          {/* Mobile 4. Faculty */}
-          <Link onClick={closeMobileMenu} to="/faculty" className="block py-1 text-white/90 hover:text-sky-400">
-            Faculty
-          </Link>
-
-          {/* Mobile 5. Prestige Wall */}
-          <Link onClick={closeMobileMenu} to="/prestige-wall" className="block py-1 text-amber-300 font-bold hover:text-amber-200">
-            Prestige Wall
-          </Link>
-
-          {/* Mobile 6. Parent's Hall */}
-          <Link onClick={closeMobileMenu} to="/parent-hall" className="block py-1 text-white/90 hover:text-sky-400">
-            Parent's Hall
-          </Link>
-
-          {/* Mobile 7. Admissions Accordion */}
-          <div>
-            <button 
-              onClick={() => setMobileAdmissionsOpen(!mobileAdmissionsOpen)}
-              className="w-full flex items-center justify-between py-1 text-white/90 hover:text-sky-400 text-left cursor-pointer"
-            >
-              <span>Admissions</span>
-              <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${mobileAdmissionsOpen ? 'rotate-180 text-sky-400' : ''}`} />
-            </button>
-            {mobileAdmissionsOpen && (
-              <div className="pl-4 py-1 space-y-2 border-l-2 border-sky-400/40 mt-1 text-xs text-slate-300">
-                <Link onClick={closeMobileMenu} to="/admissions" className="block py-1 hover:text-sky-400">Admissions Overview</Link>
-                <Link onClick={closeMobileMenu} to="/apply" className="block py-1 hover:text-sky-400">Apply Online</Link>
-                <Link onClick={closeMobileMenu} to="/scholarships" className="block py-1 hover:text-sky-400">Scholarships & Aid</Link>
-                <Link onClick={closeMobileMenu} to="/scholarship-tests" className="block py-1 hover:text-amber-300 text-amber-300 font-semibold">Scholarship Tests (Guest)</Link>
-                <Link onClick={closeMobileMenu} to="/scholarship-results" className="block py-1 hover:text-amber-300 text-amber-300 font-semibold">Scholarship Results</Link>
-                <Link onClick={closeMobileMenu} to="/prospectus" className="block py-1 hover:text-sky-400">Download Prospectus</Link>
-              </div>
-            )}
+          {/* Section 3: Academic Programs */}
+          <div className="space-y-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-widest text-sky-400 block px-1">
+              Courses & Programs
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                onClick={closeMobileMenu}
+                to="/programs"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/programs' || currentPath === '/courses' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                All Programs
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/results"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/results' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Results / Toppers
+              </Link>
+            </div>
           </div>
 
-          {/* Mobile 8. Newsletter */}
-          <Link onClick={closeMobileMenu} to="/newsletter" className="block py-1 text-sky-300 font-semibold hover:text-sky-200">
-            Monthly Newsletter
-          </Link>
-
-          {/* Mobile 9. Contact */}
-          <Link onClick={closeMobileMenu} to="/contact" className="block py-1 text-white/90 hover:text-sky-400">
-            Contact
-          </Link>
+          {/* Section 4: About & Community */}
+          <div className="space-y-2">
+            <span className="text-[10px] font-extrabold uppercase tracking-widest text-sky-400 block px-1">
+              About Us & Resources
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                onClick={closeMobileMenu}
+                to="/about"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/about' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Our Story
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/blog"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath.startsWith('/blog') 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Blog & Articles
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/student-of-the-month"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/student-of-the-month' 
+                    ? 'bg-amber-500/25 border-amber-400 text-amber-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Student of Month
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/gallery"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/gallery' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Gallery
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/announcements"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/announcements' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Announcements
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/partners"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all ${
+                  currentPath === '/partners' 
+                    ? 'bg-sky-500/25 border-sky-400 text-sky-300' 
+                    : 'bg-blue-900/80 border-blue-800 text-white hover:bg-blue-900 hover:text-sky-300'
+                }`}
+              >
+                Partners
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/verify"
+                className={`px-3 py-2.5 rounded-xl border text-xs font-extrabold transition-all col-span-2 text-center ${
+                  currentPath.startsWith('/verify') 
+                    ? 'bg-amber-500/25 border-amber-400 text-amber-300' 
+                    : 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
+                }`}
+              >
+                Verify Credentials Registry
+              </Link>
+            </div>
+          </div>
 
         </div>
       )}
