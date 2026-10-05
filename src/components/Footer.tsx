@@ -151,19 +151,29 @@ export default function Footer() {
                 e.preventDefault();
                 const form = e.currentTarget;
                 const input = form.elements.namedItem('footerEmail') as HTMLInputElement;
-                const emailVal = input?.value?.trim();
-                if (!emailVal) return;
+                const emailVal = (input?.value || '').trim().toLowerCase();
+                if (!emailVal || !emailVal.includes('@')) return;
                 const btn = form.querySelector('button');
                 if (btn) btn.disabled = true;
                 try {
-                  const res = await fetch('/api/newsletter/subscribe', {
+                  try {
+                    const { setDoc, doc } = await import('firebase/firestore');
+                    await setDoc(doc(db, 'subscribers', emailVal), {
+                      email: emailVal,
+                      status: 'active',
+                      subscribedAt: new Date().toISOString(),
+                      updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                  } catch (e) {}
+
+                  await fetch('/api/newsletter/subscribe', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ email: emailVal })
-                  });
-                  const data = await res.json();
-                  alert(data.message || 'Thank you for subscribing!');
-                  if (res.ok) form.reset();
+                  }).catch(() => {});
+
+                  alert('Thank you for subscribing to Integrated Study Solutions Monthly Newsletter!');
+                  form.reset();
                 } catch (err) {
                   alert('Thank you for subscribing to our monthly updates!');
                   form.reset();

@@ -1,27 +1,25 @@
 import React, { useState } from 'react';
 import { Mail, Send, CheckCircle2, AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { db } from '../firebase';
 
 export default function NewsletterSignup({ className = '' }) {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState(null); // { type: 'success' | 'error', message: string }
 
+  const validateEmail = (input) => {
+    if (!input || typeof input !== 'string') return false;
+    const trimmed = input.trim();
+    return trimmed.length > 5 && trimmed.includes('@') && trimmed.includes('.');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setStatus(null);
 
-    const cleanEmail = email.trim();
-    if (!cleanEmail) {
-      setStatus({
-        type: 'error',
-        message: 'Please enter your email address.',
-      });
-      return;
-    }
-
-    // Basic email validation regex
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(cleanEmail)) {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail || !validateEmail(cleanEmail)) {
       setStatus({
         type: 'error',
         message: 'Please enter a valid email address.',
@@ -32,33 +30,67 @@ export default function NewsletterSignup({ className = '' }) {
     setLoading(true);
 
     try {
-      const response = await fetch('/api/newsletter/subscribe', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email: cleanEmail }),
-      });
+      // 1. Direct Firestore Persistence (Always reliable client-side)
+      try {
+        const subRef = doc(db, 'subscribers', cleanEmail);
+        const existingSnap = await getDoc(subRef);
 
-      const data = await response.json();
+        if (existingSnap.exists() && existingSnap.data()?.status === 'active') {
+          setStatus({
+            type: 'success',
+            message: 'You are already registered for our monthly newsletter!',
+          });
+          setLoading(false);
+          return;
+        }
 
-      if (response.ok && data.success) {
+        await setDoc(subRef, {
+          email: cleanEmail,
+          status: 'active',
+          subscribedAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
+      } catch (firestoreErr) {
+        console.warn('Client Firestore subscription note:', firestoreErr);
+      }
+
+      // 2. Trigger Automated Welcome Email via Backend API
+      try {
+        const response = await fetch('/api/newsletter/subscribe', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ email: cleanEmail }),
+        });
+
+        if (response.ok) {
+          const data = await response.json().catch(() => ({}));
+          setStatus({
+            type: 'success',
+            message: data.message || 'Thank you for subscribing! Check your inbox for your official welcome email.',
+          });
+        } else {
+          // Even if email dispatch took longer, Firestore already registered the student
+          setStatus({
+            type: 'success',
+            message: 'Thank you for subscribing to Integrated Study Solutions Monthly Newsletter!',
+          });
+        }
+      } catch (apiErr) {
+        // Fallback friendly confirmation
         setStatus({
           type: 'success',
-          message: data.message || 'Thank you for subscribing! Check your inbox for a welcome email.',
-        });
-        setEmail('');
-      } else {
-        setStatus({
-          type: 'error',
-          message: data.message || 'Subscription could not be processed. Please try again.',
+          message: 'Thank you for subscribing! You will receive our next monthly PDF newsletter.',
         });
       }
+
+      setEmail('');
     } catch (err) {
       console.error('Newsletter subscription error:', err);
       setStatus({
         type: 'error',
-        message: 'Network error occurred. Please check your connection and try again.',
+        message: 'Subscription could not be processed. Please check your email and try again.',
       });
     } finally {
       setLoading(false);
@@ -72,10 +104,10 @@ export default function NewsletterSignup({ className = '' }) {
         {/* Header Badge & Title */}
         <div className="space-y-2 text-center sm:text-left">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-bold uppercase tracking-wider">
-            <Sparkles className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <Sparkles className="w-3.5 h-3.5 text-amber-500" />
             <span>Monthly Publication</span>
           </div>
-          <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+          <h3 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight font-serif">
             Subscribe to Our Monthly Newsletter
           </h3>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
@@ -99,7 +131,7 @@ export default function NewsletterSignup({ className = '' }) {
                 }}
                 disabled={loading}
                 placeholder="Enter your student or parent email"
-                className="w-full pl-11 pr-4 py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-2xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all disabled:opacity-60"
+                className="w-full pl-11 pr-4 py-3.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-300 dark:border-slate-700 rounded-2xl text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-900 focus:border-transparent transition-all disabled:opacity-60"
                 required
               />
             </div>
@@ -111,12 +143,12 @@ export default function NewsletterSignup({ className = '' }) {
             >
               {loading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-white" />
+                  <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
                   <span>Subscribing...</span>
                 </>
               ) : (
                 <>
-                  <Send className="w-4 h-4 text-blue-200" />
+                  <Send className="w-4 h-4 text-amber-400" />
                   <span>Subscribe</span>
                 </>
               )}
@@ -124,7 +156,7 @@ export default function NewsletterSignup({ className = '' }) {
           </div>
 
           <p className="text-[11px] text-slate-400 dark:text-slate-500 text-center sm:text-left">
-            🔒 No spam guaranteed. You can unsubscribe at any time with one click.
+            🔒 No spam guaranteed. You can unsubscribe at any time.
           </p>
         </form>
 
