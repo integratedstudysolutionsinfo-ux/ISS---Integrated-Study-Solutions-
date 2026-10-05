@@ -1,11 +1,40 @@
 export type CourseCategory = 'Test Preparation' | 'School & College Tuition' | 'Languages & Skills' | string;
 
+export type PaymentFrequency = 'monthly' | 'quarterly' | 'annually' | 'total-course';
+
 export interface ProgramCategory {
   id: string;
   name: string;
   description: string;
   order: number;
   createdAt?: any;
+}
+
+export interface FeeItem {
+  id?: string;
+  title: string;
+  amount: number;
+  periodicity?: 'monthly' | 'quarterly' | 'annually' | 'one-time' | 'per-test' | 'total-course';
+  isOptional?: boolean;
+  description?: string;
+}
+
+export interface SubjectCurriculum {
+  id?: string;
+  name: string;
+  code?: string;
+  totalHours?: string;
+  topics: string[];
+  learningOutcomes?: string[];
+}
+
+export interface CourseBook {
+  id?: string;
+  title: string;
+  authorOrPublisher: string;
+  type?: 'Core Textbook' | 'Board Book' | 'Past Papers Solution' | 'Academy Notes' | 'Reference Manual';
+  edition?: string;
+  isProvidedByAcademy?: boolean;
 }
 
 export interface CoachingProgram {
@@ -17,7 +46,20 @@ export interface CoachingProgram {
   description: string;
   duration: string;
   totalFee: number;
+  paymentFrequency?: PaymentFrequency;
   syllabus: string;
+  
+  // Comprehensive Fee & Course Details
+  feeStructure?: FeeItem[];
+  feeNotes?: string;
+  subjects?: SubjectCurriculum[];
+  books?: CourseBook[];
+  eligibilityCriteria?: string[];
+  learningOutcomes?: string[];
+  pedagogyMethodology?: string[];
+  certificateAwarded?: string;
+  classScheduleDetails?: string;
+
   facultyIds: string[];
   facultyNames?: string[];
   isActive: boolean;
@@ -25,6 +67,7 @@ export interface CoachingProgram {
   features?: string[];
   imageUrl?: string;
   createdAt?: any;
+  updatedAt?: any;
 }
 
 export interface ProgramBatch {
@@ -48,6 +91,7 @@ export interface Course {
   duration: string;
   mode?: string;
   fee: string | number;
+  paymentFrequency?: PaymentFrequency;
   description: string;
   syllabus?: string[] | string;
   timings?: string;
@@ -269,5 +313,71 @@ export interface Certificate {
   qrCodeData: string;
   isRevoked?: boolean;
   revokedReason?: string;
+}
+
+export interface PaymentFrequencyMeta {
+  key: PaymentFrequency;
+  label: string;
+  suffix: string;
+  badge: string;
+  periodText: string;
+  billingDescription: string;
+  pillBg: string;
+  pillText: string;
+  pillBorder: string;
+}
+
+export function getPaymentFrequencyMeta(freq?: PaymentFrequency | string): PaymentFrequencyMeta {
+  switch (freq) {
+    case 'monthly':
+      return {
+        key: 'monthly',
+        label: 'Monthly',
+        suffix: '/ month',
+        badge: 'Monthly Plan',
+        periodText: 'Per Month',
+        billingDescription: 'Billed every month',
+        pillBg: 'bg-emerald-50',
+        pillText: 'text-emerald-700',
+        pillBorder: 'border-emerald-200'
+      };
+    case 'quarterly':
+      return {
+        key: 'quarterly',
+        label: 'Quarterly',
+        suffix: '/ quarter (3 Mos)',
+        badge: 'Quarterly Plan',
+        periodText: 'Per Quarter (3 Months)',
+        billingDescription: 'Billed every 3 months',
+        pillBg: 'bg-purple-50',
+        pillText: 'text-purple-700',
+        pillBorder: 'border-purple-200'
+      };
+    case 'annually':
+      return {
+        key: 'annually',
+        label: 'Annually',
+        suffix: '/ year',
+        badge: 'Annual Plan',
+        periodText: 'Per Annum (Yearly)',
+        billingDescription: 'Billed once per academic year',
+        pillBg: 'bg-blue-50',
+        pillText: 'text-blue-700',
+        pillBorder: 'border-blue-200'
+      };
+    case 'total-course':
+    default:
+      return {
+        key: 'total-course',
+        label: 'Total Course Fee',
+        suffix: 'Full Course',
+        badge: 'Full Course',
+        periodText: 'Total Course Investment',
+        billingDescription: 'One-time investment for entire program',
+        pillBg: 'bg-amber-50',
+        pillText: 'text-amber-800',
+        pillBorder: 'border-amber-200'
+      };
+  }
 }
 

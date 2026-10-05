@@ -188,7 +188,7 @@ export default function AdminGallery() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. Physics Demonstration Lab / ISSB Obstacle"
+                  placeholder="e.g. Physics Demonstration Lab / Public Service Commission Hall"
                   className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-none"
                 />
               </div>
@@ -202,7 +202,7 @@ export default function AdminGallery() {
                 >
                   <option value="Campus">Campus Infrastructure</option>
                   <option value="Cadet Prep">Cadet College Drills</option>
-                  <option value="ISSB">ISSB Grounds & Obstacles</option>
+                  <option value="Public Service Commission">Public Service Commission & Competitive Prep</option>
                   <option value="Classrooms">Smart Classrooms</option>
                   <option value="Events">Annual Ceremonies & Sports</option>
                 </select>

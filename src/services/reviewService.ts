@@ -30,8 +30,8 @@ const INITIAL_SAMPLE_REVIEWS: Omit<StudentReview, 'id'>[] = [
   },
   {
     name: 'Usman Jan',
-    program: 'ISSB Officer Guidance',
-    review: 'Unmatched GTO obstacle practice and psychological screening guidance. The retired military officers here provide genuine insight into officer qualities.',
+    program: 'Public Service Commission Guidance',
+    review: 'Unmatched interview preparation and competitive examination strategy. The veteran instructors here provide genuine insight into scoring top merit.',
     isApproved: true
   }
 ];

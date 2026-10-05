@@ -82,7 +82,7 @@ export default function Results() {
             Results &amp; Distinction Holders
           </h1>
           <p className="text-base text-blue-200 max-w-2xl mx-auto leading-relaxed">
-            Celebrating our students who secured top positions in Cadet Colleges, MDCAT, ISSB, and International Testing.
+            Celebrating our students who secured top positions in Cadet Colleges, MDCAT, Public Service Commission, and International Testing.
           </p>
         </div>
       </section>

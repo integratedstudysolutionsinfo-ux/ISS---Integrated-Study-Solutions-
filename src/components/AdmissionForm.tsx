@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { submitAdmissionEnquiry } from '../services/db';
-import { Course } from '../types';
+import { Course, getPaymentFrequencyMeta } from '../types';
 import imageCompression from 'browser-image-compression';
 import { CheckCircle2, Loader2, Send, Camera, Upload } from 'lucide-react';
 
@@ -40,12 +40,24 @@ export default function AdmissionForm() {
             category: d.data().categoryName || 'Coaching',
             duration: d.data().duration || '',
             fee: d.data().totalFee || 0,
+            paymentFrequency: d.data().paymentFrequency || 'total-course',
             description: d.data().description || ''
           } as Course));
           setCourses(list);
+          const urlParams = new URLSearchParams(window.location.search);
+          const requestedProgram = urlParams.get('program') || urlParams.get('course');
+          let matchedName = list[0]?.title || '';
+          if (requestedProgram) {
+            const found = list.find(c => 
+              (c.title && c.title.toLowerCase() === requestedProgram.toLowerCase()) ||
+              (c.slug && c.slug.toLowerCase() === requestedProgram.toLowerCase()) ||
+              (c.name && c.name.toLowerCase() === requestedProgram.toLowerCase())
+            );
+            matchedName = found?.title || found?.name || requestedProgram;
+          }
           setFormData(prev => ({
             ...prev,
-            course: prev.course || list[0]?.title || ''
+            course: prev.course || matchedName
           }));
         } else {
           unsubCourses = onSnapshot(
@@ -53,8 +65,19 @@ export default function AdmissionForm() {
             (cSnap) => {
               const cList = cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
               setCourses(cList);
+              const urlParams = new URLSearchParams(window.location.search);
+              const requestedProgram = urlParams.get('program') || urlParams.get('course');
+              let matchedName = cList[0]?.title || cList[0]?.name || '';
+              if (requestedProgram) {
+                const found = cList.find(c => 
+                  (c.title && c.title.toLowerCase() === requestedProgram.toLowerCase()) ||
+                  (c.slug && c.slug.toLowerCase() === requestedProgram.toLowerCase()) ||
+                  (c.name && c.name.toLowerCase() === requestedProgram.toLowerCase())
+                );
+                matchedName = found?.title || found?.name || requestedProgram;
+              }
               if (cList.length > 0) {
-                setFormData(prev => ({ ...prev, course: prev.course || cList[0]?.title || cList[0]?.name || '' }));
+                setFormData(prev => ({ ...prev, course: prev.course || matchedName }));
               }
             },
             (err) => {
@@ -238,9 +261,15 @@ export default function AdmissionForm() {
                 onChange={e => setFormData({ ...formData, course: e.target.value })}
                 className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-blue-600 focus:bg-white transition-all text-sm"
               >
-                {courses.map(c => (
-                  <option key={c.id} value={c.name}>{c.name} ({c.category})</option>
-                ))}
+                {courses.map(c => {
+                  const freqMeta = getPaymentFrequencyMeta(c.paymentFrequency);
+                  const feeStr = c.fee ? ` · PKR ${Number(c.fee).toLocaleString()} ${freqMeta.key !== 'total-course' ? freqMeta.suffix : '(Full Course)'}` : '';
+                  return (
+                    <option key={c.id} value={c.name}>
+                      {c.name} ({c.category}{feeStr})
+                    </option>
+                  );
+                })}
               </select>
             </div>
           </div>

@@ -62,7 +62,7 @@ export default function ProspectusPage() {
           </h1>
 
           <p className="max-w-2xl mx-auto text-slate-300 text-sm sm:text-base leading-relaxed">
-            Explore comprehensive course syllabi, fee structures, physical training routines, faculty biographies, and our proven methodology for Cadet College & ISSB success.
+            Explore comprehensive course syllabi, fee structures, physical training routines, faculty biographies, and our proven methodology for Cadet College & Public Service Commission success.
           </p>
         </div>
       </section>
@@ -123,7 +123,7 @@ export default function ProspectusPage() {
                 <div className="space-y-2 text-xs text-slate-700 bg-slate-50 p-4 rounded-2xl border border-slate-100">
                   <div className="flex items-center gap-2 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <span>Cadet College, ISSB, MDCAT, & Matric/FSc Course Maps</span>
+                    <span>Cadet College, Public Service Commission, MDCAT, & Matric/FSc Course Maps</span>
                   </div>
                   <div className="flex items-center gap-2 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />

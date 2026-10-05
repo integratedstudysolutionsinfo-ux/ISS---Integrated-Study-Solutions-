@@ -22,7 +22,7 @@ import {
 
 const HIGHLIGHT_PROGRAMS = [
   "Cadet College Entry Test Prep",
-  "ISSB Military Selection Guidance",
+  "Public Service Commission Guidance",
   "MDCAT & NUMS Medical Coaching",
   "IELTS / PTE Language Mastery",
   "Class 9-12 Board Exam Distinction"
@@ -81,6 +81,7 @@ export default function Home() {
               description: data.description,
               duration: data.duration,
               fee: data.totalFee,
+              paymentFrequency: data.paymentFrequency || 'total-course',
               instructor: (data.facultyNames && data.facultyNames.length > 0) ? data.facultyNames.join(', ') : 'Faculty Mentors',
               features: data.features || [],
               syllabus: data.syllabus || [],
@@ -343,7 +344,7 @@ export default function Home() {
 
             {/* Description */}
             <motion.p variants={itemVariants} className="text-base sm:text-lg text-blue-100 max-w-2xl leading-relaxed">
-              Peshawar and Charsadda’s premier coaching academy for Cadet College Entry Tests, ISSB Officer Guidance, MDCAT, School & College Tuition, and International Language Tests (IELTS, TOEFL, PTE).
+              Peshawar and Charsadda’s premier coaching academy for Cadet College Entry Tests, Public Service Commission Guidance, MDCAT, School & College Tuition, and International Language Tests (IELTS, TOEFL, PTE).
             </motion.p>
 
             {/* Call to Action Buttons */}
@@ -422,7 +423,7 @@ export default function Home() {
                 <h3 className="text-2xl font-bold text-white">Quick Admission Enquiry</h3>
                 
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Join Cadet College, ISSB, MDCAT, and Language prep batches. Submit your application online in under 2 minutes.
+                  Join Cadet College, Public Service Commission, MDCAT, and Language prep batches. Submit your application online in under 2 minutes.
                 </p>
 
                 <div className="space-y-3 pt-2">

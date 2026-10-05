@@ -82,7 +82,7 @@ export const PRE_SEEDED_POSTS: Omit<BlogPost, 'id'>[] = [
     excerpt: "Discover how cognitive science, active recall, and interval review transform memorization into long-term intuitive problem-solving.",
     content: `
       <h2>The Cognitive Foundation of Academic Mastery</h2>
-      <p>Every candidate facing competitive entrance exams like MDCAT, Cadet College entry, or ISSB encounters the fundamental limitation of short-term memory: the forgetting curve. German psychologist Hermann Ebbinghaus proved that within 48 hours of learning new material, over 70% of details are lost unless reinforced systematically.</p>
+      <p>Every candidate facing competitive entrance exams like MDCAT, Cadet College entry, or Public Service Commission encounters the fundamental limitation of short-term memory: the forgetting curve. German psychologist Hermann Ebbinghaus proved that within 48 hours of learning new material, over 70% of details are lost unless reinforced systematically.</p>
       
       <h3>1. Active Recall Over Passive Review</h3>
       <p>Re-reading textbooks or highlighting sentences creates an illusion of competence. In reality, the brain only forms durable neural connections when forced to retrieve information from memory. Test yourself before checking the answer key.</p>
@@ -147,24 +147,24 @@ export const PRE_SEEDED_POSTS: Omit<BlogPost, 'id'>[] = [
     seoDescription: "Analyze the latest PMDC and MDCAT testing pattern adjustments and prepare strategically."
   },
   {
-    title: "From ISS Academy to Army Officer Rank: Cadet Hamza's Journey",
-    slug: "from-iss-academy-to-army-officer-rank-cadet-hamzas-journey",
-    excerpt: "How physical discipline, psychological mock trials, and dedicated mentorship propelled Cadet Hamza through the ISSB selection board.",
+    title: "From ISS Academy to Officer Rank: Hamza's Journey",
+    slug: "from-iss-academy-to-officer-rank-hamzas-journey",
+    excerpt: "How academic discipline, mock interview panels, and dedicated mentorship propelled Hamza through the Public Service Commission competitive examination.",
     content: `
-      <h2>The Path to Commissioned Leadership</h2>
-      <p>Earning the recommendation of the Inter Services Selection Board (ISSB) is one of the most demanding trials a young patriot can undertake. Cadet Hamza arrived at ISS Academy with raw enthusiasm but needed systematic refinement in leadership psychology and obstacle course tactics.</p>
+      <h2>The Path to Public Service Leadership</h2>
+      <p>Securing selection through the Public Service Commission is one of the most demanding trials a young candidate can undertake. Hamza arrived at ISS Academy with raw enthusiasm but needed systematic refinement in general knowledge, precis writing, and interview psychology.</p>
       
-      <h3>Overcoming the Obstacle Course & Group Tasks</h3>
-      <p>Through our dedicated outdoor obstacle course and retired military instructors, Hamza developed instinctive spatial awareness and command presence. Under pressure, true character reveals itself.</p>
+      <h3>Overcoming the Written Examination & Interview Panels</h3>
+      <p>Through our dedicated mock testing rounds and experienced civil mentors, Hamza developed sharp analytical communication and interview poise. Under pressure, true competence reveals itself.</p>
 
-      <blockquote>"The faculty taught me that leadership in uniform is not about commanding loudly; it is about selflessly placing the mission and your team before your own comfort."</blockquote>
+      <blockquote>"The faculty taught me that public service is not merely about passing a test; it is about cultivating analytical clarity, integrity, and dedication to societal progress."</blockquote>
 
-      <h3>Advice for Prospective Cadets</h3>
-      <p>Start physical conditioning early. Read international current affairs daily, and never simulate a persona during interview rounds — authenticity and integrity are what military assessors look for above all.</p>
+      <h3>Advice for Prospective Candidates</h3>
+      <p>Start preparation early. Read international current affairs daily, and never simulate a persona during interview rounds — authenticity and grounded reasoning are what commission assessors value above all.</p>
     `,
     coverImageBase64: "https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=1200&q=80",
     category: "Success Stories",
-    tags: ["ISSB", "Cadet", "Success Story", "Leadership"],
+    tags: ["Public Service Commission", "Competitive Exams", "Success Story", "Leadership"],
     authorId: "admin-dir-1",
     authorName: "Dr. Muhammad Yaseen Shahid",
     authorPhotoBase64: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
@@ -172,8 +172,8 @@ export const PRE_SEEDED_POSTS: Omit<BlogPost, 'id'>[] = [
     isPublished: true,
     isFeatured: false,
     views: 489,
-    seoTitle: "Cadet Hamza's Journey to Armed Forces Commission | The Atlas Academy",
-    seoDescription: "Read how Cadet Hamza prepared with ISS Academy mentors to achieve recommendation at ISSB."
+    seoTitle: "Hamza's Journey to Public Service Commission Success | ISS Academy",
+    seoDescription: "Read how Hamza prepared with ISS Academy mentors to achieve recommendation at Public Service Commission."
   },
   {
     title: "Inauguration of the 2026-2027 Intensive Preparation Cohort",
@@ -187,7 +187,7 @@ export const PRE_SEEDED_POSTS: Omit<BlogPost, 'id'>[] = [
       <ul>
         <li><strong>Cadet College Entrance Track:</strong> Rigorous 3 to 6 months intensive training for Class 7, 8, and 9 aspirants.</li>
         <li><strong>MDCAT & Medical Preparation:</strong> Comprehensive laboratory and diagnostic testing under senior medical faculty.</li>
-        <li><strong>ISSB Officer Mentorship:</strong> 4-week intensive boot camp with psychological mock interviews and outdoor tasks.</li>
+        <li><strong>Public Service Commission Preparation:</strong> Intensive preparatory track with analytical essay writing, current affairs, and mock interview panels.</li>
         <li><strong>IELTS & TOEFL Masterclass:</strong> Advanced language proficiency workshops for foreign university scholarships.</li>
       </ul>
 

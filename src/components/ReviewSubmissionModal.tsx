@@ -11,7 +11,7 @@ interface ReviewSubmissionModalProps {
 const POPULAR_PROGRAMS = [
   'MDCAT 2025/2026',
   'Cadet College Entry Prep',
-  'ISSB Officer Selection',
+  'Public Service Commission Preparation',
   'IELTS & TOEFL Mastery',
   'FSc Pre-Medical / Pre-Engineering',
   'Class 9th / 10th Matric Coaching',

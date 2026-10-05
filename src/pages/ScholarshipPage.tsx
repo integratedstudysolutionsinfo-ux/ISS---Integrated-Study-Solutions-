@@ -652,7 +652,7 @@ export default function ScholarshipPage() {
                         className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none"
                       >
                         <option value="Cadet College Wing">Cadet College Wing Preparation</option>
-                        <option value="ISSB Mentorship">ISSB Officer Mentorship Course</option>
+                        <option value="Public Service Commission Preparation">Public Service Commission Preparation Course</option>
                         <option value="MDCAT Premier Batch">MDCAT Premier Medical Batch</option>
                         <option value="FSc Academic Tuition">FSc Pre-Medical / Pre-Engineering</option>
                         <option value="IELTS Academic Track">IELTS Academic Track</option>

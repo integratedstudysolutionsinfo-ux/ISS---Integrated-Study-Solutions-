@@ -85,7 +85,7 @@ export default function Courses() {
             Academy Academic Programs
           </h1>
           <p className="text-base text-blue-200 max-w-2xl mx-auto leading-relaxed">
-            Targeted coaching curriculums for Cadet College entrance, Armed Forces ISSB, Medical &amp; Engineering testing, and Academic Board coaching.
+            Targeted coaching curriculums for Cadet College entrance, Public Service Commission, Medical &amp; Engineering testing, and Academic Board coaching.
           </p>
         </div>
       </section>

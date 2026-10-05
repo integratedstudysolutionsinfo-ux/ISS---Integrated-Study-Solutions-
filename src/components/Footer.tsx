@@ -64,7 +64,7 @@ export default function Footer() {
           </div>
 
           <p className="text-sm text-slate-400 leading-relaxed">
-            Integrated Study Solutions provides elite preparation for Cadet Colleges, ISSB, MDCAT, academic tuition, and international languages with uncompromised academic rigor and moral integrity.
+            Integrated Study Solutions provides elite preparation for Cadet Colleges, Public Service Commission, MDCAT, academic tuition, and international languages with uncompromised academic rigor and moral integrity.
           </p>
           <div className="flex items-center gap-3 pt-2">
             {settings.facebook && (
@@ -105,7 +105,7 @@ export default function Footer() {
           </h4>
           <ul className="space-y-2.5 text-sm">
             <li><Link to="/courses" className="hover:text-amber-400 transition-colors">Cadet College Entry Prep</Link></li>
-            <li><Link to="/courses" className="hover:text-amber-400 transition-colors">ISSB Officer Coaching</Link></li>
+            <li><Link to="/courses" className="hover:text-amber-400 transition-colors">Public Service Commission Coaching</Link></li>
             <li><Link to="/courses" className="hover:text-amber-400 transition-colors">MDCAT Medical Prep</Link></li>
             <li><Link to="/courses" className="hover:text-amber-400 transition-colors">IELTS &amp; TOEFL Mastery</Link></li>
             <li><Link to="/courses" className="hover:text-amber-400 transition-colors">School &amp; College Tuition</Link></li>
