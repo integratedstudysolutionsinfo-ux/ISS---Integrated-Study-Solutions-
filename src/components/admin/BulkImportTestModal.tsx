@@ -10,7 +10,9 @@ import {
   Clock, 
   HelpCircle,
   Award,
-  Check
+  Check,
+  Key,
+  ShieldCheck
 } from 'lucide-react';
 import { createTestWithBulkQuestions, CbtQuestion } from '../../services/testService';
 import { getCoachingPrograms, getAllBatches } from '../../services/programService';
@@ -63,6 +65,11 @@ export default function BulkImportTestModal({
   const [marksPerQuestion, setMarksPerQuestion] = useState(1);
   const [testDate, setTestDate] = useState(new Date().toISOString().split('T')[0]);
   const [status, setStatus] = useState<'PUBLISHED' | 'DRAFT'>('PUBLISHED');
+
+  // Scholarship Test States
+  const [isScholarshipTest, setIsScholarshipTest] = useState(false);
+  const [scholarshipAccessKey, setScholarshipAccessKey] = useState('');
+  const [passingPercentage, setPassingPercentage] = useState(50);
   
   // Pipe-delimited Text Input - initialized completely empty
   const [textInput, setTextInput] = useState('');
@@ -229,6 +236,9 @@ export default function BulkImportTestModal({
           durationMinutes: Number(durationMinutes) || 60,
           createdBy: creatorUid || 'staff-admin',
           status,
+          isScholarshipTest,
+          scholarshipAccessKey: isScholarshipTest ? (scholarshipAccessKey.trim().toUpperCase() || 'ISS-SCHOLAR') : '',
+          passingPercentage: isScholarshipTest ? (Number(passingPercentage) || 50) : 50,
         },
         parsedQuestions
       );
@@ -417,6 +427,89 @@ export default function BulkImportTestModal({
                   <option value="DRAFT">Draft (Hidden)</option>
                 </select>
               </div>
+            </div>
+
+            {/* Scholarship Test Configuration Card */}
+            <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-4 space-y-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-700 shrink-0">
+                    <Award className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      Publish for Scholarship Tests
+                      <span className="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                        Public Portal
+                      </span>
+                    </h4>
+                    <p className="text-[11px] text-slate-600">Students take this without sign-in using Name, Father Name, CNIC, and Access Key.</p>
+                  </div>
+                </div>
+
+                <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-0.5">
+                  <input
+                    type="checkbox"
+                    checked={isScholarshipTest}
+                    onChange={e => {
+                      const val = e.target.checked;
+                      setIsScholarshipTest(val);
+                      if (val && !scholarshipAccessKey) {
+                        setScholarshipAccessKey(`ISS-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
+                      }
+                    }}
+                    className="sr-only peer"
+                  />
+                  <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-amber-600"></div>
+                </label>
+              </div>
+
+              {isScholarshipTest && (
+                <div className="pt-2.5 border-t border-amber-200/70 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center gap-1">
+                      <Key className="w-3 h-3 text-amber-700" />
+                      Scholarship Access Key
+                    </label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={scholarshipAccessKey}
+                        onChange={e => setScholarshipAccessKey(e.target.value.toUpperCase())}
+                        placeholder="e.g. ISS-SCHOLAR-2026"
+                        className="flex-1 px-3 py-2 rounded-xl border border-amber-300 text-slate-900 text-xs font-mono font-bold uppercase bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScholarshipAccessKey(`ISS-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
+                        }}
+                        className="px-2.5 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0"
+                      >
+                        Generate
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 mb-1 flex items-center gap-1">
+                      <ShieldCheck className="w-3 h-3 text-amber-700" />
+                      Passing Percentage (%)
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="number"
+                        min={1}
+                        max={100}
+                        value={passingPercentage}
+                        onChange={e => setPassingPercentage(Math.max(1, Math.min(100, Number(e.target.value))))}
+                        className="w-full px-3 py-2 rounded-xl border border-amber-300 text-slate-900 text-xs font-bold bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+                      />
+                      <span className="text-xs font-bold text-slate-600">%</span>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 

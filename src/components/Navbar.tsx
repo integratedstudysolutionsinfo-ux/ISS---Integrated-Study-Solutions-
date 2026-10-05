@@ -7,6 +7,7 @@ export default function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileAboutOpen, setMobileAboutOpen] = useState(false);
   const [mobileCoursesOpen, setMobileCoursesOpen] = useState(false);
+  const [mobileAdmissionsOpen, setMobileAdmissionsOpen] = useState(false);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -26,13 +27,15 @@ export default function Navbar() {
     return 'Student Portal';
   };
 
-  const isAboutActive = ['/about', '/blog', '/student-of-the-month', '/scholarships', '/gallery', '/announcements', '/partners'].some(p => currentPath.startsWith(p));
+  const isAboutActive = ['/about', '/blog', '/student-of-the-month', '/gallery', '/announcements', '/partners'].some(p => currentPath.startsWith(p));
   const isCoursesActive = ['/courses', '/programs', '/results'].some(p => currentPath.startsWith(p));
+  const isAdmissionsActive = ['/admissions', '/apply', '/scholarships', '/scholarship-tests', '/scholarship-results', '/prospectus'].some(p => currentPath.startsWith(p));
 
   const closeMobileMenu = () => {
     setMobileOpen(false);
     setMobileAboutOpen(false);
     setMobileCoursesOpen(false);
+    setMobileAdmissionsOpen(false);
   };
 
   return (
@@ -98,12 +101,6 @@ export default function Navbar() {
                   className={`block px-4 py-2 hover:bg-sky-50 hover:text-amber-700 transition-colors ${currentPath === '/student-of-the-month' ? 'text-amber-700 font-bold bg-amber-50/60' : ''}`}
                 >
                   Student of the Month
-                </Link>
-                <Link 
-                  to="/scholarships" 
-                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/scholarships' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
-                >
-                  Scholarships & Aid
                 </Link>
                 <Link 
                   to="/gallery" 
@@ -207,17 +204,61 @@ export default function Navbar() {
             Parent's Hall
           </Link>
 
-          {/* 7. Admissions */}
-          <Link 
-            to="/admissions" 
-            className={`transition-colors py-1 ${
-              currentPath === '/admissions' || currentPath === '/apply' || currentPath === '/prospectus'
-                ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
-                : 'text-white/90 hover:text-sky-400'
-            }`}
-          >
-            Admissions
-          </Link>
+          {/* 7. Admissions ▾ */}
+          <div className="relative group py-1">
+            <button 
+              className={`flex items-center gap-1 transition-colors cursor-pointer ${
+                isAdmissionsActive 
+                  ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
+                  : 'text-white/90 group-hover:text-sky-400'
+              }`}
+            >
+              <span>Admissions</span>
+              <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180" />
+            </button>
+
+            {/* Dropdown Menu */}
+            <div className="absolute top-full left-0 pt-2 hidden group-hover:block w-56 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+              <div className="bg-white rounded-xl shadow-xl border border-slate-100 py-2 text-slate-800 text-xs xl:text-sm overflow-hidden">
+                <Link 
+                  to="/admissions" 
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/admissions' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
+                >
+                  Admissions Overview
+                </Link>
+                <Link 
+                  to="/apply" 
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/apply' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
+                >
+                  Apply Online
+                </Link>
+                <Link 
+                  to="/scholarships" 
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/scholarships' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
+                >
+                  Scholarships & Aid
+                </Link>
+                <Link 
+                  to="/scholarship-tests" 
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-amber-700 font-semibold transition-colors ${currentPath === '/scholarship-tests' ? 'text-amber-700 font-bold bg-amber-50/60' : ''}`}
+                >
+                  Scholarship Tests (Guest)
+                </Link>
+                <Link 
+                  to="/scholarship-results" 
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-amber-700 font-semibold transition-colors ${currentPath === '/scholarship-results' ? 'text-amber-700 font-bold bg-amber-50/60' : ''}`}
+                >
+                  Scholarship Results
+                </Link>
+                <Link 
+                  to="/prospectus" 
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/prospectus' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
+                >
+                  Download Prospectus
+                </Link>
+              </div>
+            </div>
+          </div>
 
           {/* 8. Newsletter */}
           <Link 
@@ -304,7 +345,6 @@ export default function Navbar() {
                 <Link onClick={closeMobileMenu} to="/about" className="block py-1 hover:text-sky-400">Our Story</Link>
                 <Link onClick={closeMobileMenu} to="/blog" className="block py-1 hover:text-sky-400 font-medium">Blog & Articles</Link>
                 <Link onClick={closeMobileMenu} to="/student-of-the-month" className="block py-1 hover:text-amber-300 text-amber-300 font-medium">Student of the Month</Link>
-                <Link onClick={closeMobileMenu} to="/scholarships" className="block py-1 hover:text-sky-400">Scholarships & Aid</Link>
                 <Link onClick={closeMobileMenu} to="/gallery" className="block py-1 hover:text-sky-400">Gallery</Link>
                 <Link onClick={closeMobileMenu} to="/announcements" className="block py-1 hover:text-sky-400">Announcements</Link>
                 <Link onClick={closeMobileMenu} to="/newsletter" className="block py-1 hover:text-sky-400 text-sky-300 font-semibold">Monthly Newsletter</Link>
@@ -346,10 +386,26 @@ export default function Navbar() {
             Parent's Hall
           </Link>
 
-          {/* Mobile 7. Admissions */}
-          <Link onClick={closeMobileMenu} to="/admissions" className="block py-1 text-white/90 hover:text-sky-400">
-            Admissions
-          </Link>
+          {/* Mobile 7. Admissions Accordion */}
+          <div>
+            <button 
+              onClick={() => setMobileAdmissionsOpen(!mobileAdmissionsOpen)}
+              className="w-full flex items-center justify-between py-1 text-white/90 hover:text-sky-400 text-left cursor-pointer"
+            >
+              <span>Admissions</span>
+              <ChevronDown className={`w-4 h-4 transition-transform duration-200 ${mobileAdmissionsOpen ? 'rotate-180 text-sky-400' : ''}`} />
+            </button>
+            {mobileAdmissionsOpen && (
+              <div className="pl-4 py-1 space-y-2 border-l-2 border-sky-400/40 mt-1 text-xs text-slate-300">
+                <Link onClick={closeMobileMenu} to="/admissions" className="block py-1 hover:text-sky-400">Admissions Overview</Link>
+                <Link onClick={closeMobileMenu} to="/apply" className="block py-1 hover:text-sky-400">Apply Online</Link>
+                <Link onClick={closeMobileMenu} to="/scholarships" className="block py-1 hover:text-sky-400">Scholarships & Aid</Link>
+                <Link onClick={closeMobileMenu} to="/scholarship-tests" className="block py-1 hover:text-amber-300 text-amber-300 font-semibold">Scholarship Tests (Guest)</Link>
+                <Link onClick={closeMobileMenu} to="/scholarship-results" className="block py-1 hover:text-amber-300 text-amber-300 font-semibold">Scholarship Results</Link>
+                <Link onClick={closeMobileMenu} to="/prospectus" className="block py-1 hover:text-sky-400">Download Prospectus</Link>
+              </div>
+            )}
+          </div>
 
           {/* Mobile 8. Newsletter */}
           <Link onClick={closeMobileMenu} to="/newsletter" className="block py-1 text-sky-300 font-semibold hover:text-sky-200">

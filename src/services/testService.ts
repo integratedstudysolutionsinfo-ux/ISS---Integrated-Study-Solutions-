@@ -32,6 +32,10 @@ export interface CbtTest {
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   questionCount: number;
   createdAt?: any;
+  // Scholarship Test Extensions
+  isScholarshipTest?: boolean;
+  scholarshipAccessKey?: string;
+  passingPercentage?: number;
 }
 
 export interface CbtQuestion {

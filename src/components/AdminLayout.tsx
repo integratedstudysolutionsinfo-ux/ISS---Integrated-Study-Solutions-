@@ -51,6 +51,7 @@ export default function AdminLayout() {
     { to: '/admin/courses', icon: BookOpen, label: 'Manage Courses' },
     { to: '/admin/fees', icon: CreditCard, label: 'Fee Management' },
     { to: '/admin/tests', icon: FileText, label: 'Tests & Results' },
+    { to: '/admin/scholarship-results', icon: Award, label: 'Scholarship Results' },
     { to: '/admin/announcements', icon: Bell, label: 'Announcements' },
     { to: '/admin/newsletter', icon: Mail, label: 'Monthly Newsletter' },
     { to: '/admin/gallery', icon: ImageIcon, label: 'Gallery' },

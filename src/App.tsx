@@ -28,6 +28,9 @@ const ProspectusPage = lazy(() => import('./pages/ProspectusPage'));
 const VerifyPage = lazy(() => import('./pages/VerifyPage'));
 const VerifyCertificate = lazy(() => import('./pages/public/VerifyCertificate'));
 const NewsletterPage = lazy(() => import('./pages/public/NewsletterPage'));
+const ScholarshipTestsPage = lazy(() => import('./pages/public/ScholarshipTestsPage'));
+const ScholarshipTestRunner = lazy(() => import('./pages/public/ScholarshipTestRunner'));
+const ScholarshipResultsPage = lazy(() => import('./pages/public/ScholarshipResultsPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Portals & Auth
@@ -93,6 +96,7 @@ const ManageProspectus = lazy(() => import('./pages/admin/ManageProspectus'));
 const ManageIdCards = lazy(() => import('./pages/admin/ManageIdCards'));
 const ManageCertificates = lazy(() => import('./pages/admin/ManageCertificates'));
 const ManageNewsletter = lazy(() => import('./pages/admin/ManageNewsletter'));
+const ManageScholarshipResults = lazy(() => import('./pages/admin/ManageScholarshipResults'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -172,6 +176,7 @@ export default function App() {
               <Route path="id-cards" element={<ManageIdCards />} />
               <Route path="certificates" element={<ManageCertificates />} />
               <Route path="newsletter" element={<ManageNewsletter />} />
+              <Route path="scholarship-results" element={<ManageScholarshipResults />} />
             </Route>
 
             {/* Student Portal Routes */}
@@ -222,6 +227,9 @@ export default function App() {
                     <Route path="/contact" element={<Contact />} />
                     <Route path="/announcements" element={<Announcements />} />
                     <Route path="/newsletter" element={<NewsletterPage />} />
+                    <Route path="/scholarship-tests" element={<ScholarshipTestsPage />} />
+                    <Route path="/scholarship-test-runner/:testId" element={<ScholarshipTestRunner />} />
+                    <Route path="/scholarship-results" element={<ScholarshipResultsPage />} />
 
                     <Route path="*" element={<NotFound />} />
                   </Routes>

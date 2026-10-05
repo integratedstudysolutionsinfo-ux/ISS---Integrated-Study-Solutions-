@@ -12,7 +12,10 @@ import {
   Trash2,
   List,
   Edit2,
-  BookOpen
+  BookOpen,
+  Key,
+  Award,
+  ShieldCheck
 } from 'lucide-react';
 import { CbtTest, CbtQuestion, fetchCbtQuestions, updateCbtTestAndQuestions } from '../../services/testService';
 import { getCoachingPrograms, getAllBatches } from '../../services/programService';
@@ -56,6 +59,11 @@ export default function EditTestModal({
   const [testDate, setTestDate] = useState('');
   const [status, setStatus] = useState<'PUBLISHED' | 'DRAFT'>('PUBLISHED');
 
+  // Scholarship Test Extension States
+  const [isScholarshipTest, setIsScholarshipTest] = useState(false);
+  const [scholarshipAccessKey, setScholarshipAccessKey] = useState('');
+  const [passingPercentage, setPassingPercentage] = useState(50);
+
   // Questions State
   const [questions, setQuestions] = useState<CbtQuestion[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(false);
@@ -94,6 +102,9 @@ export default function EditTestModal({
         setMarksPerQuestion(targetTest.marksPerQuestion || 1);
         setTestDate(targetTest.testDate || new Date().toISOString().split('T')[0]);
         setStatus(targetTest.status === 'DRAFT' ? 'DRAFT' : 'PUBLISHED');
+        setIsScholarshipTest(targetTest.isScholarshipTest || false);
+        setScholarshipAccessKey(targetTest.scholarshipAccessKey || '');
+        setPassingPercentage(targetTest.passingPercentage !== undefined ? targetTest.passingPercentage : 50);
 
         // Fetch programs & batches dropdowns
         const [progs, bts] = await Promise.all([
@@ -234,7 +245,11 @@ export default function EditTestModal({
         totalMarks: computedTotalMarks > 0 ? computedTotalMarks : test.totalMarks,
         testDate,
         status,
-        questionCount: questions.length
+        questionCount: questions.length,
+        // Scholarship attributes
+        isScholarshipTest,
+        scholarshipAccessKey: isScholarshipTest ? (scholarshipAccessKey.trim().toUpperCase() || 'ISS-SCHOLAR') : '',
+        passingPercentage: isScholarshipTest ? (Number(passingPercentage) || 50) : 50
       };
 
       await updateCbtTestAndQuestions(test.id, updatedPayload, questions);
@@ -437,6 +452,96 @@ export default function EditTestModal({
                     <option value="DRAFT">Draft (Hidden)</option>
                   </select>
                 </div>
+              </div>
+
+              {/* Scholarship Test Configuration Card */}
+              <div className="bg-amber-50/70 border border-amber-200/80 rounded-2xl p-5 space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-700 shrink-0">
+                      <Award className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                        Publish for Scholarship Tests
+                        <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                          Public Portal
+                        </span>
+                      </h4>
+                      <p className="text-xs text-slate-600 mt-0.5">
+                        Students can take this test without sign-in using their Name, Father Name, CNIC, and an Access Key.
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0 mt-1">
+                    <input
+                      type="checkbox"
+                      checked={isScholarshipTest}
+                      onChange={e => {
+                        const val = e.target.checked;
+                        setIsScholarshipTest(val);
+                        if (val && !scholarshipAccessKey) {
+                          setScholarshipAccessKey(`ISS-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
+                        }
+                      }}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+                  </label>
+                </div>
+
+                {isScholarshipTest && (
+                  <div className="pt-3 border-t border-amber-200/70 grid grid-cols-1 md:grid-cols-2 gap-4 animate-in fade-in duration-150">
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
+                        <Key className="w-3.5 h-3.5 text-amber-700" />
+                        Scholarship Access Key (Required for Students)
+                      </label>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={scholarshipAccessKey}
+                          onChange={e => setScholarshipAccessKey(e.target.value.toUpperCase())}
+                          placeholder="e.g. ISS-SCHOLAR-2026"
+                          className="flex-1 px-3.5 py-2.5 rounded-xl border border-amber-300 text-slate-900 text-xs font-mono font-bold tracking-wider focus:ring-2 focus:ring-amber-500 outline-none uppercase bg-white"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setScholarshipAccessKey(`ISS-${new Date().getFullYear()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`);
+                          }}
+                          className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0"
+                          title="Generate Random Key"
+                        >
+                          Generate
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-amber-800/80 mt-1">Students will enter this exact key to unlock and start the exam.</p>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5 flex items-center gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 text-amber-700" />
+                        Passing Percentage (%)
+                      </label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          max={100}
+                          value={passingPercentage}
+                          onChange={e => setPassingPercentage(Math.max(1, Math.min(100, Number(e.target.value))))}
+                          className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-slate-900 text-xs font-bold focus:ring-2 focus:ring-amber-500 outline-none bg-white"
+                        />
+                        <span className="text-xs font-bold text-slate-600">%</span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Students scoring at or above this percentage will be marked as <strong className="text-emerald-700">PASS</strong>; below will be marked as <strong className="text-red-700">FAIL</strong>.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           ) : (
