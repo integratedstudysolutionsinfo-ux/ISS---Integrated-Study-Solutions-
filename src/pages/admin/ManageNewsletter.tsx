@@ -441,6 +441,81 @@ export default function ManageNewsletter() {
         </div>
       </div>
 
+      {/* PROMINENT TOP SUMMARY CARD: ACTIVE NEWSLETTER SUBSCRIBERS */}
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-7 relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-64 h-64 bg-gradient-to-bl from-blue-50/80 via-amber-50/40 to-transparent rounded-full -mr-16 -mt-16 pointer-events-none"></div>
+        
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+          
+          {/* Main Counter & Info */}
+          <div className="flex items-start sm:items-center gap-5">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-blue-950 to-blue-900 text-white flex flex-col items-center justify-center shrink-0 shadow-md border border-blue-800">
+              <Mail className="w-6 h-6 sm:w-8 sm:h-8 text-amber-400" />
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                  Active Subscribers
+                </span>
+                <span className="text-xs text-slate-400 font-medium">
+                  • Verified Distribution List
+                </span>
+              </div>
+
+              <div className="flex items-baseline gap-3">
+                <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight font-serif">
+                  {loadingSubscribers ? (
+                    <Loader2 className="w-8 h-8 animate-spin text-blue-900 inline" />
+                  ) : (
+                    activeSubscribersCount
+                  )}
+                </h2>
+                <span className="text-xs sm:text-sm text-slate-500 font-semibold">
+                  Active Recipients / {subscribers.length} Total Registered
+                </span>
+              </div>
+
+              <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
+                These students, parents, and aspirants will automatically receive the official PDF monthly gazette upon dispatch.
+              </p>
+            </div>
+          </div>
+
+          {/* Quick Actions & Registry Breakdown */}
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100">
+            <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-2xl p-2 px-3.5 text-xs text-slate-700">
+              <span className="text-slate-400 font-medium">Delivery Rate:</span>
+              <span className="font-bold text-blue-950">
+                {subscribers.length > 0 ? Math.round((activeSubscribersCount / subscribers.length) * 100) : 100}%
+              </span>
+            </div>
+
+            <button
+              type="button"
+              onClick={fetchSubscribersDirectly}
+              disabled={loadingSubscribers}
+              className="p-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl transition-colors cursor-pointer disabled:opacity-60"
+              title="Refresh subscriber count"
+            >
+              <RefreshCw className={`w-4 h-4 ${loadingSubscribers ? 'animate-spin text-blue-900' : ''}`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('subscribers')}
+              className="px-5 py-3 bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs rounded-2xl transition-all shadow-sm flex items-center gap-2 cursor-pointer"
+            >
+              <Users className="w-4 h-4 text-amber-400" />
+              <span>Manage Registry</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+        </div>
+      </div>
+
       {/* Navigation Tabs */}
       <div className="bg-white rounded-2xl border border-slate-200 p-2 shadow-xs flex items-center gap-2 overflow-x-auto scrollbar-thin">
         <button
