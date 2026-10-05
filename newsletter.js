@@ -106,7 +106,7 @@ export const generateMonthlyPDF = (data = {}) => {
         .fontSize(9)
         .fillColor('#cbd5e1')
         .font('Helvetica')
-        .text(`EDITION: ${currentDate.toUpperCase()} | MAIN CAMPUS: CHARSADDA | HELPLINE: +92 300 5491203`, 45, 75);
+        .text(`EDITION: ${currentDate.toUpperCase()} | MAIN CAMPUS: CHARSADDA | HELPLINE: +92 3005020980`, 45, 75);
 
       doc.moveDown(4.5);
 
@@ -115,7 +115,7 @@ export const generateMonthlyPDF = (data = {}) => {
         .fontSize(14)
         .fillColor('#0f1c3f')
         .font('Helvetica-Bold')
-        .text('📢 Latest Academy Updates & Milestones', 45, 135);
+        .text('📢 Latest Academy Updates, Current Affairs', 45, 135);
 
       doc
         .moveTo(45, 155)
@@ -153,7 +153,7 @@ export const generateMonthlyPDF = (data = {}) => {
         .fontSize(14)
         .fillColor('#0f1c3f')
         .font('Helvetica-Bold')
-        .text('🗓️ Upcoming Grand Mock Exams & Key Events', 45, currentY);
+        .text('🗓️ Upcoming Key Events', 45, currentY);
 
       currentY += 20;
       doc
@@ -168,7 +168,7 @@ export const generateMonthlyPDF = (data = {}) => {
       const defaultEvents = [
         'Weekly Grand Mock Examination: Sunday (09:00 AM - 12:30 PM) structured on official board & entrance testing criteria.',
         'Subject Masterclass & Doubt-Clearing Clinic: Wednesday (04:00 PM - 06:30 PM) with senior faculty examiners.',
-        'Parent-Teacher Academic Review Meeting: Last Saturday of the month. Progress reports & biometric attendance cards will be presented.',
+        'Parent-Teacher Academic Review Meeting: Last Saturday of the month. Progress reports & attendance cards will be presented.',
       ];
 
       const rawEvents = data.events || defaultEvents;
@@ -199,14 +199,14 @@ export const generateMonthlyPDF = (data = {}) => {
         .fontSize(8)
         .fillColor('#64748b')
         .font('Helvetica')
-        .text('INTEGRATED STUDY SOLUTIONS (ISS) • Yousaf Plaza Mardan Road Charsadda • +92 300 5491203', 45, footerY, {
+        .text('INTEGRATED STUDY SOLUTIONS (ISS) • Yousaf Plaza Mardan Road Charsadda • +92 300 5020980', 45, footerY, {
           align: 'center',
           width: 505,
         });
       doc
         .fontSize(7.5)
         .fillColor('#94a3b8')
-        .text('Official Website: issacademy.edu.pk | Email: integratedstudysolutionsinfo@gmail.com', 45, footerY + 12, {
+        .text('Official Website: iss.pk | Email: integratedstudysolutionsinfo@gmail.com', 45, footerY + 12, {
           align: 'center',
           width: 505,
         });
