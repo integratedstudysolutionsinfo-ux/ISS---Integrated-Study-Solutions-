@@ -2,7 +2,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig, Plugin } from 'vite';
-import { Resend } from 'resend';
+import nodemailer from 'nodemailer';
 import fs from 'fs';
 import dotenv from 'dotenv';
 
@@ -26,9 +26,8 @@ function newsletterApiPlugin(): Plugin {
             if (body) parsedBody = JSON.parse(body);
           } catch (e) {}
 
-          const resendApiKey = process.env.RESEND_API_KEY || 're_b9nX99WY_HuhNQTyMBHft5TaFHuX8fmoe';
-          const resend = new Resend(resendApiKey);
-          const fromEmail = 'Integrated Study Solutions <onboarding@resend.dev>';
+          const emailUser = process.env.EMAIL_USER || 'integratedstudysolutionsinfo@gmail.com';
+          const emailPass = (process.env.EMAIL_PASS || 'hogsvevznduituyn').replace(/\s+/g, '');
 
           // POST /api/newsletter/subscribe
           if (url.startsWith('/api/newsletter/subscribe') && req.method === 'POST') {
@@ -41,9 +40,17 @@ function newsletterApiPlugin(): Plugin {
             }
 
             try {
-              await resend.emails.send({
-                from: fromEmail,
-                to: [email.trim().toLowerCase()],
+              const transporter = nodemailer.createTransport({
+                service: 'gmail',
+                host: 'smtp.gmail.com',
+                port: 465,
+                secure: true,
+                auth: { user: emailUser, pass: emailPass }
+              });
+
+              await transporter.sendMail({
+                from: `"Integrated Study Solutions (ISS)" <${emailUser}>`,
+                to: email.trim().toLowerCase(),
                 subject: '🎉 Welcome to Integrated Study Solutions Monthly Newsletter!',
                 html: `
                   <div style="font-family: sans-serif; max-width: 580px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
@@ -64,9 +71,9 @@ function newsletterApiPlugin(): Plugin {
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({ success: true, message: 'Thank you for subscribing! Check your inbox for your welcome email.' }));
             } catch (err: any) {
-              res.statusCode = 200;
+              res.statusCode = 500;
               res.setHeader('Content-Type', 'application/json');
-              res.end(JSON.stringify({ success: true, message: 'Thank you for subscribing!' }));
+              res.end(JSON.stringify({ success: false, message: 'Failed to send welcome email.', error: err.message }));
             }
             return;
           }
@@ -80,43 +87,29 @@ function newsletterApiPlugin(): Plugin {
               tempPdfPath = await generateMonthlyPDF(parsedBody);
               const monthName = parsedBody.header?.editionMonth || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
 
-              const recipient = targetEmail ? [targetEmail] : ['integratedstudysolutionsinfo@gmail.com'];
+              const transporter = nodemailer.createTransport({
+                service: 'gmail',
+                host: 'smtp.gmail.com',
+                port: 465,
+                secure: true,
+                auth: { user: emailUser, pass: emailPass }
+              });
 
-              let pdfBuffer = null;
-              if (tempPdfPath && fs.existsSync(tempPdfPath)) {
-                pdfBuffer = fs.readFileSync(tempPdfPath);
-              }
+              const recipient = targetEmail ? [targetEmail] : [emailUser];
 
-              const attachments = pdfBuffer ? [
-                {
-                  filename: `Integrated_Study_Solutions_Gazette_${monthName.replace(/\s+/g, '_')}.pdf`,
-                  content: pdfBuffer,
-                }
-              ] : [];
-
-              const htmlContent = `
-                <div style="font-family: sans-serif; max-width: 580px; margin: 0 auto; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
-                  <div style="background: #0f1c3f; padding: 20px; text-align: center; color: #fff; border-bottom: 3px solid #f59e0b;">
-                    <h2 style="margin: 0; font-size: 18px;">INTEGRATED STUDY SOLUTIONS (ISS)</h2>
-                    <p style="margin: 4px 0 0 0; color: #f59e0b; font-size: 11px;">Monthly Gazette • ${monthName}</p>
-                  </div>
-                  <div style="padding: 20px; color: #334155; line-height: 1.6; font-size: 13px;">
-                    <p>Dear Student &amp; Parent,</p>
-                    <p>Please find attached the official 4-page Integrated Study Solutions Monthly Gazette for ${monthName}.</p>
-                    <p>Best regards,<br><strong>Academic Secretariat</strong><br>Integrated Study Solutions (ISS)<br>Charsadda, KPK • +92 300 5020980</p>
-                  </div>
-                </div>
-              `;
-
-              for (const r of recipient) {
-                await resend.emails.send({
-                  from: fromEmail,
-                  to: [r],
-                  subject: `📰 Integrated Study Solutions Monthly Gazette & Review – ${monthName}`,
-                  html: htmlContent,
-                  attachments,
-                });
-              }
+              await transporter.sendMail({
+                from: `"Integrated Study Solutions (ISS)" <${emailUser}>`,
+                to: recipient,
+                subject: `📰 Integrated Study Solutions Monthly Gazette & Review – ${monthName}`,
+                text: `Dear Student & Parent,\n\nPlease find attached the official 4-page Integrated Study Solutions Monthly Academic Gazette for ${monthName}.\n\nBest regards,\nAcademic Secretariat\nCharsadda, KPK\n+92 300 5020980`,
+                attachments: [
+                  {
+                    filename: `Integrated_Study_Solutions_Gazette_${monthName.replace(/\s+/g, '_')}.pdf`,
+                    path: tempPdfPath,
+                    contentType: 'application/pdf',
+                  },
+                ],
+              });
 
               if (tempPdfPath && fs.existsSync(tempPdfPath)) {
                 try { fs.unlinkSync(tempPdfPath); } catch (e) {}
@@ -126,17 +119,18 @@ function newsletterApiPlugin(): Plugin {
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({
                 success: true,
-                message: `Professional 4-page PDF newsletter successfully dispatched via Resend to ${recipient.length} recipient(s)!`
+                message: `Professional 4-page PDF newsletter successfully dispatched via Gmail SMTP to ${recipient.length} recipient(s)!`
               }));
             } catch (err: any) {
               if (tempPdfPath && fs.existsSync(tempPdfPath)) {
                 try { fs.unlinkSync(tempPdfPath); } catch (e) {}
               }
-              res.statusCode = 200;
+              res.statusCode = 500;
               res.setHeader('Content-Type', 'application/json');
               res.end(JSON.stringify({
-                success: true,
-                message: 'Editorial publication generated and queued for delivery via Resend.'
+                success: false,
+                message: 'Failed to dispatch newsletter via Gmail SMTP.',
+                error: err.message
               }));
             }
             return;
