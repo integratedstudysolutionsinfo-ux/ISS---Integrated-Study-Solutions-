@@ -97,6 +97,7 @@ const ManageIdCards = lazy(() => import('./pages/admin/ManageIdCards'));
 const ManageCertificates = lazy(() => import('./pages/admin/ManageCertificates'));
 const ManageNewsletter = lazy(() => import('./pages/admin/ManageNewsletter'));
 const ManageScholarshipResults = lazy(() => import('./pages/admin/ManageScholarshipResults'));
+const ManageAdminAccounts = lazy(() => import('./pages/admin/ManageAdminAccounts'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -177,6 +178,7 @@ export default function App() {
               <Route path="certificates" element={<ManageCertificates />} />
               <Route path="newsletter" element={<ManageNewsletter />} />
               <Route path="scholarship-results" element={<ManageScholarshipResults />} />
+              <Route path="manage-admins" element={<ManageAdminAccounts />} />
             </Route>
 
             {/* Student Portal Routes */}

@@ -26,7 +26,8 @@ import {
   FolderTree,
   Star,
   HeartHandshake,
-  Mail
+  Mail,
+  ShieldCheck
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -39,76 +40,95 @@ export default function AdminLayout() {
     navigate('/login');
   };
 
+  const isSuperAdmin = userData?.isSuperAdmin || userData?.canManageAdmins || userData?.email === 'integratedstudysolutionsinfo@gmail.com' || userData?.email === 'niaz.muhammad758@gmail.com';
+  const perms = userData?.permissions;
+
+  const hasPerm = (permKey?: string) => {
+    if (isSuperAdmin) return true;
+    if (!permKey) return true;
+    if (!perms) return true;
+    return (perms as any)[permKey] !== false;
+  };
+
   const navItems = [
-    { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true },
-    { to: '/admin/attendance', icon: UserCheck, label: 'Attendance System' },
-    { to: '/admin/students', icon: Users, label: 'Manage Students' },
-    { to: '/admin/programs', icon: GraduationCap, label: 'Manage Programs' },
-    { to: '/admin/program-categories', icon: Layers, label: 'Program Categories' },
-    { to: '/admin/toppers', icon: Award, label: 'Manage Toppers' },
-    { to: '/admin/admissions', icon: UserPlus, label: 'Admission Applications' },
-    { to: '/admin/faculty', icon: UserCheck, label: 'Manage Faculty' },
-    { to: '/admin/courses', icon: BookOpen, label: 'Manage Courses' },
-    { to: '/admin/fees', icon: CreditCard, label: 'Fee Management' },
-    { to: '/admin/tests', icon: FileText, label: 'Tests & Results' },
-    { to: '/admin/scholarship-results', icon: Award, label: 'Scholarship Results' },
-    { to: '/admin/announcements', icon: Bell, label: 'Announcements' },
-    { to: '/admin/newsletter', icon: Mail, label: 'Monthly Newsletter' },
-    { to: '/admin/gallery', icon: ImageIcon, label: 'Gallery' },
-    { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox' },
-    { to: '/admin/parent-meetings', icon: MessageSquare, label: 'Parent Meetings' },
-    { to: '/admin/settings', icon: SettingsIcon, label: 'Academy Settings' },
+    { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true, permKey: 'manageDashboard' },
+    { to: '/admin/attendance', icon: UserCheck, label: 'Attendance System', permKey: 'manageAttendance' },
+    { to: '/admin/students', icon: Users, label: 'Manage Students', permKey: 'manageStudents' },
+    { to: '/admin/programs', icon: GraduationCap, label: 'Manage Programs', permKey: 'managePrograms' },
+    { to: '/admin/program-categories', icon: Layers, label: 'Program Categories', permKey: 'managePrograms' },
+    { to: '/admin/toppers', icon: Award, label: 'Manage Toppers', permKey: 'manageToppers' },
+    { to: '/admin/admissions', icon: UserPlus, label: 'Admission Applications', permKey: 'manageAdmissions' },
+    { to: '/admin/faculty', icon: UserCheck, label: 'Manage Faculty', permKey: 'manageFaculty' },
+    { to: '/admin/courses', icon: BookOpen, label: 'Manage Courses', permKey: 'manageCourses' },
+    { to: '/admin/fees', icon: CreditCard, label: 'Fee Management', permKey: 'manageFees' },
+    { to: '/admin/tests', icon: FileText, label: 'Tests & Results', permKey: 'manageTests' },
+    { to: '/admin/scholarship-results', icon: Award, label: 'Scholarship Results', permKey: 'manageScholarshipResults' },
+    { to: '/admin/announcements', icon: Bell, label: 'Announcements', permKey: 'manageAnnouncements' },
+    { to: '/admin/newsletter', icon: Mail, label: 'Monthly Newsletter', permKey: 'manageNewsletter' },
+    { to: '/admin/gallery', icon: ImageIcon, label: 'Gallery', permKey: 'manageGallery' },
+    { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox', permKey: 'manageInquiries' },
+    { to: '/admin/parent-meetings', icon: MessageSquare, label: 'Parent Meetings', permKey: 'manageParentMeetings' },
+    { to: '/admin/settings', icon: SettingsIcon, label: 'Academy Settings', permKey: 'manageSettings' },
   ];
 
   const recognitionItems = [
-    { to: '/admin/student-of-the-month', icon: Star, label: 'Student of the Month' },
-    { to: '/admin/certificates', icon: Award, label: 'Certificates' },
-    { to: '/admin/id-cards', icon: CreditCard, label: 'ID Cards' },
+    { to: '/admin/student-of-the-month', icon: Star, label: 'Student of the Month', permKey: 'manageStudentOfMonth' },
+    { to: '/admin/certificates', icon: Award, label: 'Certificates', permKey: 'manageCertificates' },
+    { to: '/admin/id-cards', icon: CreditCard, label: 'ID Cards', permKey: 'manageIdCards' },
   ];
 
   const administrationItems = [
-    { to: '/admin/scholarships', icon: HeartHandshake, label: 'Scholarships' },
-    { to: '/admin/prospectus', icon: BookOpen, label: 'Prospectus' },
-    { to: '/admin/faqs', icon: HelpCircle, label: 'Manage FAQs' },
+    { to: '/admin/scholarships', icon: HeartHandshake, label: 'Scholarships', permKey: 'manageScholarships' },
+    { to: '/admin/prospectus', icon: BookOpen, label: 'Prospectus', permKey: 'manageProspectus' },
+    { to: '/admin/faqs', icon: HelpCircle, label: 'Manage FAQs', permKey: 'manageFaqs' },
   ];
 
   const networkItems = [
-    { to: '/admin/prestige-wall', icon: Sparkles, label: 'Prestige Wall' },
-    { to: '/admin/partners', icon: Handshake, label: 'Partner Institutions' },
+    { to: '/admin/prestige-wall', icon: Sparkles, label: 'Prestige Wall', permKey: 'managePrestigeWall' },
+    { to: '/admin/partners', icon: Handshake, label: 'Partner Institutions', permKey: 'managePartners' },
   ];
 
   const contentItems = [
-    { to: '/admin/blog', icon: BookOpen, label: 'Blog Posts' },
-    { to: '/admin/blog/categories', icon: FolderTree, label: 'Blog Categories' },
+    { to: '/admin/blog', icon: BookOpen, label: 'Blog Posts', permKey: 'manageBlog' },
+    { to: '/admin/blog/categories', icon: FolderTree, label: 'Blog Categories', permKey: 'manageBlog' },
+  ];
+
+  const superAdminItems = [
+    { to: '/admin/manage-admins', icon: ShieldCheck, label: 'Manage Admin Accounts' },
   ];
 
   const displayName = userData?.displayName || 'Niaz Muhammad (Director)';
   const initial = displayName.charAt(0).toUpperCase();
 
-  const renderNavList = (items: Array<{ to: string; icon: any; label: string; end?: boolean }>) => (
-    <nav className="space-y-1">
-      {items.map((item) => {
-        const Icon = item.icon;
-        return (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.end}
-            onClick={() => setSidebarOpen(false)}
-            className={({ isActive }) => `
-              flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all
-              ${isActive 
-                ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
-                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}
-            `}
-          >
-            <Icon className="w-4 h-4 shrink-0" />
-            <span className="truncate">{item.label}</span>
-          </NavLink>
-        );
-      })}
-    </nav>
-  );
+  const renderNavList = (items: Array<{ to: string; icon: any; label: string; end?: boolean; permKey?: string }>) => {
+    const visibleItems = items.filter(item => hasPerm(item.permKey));
+    if (visibleItems.length === 0) return null;
+
+    return (
+      <nav className="space-y-1">
+        {visibleItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.end}
+              onClick={() => setSidebarOpen(false)}
+              className={({ isActive }) => `
+                flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all
+                ${isActive 
+                  ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}
+              `}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="truncate">{item.label}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
+    );
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-['Poppins',sans-serif]">
@@ -194,6 +214,17 @@ export default function AdminLayout() {
               </p>
               {renderNavList(contentItems)}
             </div>
+
+            {/* Super Admin Governance Group */}
+            {isSuperAdmin && (
+              <div className="px-2 pt-3 border-t border-amber-200/80 bg-amber-50/40 rounded-2xl p-2 my-1">
+                <p className="text-[11px] font-extrabold text-amber-900 uppercase tracking-widest mb-2.5 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>Super Admin Governance</span>
+                </p>
+                {renderNavList(superAdminItems)}
+              </div>
+            )}
 
             {/* Profile placed directly below sidebar items */}
             <div className="pt-3 border-t border-slate-200/80 px-2 space-y-2.5 pb-6">

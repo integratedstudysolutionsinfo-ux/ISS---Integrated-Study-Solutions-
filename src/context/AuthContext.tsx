@@ -12,10 +12,11 @@ import {
   collection, 
   query, 
   where, 
-  getDocs, 
+  getDocs,
   serverTimestamp 
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
+import { AdminPermissions, DEFAULT_ALL_PERMISSIONS } from '../services/adminManagementService';
 
 export interface UserData {
   uid: string;
@@ -23,6 +24,9 @@ export interface UserData {
   role: 'student' | 'teacher' | 'admin';
   displayName: string;
   createdAt: any;
+  isSuperAdmin?: boolean;
+  canManageAdmins?: boolean;
+  permissions?: AdminPermissions;
 }
 
 interface AuthContextType {
@@ -53,12 +57,16 @@ async function resolveAndHealUserRole(
       const data = userDoc.data();
       const role = data?.role;
       if (role && ['admin', 'teacher', 'student'].includes(role)) {
+        const isMaster = email === 'integratedstudysolutionsinfo@gmail.com' || email === 'niaz.muhammad758@gmail.com';
         return {
           uid: user.uid,
           email: user.email || data.email || '',
           role: role as 'admin' | 'teacher' | 'student',
           displayName: data.displayName || data.fullName || data.name || user.displayName || 'ISS User',
-          createdAt: data.createdAt || new Date()
+          createdAt: data.createdAt || new Date(),
+          isSuperAdmin: isMaster || !!data?.isSuperAdmin,
+          canManageAdmins: isMaster || !!data?.canManageAdmins || !!data?.isSuperAdmin,
+          permissions: data.permissions ? { ...DEFAULT_ALL_PERMISSIONS, ...data.permissions } : DEFAULT_ALL_PERMISSIONS
         };
       }
     }
@@ -76,6 +84,7 @@ async function resolveAndHealUserRole(
     targetRoleHint === 'admin';
 
   if (isAdminEmail) {
+    const isMaster = email === 'integratedstudysolutionsinfo@gmail.com' || email === 'niaz.muhammad758@gmail.com';
     const adminData: UserData = {
       uid: user.uid,
       email: user.email || email,
@@ -83,13 +92,17 @@ async function resolveAndHealUserRole(
       displayName: isDirector 
         ? 'Niaz Muhammad (Director)' 
         : (user.displayName || 'ISS Administrator'),
-      createdAt: new Date()
+      createdAt: new Date(),
+      isSuperAdmin: isMaster,
+      canManageAdmins: isMaster
     };
     try {
       await setDoc(userDocRef, {
         uid: user.uid,
         email: user.email || email,
         role: 'admin',
+        isSuperAdmin: isMaster,
+        canManageAdmins: isMaster,
         displayName: adminData.displayName,
         fullName: adminData.displayName,
         createdAt: serverTimestamp(),
