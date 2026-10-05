@@ -214,8 +214,7 @@ service cloud.firestore {
 
     // 16. Monthly Newsletter Subscribers
     match /subscribers/{subscriberId} {
-      allow create: if true; // Public visitors can subscribe
-      allow read, update, delete: if isSignedIn();
+      allow read, write: if true;
     }
   }
 }

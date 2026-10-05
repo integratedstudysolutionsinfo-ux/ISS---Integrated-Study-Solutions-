@@ -273,6 +273,19 @@
         "id": { "type": "string" },
         "role": { "type": "string", "enum": ["admin", "teacher", "student", "guest"] }
       }
+    },
+    "subscriber": {
+      "title": "Newsletter Subscriber",
+      "description": "Monthly email newsletter subscriber registry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "status": { "type": "string", "enum": ["active", "unsubscribed"] },
+        "subscribedAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["email", "status"]
     }
   },
   "firestore": {
@@ -335,6 +348,10 @@
     "/users/{userId}": {
       "schema": "user",
       "description": "Phase 2 user role data"
+    },
+    "/subscribers/{subscriberId}": {
+      "schema": "subscriber",
+      "description": "Newsletter subscribers registry"
     }
   }
 }
