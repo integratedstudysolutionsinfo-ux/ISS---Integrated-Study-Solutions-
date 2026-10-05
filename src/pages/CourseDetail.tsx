@@ -364,9 +364,8 @@ export default function CourseDetail() {
       width: 64px;
       height: 64px;
       object-fit: contain;
-      background: white;
-      border-radius: 8px;
-      padding: 2px;
+      background: transparent;
+      display: block;
     }
     .badge {
       display: inline-block;
@@ -1373,25 +1372,25 @@ export default function CourseDetail() {
               <div className="course-print-document bg-white border border-slate-300 rounded-2xl shadow-lg p-6 sm:p-10 max-w-3xl mx-auto space-y-6 text-slate-900">
                 
                 {/* Official Institutional Letterhead with Real Logo, Name, Tagline & Address */}
-                <div className="bg-[#0f1c3f] text-white p-5 sm:p-6 rounded-2xl border-b-4 border-amber-500 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-center gap-4">
+                <div className="bg-[#0f1c3f] text-white p-5 sm:p-6 rounded-2xl border-b-4 border-amber-500 shadow-xs flex flex-col md:flex-row md:items-start justify-between gap-4">
+                  <div className="flex items-start gap-4 flex-1">
                     <img 
                       src={settings.logoUrl || "https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png"} 
                       alt="ISS Academy Logo" 
-                      className="w-16 h-16 sm:w-20 sm:h-20 object-contain rounded-xl p-1 bg-white shrink-0 shadow-sm"
+                      className="w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0 drop-shadow-sm"
                     />
-                    <div className="space-y-1">
-                      <h1 className="text-lg sm:text-xl font-black text-white tracking-tight font-serif">
+                    <div className="space-y-1 min-w-0">
+                      <h1 className="text-lg sm:text-xl font-black text-white tracking-tight font-serif leading-tight">
                         {settings.name || 'INTEGRATED STUDY SOLUTIONS (ISS)'}
                       </h1>
-                      <p className="text-xs text-amber-400 italic font-medium">
+                      <p className="text-xs text-amber-400 italic font-medium leading-tight">
                         {settings.tagline || 'Integrated Study Solutions — Fides, Veritas, Ingenium'}
                       </p>
-                      <p className="text-[11px] text-slate-200 flex items-start gap-1 mt-1">
+                      <p className="text-[11px] text-slate-200 flex items-start gap-1 mt-1.5 leading-snug">
                         <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                         <span>{settings.address || 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda'}</span>
                       </p>
-                      <p className="text-[11px] text-slate-300 flex items-center gap-2">
+                      <p className="text-[11px] text-slate-300 flex flex-wrap items-center gap-x-2 gap-y-1 pt-0.5">
                         <span className="flex items-center gap-1">
                           <Phone className="w-3 h-3 text-emerald-400" /> {settings.phone || '+92 300 5491203'}
                         </span>
@@ -1403,8 +1402,8 @@ export default function CourseDetail() {
                     </div>
                   </div>
 
-                  <div className="text-left sm:text-right shrink-0 border-t sm:border-t-0 pt-2 sm:pt-0 border-blue-800/80">
-                    <span className="inline-block text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200 uppercase">
+                  <div className="text-left md:text-right shrink-0 border-t md:border-t-0 pt-2 md:pt-0 border-blue-800/80">
+                    <span className="inline-block text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded border border-emerald-200 uppercase whitespace-nowrap">
                       Official Curriculum Blueprint
                     </span>
                     <div className="text-xs text-slate-300 font-mono mt-1">Ref: ISS-{Date.now().toString(36).toUpperCase()}</div>

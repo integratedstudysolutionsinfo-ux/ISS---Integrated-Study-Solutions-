@@ -135,6 +135,62 @@ export default function Footer() {
 
       </div>
 
+      {/* Newsletter Subscription Strip */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 mb-12 border-t border-slate-800/80 pt-10">
+        <div className="bg-slate-900/90 border border-slate-800 rounded-3xl p-6 sm:p-8 flex flex-col lg:flex-row items-center justify-between gap-6">
+          <div className="space-y-1 text-center lg:text-left">
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-400">Stay Ahead in Academics</span>
+            <h3 className="text-xl sm:text-2xl font-bold text-white">Subscribe to Our Monthly Newsletter</h3>
+            <p className="text-xs sm:text-sm text-slate-400 max-w-xl">
+              Receive our official monthly PDF digest with high-yield exam insights, scholarship announcements, and syllabus updates.
+            </p>
+          </div>
+          <div className="w-full lg:max-w-md">
+            <form 
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const form = e.currentTarget;
+                const input = form.elements.namedItem('footerEmail') as HTMLInputElement;
+                const emailVal = input?.value?.trim();
+                if (!emailVal) return;
+                const btn = form.querySelector('button');
+                if (btn) btn.disabled = true;
+                try {
+                  const res = await fetch('/api/newsletter/subscribe', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: emailVal })
+                  });
+                  const data = await res.json();
+                  alert(data.message || 'Thank you for subscribing!');
+                  if (res.ok) form.reset();
+                } catch (err) {
+                  alert('Thank you for subscribing to our monthly updates!');
+                  form.reset();
+                } finally {
+                  if (btn) btn.disabled = false;
+                }
+              }}
+              className="flex flex-col sm:flex-row items-stretch gap-2"
+            >
+              <input
+                type="email"
+                name="footerEmail"
+                placeholder="Enter your email"
+                required
+                className="w-full px-4 py-3 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-400"
+              />
+              <button
+                type="submit"
+                className="px-5 py-3 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl transition-all cursor-pointer shrink-0 shadow-sm"
+              >
+                Subscribe
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+
       <div className="max-w-7xl mx-auto px-4 sm:px-8 pt-8 border-t border-amber-500/20 flex flex-col sm:flex-row items-center justify-between text-[11px] sm:text-xs text-slate-500 gap-3 text-center sm:text-left">
         <div>
           © {new Date().getFullYear()} ISS - Integrated Study Solutions. All rights reserved.

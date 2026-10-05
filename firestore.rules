@@ -211,5 +211,11 @@ service cloud.firestore {
       allow read: if true; // Public verification registry lookup
       allow write, delete: if isAdmin();
     }
+
+    // 16. Monthly Newsletter Subscribers
+    match /subscribers/{subscriberId} {
+      allow create: if true; // Public visitors can subscribe
+      allow read, update, delete: if isSignedIn();
+    }
   }
 }
