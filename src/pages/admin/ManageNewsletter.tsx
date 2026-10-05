@@ -4,8 +4,9 @@ import { db } from '../../firebase';
 import { 
   Mail, Send, Sparkles, Users, CheckCircle2, AlertCircle, Loader2, Download, 
   Plus, Trash2, Search, FileText, Check, Clock, RefreshCw, Eye, Settings, 
-  ShieldCheck, Inbox, UserPlus, ArrowRight
+  ShieldCheck, Inbox, UserPlus, ArrowRight, Newspaper
 } from 'lucide-react';
+import ProfessionalNewsletterComposer from '../../components/admin/ProfessionalNewsletterComposer';
 
 interface Subscriber {
   id: string;
@@ -584,308 +585,25 @@ export default function ManageNewsletter() {
         </div>
       )}
 
-      {/* TAB 1: NEWSLETTER COMPOSER & DISPATCHER */}
+      {/* TAB 1: PROFESSIONAL EDITORIAL NEWSLETTER COMPOSER */}
       {activeTab === 'compose' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-          
-          {/* Left Form: Composer Controls */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
-              
-              <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg sm:text-xl font-bold text-slate-900 font-serif">
-                    Monthly Gazette Content Editor
-                  </h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Structure the monthly PDF publication for automated distribution.
-                  </p>
-                </div>
-                <span className="text-[10px] font-bold text-blue-900 bg-blue-50 px-2.5 py-1 rounded-full border border-blue-200">
-                  ISS Academy Edition
-                </span>
-              </div>
-
-              {/* Title & Tagline Inputs */}
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Main Publication Header
-                  </label>
-                  <input
-                    type="text"
-                    value={newsletterTitle}
-                    onChange={(e) => setNewsletterTitle(e.target.value)}
-                    required
-                    placeholder="INTEGRATED STUDY SOLUTIONS (ISS)"
-                    className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-2xl text-sm font-bold text-blue-950 focus:outline-hidden focus:border-blue-900"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Motto &amp; Subtitle
-                    </label>
-                    <input
-                      type="text"
-                      value={tagline}
-                      onChange={(e) => setTagline(e.target.value)}
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-hidden focus:border-blue-900"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Edition Month &amp; Year
-                    </label>
-                    <input
-                      type="text"
-                      value={editionMonth}
-                      onChange={(e) => setEditionMonth(e.target.value)}
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:outline-hidden focus:border-blue-900"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Campus Footer &amp; Helpline
-                  </label>
-                  <input
-                    type="text"
-                    value={campusInfo}
-                    onChange={(e) => setCampusInfo(e.target.value)}
-                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-700 focus:outline-hidden focus:border-blue-900"
-                  />
-                </div>
-              </div>
-
-              {/* Section 1: Latest Academy Updates */}
-              <div className="space-y-3 pt-4 border-t border-slate-100">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-blue-950 uppercase tracking-wider flex items-center gap-1.5">
-                    <span>📢 1. Latest Academy Updates, Current Affairs ({updates.length})</span>
-                  </label>
-                </div>
-
-                <div className="space-y-2">
-                  {updates.map((item, idx) => (
-                    <div key={idx} className="flex items-start gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-800">
-                      <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-900 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
-                        {idx + 1}
-                      </span>
-                      <p className="flex-1 leading-relaxed">{item}</p>
-                      <button
-                        type="button"
-                        onClick={() => setUpdates(updates.filter((_, i) => i !== idx))}
-                        className="text-slate-400 hover:text-rose-600 transition-colors p-1"
-                        title="Remove item"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Add new update bullet */}
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="text"
-                    value={newUpdateInput}
-                    onChange={(e) => setNewUpdateInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddUpdateItem(); }}}
-                    placeholder="Type a new update and click Add..."
-                    className="flex-1 px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-hidden focus:border-blue-900"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddUpdateItem}
-                    className="px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center gap-1 shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add
-                  </button>
-                </div>
-              </div>
-
-              {/* Section 2: Upcoming Events */}
-              <div className="space-y-3 pt-4 border-t border-slate-100">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-blue-950 uppercase tracking-wider flex items-center gap-1.5">
-                    <span>🗓️ 2. Upcoming Key Events ({events.length})</span>
-                  </label>
-                </div>
-
-                <div className="space-y-2">
-                  {events.map((item, idx) => (
-                    <div key={idx} className="flex items-start gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs text-slate-800">
-                      <span className="w-5 h-5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">
-                        ★
-                      </span>
-                      <p className="flex-1 leading-relaxed">{item}</p>
-                      <button
-                        type="button"
-                        onClick={() => setEvents(events.filter((_, i) => i !== idx))}
-                        className="text-slate-400 hover:text-rose-600 transition-colors p-1"
-                        title="Remove item"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Add new event bullet */}
-                <div className="flex items-center gap-2 pt-1">
-                  <input
-                    type="text"
-                    value={newEventInput}
-                    onChange={(e) => setNewEventInput(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAddEventItem(); }}}
-                    placeholder="Type an upcoming event and click Add..."
-                    className="flex-1 px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-hidden focus:border-blue-900"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddEventItem}
-                    className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl transition-colors cursor-pointer flex items-center gap-1 shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add
-                  </button>
-                </div>
-              </div>
-
-              {/* Action Buttons Strip */}
-              <div className="pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={handleDispatchNewsletter}
-                  disabled={dispatching}
-                  className="px-8 py-3.5 bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm rounded-2xl shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  {dispatching ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin text-amber-400" />
-                      <span>Generating PDF &amp; Emailing ({activeSubscribersCount} Recipients)...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-4 h-4 text-amber-400" />
-                      <span>Dispatch Newsletter to All {activeSubscribersCount} Subscribers</span>
-                    </>
-                  )}
-                </button>
-              </div>
-
-            </div>
-          </div>
-
-          {/* Right Column: Live A4 PDF Preview & Test Trigger */}
-          <div className="lg:col-span-5 space-y-6">
-            
-            {/* Live Publication Preview Box */}
-            <div className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                  <Eye className="w-4 h-4 text-blue-900" /> Live Publication Paper Preview
-                </h4>
-                <span className="text-[10px] font-mono text-slate-400">A4 Document</span>
-              </div>
-
-              {/* Scaled-down Visual Representation of the PDF */}
-              <div className="bg-slate-50 border border-slate-300 rounded-2xl p-5 shadow-xs space-y-4 text-slate-900 text-xs font-['Poppins',sans-serif]">
-                
-                {/* Header Strip */}
-                <div className="bg-[#0f1c3f] text-white p-4 rounded-xl border-b-2 border-amber-500">
-                  <h3 className="text-sm font-extrabold font-serif text-white tracking-wide">
-                    {newsletterTitle}
-                  </h3>
-                  <p className="text-[10px] text-amber-400 italic font-medium mt-0.5">
-                    {tagline}
-                  </p>
-                  <p className="text-[8.5px] text-slate-300 mt-1 uppercase">
-                    EDITION: {editionMonth} • CHARSADDA CAMPUS
-                  </p>
-                </div>
-
-                {/* Section 1 Preview */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-blue-950 uppercase block border-b border-slate-200 pb-1">
-                    📢 Latest Academy Updates, Current Affairs
-                  </span>
-                  <ul className="space-y-1 text-[10px] text-slate-700 pl-2">
-                    {updates.slice(0, 3).map((u, i) => (
-                      <li key={i} className="line-clamp-2">• {u}</li>
-                    ))}
-                    {updates.length > 3 && (
-                      <li className="text-[9px] text-slate-400 italic">+ {updates.length - 3} more updates</li>
-                    )}
-                  </ul>
-                </div>
-
-                {/* Section 2 Preview */}
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-bold text-blue-950 uppercase block border-b border-slate-200 pb-1">
-                    🗓️ Upcoming Key Events
-                  </span>
-                  <ul className="space-y-1 text-[10px] text-slate-700 pl-2">
-                    {events.slice(0, 2).map((ev, i) => (
-                      <li key={i} className="line-clamp-2">★ {ev}</li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* Footer Preview */}
-                <div className="pt-2 border-t border-slate-200 text-[8.5px] text-slate-400 text-center">
-                  INTEGRATED STUDY SOLUTIONS (ISS) • Yousaf Plaza Mardan Road Charsadda • +92 300 5020980 • iss.pk
-                </div>
-
-              </div>
-            </div>
-
-            {/* Test Send Box */}
-            <div className="bg-slate-900 text-white rounded-3xl p-6 shadow-sm space-y-4 border border-slate-800">
-              <div className="space-y-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">Pre-Dispatch Verification</span>
-                <h4 className="text-sm font-bold">Send Test Welcome &amp; Sample Email</h4>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Verify your Gmail SMTP transporter by sending an immediate test packet to your administrative inbox.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <input
-                  type="email"
-                  value={testEmailAddress}
-                  onChange={(e) => setTestEmailAddress(e.target.value)}
-                  placeholder="Enter test email"
-                  className="w-full px-4 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-hidden focus:border-amber-400"
-                />
-
-                <button
-                  type="button"
-                  onClick={handleSendTestEmail}
-                  disabled={testingEmail}
-                  className="w-full py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 disabled:opacity-60"
-                >
-                  {testingEmail ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Sending Test Email...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="w-3.5 h-3.5" />
-                      <span>Send Test Verification Email</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </div>
-
-          </div>
-
-        </div>
+        <ProfessionalNewsletterComposer 
+          activeSubscribersCount={activeSubscribersCount}
+          onDispatchComplete={(payload: any) => {
+            setCampaignHistory((prev) => [
+              {
+                id: `camp-${Date.now()}`,
+                title: payload.header?.title || 'The Atlas Academy Monthly Gazette',
+                dispatchedAt: new Date().toISOString(),
+                recipientCount: activeSubscribersCount,
+                status: 'success',
+                updatesCount: (payload.campusNews || []).length,
+                eventsCount: (payload.upcomingEvents || []).length
+              },
+              ...prev
+            ]);
+          }}
+        />
       )}
 
       {/* TAB 2: SUBSCRIBERS REGISTRY */}
