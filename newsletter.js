@@ -1,5 +1,5 @@
 import express from 'express';
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 import PDFDocument from 'pdfkit';
 import fs from 'fs';
 import path from 'path';
@@ -15,30 +15,16 @@ const router = express.Router();
 
 /**
  * ----------------------------------------------------------------------------
- * 1. Nodemailer Transporter Configuration (Gmail)
+ * 1. Resend API Client Configuration
  * ----------------------------------------------------------------------------
  */
-const getEmailCredentials = () => {
-  const emailUser = process.env.EMAIL_USER || 'integratedstudysolutionsinfo@gmail.com';
-  const rawPass = process.env.EMAIL_PASS || 'hogsvevznduituyn';
-  const emailPass = (rawPass || '').replace(/\s+/g, '');
-
-  return { emailUser, emailPass };
+const getResendClient = () => {
+  const apiKey = process.env.RESEND_API_KEY || 're_b9nX99WY_HuhNQTyMBHft5TaFHuX8fmoe';
+  return new Resend(apiKey);
 };
 
-export const createTransporter = () => {
-  const { emailUser, emailPass } = getEmailCredentials();
-
-  return nodemailer.createTransport({
-    service: 'gmail',
-    host: 'smtp.gmail.com',
-    port: 465,
-    secure: true,
-    auth: {
-      user: emailUser,
-      pass: emailPass,
-    },
-  });
+const getSenderEmail = () => {
+  return 'Integrated Study Solutions <onboarding@resend.dev>';
 };
 
 /**
@@ -156,6 +142,7 @@ const drawPageFooter = (doc, pageNum, totalPages = 4) => {
 /**
  * ----------------------------------------------------------------------------
  * 2. Professional 4-Page PDF Generation Logic (PDFKit)
+ * Saves PDF to /tmp/newsletter.pdf for Vercel read-only file system compliance.
  * ----------------------------------------------------------------------------
  */
 export const generateMonthlyPDF = async (data = {}) => {
@@ -185,8 +172,8 @@ export const generateMonthlyPDF = async (data = {}) => {
         },
       });
 
-      const fileName = `editorial_newsletter_${Date.now()}_${Math.random().toString(36).substring(7)}.pdf`;
-      const tempFilePath = path.join(os.tmpdir(), fileName);
+      // Save PDF to /tmp/newsletter.pdf for Vercel serverless environment compliance
+      const tempFilePath = path.join(os.tmpdir(), 'newsletter.pdf');
       const writeStream = fs.createWriteStream(tempFilePath);
 
       doc.pipe(writeStream);
@@ -805,6 +792,7 @@ export const generateMonthlyPDF = async (data = {}) => {
 /**
  * ----------------------------------------------------------------------------
  * 3. Subscription Endpoint: POST /api/newsletter/subscribe
+ * Uses Resend API
  * ----------------------------------------------------------------------------
  */
 router.post('/subscribe', async (req, res) => {
@@ -818,7 +806,8 @@ router.post('/subscribe', async (req, res) => {
   }
 
   const normalizedEmail = email.trim().toLowerCase();
-  const { emailUser } = getEmailCredentials();
+  const resend = getResendClient();
+  const fromEmail = getSenderEmail();
 
   try {
     if (adminDb) {
@@ -844,13 +833,10 @@ router.post('/subscribe', async (req, res) => {
       );
     }
 
-    const transporter = createTransporter();
-
-    const mailOptions = {
-      from: `"Integrated Study Solutions (ISS)" <${emailUser}>`,
-      to: normalizedEmail,
+    await resend.emails.send({
+      from: fromEmail,
+      to: [normalizedEmail],
       subject: '🎉 Welcome to Integrated Study Solutions Monthly Newsletter!',
-      text: `Dear Student / Parent,\n\nThank you for subscribing to Integrated Study Solutions (ISS) Monthly Newsletter! You will receive our multi-page PDF gazette with syllabus updates, test schedules, and student spotlights.\n\nWarm regards,\nISS Academic Secretariat\nCharsadda, KPK\n+92 300 5020980`,
       html: `
         <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 580px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
           <div style="background: #0f1c3f; padding: 24px; text-align: center; color: #ffffff; border-bottom: 4px solid #f59e0b;">
@@ -876,13 +862,7 @@ router.post('/subscribe', async (req, res) => {
           </div>
         </div>
       `,
-    };
-
-    try {
-      await transporter.sendMail(mailOptions);
-    } catch (mailErr) {
-      console.warn('Welcome email delivery note:', mailErr.message);
-    }
+    });
 
     return res.status(200).json({
       success: true,
@@ -901,13 +881,15 @@ router.post('/subscribe', async (req, res) => {
 /**
  * ----------------------------------------------------------------------------
  * 4. Dispatch Endpoint: POST /api/newsletter/send
+ * Uses Resend API with PDF attachment from /tmp/newsletter.pdf
  * ----------------------------------------------------------------------------
  */
 router.post('/send', async (req, res) => {
   const payload = req.body || {};
   const { targetEmail } = payload;
   let tempPdfPath = null;
-  const { emailUser } = getEmailCredentials();
+  const resend = getResendClient();
+  const fromEmail = getSenderEmail();
 
   try {
     let recipientEmails = [];
@@ -922,9 +904,10 @@ router.post('/send', async (req, res) => {
     }
 
     if (recipientEmails.length === 0) {
-      recipientEmails = [emailUser];
+      recipientEmails = [process.env.ADMIN_EMAIL || 'integratedstudysolutionsinfo@gmail.com'];
     }
 
+    // Generate PDF to /tmp/newsletter.pdf
     tempPdfPath = await generateMonthlyPDF(payload);
 
     const monthName = payload.header?.editionMonth || new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -945,47 +928,55 @@ router.post('/send', async (req, res) => {
       }
     }
 
-    const transporter = createTransporter();
-    const mailOptions = {
-      from: `"Integrated Study Solutions (ISS)" <${emailUser}>`,
-      bcc: recipientEmails,
-      subject: `📰 Integrated Study Solutions Monthly Gazette & Review – ${monthName}`,
-      text: `Dear Student & Parent,\n\nPlease find attached the official 4-page Integrated Study Solutions (ISS) Monthly Academic Gazette for ${monthName}.\n\nBest regards,\nAcademic Secretariat\nCharsadda, KPK\n+92 300 5020980`,
-      html: `
-        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 580px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
-          <div style="background: #0f1c3f; padding: 24px; text-align: center; color: #ffffff; border-bottom: 4px solid #f59e0b;">
-            <h1 style="margin: 0; font-size: 20px; font-weight: 800;">INTEGRATED STUDY SOLUTIONS (ISS)</h1>
-            <p style="margin: 4px 0 0 0; color: #f59e0b; font-size: 12px; font-style: italic;">Monthly Academic Gazette • ${monthName}</p>
-          </div>
-          <div style="padding: 24px; color: #334155; font-size: 14px; line-height: 1.6;">
-            <p>Dear Student &amp; Parent,</p>
-            <p>We are pleased to share the official <strong>Integrated Study Solutions Monthly Gazette &amp; Review for ${monthName}</strong>. The complete 4-page high-resolution PDF publication is attached to this email.</p>
-            
-            <div style="background: #f8fafc; border-left: 4px solid #0f1c3f; padding: 14px; margin: 18px 0; border-radius: 8px;">
-              <p style="margin: 0 0 8px 0; font-weight: bold; color: #0f172a; font-size: 13px;">Inside this 4-Page Publication:</p>
-              <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #475569;">
-                <li><strong>Page 1:</strong> Masthead, Cover Photo &amp; Issue Highlights</li>
-                <li><strong>Page 2:</strong> Lead Academic Research &amp; Exam Strategy Editorial</li>
-                <li><strong>Page 3:</strong> Director's Academic Address &amp; Campus Dispatches</li>
-                <li><strong>Page 4:</strong> Upcoming Grand Mock Timetables &amp; Admissions Calendar</li>
-              </ul>
-            </div>
+    // Read PDF file from /tmp/newsletter.pdf as Buffer
+    let pdfBuffer = null;
+    if (tempPdfPath && fs.existsSync(tempPdfPath)) {
+      pdfBuffer = fs.readFileSync(tempPdfPath);
+    }
 
-            <p>We wish you an inspired and focused month of academic progress.</p>
-            <p style="margin-bottom: 0;">Warm regards,<br><strong>Academic Secretariat</strong><br>Integrated Study Solutions (ISS)<br>Charsadda, KPK • +92 300 5020980 • iss.pk</p>
-          </div>
+    const attachments = pdfBuffer ? [
+      {
+        filename: `Integrated_Study_Solutions_Gazette_${monthName.replace(/\s+/g, '_')}.pdf`,
+        content: pdfBuffer,
+      }
+    ] : [];
+
+    const htmlContent = `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 580px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+        <div style="background: #0f1c3f; padding: 24px; text-align: center; color: #ffffff; border-bottom: 4px solid #f59e0b;">
+          <h1 style="margin: 0; font-size: 20px; font-weight: 800;">INTEGRATED STUDY SOLUTIONS (ISS)</h1>
+          <p style="margin: 4px 0 0 0; color: #f59e0b; font-size: 12px; font-style: italic;">Monthly Academic Gazette • ${monthName}</p>
         </div>
-      `,
-      attachments: [
-        {
-          filename: `Integrated_Study_Solutions_Gazette_${monthName.replace(/\s+/g, '_')}.pdf`,
-          path: tempPdfPath,
-          contentType: 'application/pdf',
-        },
-      ],
-    };
+        <div style="padding: 24px; color: #334155; font-size: 14px; line-height: 1.6;">
+          <p>Dear Student &amp; Parent,</p>
+          <p>We are pleased to share the official <strong>Integrated Study Solutions Monthly Gazette &amp; Review for ${monthName}</strong>. The complete 4-page high-resolution PDF publication is attached to this email.</p>
+          
+          <div style="background: #f8fafc; border-left: 4px solid #0f1c3f; padding: 14px; margin: 18px 0; border-radius: 8px;">
+            <p style="margin: 0 0 8px 0; font-weight: bold; color: #0f172a; font-size: 13px;">Inside this 4-Page Publication:</p>
+            <ul style="margin: 0; padding-left: 18px; font-size: 13px; color: #475569;">
+              <li><strong>Page 1:</strong> Masthead, Cover Photo &amp; Issue Highlights</li>
+              <li><strong>Page 2:</strong> Lead Academic Research &amp; Exam Strategy Editorial</li>
+              <li><strong>Page 3:</strong> Director's Academic Address &amp; Campus Dispatches</li>
+              <li><strong>Page 4:</strong> Upcoming Grand Mock Timetables &amp; Admissions Calendar</li>
+            </ul>
+          </div>
 
-    await transporter.sendMail(mailOptions);
+          <p>We wish you an inspired and focused month of academic progress.</p>
+          <p style="margin-bottom: 0;">Warm regards,<br><strong>Academic Secretariat</strong><br>Integrated Study Solutions (ISS)<br>Charsadda, KPK • +92 300 5020980 • iss.pk</p>
+        </div>
+      </div>
+    `;
+
+    // Send via Resend API (supports batch or individual sending)
+    for (const recipient of recipientEmails) {
+      await resend.emails.send({
+        from: fromEmail,
+        to: [recipient],
+        subject: `📰 Integrated Study Solutions Monthly Gazette & Review – ${monthName}`,
+        html: htmlContent,
+        attachments,
+      });
+    }
 
     if (tempPdfPath && fs.existsSync(tempPdfPath)) {
       try {
@@ -997,7 +988,7 @@ router.post('/send', async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: `Professional 4-page editorial newsletter successfully dispatched to ${recipientEmails.length} recipient(s).`,
+      message: `Professional 4-page editorial newsletter successfully dispatched via Resend to ${recipientEmails.length} recipient(s).`,
       recipientCount: recipientEmails.length,
     });
   } catch (error) {
@@ -1010,7 +1001,7 @@ router.post('/send', async (req, res) => {
     console.error('Newsletter dispatch error:', error);
     return res.status(500).json({
       success: false,
-      message: 'Failed to dispatch newsletter.',
+      message: 'Failed to dispatch newsletter via Resend.',
       error: error.message,
     });
   }
@@ -1026,7 +1017,7 @@ router.post('/preview-pdf', async (req, res) => {
   try {
     tempPdfPath = await generateMonthlyPDF(req.body || {});
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', 'inline; filename="Integrated_Study_Solutions_Gazette_Preview.pdf"');
+    res.setHeader('Content-Disposition', 'inline; filename="Integrated_Study_Solutions_Preview.pdf"');
     
     const fileStream = fs.createReadStream(tempPdfPath);
     fileStream.pipe(res);
