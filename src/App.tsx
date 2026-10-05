@@ -27,6 +27,7 @@ const ScholarshipPage = lazy(() => import('./pages/ScholarshipPage'));
 const ProspectusPage = lazy(() => import('./pages/ProspectusPage'));
 const VerifyPage = lazy(() => import('./pages/VerifyPage'));
 const VerifyCertificate = lazy(() => import('./pages/public/VerifyCertificate'));
+const NewsletterPage = lazy(() => import('./pages/public/NewsletterPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Portals & Auth
@@ -91,6 +92,7 @@ const ManageScholarships = lazy(() => import('./pages/admin/ManageScholarships')
 const ManageProspectus = lazy(() => import('./pages/admin/ManageProspectus'));
 const ManageIdCards = lazy(() => import('./pages/admin/ManageIdCards'));
 const ManageCertificates = lazy(() => import('./pages/admin/ManageCertificates'));
+const ManageNewsletter = lazy(() => import('./pages/admin/ManageNewsletter'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -169,6 +171,7 @@ export default function App() {
               <Route path="prospectus" element={<ManageProspectus />} />
               <Route path="id-cards" element={<ManageIdCards />} />
               <Route path="certificates" element={<ManageCertificates />} />
+              <Route path="newsletter" element={<ManageNewsletter />} />
             </Route>
 
             {/* Student Portal Routes */}
@@ -218,6 +221,7 @@ export default function App() {
                     <Route path="/admission-form" element={<ApplyPage />} />
                     <Route path="/contact" element={<Contact />} />
                     <Route path="/announcements" element={<Announcements />} />
+                    <Route path="/newsletter" element={<NewsletterPage />} />
 
                     <Route path="*" element={<NotFound />} />
                   </Routes>

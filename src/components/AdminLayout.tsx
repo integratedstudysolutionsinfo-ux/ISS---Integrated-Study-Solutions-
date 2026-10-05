@@ -25,7 +25,8 @@ import {
   Handshake,
   FolderTree,
   Star,
-  HeartHandshake
+  HeartHandshake,
+  Mail
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -51,6 +52,7 @@ export default function AdminLayout() {
     { to: '/admin/fees', icon: CreditCard, label: 'Fee Management' },
     { to: '/admin/tests', icon: FileText, label: 'Tests & Results' },
     { to: '/admin/announcements', icon: Bell, label: 'Announcements' },
+    { to: '/admin/newsletter', icon: Mail, label: 'Monthly Newsletter' },
     { to: '/admin/gallery', icon: ImageIcon, label: 'Gallery' },
     { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox' },
     { to: '/admin/parent-meetings', icon: MessageSquare, label: 'Parent Meetings' },

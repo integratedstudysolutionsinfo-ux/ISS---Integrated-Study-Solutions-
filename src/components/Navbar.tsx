@@ -118,6 +118,12 @@ export default function Navbar() {
                   Announcements
                 </Link>
                 <Link 
+                  to="/newsletter" 
+                  className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/newsletter' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
+                >
+                  Monthly Newsletter
+                </Link>
+                <Link 
                   to="/partners" 
                   className={`block px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/partners' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
                 >
@@ -213,7 +219,19 @@ export default function Navbar() {
             Admissions
           </Link>
 
-          {/* 8. Contact */}
+          {/* 8. Newsletter */}
+          <Link 
+            to="/newsletter" 
+            className={`transition-colors py-1 ${
+              currentPath === '/newsletter' 
+                ? 'text-sky-400 border-b-2 border-sky-400 pb-0.5' 
+                : 'text-white/90 hover:text-sky-400'
+            }`}
+          >
+            Newsletter
+          </Link>
+
+          {/* 9. Contact */}
           <Link 
             to="/contact" 
             className={`transition-colors py-1 ${
@@ -289,6 +307,7 @@ export default function Navbar() {
                 <Link onClick={closeMobileMenu} to="/scholarships" className="block py-1 hover:text-sky-400">Scholarships & Aid</Link>
                 <Link onClick={closeMobileMenu} to="/gallery" className="block py-1 hover:text-sky-400">Gallery</Link>
                 <Link onClick={closeMobileMenu} to="/announcements" className="block py-1 hover:text-sky-400">Announcements</Link>
+                <Link onClick={closeMobileMenu} to="/newsletter" className="block py-1 hover:text-sky-400 text-sky-300 font-semibold">Monthly Newsletter</Link>
                 <Link onClick={closeMobileMenu} to="/partners" className="block py-1 hover:text-sky-400 text-sky-300 font-semibold">Partner Institutions</Link>
                 <Link onClick={closeMobileMenu} to="/verify" className="block py-1 hover:text-amber-400 text-amber-300 font-semibold">Verify Credentials</Link>
               </div>
@@ -332,7 +351,12 @@ export default function Navbar() {
             Admissions
           </Link>
 
-          {/* Mobile 8. Contact */}
+          {/* Mobile 8. Newsletter */}
+          <Link onClick={closeMobileMenu} to="/newsletter" className="block py-1 text-sky-300 font-semibold hover:text-sky-200">
+            Monthly Newsletter
+          </Link>
+
+          {/* Mobile 9. Contact */}
           <Link onClick={closeMobileMenu} to="/contact" className="block py-1 text-white/90 hover:text-sky-400">
             Contact
           </Link>

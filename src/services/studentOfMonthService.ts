@@ -27,7 +27,7 @@ export const DEFAULT_STUDENT_OF_MONTH: StudentOfMonth = {
   month: 'October 2026',
   year: 2026,
   achievement: 'Secured 1st Position in Central Cadet College Entrance Evaluation with 98.4% aggregate and exemplary physical fitness ratings.',
-  quote: 'The Atlas Academy instills discipline that turns ambition into reality. Every mock test brought me closer to my dream.',
+  quote: 'Integrated Study Solutions instills discipline that turns ambition into reality. Every mock test brought me closer to my dream.',
   isFeatured: true
 };
 

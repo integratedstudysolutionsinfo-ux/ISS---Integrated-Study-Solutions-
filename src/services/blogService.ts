@@ -99,7 +99,7 @@ export const PRE_SEEDED_POSTS: Omit<BlogPost, 'id'>[] = [
       </ul>
 
       <h3>3. Institutional Environment & Discipline</h3>
-      <p>At The Atlas Academy, structured daily revision circles and mentor feedback ensure scholars never fall prey to eleventh-hour cramming. Consistency always outlasts sporadic intensity.</p>
+      <p>At Integrated Study Solutions (ISS Academy), structured daily revision circles and mentor feedback ensure scholars never fall prey to eleventh-hour cramming. Consistency always outlasts sporadic intensity.</p>
     `,
     coverImageBase64: "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1200&q=80",
     category: "Study Tips",
@@ -111,7 +111,7 @@ export const PRE_SEEDED_POSTS: Omit<BlogPost, 'id'>[] = [
     isPublished: true,
     isFeatured: true,
     views: 342,
-    seoTitle: "Mastering Spaced Repetition for Cadet & MDCAT Exams | The Atlas Academy",
+    seoTitle: "Mastering Spaced Repetition for Cadet & MDCAT Exams | Integrated Study Solutions",
     seoDescription: "Learn how active recall and spaced repetition scientifically improve retention and entrance test ranks."
   },
   {
@@ -143,7 +143,7 @@ export const PRE_SEEDED_POSTS: Omit<BlogPost, 'id'>[] = [
     isPublished: true,
     isFeatured: false,
     views: 218,
-    seoTitle: "PMDC NRE & MDCAT Syllabus Updates 2026-2027 | The Atlas Academy",
+    seoTitle: "PMDC NRE & MDCAT Syllabus Updates 2026-2027 | Integrated Study Solutions",
     seoDescription: "Analyze the latest PMDC and MDCAT testing pattern adjustments and prepare strategically."
   },
   {
@@ -178,7 +178,7 @@ export const PRE_SEEDED_POSTS: Omit<BlogPost, 'id'>[] = [
   {
     title: "Inauguration of the 2026-2027 Intensive Preparation Cohort",
     slug: "inauguration-of-the-2026-2027-intensive-preparation-cohort",
-    excerpt: "The Atlas Academy announces comprehensive admissions for medical entry prep, Cadet College training, and specialized IELTS coaching.",
+    excerpt: "Integrated Study Solutions announces comprehensive admissions for medical entry prep, Cadet College training, and specialized IELTS coaching.",
     content: `
       <h2>A New Academic Chapter Begins</h2>
       <p>We are delighted to formally announce the inauguration of our 2026-2027 academic admissions cycle across all our primary flagship preparation programs.</p>
