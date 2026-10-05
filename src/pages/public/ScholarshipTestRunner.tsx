@@ -12,7 +12,12 @@ import {
   ArrowRight, 
   ArrowLeft, 
   ShieldCheck,
-  Check
+  Check,
+  SkipForward,
+  Send,
+  X,
+  FileCheck2,
+  HelpCircle
 } from 'lucide-react';
 
 export default function ScholarshipTestRunner() {
@@ -39,7 +44,10 @@ export default function ScholarshipTestRunner() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Result State
+  // Verification Modal State
+  const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false);
+
+  // Final Result State
   const [resultData, setResultData] = useState<{
     score: number;
     totalMarks: number;
@@ -96,7 +104,7 @@ export default function ScholarshipTestRunner() {
       setTimeLeft(prev => {
         if (prev <= 1) {
           clearInterval(timer);
-          handleFinishExam(true); // Auto submit on timeout
+          executeFinalSubmission(); // Auto submit on timeout
           return 0;
         }
         return prev - 1;
@@ -115,11 +123,18 @@ export default function ScholarshipTestRunner() {
     setSelectedAnswers(prev => ({ ...prev, [qId]: optIndex }));
   };
 
-  const handleFinishExam = async (isAutoTimeout = false) => {
-    if (!guestData || !test) return;
-    if (!isAutoTimeout && !window.confirm('Are you sure you want to finish and submit your scholarship exam?')) {
-      return;
+  const handleSkipQuestion = () => {
+    if (currentIndex < questions.length - 1) {
+      setCurrentIndex(prev => prev + 1);
     }
+  };
+
+  const handleOpenSubmitVerification = () => {
+    setIsSubmitModalOpen(true);
+  };
+
+  const executeFinalSubmission = async () => {
+    if (!guestData || !test) return;
 
     try {
       setSubmitting(true);
@@ -141,6 +156,7 @@ export default function ScholarshipTestRunner() {
         passingPercentage: res.passingPercentage
       });
 
+      setIsSubmitModalOpen(false);
       // Clear guest session token to prevent re-submission
       sessionStorage.removeItem('iss_scholarship_guest');
     } catch (err: any) {
@@ -160,7 +176,7 @@ export default function ScholarshipTestRunner() {
     );
   }
 
-  // Result View (Minimalist Pass/Fail & Marks)
+  // Final Result View (Minimalist Pass/Fail & Marks)
   if (resultData) {
     return (
       <div className="min-h-screen bg-slate-900 py-12 px-4 flex items-center justify-center font-['Poppins',sans-serif]">
@@ -238,10 +254,15 @@ export default function ScholarshipTestRunner() {
 
   const currentQ = questions[currentIndex];
   const qId = currentQ?.id || '';
+  const isLastQuestion = currentIndex === questions.length - 1;
+
+  // Answered / Skipped counts for live statistics
+  const answeredCount = Object.keys(selectedAnswers).filter(key => selectedAnswers[key] !== undefined && selectedAnswers[key] !== -1).length;
+  const skippedCount = questions.length - answeredCount;
 
   return (
     <div className="min-h-screen bg-slate-900 text-white font-['Poppins',sans-serif] flex flex-col">
-      {/* Top Bar */}
+      {/* Top Header */}
       <header className="bg-slate-950 border-b border-slate-800 px-6 py-4 flex items-center justify-between sticky top-0 z-40">
         <div>
           <h1 className="text-sm font-bold text-slate-200 truncate max-w-md">{test?.title}</h1>
@@ -255,28 +276,31 @@ export default function ScholarshipTestRunner() {
           </div>
 
           <button
-            onClick={() => handleFinishExam(false)}
-            disabled={submitting}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer"
+            onClick={handleOpenSubmitVerification}
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-md cursor-pointer flex items-center gap-1.5"
           >
-            {submitting ? 'Submitting...' : 'Finish & Submit'}
+            <Send className="w-3.5 h-3.5" />
+            <span>Submit Exam</span>
           </button>
         </div>
       </header>
 
-      {/* Main Examination Area */}
-      <main className="flex-1 max-w-4xl w-full mx-auto p-6 md:p-8 flex flex-col justify-between">
+      {/* Main Question & Navigation Container */}
+      <main className="flex-1 max-w-4xl w-full mx-auto p-4 md:p-8 space-y-6">
         {errorMsg && (
-          <div className="mb-4 p-3 rounded-xl bg-red-500/20 border border-red-500/40 text-red-200 text-xs flex items-center gap-2">
+          <div className="p-3.5 rounded-2xl bg-red-500/20 border border-red-500/40 text-red-200 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
+        {/* Question Card */}
         {currentQ && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between text-xs text-slate-400 border-b border-slate-800 pb-3">
-              <span>Question {currentIndex + 1} of {questions.length}</span>
+          <div className="bg-slate-800/80 border border-slate-700/80 rounded-3xl p-6 md:p-8 space-y-6 shadow-xl">
+            <div className="flex items-center justify-between text-xs text-slate-400 border-b border-slate-700/80 pb-3">
+              <span className="font-bold text-amber-400 uppercase tracking-wider">
+                Question {currentIndex + 1} of {questions.length}
+              </span>
               <span>Marks: {test?.marksPerQuestion || 1}</span>
             </div>
 
@@ -284,6 +308,7 @@ export default function ScholarshipTestRunner() {
               {currentQ.questionText}
             </div>
 
+            {/* Options List */}
             <div className="space-y-3 pt-2">
               {currentQ.options.map((opt, optIdx) => {
                 const isSelected = selectedAnswers[qId] === optIdx;
@@ -293,8 +318,8 @@ export default function ScholarshipTestRunner() {
                     onClick={() => handleSelectOption(qId, optIdx)}
                     className={`w-full text-left p-4 rounded-2xl border transition-all flex items-center gap-4 cursor-pointer ${
                       isSelected
-                        ? 'bg-amber-500/20 border-amber-400 text-white shadow-lg'
-                        : 'bg-slate-800/60 border-slate-700/80 text-slate-300 hover:bg-slate-800'
+                        ? 'bg-amber-500/20 border-amber-400 text-white shadow-lg ring-1 ring-amber-400/50'
+                        : 'bg-slate-900/60 border-slate-700/80 text-slate-300 hover:bg-slate-800'
                     }`}
                   >
                     <div className={`w-7 h-7 rounded-xl border flex items-center justify-center text-xs font-bold shrink-0 ${
@@ -310,31 +335,75 @@ export default function ScholarshipTestRunner() {
           </div>
         )}
 
-        {/* Question Navigation Footer */}
-        <div className="pt-8 mt-8 border-t border-slate-800 flex items-center justify-between">
-          <button
-            onClick={() => setCurrentIndex(prev => Math.max(0, prev - 1))}
-            disabled={currentIndex === 0}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold text-slate-300 transition-colors cursor-pointer"
-          >
-            <ArrowLeft className="w-4 h-4" /> Previous
-          </button>
+        {/* Navigation Action Buttons Directly Below Question Container */}
+        <div className="bg-slate-950/60 border border-slate-800 p-4 rounded-2xl space-y-4">
+          
+          {/* Action Row: Back, Skip, Next / Finish */}
+          <div className="flex items-center justify-between gap-3">
+            <button
+              onClick={() => setCurrentIndex(prev => Math.max(0, prev - 1))}
+              disabled={currentIndex === 0}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-bold text-slate-200 transition-all cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back</span>
+            </button>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto max-w-md py-1">
+            <button
+              onClick={handleSkipQuestion}
+              disabled={isLastQuestion}
+              className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-xs font-bold text-amber-400 transition-all cursor-pointer"
+            >
+              <span>Skip</span>
+              <SkipForward className="w-3.5 h-3.5" />
+            </button>
+
+            {isLastQuestion ? (
+              <button
+                onClick={handleOpenSubmitVerification}
+                className="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-lg ring-2 ring-emerald-400/40 transition-all cursor-pointer uppercase tracking-wider animate-pulse"
+              >
+                <span>Finish & Submit Exam</span>
+                <Send className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                onClick={() => setCurrentIndex(prev => Math.min(questions.length - 1, prev + 1))}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition-all cursor-pointer"
+              >
+                <span>Next</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Live Progress Bar & Palette Header */}
+          <div className="flex items-center justify-between text-[11px] font-bold text-slate-400 pt-2 border-t border-slate-800/80">
+            <span className="text-slate-300">Question Palette</span>
+            <div className="flex items-center gap-3">
+              <span className="text-emerald-400">{answeredCount} Answered</span>
+              <span className="text-amber-400">{skippedCount} Skipped</span>
+              <span>{questions.length} Total</span>
+            </div>
+          </div>
+
+          {/* Question Palette Number Grid */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
             {questions.map((q, idx) => {
-              const answered = selectedAnswers[q.id || ''] !== undefined;
-              const active = currentIndex === idx;
+              const isAnswered = selectedAnswers[q.id || ''] !== undefined;
+              const isCurrent = currentIndex === idx;
               return (
                 <button
                   key={idx}
                   onClick={() => setCurrentIndex(idx)}
-                  className={`w-8 h-8 rounded-lg text-xs font-bold flex items-center justify-center shrink-0 transition-all cursor-pointer ${
-                    active 
-                      ? 'bg-amber-500 text-slate-950 shadow-md' 
-                      : answered 
-                      ? 'bg-emerald-600/30 border border-emerald-500 text-emerald-300' 
-                      : 'bg-slate-800 text-slate-400'
+                  className={`w-9 h-9 rounded-xl text-xs font-bold flex items-center justify-center shrink-0 transition-all cursor-pointer ${
+                    isCurrent 
+                      ? 'bg-amber-500 text-slate-950 font-black shadow-lg ring-2 ring-amber-300' 
+                      : isAnswered 
+                      ? 'bg-emerald-600/30 border border-emerald-500 text-emerald-300 font-bold' 
+                      : 'bg-slate-800 text-slate-400 hover:bg-slate-700'
                   }`}
+                  title={`Question ${idx + 1} (${isAnswered ? 'Answered' : 'Unanswered'})`}
                 >
                   {idx + 1}
                 </button>
@@ -342,15 +411,99 @@ export default function ScholarshipTestRunner() {
             })}
           </div>
 
-          <button
-            onClick={() => setCurrentIndex(prev => Math.min(questions.length - 1, prev + 1))}
-            disabled={currentIndex === questions.length - 1}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-bold text-slate-300 transition-colors cursor-pointer"
-          >
-            Next <ArrowRight className="w-4 h-4" />
-          </button>
         </div>
+
       </main>
+
+      {/* Verification Summary Modal / Toast before Final Submit */}
+      {isSubmitModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md text-slate-900 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            
+            <div className="bg-gradient-to-r from-blue-950 to-slate-900 text-white px-6 py-5 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <FileCheck2 className="w-5 h-5 text-emerald-400" />
+                <h3 className="text-base font-bold">Exam Submission Verification</h3>
+              </div>
+              <button 
+                onClick={() => setIsSubmitModalOpen(false)}
+                className="p-1 text-white/80 hover:text-white rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <p className="text-xs text-slate-600">
+                Please review your exam statistics below before confirming your final submission:
+              </p>
+
+              <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3 text-xs">
+                <div className="flex justify-between items-center border-b border-slate-200/80 pb-2">
+                  <span className="text-slate-500 font-medium">Candidate Name</span>
+                  <strong className="text-slate-900">{guestData?.studentName}</strong>
+                </div>
+                <div className="flex justify-between items-center border-b border-slate-200/80 pb-2">
+                  <span className="text-slate-500 font-medium">Total Questions</span>
+                  <strong className="font-mono text-slate-900">{questions.length} Questions</strong>
+                </div>
+                <div className="flex justify-between items-center border-b border-slate-200/80 pb-2">
+                  <span className="text-emerald-700 font-bold">Answered Questions</span>
+                  <strong className="font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200">
+                    {answeredCount} Answered
+                  </strong>
+                </div>
+                <div className="flex justify-between items-center border-b border-slate-200/80 pb-2">
+                  <span className="text-amber-700 font-bold">Skipped / Unanswered</span>
+                  <strong className="font-mono text-amber-800 bg-amber-50 px-2 py-0.5 rounded-lg border border-amber-200">
+                    {skippedCount} Skipped
+                  </strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="text-slate-500 font-medium">Time Remaining</span>
+                  <strong className="font-mono text-slate-900">{formatTime(timeLeft)}</strong>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-relaxed">
+                ⚠️ Once submitted, your answers will be evaluated and your official score will be recorded.
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsSubmitModalOpen(false)}
+                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+                >
+                  Review Questions
+                </button>
+
+                <button
+                  type="button"
+                  onClick={executeFinalSubmission}
+                  disabled={submitting}
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Submitting...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Confirm & Submit Test</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
