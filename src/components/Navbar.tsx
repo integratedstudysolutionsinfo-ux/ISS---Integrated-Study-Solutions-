@@ -80,28 +80,26 @@ export default function Navbar() {
           {/* 1. Home */}
           <Link 
             to="/" 
-            className={`flex items-center gap-1.5 transition-colors py-1 ${
+            className={`transition-colors py-1 ${
               currentPath === '/' 
                 ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
                 : 'text-white hover:text-sky-400'
             }`}
           >
-            <Home className="w-3.5 h-3.5 shrink-0" />
             <span>Home</span>
           </Link>
 
           {/* 2. About Us ▾ */}
           <div className="relative group py-1">
             <button 
-              className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`flex items-center gap-1 transition-colors cursor-pointer ${
                 isAboutActive 
                   ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
                   : 'text-white group-hover:text-sky-400'
               }`}
             >
-              <Info className="w-3.5 h-3.5 shrink-0" />
               <span>About Us</span>
-              <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180 ml-0.5" />
+              <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180" />
             </button>
 
             {/* Dropdown Menu */}
@@ -170,15 +168,14 @@ export default function Navbar() {
           {/* 3. Courses ▾ */}
           <div className="relative group py-1">
             <button 
-              className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`flex items-center gap-1 transition-colors cursor-pointer ${
                 isCoursesActive 
                   ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
                   : 'text-white group-hover:text-sky-400'
               }`}
             >
-              <BookOpen className="w-3.5 h-3.5 shrink-0" />
               <span>Courses</span>
-              <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180 ml-0.5" />
+              <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180" />
             </button>
 
             {/* Dropdown Menu */}
@@ -205,54 +202,50 @@ export default function Navbar() {
           {/* 4. Faculty */}
           <Link 
             to="/faculty" 
-            className={`flex items-center gap-1.5 transition-colors py-1 ${
+            className={`transition-colors py-1 ${
               currentPath === '/faculty' 
                 ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
                 : 'text-white hover:text-sky-400'
             }`}
           >
-            <UserCheck className="w-3.5 h-3.5 shrink-0" />
             <span>Faculty</span>
           </Link>
 
           {/* 5. Prestige Wall */}
           <Link 
             to="/prestige-wall" 
-            className={`flex items-center gap-1.5 transition-colors py-1 ${
+            className={`transition-colors py-1 ${
               currentPath === '/prestige-wall' 
                 ? 'text-amber-300 font-extrabold border-b-2 border-amber-300 pb-0.5' 
                 : 'text-amber-300 hover:text-amber-200 font-bold'
             }`}
           >
-            <Crown className="w-3.5 h-3.5 text-amber-300 shrink-0" />
             <span>Prestige Wall</span>
           </Link>
 
           {/* 6. Parent's Hall */}
           <Link 
             to="/parent-hall" 
-            className={`flex items-center gap-1.5 transition-colors py-1 ${
+            className={`transition-colors py-1 ${
               currentPath === '/parent-hall' 
                 ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
                 : 'text-white hover:text-sky-400'
             }`}
           >
-            <HeartHandshake className="w-3.5 h-3.5 shrink-0" />
             <span>Parent's Hall</span>
           </Link>
 
           {/* 7. Admissions ▾ */}
           <div className="relative group py-1">
             <button 
-              className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
+              className={`flex items-center gap-1 transition-colors cursor-pointer ${
                 isAdmissionsActive 
                   ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
                   : 'text-white group-hover:text-sky-400'
               }`}
             >
-              <GraduationCap className="w-3.5 h-3.5 shrink-0" />
               <span>Admissions</span>
-              <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180 ml-0.5" />
+              <ChevronDown className="w-3.5 h-3.5 transition-transform duration-200 group-hover:rotate-180" />
             </button>
 
             {/* Dropdown Menu */}
@@ -307,26 +300,24 @@ export default function Navbar() {
           {/* 8. Newsletter */}
           <Link 
             to="/newsletter" 
-            className={`flex items-center gap-1.5 transition-colors py-1 ${
+            className={`transition-colors py-1 ${
               currentPath === '/newsletter' 
                 ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
                 : 'text-white hover:text-sky-400'
             }`}
           >
-            <Mail className="w-3.5 h-3.5 shrink-0" />
             <span>Newsletter</span>
           </Link>
 
           {/* 9. Contact */}
           <Link 
             to="/contact" 
-            className={`flex items-center gap-1.5 transition-colors py-1 ${
+            className={`transition-colors py-1 ${
               currentPath === '/contact' 
                 ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
                 : 'text-white hover:text-sky-400'
             }`}
           >
-            <PhoneCall className="w-3.5 h-3.5 shrink-0" />
             <span>Contact</span>
           </Link>
 
