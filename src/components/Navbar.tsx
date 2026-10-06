@@ -74,8 +74,8 @@ export default function Navbar() {
           </Link>
         </div>
 
-        {/* Center/Right Section (Desktop Menu with Relatable Icons) */}
-        <nav className="hidden lg:flex items-center gap-3 xl:gap-4 text-xs xl:text-sm font-semibold">
+        {/* Center/Right Section (Desktop Menu with Crisp White Text) */}
+        <nav className="hidden lg:flex items-center gap-2 xl:gap-3.5 text-xs xl:text-sm font-semibold whitespace-nowrap">
           
           {/* 1. Home */}
           <Link 

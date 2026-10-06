@@ -129,11 +129,11 @@ export default function NavbarSearch({ isMobile = false, onCloseMobile }: Navbar
   };
 
   return (
-    <div ref={containerRef} className={`relative font-['Poppins',sans-serif] ${isMobile ? 'w-full' : 'w-56 xl:w-64'}`}>
+    <div ref={containerRef} className={`relative font-['Poppins',sans-serif] ${isMobile ? 'w-full' : 'w-32 lg:w-36 xl:w-44 focus-within:w-48 lg:focus-within:w-52 xl:focus-within:w-60 transition-all duration-300'}`}>
       
       {/* Search Input Box */}
       <div className="relative flex items-center">
-        <Search className="w-3.5 h-3.5 text-blue-300 absolute left-3 pointer-events-none" />
+        <Search className="w-3 h-3 text-blue-300 absolute left-2.5 pointer-events-none" />
         
         <input
           ref={inputRef}
@@ -142,32 +142,32 @@ export default function NavbarSearch({ isMobile = false, onCloseMobile }: Navbar
           onChange={e => setQuery(e.target.value)}
           onFocus={() => { if (query.trim()) setIsOpen(true); }}
           onKeyDown={handleKeyDown}
-          placeholder="Search courses, blogs, news..."
-          className="w-full pl-8 pr-12 py-1.5 bg-blue-900/60 border border-blue-800 focus:border-amber-400 focus:bg-blue-950 text-white placeholder-blue-300/70 text-xs rounded-xl outline-none transition-all shadow-inner"
+          placeholder="Search..."
+          className="w-full pl-7 pr-8 py-1 bg-blue-900/60 border border-blue-800/80 focus:border-amber-400 focus:bg-blue-950 text-white placeholder-blue-300/70 text-[11px] xl:text-xs rounded-xl outline-none transition-all shadow-inner"
         />
 
         {/* Status Indicator / Clear / Shortcut badge */}
-        <div className="absolute right-2.5 flex items-center gap-1">
+        <div className="absolute right-2 flex items-center gap-1">
           {isSearching ? (
-            <Loader2 className="w-3.5 h-3.5 text-amber-400 animate-spin" />
+            <Loader2 className="w-3 h-3 text-amber-400 animate-spin" />
           ) : query ? (
             <button
               onClick={() => { setQuery(''); setIsOpen(false); }}
               className="text-blue-300 hover:text-white p-0.5 rounded-md cursor-pointer transition-colors"
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="w-3 h-3" />
             </button>
           ) : !isMobile && (
-            <kbd className="hidden xl:inline-block px-1.5 py-0.5 text-[9px] font-mono font-bold text-blue-300/80 bg-blue-950/80 border border-blue-800 rounded">
+            <kbd className="hidden 2xl:inline-block px-1 py-0.5 text-[8px] font-mono font-bold text-blue-300/80 bg-blue-950/80 border border-blue-800 rounded">
               ⌘K
             </kbd>
           )}
         </div>
       </div>
 
-      {/* Live Dropdown Results Popup */}
+      {/* Live Dropdown Results Popup (Positioned with fixed minimum width for readability) */}
       {isOpen && query.trim() !== '' && (
-        <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-2xl border border-slate-200 text-slate-900 z-50 max-h-[75vh] overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150 p-2 divide-y divide-slate-100">
+        <div className="absolute top-full right-0 lg:left-0 mt-2 bg-white rounded-2xl shadow-2xl border border-slate-200 text-slate-900 z-50 w-72 sm:w-80 max-h-[75vh] overflow-y-auto animate-in fade-in slide-in-from-top-2 duration-150 p-2 divide-y divide-slate-100">
           
           {isSearching && !results && (
             <div className="p-4 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
