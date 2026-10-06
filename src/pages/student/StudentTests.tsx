@@ -8,6 +8,7 @@ import {
   CbtTest, 
   CbtSubmission 
 } from '../../services/testService';
+import TestCountdownTimer from '../../components/common/TestCountdownTimer';
 import { 
   FileText, 
   Calendar, 
@@ -19,7 +20,10 @@ import {
   Play, 
   Sparkles,
   HelpCircle,
-  Eye
+  Eye,
+  Lock,
+  Zap,
+  Timer
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
@@ -29,7 +33,15 @@ export default function StudentTests() {
   const [submissions, setSubmissions] = useState<CbtSubmission[]>([]);
   const [eligibility, setEligibility] = useState<ExamEligibility | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unlockedTests, setUnlockedTests] = useState<Record<string, boolean>>({});
   const navigate = useNavigate();
+
+  const isTestUnlocked = (test: CbtTest): boolean => {
+    if (!test.isScheduled || !test.scheduledStartDateTime) return true;
+    if (unlockedTests[test.id]) return true;
+    const startMs = new Date(test.scheduledStartDateTime).getTime();
+    return !isNaN(startMs) && Date.now() >= startMs;
+  };
 
   useEffect(() => {
     async function load() {
@@ -183,6 +195,32 @@ export default function StudentTests() {
                         <span className="font-bold text-slate-800">{t.totalMarks} Marks</span>
                       </div>
                     </div>
+
+                    {/* Live Scheduled Countdown Timer */}
+                    {t.isScheduled && t.scheduledStartDateTime && (
+                      <div className="pt-2 border-t border-slate-100 space-y-1">
+                        <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 flex items-center justify-between">
+                          <span className="flex items-center gap-1">
+                            <Timer className="w-3 h-3 text-amber-600" />
+                            <span>Live Scheduled Countdown</span>
+                          </span>
+                          {isTestUnlocked(t) ? (
+                            <span className="text-emerald-700 font-bold flex items-center gap-1 text-[10px]">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span> Live &amp; Unlocked
+                            </span>
+                          ) : (
+                            <span className="text-amber-700 font-bold text-[10px]">Locked</span>
+                          )}
+                        </div>
+                        <TestCountdownTimer
+                          targetDateTime={t.scheduledStartDateTime}
+                          endDateTime={t.scheduledEndDateTime}
+                          onZero={() => setUnlockedTests(prev => ({ ...prev, [t.id]: true }))}
+                          compact={true}
+                          className="w-full justify-center"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   {/* Actions */}
@@ -196,7 +234,7 @@ export default function StudentTests() {
                       </div>
                     ) : (
                       <span className="text-xs text-slate-500 font-medium">
-                        Live Exam Window Open
+                        {isTestUnlocked(t) ? 'Exam Window Active' : 'Scheduled Lock Active'}
                       </span>
                     )}
 
@@ -216,13 +254,25 @@ export default function StudentTests() {
                         <ShieldAlert className="w-3.5 h-3.5" />
                         <span>Fee Blocked</span>
                       </button>
+                    ) : !isTestUnlocked(t) ? (
+                      <button
+                        disabled
+                        className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-400 border border-slate-200 font-bold px-4 py-2 rounded-xl text-xs cursor-not-allowed opacity-80"
+                        title="Exam is scheduled. Start button will automatically unlock when countdown hits 0"
+                      >
+                        <Lock className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Locked Until Start Time</span>
+                      </button>
                     ) : (
                       <button
                         onClick={() => navigate(`/student/tests/${t.id}`)}
-                        className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-950 to-blue-900 hover:from-blue-900 hover:to-blue-800 text-white font-bold px-5 py-2.5 rounded-xl shadow-md transition-all text-xs cursor-pointer"
+                        className={`inline-flex items-center gap-2 bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-600 hover:to-amber-600 text-slate-950 font-extrabold px-5 py-2.5 rounded-xl shadow-md transition-all text-xs cursor-pointer ${
+                          t.isScheduled && t.scheduledStartDateTime
+                            ? 'animate-unlock-fade-scale'
+                            : ''
+                        }`}
                       >
-                        <Play className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-                        <span>Start Online Exam</span>
+                        <Zap className="w-3.5 h-3.5 text-slate-950" />
                       </button>
                     )}
                   </div>

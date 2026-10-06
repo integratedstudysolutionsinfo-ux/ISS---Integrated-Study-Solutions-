@@ -8,6 +8,7 @@ import {
   ScholarshipRegistration
 } from '../../services/scholarshipTestService';
 import { CbtTest } from '../../services/testService';
+import TestCountdownTimer from '../../components/common/TestCountdownTimer';
 import ScholarshipApplicationModal from '../../components/scholarship/ScholarshipApplicationModal';
 import { 
   Award, 
@@ -25,13 +26,20 @@ import {
   MapPin,
   Ticket,
   GraduationCap,
-  Sparkles
+  Sparkles,
+  Lock,
+  Zap,
+  Timer
 } from 'lucide-react';
 
 export default function ScholarshipTestsPage() {
   const navigate = useNavigate();
   const [tests, setTests] = useState<CbtTest[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Live Timer Unlock State
+  const [unlockedTests, setUnlockedTests] = useState<Record<string, boolean>>({});
+  const [recentlyUnlocked, setRecentlyUnlocked] = useState<Record<string, boolean>>({});
 
   // Apply Modal State
   const [applyModalOpen, setApplyModalOpen] = useState(false);
@@ -62,6 +70,21 @@ export default function ScholarshipTestsPage() {
     }
     loadTests();
   }, []);
+
+  const isTestUnlocked = (test: CbtTest): boolean => {
+    if (!test.isScheduled || !test.scheduledStartDateTime) return true;
+    if (unlockedTests[test.id]) return true;
+    const startMs = new Date(test.scheduledStartDateTime).getTime();
+    return !isNaN(startMs) && Date.now() >= startMs;
+  };
+
+  const handleTestZero = (testId: string) => {
+    setUnlockedTests(prev => ({ ...prev, [testId]: true }));
+    setRecentlyUnlocked(prev => ({ ...prev, [testId]: true }));
+    setTimeout(() => {
+      setRecentlyUnlocked(prev => ({ ...prev, [testId]: false }));
+    }, 7000);
+  };
 
   const handleOpenApplyModal = (test: CbtTest) => {
     setApplyTest(test);
@@ -202,90 +225,145 @@ export default function ScholarshipTestsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {tests.map(test => (
-              <div 
-                key={test.id} 
-                className="bg-white rounded-3xl border border-slate-200 shadow-sm hover:shadow-xl transition-all p-6 flex flex-col justify-between group"
-              >
-                <div className="space-y-4">
-                  {/* Badge Row */}
-                  <div className="flex items-center justify-between">
-                    <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-900 text-[11px] font-bold uppercase tracking-wider border border-blue-100">
-                      {test.subject || 'Comprehensive Test'}
-                    </span>
-                    <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
-                      <Clock className="w-3.5 h-3.5" /> {test.durationMinutes || 45} Mins
-                    </span>
+            {tests.map(test => {
+              const unlocked = isTestUnlocked(test);
+              const isJustUnlocked = recentlyUnlocked[test.id];
+
+              return (
+                <div 
+                  key={test.id} 
+                  className="bg-white rounded-3xl border border-slate-200 shadow-sm hover:shadow-xl transition-all p-6 flex flex-col justify-between group"
+                >
+                  <div className="space-y-4">
+                    {/* Badge Row */}
+                    <div className="flex items-center justify-between">
+                      <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-900 text-[11px] font-bold uppercase tracking-wider border border-blue-100">
+                        {test.subject || 'Comprehensive Test'}
+                      </span>
+                      <span className="text-xs font-semibold text-slate-500 flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5" /> {test.durationMinutes || 45} Mins
+                      </span>
+                    </div>
+
+                    <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-950 transition-colors">
+                      {test.title}
+                    </h3>
+
+                    {/* Scheduled Announcement Details */}
+                    <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100 space-y-2.5 text-xs">
+                      <div className="flex items-center justify-between text-slate-700">
+                        <span className="flex items-center gap-1.5 text-slate-500">
+                          <Calendar className="w-3.5 h-3.5 text-amber-600" /> Exam Date:
+                        </span>
+                        <strong className="text-slate-900">{test.testDate || 'As Scheduled'}</strong>
+                      </div>
+
+                      <div className="flex items-center justify-between text-slate-700">
+                        <span className="flex items-center gap-1.5 text-slate-500">
+                          <Clock className="w-3.5 h-3.5 text-blue-900" /> Start Time:
+                        </span>
+                        <strong className="text-slate-900">{test.testTime || '10:00 AM PKT'}</strong>
+                      </div>
+
+                      <div className="flex items-center justify-between text-slate-700">
+                        <span className="flex items-center gap-1.5 text-slate-500">
+                          <Clock className="w-3.5 h-3.5 text-rose-600" /> Reporting:
+                        </span>
+                        <strong className="text-rose-700 font-bold">{test.reportingTime || '09:15 AM PKT'}</strong>
+                      </div>
+
+                      <div className="pt-1 border-t border-slate-200/60 flex items-start gap-1.5 text-[11px] text-slate-600">
+                        <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                        <span className="truncate" title={test.examVenue || 'ISS Main Campus, Charsadda'}>
+                          {test.examVenue || 'ISS Main Campus, Charsadda'}
+                        </span>
+                      </div>
+
+                      {/* Scheduled Live Countdown Timer */}
+                      {test.isScheduled && test.scheduledStartDateTime && (
+                        <div className="pt-2 border-t border-slate-200/60 space-y-1">
+                          <div className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 flex items-center justify-between">
+                            <span className="flex items-center gap-1">
+                              <Timer className="w-3 h-3 text-amber-600" />
+                              <span>Live Countdown</span>
+                            </span>
+                            {unlocked ? (
+                              <span className="text-emerald-700 font-bold flex items-center gap-1 text-[10px]">
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span> Unlocked
+                              </span>
+                            ) : (
+                              <span className="text-amber-700 font-bold text-[10px]">Locked</span>
+                            )}
+                          </div>
+                          <TestCountdownTimer
+                            targetDateTime={test.scheduledStartDateTime}
+                            endDateTime={test.scheduledEndDateTime}
+                            onZero={() => handleTestZero(test.id)}
+                            compact={true}
+                            className="w-full justify-center"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Marks & Passing */}
+                    <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100 text-xs text-slate-600">
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">Total Marks</span>
+                        <strong className="text-slate-900 text-sm font-mono">{test.totalMarks} Marks</strong>
+                      </div>
+                      <div>
+                        <span className="text-slate-400 block text-[10px] uppercase font-bold">Passing Criteria</span>
+                        <strong className="text-emerald-700 text-sm font-mono">{test.passingPercentage || 50}%</strong>
+                      </div>
+                    </div>
                   </div>
 
-                  <h3 className="text-lg font-bold text-slate-900 group-hover:text-blue-950 transition-colors">
-                    {test.title}
-                  </h3>
+                  {/* Two Action Buttons: Apply & Start */}
+                  <div className="pt-6 mt-6 border-t border-slate-100 space-y-2.5">
+                    <button
+                      onClick={() => handleOpenApplyModal(test)}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-950 hover:bg-blue-900 text-white rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-amber-400" />
+                      <span>Apply for Scholarship Test</span>
+                    </button>
 
-                  {/* Scheduled Announcement Details */}
-                  <div className="bg-slate-50/80 rounded-2xl p-4 border border-slate-100 space-y-2 text-xs">
-                    <div className="flex items-center justify-between text-slate-700">
-                      <span className="flex items-center gap-1.5 text-slate-500">
-                        <Calendar className="w-3.5 h-3.5 text-amber-600" /> Exam Date:
-                      </span>
-                      <strong className="text-slate-900">{test.testDate || 'As Scheduled'}</strong>
-                    </div>
+                    {/* Countdown Reached Flash Badge */}
+                    {isJustUnlocked && (
+                      <div className="p-2 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-800 text-[11px] font-extrabold text-center flex items-center justify-center gap-1.5 animate-in fade-in zoom-in-95 duration-500">
+                        <Sparkles className="w-3.5 h-3.5 text-emerald-600 animate-spin" />
+                        <span>Countdown Zero Reached! Test Unlocked Live</span>
+                      </div>
+                    )}
 
-                    <div className="flex items-center justify-between text-slate-700">
-                      <span className="flex items-center gap-1.5 text-slate-500">
-                        <Clock className="w-3.5 h-3.5 text-blue-900" /> Start Time:
-                      </span>
-                      <strong className="text-slate-900">{test.testTime || '10:00 AM PKT'}</strong>
-                    </div>
-
-                    <div className="flex items-center justify-between text-slate-700">
-                      <span className="flex items-center gap-1.5 text-slate-500">
-                        <Clock className="w-3.5 h-3.5 text-rose-600" /> Reporting:
-                      </span>
-                      <strong className="text-rose-700 font-bold">{test.reportingTime || '09:15 AM PKT'}</strong>
-                    </div>
-
-                    <div className="pt-1 border-t border-slate-200/60 flex items-start gap-1.5 text-[11px] text-slate-600">
-                      <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
-                      <span className="truncate" title={test.examVenue || 'ISS Main Campus, Charsadda'}>
-                        {test.examVenue || 'ISS Main Campus, Charsadda'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Marks & Passing */}
-                  <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100 text-xs text-slate-600">
-                    <div>
-                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Total Marks</span>
-                      <strong className="text-slate-900 text-sm font-mono">{test.totalMarks} Marks</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block text-[10px] uppercase font-bold">Passing Criteria</span>
-                      <strong className="text-emerald-700 text-sm font-mono">{test.passingPercentage || 50}%</strong>
-                    </div>
+                    {unlocked ? (
+                      <button
+                        onClick={() => handleOpenStartModal(test)}
+                        className={`w-full flex items-center justify-center gap-2 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold rounded-xl text-xs transition-all cursor-pointer shadow-md ${
+                          test.isScheduled && test.scheduledStartDateTime
+                            ? 'animate-unlock-fade-scale'
+                            : ''
+                        }`}
+                      >
+                        <Zap className="w-3.5 h-3.5 text-slate-950" />
+                        <span>Start Scholarship Test</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    ) : (
+                      <button
+                        disabled
+                        className="w-full flex items-center justify-center gap-2 py-2.5 bg-slate-100 border border-slate-200 text-slate-400 rounded-xl text-xs font-bold cursor-not-allowed transition-all opacity-85"
+                        title="Test will automatically unlock with smooth animation as soon as the countdown timer reaches 0"
+                      >
+                        <Lock className="w-3.5 h-3.5 text-slate-400" />
+                        <span>Locked Until Countdown Ends</span>
+                      </button>
+                    )}
                   </div>
                 </div>
-
-                {/* Two Action Buttons: Apply & Start */}
-                <div className="pt-6 mt-6 border-t border-slate-100 space-y-2.5">
-                  <button
-                    onClick={() => handleOpenApplyModal(test)}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 bg-blue-950 hover:bg-blue-900 text-white rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
-                  >
-                    <FileText className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Apply for Scholarship Test</span>
-                  </button>
-
-                  <button
-                    onClick={() => handleOpenStartModal(test)}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
-                  >
-                    <span>Start Scholarship Test</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -318,6 +396,24 @@ export default function ScholarshipTestsPage() {
             </div>
 
             <form onSubmit={handleStartExam} className="p-6 space-y-4 text-xs font-medium text-slate-700">
+              {/* Scheduled Live Countdown Timer inside Gatekeeper Modal */}
+              {selectedTest.isScheduled && selectedTest.scheduledStartDateTime && (
+                <div className="space-y-2">
+                  <TestCountdownTimer
+                    targetDateTime={selectedTest.scheduledStartDateTime}
+                    endDateTime={selectedTest.scheduledEndDateTime}
+                    onZero={() => handleTestZero(selectedTest.id)}
+                    showBadgeHeader={true}
+                  />
+                  {!isTestUnlocked(selectedTest) && (
+                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold flex items-center gap-2">
+                      <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>This scheduled examination is locked. The launch button will automatically activate as soon as the countdown finishes.</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {errorMsg && (
                 <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
@@ -428,11 +524,15 @@ export default function ScholarshipTestsPage() {
 
                 <button
                   type="submit"
-                  disabled={checking}
-                  className="px-6 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-md"
+                  disabled={checking || !isTestUnlocked(selectedTest)}
+                  className={`px-6 py-2.5 font-extrabold rounded-xl flex items-center gap-2 transition-all cursor-pointer shadow-md ${
+                    isTestUnlocked(selectedTest)
+                      ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 animate-unlock-fade-scale'
+                      : 'bg-slate-200 text-slate-400 cursor-not-allowed shadow-none border border-slate-300'
+                  }`}
                 >
                   {checking && <Loader2 className="w-4 h-4 animate-spin" />}
-                  <span>Verify Credentials &amp; Launch</span>
+                  <span>{isTestUnlocked(selectedTest) ? 'Verify Credentials & Launch' : 'Locked Until Start Time'}</span>
                 </button>
               </div>
             </form>
