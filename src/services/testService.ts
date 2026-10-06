@@ -38,9 +38,14 @@ export interface CbtTest {
   passingPercentage?: number;
   testTime?: string;
   reportingTime?: string;
-  registrationDeadline?: string;
   examVenue?: string;
   examMode?: 'ONLINE_CBT' | 'ON_CAMPUS' | 'HYBRID';
+  registrationDeadline?: string;
+  // Scheduling & Live Countdown Extensions
+  isScheduled?: boolean;
+  scheduledStartDateTime?: string; // ISO e.g. 2026-10-25T10:00:00
+  scheduledEndDateTime?: string;   // ISO e.g. 2026-10-25T12:00:00
+  autoUnlockOnStart?: boolean;
 }
 
 export interface CbtQuestion {

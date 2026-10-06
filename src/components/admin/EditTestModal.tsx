@@ -15,11 +15,13 @@ import {
   BookOpen,
   Key,
   Award,
-  ShieldCheck
+  ShieldCheck,
+  Timer
 } from 'lucide-react';
 import { CbtTest, CbtQuestion, fetchCbtQuestions, updateCbtTestAndQuestions } from '../../services/testService';
 import { getCoachingPrograms, getAllBatches } from '../../services/programService';
 import { CoachingProgram, ProgramBatch } from '../../types';
+import TestCountdownTimer from '../common/TestCountdownTimer';
 
 interface EditTestModalProps {
   isOpen: boolean;
@@ -69,6 +71,12 @@ export default function EditTestModal({
   const [examMode, setExamMode] = useState<'ONLINE_CBT' | 'ON_CAMPUS' | 'HYBRID'>('ONLINE_CBT');
   const [registrationDeadline, setRegistrationDeadline] = useState('');
 
+  // Scheduling & Live Countdown States
+  const [isScheduled, setIsScheduled] = useState(false);
+  const [scheduledStartDate, setScheduledStartDate] = useState('');
+  const [scheduledStartTime, setScheduledStartTime] = useState('10:00');
+  const [autoUnlockOnStart, setAutoUnlockOnStart] = useState(true);
+
   // Questions State
   const [questions, setQuestions] = useState<CbtQuestion[]>([]);
   const [loadingQuestions, setLoadingQuestions] = useState(false);
@@ -115,6 +123,25 @@ export default function EditTestModal({
         setExamVenue(targetTest.examVenue || 'ISS Main Campus, Yousaf Plaza, Mardan Road, Charsadda');
         setExamMode(targetTest.examMode || 'ONLINE_CBT');
         setRegistrationDeadline(targetTest.registrationDeadline || '');
+
+        // Populate scheduling & countdown
+        setIsScheduled(targetTest.isScheduled || false);
+        if (targetTest.scheduledStartDateTime) {
+          const dt = new Date(targetTest.scheduledStartDateTime);
+          if (!isNaN(dt.getTime())) {
+            setScheduledStartDate(dt.toISOString().split('T')[0]);
+            const hh = String(dt.getHours()).padStart(2, '0');
+            const mm = String(dt.getMinutes()).padStart(2, '0');
+            setScheduledStartTime(`${hh}:${mm}`);
+          } else {
+            setScheduledStartDate(targetTest.testDate || new Date().toISOString().split('T')[0]);
+            setScheduledStartTime('10:00');
+          }
+        } else {
+          setScheduledStartDate(targetTest.testDate || new Date().toISOString().split('T')[0]);
+          setScheduledStartTime('10:00');
+        }
+        setAutoUnlockOnStart(targetTest.autoUnlockOnStart !== false);
 
         // Fetch programs & batches dropdowns
         const [progs, bts] = await Promise.all([
@@ -240,7 +267,12 @@ export default function EditTestModal({
       const progObj = programs.find(p => p.id === programId);
       const batchObj = batches.find(b => b.id === batchId);
 
-      const computedTotalMarks = questions.length * Number(marksPerQuestion);
+      let scheduledStartDateTime: string | undefined = undefined;
+      if (isScheduled && scheduledStartDate && scheduledStartTime) {
+        scheduledStartDateTime = `${scheduledStartDate}T${scheduledStartTime}:00`;
+      }
+
+      const computedTotalMarks = questions.length * (Number(marksPerQuestion) || 1);
 
       const updatedPayload: Partial<CbtTest> = {
         title,
@@ -253,7 +285,7 @@ export default function EditTestModal({
         durationMinutes: Number(durationMinutes) || 60,
         marksPerQuestion: Number(marksPerQuestion) || 1,
         totalMarks: computedTotalMarks > 0 ? computedTotalMarks : test.totalMarks,
-        testDate,
+        testDate: scheduledStartDate || testDate,
         status,
         questionCount: questions.length,
         // Scholarship attributes
@@ -264,7 +296,11 @@ export default function EditTestModal({
         reportingTime: isScholarshipTest ? reportingTime.trim() : undefined,
         examVenue: isScholarshipTest ? examVenue.trim() : undefined,
         examMode: isScholarshipTest ? examMode : undefined,
-        registrationDeadline: isScholarshipTest ? registrationDeadline.trim() : undefined
+        registrationDeadline: isScholarshipTest ? registrationDeadline.trim() : undefined,
+        // Scheduling & Countdown attributes
+        isScheduled,
+        scheduledStartDateTime: isScheduled ? scheduledStartDateTime : undefined,
+        autoUnlockOnStart
       };
 
       await updateCbtTestAndQuestions(test.id, updatedPayload, questions);
@@ -609,6 +645,84 @@ export default function EditTestModal({
                         placeholder="e.g. ISS Main Campus, Yousaf Plaza, Mardan Road, Charsadda"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-slate-900 text-xs font-medium focus:ring-2 focus:ring-amber-500 outline-none bg-white"
                       />
+                    </div>
+
+                    {/* Dedicated Scheduling & Live Countdown Timer Card */}
+                    <div className="md:col-span-2 pt-4 border-t border-amber-200/80 space-y-4">
+                      <div className="flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-2.5">
+                          <Timer className="w-5 h-5 text-amber-700 shrink-0" />
+                          <div>
+                            <h5 className="text-xs font-bold uppercase tracking-wider text-slate-900">
+                              Schedule Test &amp; Activate Live Countdown Timer
+                            </h5>
+                            <p className="text-[11px] text-slate-600">
+                              Displays live countdown clock on test cards and candidate gatekeeper. Auto-unlocks exam when zero is reached.
+                            </p>
+                          </div>
+                        </div>
+
+                        <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                          <input
+                            type="checkbox"
+                            checked={isScheduled}
+                            onChange={e => setIsScheduled(e.target.checked)}
+                            className="sr-only peer"
+                          />
+                          <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+                        </label>
+                      </div>
+
+                      {isScheduled && (
+                        <div className="p-4 bg-white rounded-2xl border border-amber-300 space-y-3.5 animate-in fade-in duration-150">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                            <div>
+                              <label className="block font-bold text-slate-700 mb-1">
+                                Scheduled Start Date
+                              </label>
+                              <input
+                                type="date"
+                                value={scheduledStartDate}
+                                onChange={e => setScheduledStartDate(e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-900 outline-none focus:ring-2 focus:ring-amber-500"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block font-bold text-slate-700 mb-1">
+                                Scheduled Start Time (24h)
+                              </label>
+                              <input
+                                type="time"
+                                value={scheduledStartTime}
+                                onChange={e => setScheduledStartTime(e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-slate-900 font-mono outline-none focus:ring-2 focus:ring-amber-500"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="pt-2 border-t border-slate-100">
+                            <label className="flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700">
+                              <input
+                                type="checkbox"
+                                checked={autoUnlockOnStart}
+                                onChange={e => setAutoUnlockOnStart(e.target.checked)}
+                                className="rounded text-amber-600 focus:ring-amber-500"
+                              />
+                              <span>Automatically unlock "Start Scholarship Test" button when countdown reaches 00:00:00</span>
+                            </label>
+                          </div>
+
+                          {scheduledStartDate && scheduledStartTime && (
+                            <div className="mt-2 pt-2 border-t border-slate-100">
+                              <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Live Timer Preview:</div>
+                              <TestCountdownTimer 
+                                targetDateTime={`${scheduledStartDate}T${scheduledStartTime}:00`}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

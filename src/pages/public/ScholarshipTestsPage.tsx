@@ -440,6 +440,12 @@ export default function ScholarshipTestsPage() {
         </div>
       )}
 
+      {/* 3. EXPANSIVE MULTI-STEP SCHOLARSHIP APPLICATION MODAL */}
+      <ScholarshipApplicationModal
+        isOpen={applyModalOpen}
+        onClose={() => setApplyModalOpen(false)}
+        targetTest={applyTest}
+      />
     </div>
   );
 }

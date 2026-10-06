@@ -1,6 +1,6 @@
-# Implementation Plan - Unified Scholarship Application Form, Document Viewer & Admin Dossier PDF
+# Implementation Plan - Scholarship Test Scheduling & Live Countdown Timer System
 
-Unify the "Apply for Scholarship Test" workflow with the full, multi-section Scholarships & Aid application form, enforce mandatory completion across all sections (personal, academic, statements, photo, and documents), connect the submission into the roll number assignment lifecycle, provide document inspection and a multi-page official application dossier PDF for administrators, and enable roll number assignment and publishing.
+Enable administrators to schedule scholarship tests with specific start dates/times and exam windows, and display high-visibility real-time countdown timers across the scholarship test portal and examination entrance page that automatically unlock the test when the timer reaches zero.
 
 ---
 
@@ -8,54 +8,46 @@ Unify the "Apply for Scholarship Test" workflow with the full, multi-section Sch
 
 > [!IMPORTANT]
 > The following parameters were confirmed by the user:
-> - **Form Experience**: Expansive multi-step modal dialog directly on the scholarship tests page (with shared backing logic on the full scholarship page).
-> - **Admin Application Download**: Official multi-page admission dossier PDF with candidate photo, complete academic records, statement of purpose, and administrative endorsement blocks.
+> - **Timer Expiry Action**: Automatically unlock the **"Start Scholarship Test"** button for candidates without requiring a manual page refresh.
+> - **Countdown Display Surfaces**: Prominently display live countdown clocks on the public **Scholarship Test Cards** and the **Exam Entrance Gatekeeper / Waiting Room**.
 
 ---
 
-## 1. Unified Architecture & Data Flow
+## 1. User Experience & Dynamic State Flow
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│ PUBLIC CANDIDATE FLOW                                                  │
+│ 1. ADMIN TEST SCHEDULING (EditTestModal.tsx)                           │
 ├────────────────────────────────────────────────────────────────────────┤
-│ 1. ScholarshipTestsPage.tsx: [Apply for Scholarship Test]              │
-│    ▼                                                                   │
-│ 2. Comprehensive Multi-Step Modal (All 5 Sections Mandatory)           │
-│    • Step 1: Personal Details + Passport Photo Upload (Mandatory)     │
-│    • Step 2: Academic Record (Marks, Institute, Auto %) (Mandatory)    │
-│    • Step 3: Category & Financial Bracket (Mandatory)                  │
-│    • Step 4: Statement of Purpose & Ambition (Mandatory)               │
-│    • Step 5: Verification Document Upload (Marksheet/CNIC) (Mandatory) │
-│    ▼                                                                   │
-│ 3. Submit ➔ Firestore (scholarship_registrations & tracking ID)        │
-│    • Assigned status: REGISTERED (Pending Roll No)                     │
-│    • Student receives Application Tracking ID + Roll Number info link  │
+│ • Set Test Date, Exact Start Time (e.g. 10:00 AM PKT) & Window Duration│
+│ • Enable "Schedule Test & Activate Live Countdown" toggle              │
+│ • Configure Auto-Unlock on Start Time                                  │
 └────────────────────────────────────────────────────────────────────────┘
                                     │
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│ ADMIN EVALUATION & ISSUANCE FLOW (ManageScholarshipRegistrations.tsx)  │
+│ 2. PUBLIC SCHOLARSHIP PORTAL (/scholarship-tests)                      │
 ├────────────────────────────────────────────────────────────────────────┤
-│ 1. View Applicant Dossier:                                             │
-│    • Full submission details & personal profile card                   │
-│    • Document Inspection Lightbox (zoom, pan, view marksheet/CNIC)    │
-│ 2. Download Official Application Dossier (Multi-Page PDF):            │
-│    • Academy crest, candidate photo, academic marks, statement essay   │
-│    • Verification signatures & committee decision block                │
-│ 3. Assign & Publish Roll Number:                                       │
-│    • Auto-sequential or manual roll number entry                       │
-│    • Venue & reporting time configuration                              │
-│    • One-click Publish to Roll Number Slip Portal                      │
+│ A. BEFORE START TIME (Upcoming / Scheduled):                           │
+│    • Badge: [⏳ Scheduled Test • Starts in 02d : 14h : 35m : 12s]       │
+│    • Apply Button: Active (Candidates can register & get Roll No)      │
+│    • Start Button: Locked [🔒 Unlocks when Countdown reaches 00:00:00] │
+│                                                                        │
+│ B. AT ZERO / DURING EXAM WINDOW (Live & Active):                       │
+│    • Badge: [🔴 LIVE EXAM IN PROGRESS • Closes in 01h : 45m]           │
+│    • Start Button: AUTOMATICALLY UNLOCKED [⚡ Start Scholarship Test]   │
+│                                                                        │
+│ C. AFTER WINDOW (Concluded):                                           │
+│    • Badge: [✓ Examination Concluded]                                  │
 └────────────────────────────────────────────────────────────────────────┘
                                     │
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────┐
-│ CANDIDATE VERIFICATION & EXAM ACCESS FLOW                              │
+│ 3. ENTRANCE GATEKEEPER & WAITING ROOM (ScholarshipTestRunner.tsx)      │
 ├────────────────────────────────────────────────────────────────────────┤
-│ 1. Candidate visits /scholarship-roll-numbers & enters CNIC            │
-│ 2. Downloads Official Roll Number Slip with QR code & Venue details    │
-│ 3. Enters Scholarship CBT Exam with CNIC + Assigned Roll Number        │
+│ • Candidate enters Roll Number + CNIC                                  │
+│ • If test hasn't started yet: Displays Candidate Waiting Room with     │
+│   synchronized countdown clock and auto-initiates exam upon zero.      │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -63,71 +55,48 @@ Unify the "Apply for Scholarship Test" workflow with the full, multi-section Sch
 
 ## 2. Proposed Changes & Implementation Strategy
 
-### A. Extended Registration Data Model (`src/services/scholarshipTestService.ts`)
-- Extend `ScholarshipRegistration` interface to incorporate the full application payload:
-  - `dob: string;`
-  - `address: string;`
-  - `lastExam: string;`
-  - `obtainedMarks: number;`
-  - `totalMarks: number;`
-  - `percentage: number;`
-  - `scholarshipType: 'Merit' | 'Need-Based' | 'Sports' | 'Special Talent';`
-  - `householdIncome: string;`
-  - `reason: string;`
-  - `achievements: string;`
-  - `supportingDocumentsBase64: string[];`
-  - `trackingId: string;`
-- Ensure backward compatibility with existing registrations while validating that all sections are populated upon new submissions.
+### A. Data Model Enhancements (`src/services/testService.ts`)
+- Extend the `CbtTest` interface with structured scheduling fields:
+  - `isScheduled?: boolean;`
+  - `scheduledStartDateTime?: string;` // ISO 8601 string e.g. "2026-10-25T10:00:00"
+  - `scheduledEndDateTime?: string;`   // Optional window close time
+  - `testStartTime?: string;`          // Formatted time e.g. "10:00 AM"
+  - `autoUnlockOnStart?: boolean;`     // Default true
 
-### B. Shared Multi-Step Comprehensive Application Modal (`src/components/scholarship/ScholarshipApplicationModal.tsx`)
-- Build a dedicated, reusable component matching the full Scholarships & Aid form with enhanced UX:
-  - **Step 1: Personal Profile**: Name, Father Name, CNIC (with `99999-9999999-9` formatting), Date of Birth, Phone, Email, Residential Address, Gender, and Passport Photo upload with compression.
-  - **Step 2: Academic Record**: Current School/College, Last Exam Passed, Obtained Marks, Total Marks, and real-time Percentage calculation.
-  - **Step 3: Scholarship Category & Financials**: Program Applied For / Selected Test, Category (`Merit`, `Need-Based`, `Sports`, `Special Talent`), Household Monthly Income bracket.
-  - **Step 4: Statement of Purpose**: Purpose/motivation (min 30 characters), distinction achievements/extracurriculars.
-  - **Step 5: Supporting Documents & Declaration**: Mandatory document upload (e.g., DMC/Marksheet, Domicile, Father Income Slip) with instant thumbnail preview and delete buttons; solemn truthfulness declaration checkbox.
-- Enforce strict mandatory validation on every single step before allowing progression to the next step or final submission.
+### B. Admin Scheduling Controls (`src/components/admin/EditTestModal.tsx`)
+- Add a dedicated **"Test Scheduling & Countdown Configuration"** panel inside the Scholarship Test Settings tab:
+  - Date picker & 24h / 12h start time picker with timezone clarity (PKT / UTC+5).
+  - Optional test availability window duration (e.g. 2 hours, 4 hours, all day).
+  - Live preview of the calculated start datetime and current countdown test.
 
-### C. Update Scholarship Test Portal (`src/pages/public/ScholarshipTestsPage.tsx`)
-- Replace the simplified apply modal with the comprehensive `ScholarshipApplicationModal`.
-- Passing the active `CbtTest` sets the target test, date, reporting time, and venue automatically.
-- Upon successful submission, present an official confirmation dialog with Application Tracking ID, test details, and a direct button to the **Scholarship Roll Numbers** slip page.
+### C. Live Countdown Hook & Component (`src/components/common/TestCountdownTimer.tsx`)
+- Build a lightweight, high-performance countdown timer component:
+  - Ticks every second using `requestAnimationFrame` or `setInterval` with zero drift.
+  - Formats output into `DD : HH : MM : SS` with clean typography.
+  - Triggers `onZero` callback to automatically transition state from `SCHEDULED` to `LIVE`.
 
-### D. Multi-Page Official Application Dossier PDF Generator (`src/utils/scholarshipApplicationDossierPdfGenerator.ts`)
-- Generate an official multi-page PDF dossier for admin records:
-  - **Header**: Integrated Study Solutions Academy crest, official letterhead, tracking ID, application date.
-  - **Applicant Overview**: Embedded passport photo in decorative gold/navy frame, basic credentials.
-  - **Section I**: Personal & Contact Information (CNIC, DOB, gender, permanent address, contact numbers).
-  - **Section II**: Academic Qualifications Table (institute, exam passed, obtained marks, total marks, percentage).
-  - **Section III**: Financial & Scholarship Category details.
-  - **Section IV**: Statement of Purpose & Academic Vision statement.
-  - **Section V**: Checklist of Submitted Verification Documents.
-  - **Section VI**: Official Admissions Committee Assessment & Verification section (verification officer signature, roll number allocated, test center, date stamp).
+### D. Update Scholarship Tests Public Page (`src/pages/public/ScholarshipTestsPage.tsx`)
+- Render dynamic status cards for each scholarship test:
+  - **Scheduled State**: Render glowing amber timer badge, formatted date/time, and locked Start button showing countdown.
+  - **Live State**: Seamlessly switch to vibrant green active status with unlocked Start button upon countdown expiry.
+  - Allow application submission throughout the registration period prior to test launch.
 
-### E. Admin Applicant Management & Document Viewer (`src/pages/admin/ManageScholarshipRegistrations.tsx`)
-- **Document Lightbox & Viewer**:
-  - Add interactive "View Supporting Documents" modal allowing admins to review marksheets, certificates, and ID documents in high resolution, zoom in, and verify authenticity.
-- **Application Dossier PDF Download**:
-  - Add "Download Application PDF" action button for each candidate to generate and download the complete official dossier.
-- **Roll Number Assignment & Publishing**:
-  - Retain and polish the existing sequential auto-assignment (`autoAssignSequentialRollNumbers`), individual editing, and bulk publishing features.
+### E. Candidate Pre-Exam Waiting Room (`src/pages/public/ScholarshipTestRunner.tsx`)
+- Ensure that if a verified candidate arrives early at the exam runner, they see an official ISS waiting lounge with verified candidate details, rules, and a live countdown that launches the exam immediately once the clock strikes the start time.
 
 ---
 
 ## 3. Verification & Acceptance Plan
 
-1. **Mandatory Fields & Multi-Step Validation**:
-   - Verify that submitting with any blank step (missing photo, missing marks, missing statement, or missing supporting document) triggers inline error guidance and blocks submission.
-2. **Document & Photo Uploads**:
-   - Verify that applicant photo and supporting documents compress cleanly, display live previews, and persist into Firestore.
-3. **Application Dossier PDF Generation**:
-   - Verify that clicking "Download Application PDF" in the admin dashboard exports a clean multi-page PDF complete with candidate photo, formatted tables, statement essay, and verification blocks.
-4. **Document Inspection Lightbox**:
-   - Verify that admins can click uploaded documents to view them enlarged and inspect student submissions.
-5. **Roll Number Lifecycle & Slip Check**:
-   - Verify that submitting an application creates a pending record.
-   - Assign a roll number as admin (e.g. `ISS-SCH-2026-0001`) and publish it.
-   - Search the CNIC on `/scholarship-roll-numbers` and verify the official Roll Number Slip is immediately available for viewing and PDF download.
-   - Start the test on `/scholarship-tests` and verify the assigned Roll Number is validated.
-6. **Code Quality & Build Integrity**:
-   - Execute `lint_applet` and `compile_applet` to confirm zero TypeScript, React, or compilation errors.
+1. **Admin Scheduling Test**:
+   - Create or edit a scholarship test in the Admin Dashboard with a scheduled start time.
+   - Verify that start date, time, and window persist into Firestore.
+2. **Upcoming Countdown Verification**:
+   - Set a test start time 2 minutes into the future.
+   - Verify that `/scholarship-tests` shows the live countdown ticking down second by second.
+   - Verify that the Start Test button is locked during the countdown.
+3. **Auto-Unlock at Zero Verification**:
+   - Observe the timer reach `00:00:00`.
+   - Confirm that the status switches to **Live Exam** and the **"Start Scholarship Test"** button automatically unlocks without requiring a browser refresh.
+4. **Build & Lint Verification**:
+   - Run `lint_applet` and `compile_applet` to confirm zero build errors or regressions.
