@@ -69,6 +69,11 @@ export interface ScholarshipRegistration {
   householdIncome?: string;
   reason?: string;
   achievements?: string;
+  // Specific 3/4 Verification Documents
+  candidateCnicDoc?: string; // 1) CNIC (Front/Back) or B-Form or Passport (Mandatory)
+  parentCnicDoc?: string;    // 2) Parents CNIC (Mother/Father Front & Back) (Mandatory)
+  lastExamDmcDoc?: string;   // 3) Last Exam DMC / Marksheet (Mandatory)
+  incomeProofDoc?: string;   // 4) Home Income Proof (Non-mandatory)
   supportingDocumentsBase64?: string[];
   applicantPhotoUrl?: string; // base64 passport photo
   rollNumber: string; // Assigned roll number
@@ -503,6 +508,10 @@ export async function createScholarshipRegistration(params: {
   householdIncome?: string;
   reason?: string;
   achievements?: string;
+  candidateCnicDoc?: string;
+  parentCnicDoc?: string;
+  lastExamDmcDoc?: string;
+  incomeProofDoc?: string;
   supportingDocumentsBase64?: string[];
   applicantPhotoUrl?: string;
   testDate?: string;
@@ -522,6 +531,16 @@ export async function createScholarshipRegistration(params: {
 
   const randomTrackingSuffix = Math.floor(100000 + Math.random() * 900000);
   const trackingId = `ISS-SCH-${randomTrackingSuffix}`;
+
+  // Consolidate document list
+  const docList = params.supportingDocumentsBase64 && params.supportingDocumentsBase64.length > 0
+    ? params.supportingDocumentsBase64
+    : [
+        params.candidateCnicDoc,
+        params.parentCnicDoc,
+        params.lastExamDmcDoc,
+        params.incomeProofDoc
+      ].filter(Boolean) as string[];
 
   const regRef = doc(collection(db, 'scholarship_registrations'));
   const newRegistration: ScholarshipRegistration = {
@@ -550,7 +569,11 @@ export async function createScholarshipRegistration(params: {
     householdIncome: params.householdIncome || '',
     reason: params.reason?.trim() || '',
     achievements: params.achievements?.trim() || '',
-    supportingDocumentsBase64: params.supportingDocumentsBase64 || [],
+    candidateCnicDoc: params.candidateCnicDoc || '',
+    parentCnicDoc: params.parentCnicDoc || '',
+    lastExamDmcDoc: params.lastExamDmcDoc || '',
+    incomeProofDoc: params.incomeProofDoc || '',
+    supportingDocumentsBase64: docList,
     applicantPhotoUrl: params.applicantPhotoUrl || '',
     rollNumber: '', // Unassigned initially, admin will assign
     isRollNumberPublished: false,

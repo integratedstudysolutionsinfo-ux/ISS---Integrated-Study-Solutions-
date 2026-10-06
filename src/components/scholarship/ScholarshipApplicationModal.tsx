@@ -50,7 +50,8 @@ export default function ScholarshipApplicationModal({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
-  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
+  const [lightboxDoc, setLightboxDoc] = useState<{ title: string; url: string } | null>(null);
   const [submittedReg, setSubmittedReg] = useState<ScholarshipRegistration | null>(null);
   const [copiedId, setCopiedId] = useState(false);
 
@@ -82,8 +83,11 @@ export default function ScholarshipApplicationModal({
     reason: '',
     achievements: '',
 
-    // Step 5: Verification Documents
-    supportingDocumentsBase64: [] as string[],
+    // Step 5: Verification Documents (1-3 Mandatory, 4 Non-Mandatory)
+    candidateCnicDoc: '', // 1) CNIC (Front/Back) or B-Form or Passport (Mandatory)
+    parentCnicDoc: '',    // 2) Parents CNIC (Mother/Father Front & Back) (Mandatory)
+    lastExamDmcDoc: '',   // 3) Last Exam DMC / Marksheet (Mandatory)
+    incomeProofDoc: '',   // 4) Home Income Proof (Non-mandatory)
     confirmedDeclaration: false
   });
 
@@ -139,21 +143,19 @@ export default function ScholarshipApplicationModal({
     }
   };
 
-  // Compress & upload supporting verification documents (DMC, B-Form, Salary slip)
-  const handleDocUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  // Compress & upload individual document slot
+  const handleSlotDocUpload = async (
+    slotKey: 'candidateCnicDoc' | 'parentCnicDoc' | 'lastExamDmcDoc' | 'incomeProofDoc',
+    file: File | undefined
+  ) => {
     if (!file) return;
-    if (formData.supportingDocumentsBase64.length >= 4) {
-      setErrorMsg('Maximum 4 supporting documents allowed.');
-      return;
-    }
 
     try {
-      setUploadingDoc(true);
+      setUploadingSlot(slotKey);
       setErrorMsg('');
       const options = {
-        maxSizeMB: 0.28,
-        maxWidthOrHeight: 1200,
+        maxSizeMB: 0.35,
+        maxWidthOrHeight: 1400,
         useWebWorker: true,
       };
       const compressed = await imageCompression(file, options);
@@ -161,22 +163,22 @@ export default function ScholarshipApplicationModal({
       reader.onloadend = () => {
         setFormData(prev => ({
           ...prev,
-          supportingDocumentsBase64: [...prev.supportingDocumentsBase64, reader.result as string]
+          [slotKey]: reader.result as string
         }));
-        setUploadingDoc(false);
+        setUploadingSlot(null);
       };
       reader.readAsDataURL(compressed);
     } catch (err) {
       console.error('Error compressing document:', err);
       setErrorMsg('Failed to upload document. Please choose a valid image.');
-      setUploadingDoc(false);
+      setUploadingSlot(null);
     }
   };
 
-  const removeDoc = (index: number) => {
+  const handleSlotDocRemove = (slotKey: 'candidateCnicDoc' | 'parentCnicDoc' | 'lastExamDmcDoc' | 'incomeProofDoc') => {
     setFormData(prev => ({
       ...prev,
-      supportingDocumentsBase64: prev.supportingDocumentsBase64.filter((_, i) => i !== index)
+      [slotKey]: ''
     }));
   };
 
@@ -261,10 +263,19 @@ export default function ScholarshipApplicationModal({
     }
 
     if (step === 5) {
-      if (formData.supportingDocumentsBase64.length === 0) {
-        setErrorMsg('At least one verification document (e.g. DMC / Marksheet, B-Form, or Salary Certificate) is mandatory.');
+      if (!formData.candidateCnicDoc) {
+        setErrorMsg('Document #1 is Mandatory: Please upload Candidate CNIC (both front & back), B-Form, or Passport.');
         return false;
       }
+      if (!formData.parentCnicDoc) {
+        setErrorMsg('Document #2 is Mandatory: Please upload Parent/Guardian CNIC (Mother or Father, both front & back).');
+        return false;
+      }
+      if (!formData.lastExamDmcDoc) {
+        setErrorMsg('Document #3 is Mandatory: Please upload your Last Examination DMC / Marksheet.');
+        return false;
+      }
+      // Document #4 (incomeProofDoc) is non-mandatory!
       if (!formData.confirmedDeclaration) {
         setErrorMsg('You must review and tick the declaration checkbox to confirm all details are authentic.');
         return false;
@@ -302,6 +313,13 @@ export default function ScholarshipApplicationModal({
       const venue = targetTest?.examVenue || 'ISS Main Campus, Yousaf Plaza, Mardan Road, Charsadda';
       const examMode = targetTest?.examMode || 'ONLINE_CBT';
 
+      const docList = [
+        formData.candidateCnicDoc,
+        formData.parentCnicDoc,
+        formData.lastExamDmcDoc,
+        formData.incomeProofDoc
+      ].filter(Boolean) as string[];
+
       const reg = await createScholarshipRegistration({
         testId,
         testTitle,
@@ -325,7 +343,11 @@ export default function ScholarshipApplicationModal({
         householdIncome: formData.householdIncome,
         reason: formData.reason,
         achievements: formData.achievements,
-        supportingDocumentsBase64: formData.supportingDocumentsBase64,
+        candidateCnicDoc: formData.candidateCnicDoc,
+        parentCnicDoc: formData.parentCnicDoc,
+        lastExamDmcDoc: formData.lastExamDmcDoc,
+        incomeProofDoc: formData.incomeProofDoc,
+        supportingDocumentsBase64: docList,
         applicantPhotoUrl: formData.applicantPhotoUrl,
         testDate,
         testTime,
@@ -905,68 +927,373 @@ export default function ScholarshipApplicationModal({
               {/* STEP 5: SUPPORTING DOCUMENTS & DECLARATION */}
               {currentStep === 5 && (
                 <div className="space-y-4">
-                  <div className="border-b border-slate-100 pb-2">
-                    <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                      <Upload className="w-4 h-4 text-sky-600" />
-                      <span>Section 5: Supporting Verification Documents</span>
-                    </h4>
-                    <p className="text-[11px] text-slate-500">
-                      Upload legible images of your marksheets, certificates, or CNIC/B-Form.
-                    </p>
+                  <div className="border-b border-slate-100 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                    <div>
+                      <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                        <Upload className="w-4 h-4 text-sky-600" />
+                        <span>Section 5: Supporting Verification Documents</span>
+                      </h4>
+                      <p className="text-[11px] text-slate-500">
+                        Upload documents one by one into the dedicated verification slots below.
+                      </p>
+                    </div>
+                    <div className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-amber-50 text-amber-900 border border-amber-200 self-start">
+                      3 of 4 Documents Mandatory
+                    </div>
                   </div>
 
-                  <div className="space-y-3">
-                    <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-center space-y-2">
-                      <div className="text-xs font-bold text-slate-800">
-                        Upload Document (Marksheet / DMC / B-Form / Income Slip) <span className="text-red-500">*</span>
-                      </div>
-                      <p className="text-[11px] text-slate-500 max-w-md mx-auto">
-                        Please upload at least 1 document (up to 4 files, max 5MB each). Images will be automatically optimized.
-                      </p>
-
-                      <label className="inline-flex items-center gap-2 px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white text-xs font-bold rounded-xl shadow-xs cursor-pointer transition-colors">
-                        {uploadingDoc ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                        <span>Select Document Image</span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleDocUpload}
-                          disabled={uploadingDoc || formData.supportingDocumentsBase64.length >= 4}
-                          className="hidden"
-                        />
-                      </label>
-                    </div>
-
-                    {/* Previews of uploaded documents */}
-                    {formData.supportingDocumentsBase64.length > 0 && (
-                      <div className="space-y-2">
-                        <div className="text-[11px] font-bold text-slate-700">
-                          Attached Verification Documents ({formData.supportingDocumentsBase64.length}/4):
+                  <div className="space-y-3.5">
+                    {/* DOCUMENT SLOT 1: Candidate CNIC / B-Form / Passport (MANDATORY) */}
+                    <div className={`p-4 rounded-2xl border transition-all ${formData.candidateCnicDoc ? 'bg-emerald-50/40 border-emerald-300' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-full bg-blue-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                            1
+                          </span>
+                          <div>
+                            <span className="font-bold text-xs text-slate-900 block">
+                              Candidate CNIC (Front &amp; Back) / B-Form / Passport
+                            </span>
+                            <span className="text-[10px] text-slate-500">
+                              Valid NADRA CNIC (both sides), Form-B, or Passport photo
+                            </span>
+                          </div>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                          {formData.supportingDocumentsBase64.map((docB64, idx) => (
-                            <div key={idx} className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 group">
-                              <img 
-                                src={docB64} 
-                                alt={`Doc ${idx + 1}`} 
-                                className="w-full h-24 object-cover" 
-                              />
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700 border border-red-200 self-start sm:self-auto">
+                          * Mandatory
+                        </span>
+                      </div>
+
+                      {formData.candidateCnicDoc ? (
+                        <div className="flex items-center justify-between gap-3 p-2 bg-white rounded-xl border border-emerald-200">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={formData.candidateCnicDoc}
+                              alt="Candidate CNIC / B-Form"
+                              onClick={() => setLightboxDoc({ title: 'Candidate CNIC / B-Form / Passport', url: formData.candidateCnicDoc })}
+                              className="w-16 h-12 object-cover rounded-lg border border-slate-200 cursor-pointer hover:opacity-80 transition-opacity"
+                            />
+                            <div>
+                              <span className="text-xs font-bold text-emerald-800 flex items-center gap-1">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Attached &amp; Verified
+                              </span>
                               <button
                                 type="button"
-                                onClick={() => removeDoc(idx)}
-                                className="absolute top-1 right-1 p-1 bg-red-600 text-white rounded-md opacity-90 hover:opacity-100 transition-opacity cursor-pointer shadow-sm"
-                                title="Remove document"
+                                onClick={() => setLightboxDoc({ title: 'Candidate CNIC / B-Form / Passport', url: formData.candidateCnicDoc })}
+                                className="text-[10px] text-sky-600 hover:underline font-bold flex items-center gap-0.5 cursor-pointer"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Eye className="w-3 h-3" /> View Preview
                               </button>
-                              <div className="p-1 text-center text-[10px] font-bold text-slate-600 bg-white truncate">
-                                Document #{idx + 1}
-                              </div>
                             </div>
-                          ))}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <label className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg cursor-pointer transition-colors">
+                              Replace
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleSlotDocUpload('candidateCnicDoc', e.target.files?.[0])}
+                                className="hidden"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => handleSlotDocRemove('candidateCnicDoc')}
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                              title="Remove"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
+                      ) : (
+                        <label className="flex items-center justify-between p-3 bg-white rounded-xl border-2 border-dashed border-slate-300 hover:border-sky-500 cursor-pointer transition-colors group">
+                          <div className="flex items-center gap-2.5 text-xs text-slate-600">
+                            {uploadingSlot === 'candidateCnicDoc' ? (
+                              <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
+                            ) : (
+                              <Upload className="w-4 h-4 text-sky-600 group-hover:scale-110 transition-transform" />
+                            )}
+                            <span className="font-bold">
+                              {uploadingSlot === 'candidateCnicDoc' ? 'Compressing document...' : 'Upload Candidate CNIC / B-Form / Passport'}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 font-mono">PNG / JPG</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingSlot === 'candidateCnicDoc'}
+                            onChange={(e) => handleSlotDocUpload('candidateCnicDoc', e.target.files?.[0])}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* DOCUMENT SLOT 2: Parents CNIC (MANDATORY) */}
+                    <div className={`p-4 rounded-2xl border transition-all ${formData.parentCnicDoc ? 'bg-emerald-50/40 border-emerald-300' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-full bg-blue-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                            2
+                          </span>
+                          <div>
+                            <span className="font-bold text-xs text-slate-900 block">
+                              Parents CNIC (Mother or Father, Both Front &amp; Back)
+                            </span>
+                            <span className="text-[10px] text-slate-500">
+                              Clear photo or scan of either parent/guardian national identity card
+                            </span>
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700 border border-red-200 self-start sm:self-auto">
+                          * Mandatory
+                        </span>
                       </div>
-                    )}
+
+                      {formData.parentCnicDoc ? (
+                        <div className="flex items-center justify-between gap-3 p-2 bg-white rounded-xl border border-emerald-200">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={formData.parentCnicDoc}
+                              alt="Parent CNIC"
+                              onClick={() => setLightboxDoc({ title: 'Parent CNIC (Mother/Father Front & Back)', url: formData.parentCnicDoc })}
+                              className="w-16 h-12 object-cover rounded-lg border border-slate-200 cursor-pointer hover:opacity-80 transition-opacity"
+                            />
+                            <div>
+                              <span className="text-xs font-bold text-emerald-800 flex items-center gap-1">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Attached &amp; Verified
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setLightboxDoc({ title: 'Parent CNIC (Mother/Father Front & Back)', url: formData.parentCnicDoc })}
+                                className="text-[10px] text-sky-600 hover:underline font-bold flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" /> View Preview
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <label className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg cursor-pointer transition-colors">
+                              Replace
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleSlotDocUpload('parentCnicDoc', e.target.files?.[0])}
+                                className="hidden"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => handleSlotDocRemove('parentCnicDoc')}
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                              title="Remove"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <label className="flex items-center justify-between p-3 bg-white rounded-xl border-2 border-dashed border-slate-300 hover:border-sky-500 cursor-pointer transition-colors group">
+                          <div className="flex items-center gap-2.5 text-xs text-slate-600">
+                            {uploadingSlot === 'parentCnicDoc' ? (
+                              <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
+                            ) : (
+                              <Upload className="w-4 h-4 text-sky-600 group-hover:scale-110 transition-transform" />
+                            )}
+                            <span className="font-bold">
+                              {uploadingSlot === 'parentCnicDoc' ? 'Compressing document...' : 'Upload Parent / Guardian CNIC (Front & Back)'}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 font-mono">PNG / JPG</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingSlot === 'parentCnicDoc'}
+                            onChange={(e) => handleSlotDocUpload('parentCnicDoc', e.target.files?.[0])}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* DOCUMENT SLOT 3: Last Exam DMC (MANDATORY) */}
+                    <div className={`p-4 rounded-2xl border transition-all ${formData.lastExamDmcDoc ? 'bg-emerald-50/40 border-emerald-300' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-full bg-blue-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                            3
+                          </span>
+                          <div>
+                            <span className="font-bold text-xs text-slate-900 block">
+                              Last Examination DMC (Detailed Marks Certificate) / Marksheet
+                            </span>
+                            <span className="text-[10px] text-slate-500">
+                              Official Board DMC, transcript, or school certificate for your highest completed exam
+                            </span>
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700 border border-red-200 self-start sm:self-auto">
+                          * Mandatory
+                        </span>
+                      </div>
+
+                      {formData.lastExamDmcDoc ? (
+                        <div className="flex items-center justify-between gap-3 p-2 bg-white rounded-xl border border-emerald-200">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={formData.lastExamDmcDoc}
+                              alt="Last Exam DMC"
+                              onClick={() => setLightboxDoc({ title: 'Last Examination DMC / Marksheet', url: formData.lastExamDmcDoc })}
+                              className="w-16 h-12 object-cover rounded-lg border border-slate-200 cursor-pointer hover:opacity-80 transition-opacity"
+                            />
+                            <div>
+                              <span className="text-xs font-bold text-emerald-800 flex items-center gap-1">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Attached &amp; Verified
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setLightboxDoc({ title: 'Last Examination DMC / Marksheet', url: formData.lastExamDmcDoc })}
+                                className="text-[10px] text-sky-600 hover:underline font-bold flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" /> View Preview
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <label className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg cursor-pointer transition-colors">
+                              Replace
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleSlotDocUpload('lastExamDmcDoc', e.target.files?.[0])}
+                                className="hidden"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => handleSlotDocRemove('lastExamDmcDoc')}
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                              title="Remove"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <label className="flex items-center justify-between p-3 bg-white rounded-xl border-2 border-dashed border-slate-300 hover:border-sky-500 cursor-pointer transition-colors group">
+                          <div className="flex items-center gap-2.5 text-xs text-slate-600">
+                            {uploadingSlot === 'lastExamDmcDoc' ? (
+                              <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
+                            ) : (
+                              <Upload className="w-4 h-4 text-sky-600 group-hover:scale-110 transition-transform" />
+                            )}
+                            <span className="font-bold">
+                              {uploadingSlot === 'lastExamDmcDoc' ? 'Compressing document...' : 'Upload Last Exam DMC / Transcript'}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 font-mono">PNG / JPG</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingSlot === 'lastExamDmcDoc'}
+                            onChange={(e) => handleSlotDocUpload('lastExamDmcDoc', e.target.files?.[0])}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* DOCUMENT SLOT 4: Home Income Proof (NON-MANDATORY / OPTIONAL) */}
+                    <div className={`p-4 rounded-2xl border transition-all ${formData.incomeProofDoc ? 'bg-emerald-50/40 border-emerald-300' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-full bg-slate-400 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                            4
+                          </span>
+                          <div>
+                            <span className="font-bold text-xs text-slate-900 block">
+                              Household Income Proof / Salary Slip / Income Affidavit
+                            </span>
+                            <span className="text-[10px] text-slate-500">
+                              Optional: Salary certificate, pension book, utility bill, or guardian income declaration
+                            </span>
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700 self-start sm:self-auto">
+                          Optional / Non-Mandatory
+                        </span>
+                      </div>
+
+                      {formData.incomeProofDoc ? (
+                        <div className="flex items-center justify-between gap-3 p-2 bg-white rounded-xl border border-emerald-200">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={formData.incomeProofDoc}
+                              alt="Home Income Proof"
+                              onClick={() => setLightboxDoc({ title: 'Household Income Proof', url: formData.incomeProofDoc })}
+                              className="w-16 h-12 object-cover rounded-lg border border-slate-200 cursor-pointer hover:opacity-80 transition-opacity"
+                            />
+                            <div>
+                              <span className="text-xs font-bold text-emerald-800 flex items-center gap-1">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Attached (Optional)
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => setLightboxDoc({ title: 'Household Income Proof', url: formData.incomeProofDoc })}
+                                className="text-[10px] text-sky-600 hover:underline font-bold flex items-center gap-0.5 cursor-pointer"
+                              >
+                                <Eye className="w-3 h-3" /> View Preview
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <label className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg cursor-pointer transition-colors">
+                              Replace
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleSlotDocUpload('incomeProofDoc', e.target.files?.[0])}
+                                className="hidden"
+                              />
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => handleSlotDocRemove('incomeProofDoc')}
+                              className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg cursor-pointer"
+                              title="Remove"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <label className="flex items-center justify-between p-3 bg-white rounded-xl border-2 border-dashed border-slate-300 hover:border-sky-500 cursor-pointer transition-colors group">
+                          <div className="flex items-center gap-2.5 text-xs text-slate-600">
+                            {uploadingSlot === 'incomeProofDoc' ? (
+                              <Loader2 className="w-4 h-4 animate-spin text-sky-600" />
+                            ) : (
+                              <Upload className="w-4 h-4 text-slate-400 group-hover:text-sky-600 transition-colors" />
+                            )}
+                            <span className="font-medium text-slate-500">
+                              {uploadingSlot === 'incomeProofDoc' ? 'Compressing document...' : 'Upload Home Income Proof (Optional)'}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 font-mono">PNG / JPG</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            disabled={uploadingSlot === 'incomeProofDoc'}
+                            onChange={(e) => handleSlotDocUpload('incomeProofDoc', e.target.files?.[0])}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
+                    </div>
 
                     {/* Solemn Declaration Checkbox */}
                     <div className="pt-3 border-t border-slate-100">
@@ -1043,6 +1370,47 @@ export default function ScholarshipApplicationModal({
         </div>
 
       </div>
+
+      {/* High-Resolution Document Lightbox Modal */}
+      {lightboxDoc && (
+        <div 
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/85 backdrop-blur-xs p-4 overflow-y-auto animate-in fade-in duration-200"
+          onClick={() => setLightboxDoc(null)}
+        >
+          <div 
+            className="bg-white rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl border border-slate-200 animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+              <div className="font-bold text-xs flex items-center gap-2">
+                <FileText className="w-4 h-4 text-amber-400" />
+                <span>{lightboxDoc.title}</span>
+              </div>
+              <button
+                onClick={() => setLightboxDoc(null)}
+                className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded-lg transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4 overflow-auto flex items-center justify-center bg-slate-100 flex-1">
+              <img
+                src={lightboxDoc.url}
+                alt={lightboxDoc.title}
+                className="max-h-[75vh] w-auto object-contain rounded-xl shadow-md border border-slate-200"
+              />
+            </div>
+            <div className="p-3 bg-white border-t border-slate-200 flex justify-end">
+              <button
+                onClick={() => setLightboxDoc(null)}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold rounded-xl text-xs transition-colors cursor-pointer"
+              >
+                Close Preview
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

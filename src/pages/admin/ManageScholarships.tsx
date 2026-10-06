@@ -360,34 +360,99 @@ export default function ManageScholarships() {
               </div>
             </div>
 
-            {/* Attached Documents Previews */}
-            {selectedApp.supportingDocumentsBase64 && selectedApp.supportingDocumentsBase64.length > 0 && (
-              <div>
-                <span className="text-xs font-bold text-slate-700 block mb-2">
-                  Attached Documents ({selectedApp.supportingDocumentsBase64.length})
+            {/* Uploaded Verification Documents (3 Mandatory + 1 Optional) */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-700">
+                  Verification Documents Checklist
                 </span>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {selectedApp.supportingDocumentsBase64.map((docB64, idx) => (
-                    <a
-                      key={idx}
-                      href={docB64}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group block relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-sky-400 transition-colors"
-                    >
-                      <img
-                        src={docB64}
-                        alt={`Attachment ${idx + 1}`}
-                        className="w-full h-28 object-cover"
-                      />
-                      <div className="p-1.5 text-center text-[10px] font-bold text-slate-600 bg-white">
-                        Document #{idx + 1} (Click to open)
-                      </div>
-                    </a>
-                  ))}
-                </div>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200">
+                  3 Mandatory • 1 Optional
+                </span>
               </div>
-            )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {/* 1. Candidate CNIC */}
+                {(() => {
+                  const docUrl = selectedApp.candidateCnicDoc || (selectedApp.supportingDocumentsBase64 && selectedApp.supportingDocumentsBase64[0]);
+                  return (
+                    <div className={`p-2.5 rounded-xl border ${docUrl ? 'bg-emerald-50/30 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-bold text-[11px] text-slate-900">1. Candidate CNIC / B-Form</span>
+                        <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-red-100 text-red-700">* Mandatory</span>
+                      </div>
+                      {docUrl ? (
+                        <a href={docUrl} target="_blank" rel="noopener noreferrer" className="block h-24 rounded-lg overflow-hidden border border-slate-200 bg-white">
+                          <img src={docUrl} alt="Candidate CNIC" className="w-full h-full object-cover hover:scale-105 transition-transform" />
+                        </a>
+                      ) : (
+                        <div className="h-24 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[11px] text-slate-400 bg-white">Not Attached</div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* 2. Parents CNIC */}
+                {(() => {
+                  const docUrl = selectedApp.parentCnicDoc || (selectedApp.supportingDocumentsBase64 && selectedApp.supportingDocumentsBase64[1]);
+                  return (
+                    <div className={`p-2.5 rounded-xl border ${docUrl ? 'bg-emerald-50/30 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-bold text-[11px] text-slate-900">2. Parents CNIC (Both Sides)</span>
+                        <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-red-100 text-red-700">* Mandatory</span>
+                      </div>
+                      {docUrl ? (
+                        <a href={docUrl} target="_blank" rel="noopener noreferrer" className="block h-24 rounded-lg overflow-hidden border border-slate-200 bg-white">
+                          <img src={docUrl} alt="Parents CNIC" className="w-full h-full object-cover hover:scale-105 transition-transform" />
+                        </a>
+                      ) : (
+                        <div className="h-24 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[11px] text-slate-400 bg-white">Not Attached</div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* 3. Last Exam DMC */}
+                {(() => {
+                  const docUrl = selectedApp.lastExamDmcDoc || (selectedApp.supportingDocumentsBase64 && selectedApp.supportingDocumentsBase64[2]);
+                  return (
+                    <div className={`p-2.5 rounded-xl border ${docUrl ? 'bg-emerald-50/30 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-bold text-[11px] text-slate-900">3. Last Exam DMC / Marksheet</span>
+                        <span className="text-[9px] font-extrabold px-1.5 py-0.2 rounded bg-red-100 text-red-700">* Mandatory</span>
+                      </div>
+                      {docUrl ? (
+                        <a href={docUrl} target="_blank" rel="noopener noreferrer" className="block h-24 rounded-lg overflow-hidden border border-slate-200 bg-white">
+                          <img src={docUrl} alt="Last Exam DMC" className="w-full h-full object-cover hover:scale-105 transition-transform" />
+                        </a>
+                      ) : (
+                        <div className="h-24 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[11px] text-slate-400 bg-white">Not Attached</div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {/* 4. Home Income Proof (Optional) */}
+                {(() => {
+                  const docUrl = selectedApp.incomeProofDoc || (selectedApp.supportingDocumentsBase64 && selectedApp.supportingDocumentsBase64[3]);
+                  return (
+                    <div className={`p-2.5 rounded-xl border ${docUrl ? 'bg-emerald-50/30 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="font-bold text-[11px] text-slate-900">4. Household Income Proof</span>
+                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-slate-200 text-slate-700">Optional</span>
+                      </div>
+                      {docUrl ? (
+                        <a href={docUrl} target="_blank" rel="noopener noreferrer" className="block h-24 rounded-lg overflow-hidden border border-slate-200 bg-white">
+                          <img src={docUrl} alt="Household Income Proof" className="w-full h-full object-cover hover:scale-105 transition-transform" />
+                        </a>
+                      ) : (
+                        <div className="h-24 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[11px] text-slate-400 bg-white">Not Attached (Optional)</div>
+                      )}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
 
             {/* Reviewer Notes Input */}
             <div>

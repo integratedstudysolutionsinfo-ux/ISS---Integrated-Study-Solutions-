@@ -235,6 +235,10 @@ export interface ScholarshipApplication {
   reason: string;
   achievements?: string;
   householdIncome?: string;
+  candidateCnicDoc?: string;
+  parentCnicDoc?: string;
+  lastExamDmcDoc?: string;
+  incomeProofDoc?: string;
   supportingDocumentsBase64?: string[];
   applicantPhotoBase64?: string;
   status: 'pending' | 'under_review' | 'approved' | 'rejected';

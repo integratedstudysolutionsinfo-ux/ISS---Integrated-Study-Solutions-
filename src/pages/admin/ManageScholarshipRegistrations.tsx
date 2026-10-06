@@ -890,44 +890,147 @@ export default function ManageScholarshipRegistrations() {
                 </div>
               )}
 
-              {/* Uploaded Verification Documents Gallery */}
+              {/* Uploaded Verification Documents (3 Mandatory + 1 Optional) */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-slate-200 pb-2">
                   <span className="font-bold text-slate-900 flex items-center gap-1.5 text-xs">
                     <FileText className="w-4 h-4 text-sky-600" />
-                    <span>Uploaded Supporting Documents ({viewCandidate.supportingDocumentsBase64?.length || 0})</span>
+                    <span>Uploaded Verification Documents</span>
                   </span>
-                  <span className="text-[11px] text-slate-400">Click any document to view in high resolution</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200">
+                    3 Mandatory • 1 Optional
+                  </span>
                 </div>
 
-                {viewCandidate.supportingDocumentsBase64 && viewCandidate.supportingDocumentsBase64.length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {viewCandidate.supportingDocumentsBase64.map((docB64, idx) => (
-                      <div
-                        key={idx}
-                        onClick={() => setPreviewDocUrl(docB64)}
-                        className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-sky-400 cursor-pointer transition-all shadow-xs"
-                      >
-                        <img
-                          src={docB64}
-                          alt={`Document ${idx + 1}`}
-                          className="w-full h-32 object-cover group-hover:scale-105 transition-transform duration-200"
-                        />
-                        <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1.5 font-bold text-xs">
-                          <ZoomIn className="w-4 h-4" />
-                          <span>View Doc</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {/* Slot 1: Candidate CNIC */}
+                  {(() => {
+                    const docUrl = viewCandidate.candidateCnicDoc || (viewCandidate.supportingDocumentsBase64 && viewCandidate.supportingDocumentsBase64[0]);
+                    return (
+                      <div className={`p-3 rounded-xl border ${docUrl ? 'bg-emerald-50/30 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="font-bold text-[11px] text-slate-900">
+                            1. Candidate CNIC / B-Form
+                          </span>
+                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                            * Mandatory
+                          </span>
                         </div>
-                        <div className="p-2 text-center text-[11px] font-bold text-slate-700 bg-white border-t border-slate-100">
-                          Document #{idx + 1}
-                        </div>
+                        {docUrl ? (
+                          <div 
+                            onClick={() => setPreviewDocUrl(docUrl)}
+                            className="group relative rounded-lg overflow-hidden border border-slate-200 bg-white cursor-pointer h-28 flex items-center justify-center"
+                          >
+                            <img src={docUrl} alt="Candidate CNIC" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1 text-[11px] font-bold">
+                              <ZoomIn className="w-3.5 h-3.5" /> View High-Res
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="h-28 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[11px] text-slate-400 bg-white">
+                            Not Attached
+                          </div>
+                        )}
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-slate-400 text-xs">
-                    No additional document images attached for this candidate record.
-                  </div>
-                )}
+                    );
+                  })()}
+
+                  {/* Slot 2: Parents CNIC */}
+                  {(() => {
+                    const docUrl = viewCandidate.parentCnicDoc || (viewCandidate.supportingDocumentsBase64 && viewCandidate.supportingDocumentsBase64[1]);
+                    return (
+                      <div className={`p-3 rounded-xl border ${docUrl ? 'bg-emerald-50/30 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="font-bold text-[11px] text-slate-900">
+                            2. Parents CNIC (Both Sides)
+                          </span>
+                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                            * Mandatory
+                          </span>
+                        </div>
+                        {docUrl ? (
+                          <div 
+                            onClick={() => setPreviewDocUrl(docUrl)}
+                            className="group relative rounded-lg overflow-hidden border border-slate-200 bg-white cursor-pointer h-28 flex items-center justify-center"
+                          >
+                            <img src={docUrl} alt="Parents CNIC" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1 text-[11px] font-bold">
+                              <ZoomIn className="w-3.5 h-3.5" /> View High-Res
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="h-28 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[11px] text-slate-400 bg-white">
+                            Not Attached
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Slot 3: Last Exam DMC */}
+                  {(() => {
+                    const docUrl = viewCandidate.lastExamDmcDoc || (viewCandidate.supportingDocumentsBase64 && viewCandidate.supportingDocumentsBase64[2]);
+                    return (
+                      <div className={`p-3 rounded-xl border ${docUrl ? 'bg-emerald-50/30 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="font-bold text-[11px] text-slate-900">
+                            3. Last Exam DMC / Marksheet
+                          </span>
+                          <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-red-100 text-red-700">
+                            * Mandatory
+                          </span>
+                        </div>
+                        {docUrl ? (
+                          <div 
+                            onClick={() => setPreviewDocUrl(docUrl)}
+                            className="group relative rounded-lg overflow-hidden border border-slate-200 bg-white cursor-pointer h-28 flex items-center justify-center"
+                          >
+                            <img src={docUrl} alt="Last Exam DMC" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1 text-[11px] font-bold">
+                              <ZoomIn className="w-3.5 h-3.5" /> View High-Res
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="h-28 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[11px] text-slate-400 bg-white">
+                            Not Attached
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Slot 4: Income Proof (Optional) */}
+                  {(() => {
+                    const docUrl = viewCandidate.incomeProofDoc || (viewCandidate.supportingDocumentsBase64 && viewCandidate.supportingDocumentsBase64[3]);
+                    return (
+                      <div className={`p-3 rounded-xl border ${docUrl ? 'bg-emerald-50/30 border-emerald-200' : 'bg-slate-50 border-slate-200'}`}>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="font-bold text-[11px] text-slate-900">
+                            4. Household Income Proof
+                          </span>
+                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-700">
+                            Optional
+                          </span>
+                        </div>
+                        {docUrl ? (
+                          <div 
+                            onClick={() => setPreviewDocUrl(docUrl)}
+                            className="group relative rounded-lg overflow-hidden border border-slate-200 bg-white cursor-pointer h-28 flex items-center justify-center"
+                          >
+                            <img src={docUrl} alt="Income Proof" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1 text-[11px] font-bold">
+                              <ZoomIn className="w-3.5 h-3.5" /> View High-Res
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="h-28 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[11px] text-slate-400 bg-white">
+                            Not Attached (Optional)
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
 
             </div>

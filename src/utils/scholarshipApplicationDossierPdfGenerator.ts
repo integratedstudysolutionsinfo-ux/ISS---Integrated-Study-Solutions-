@@ -346,22 +346,41 @@ export async function generateApplicationDossierPdf(reg: ScholarshipRegistration
 
   curY += 28;
 
-  // Section 6: Verification Document Checklist
+  // Section 6: Verification Document Checklist (3 Mandatory, 1 Non-Mandatory)
   doc.setFillColor(15, 35, 70);
   doc.rect(margin, curY, contentWidth, 6, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
-  doc.text('SECTION 6: VERIFICATION DOCUMENTS ATTACHED BY APPLICANT', margin + 3, curY + 4.2);
+  doc.text('SECTION 6: VERIFICATION DOCUMENTS ATTACHED (3 MANDATORY + 1 OPTIONAL)', margin + 3, curY + 4.2);
 
   curY += 6;
 
-  const docsCount = reg.supportingDocumentsBase64?.length || 0;
   const docsList = [
-    { name: '1. Candidate Passport Photograph (Base64)', status: reg.applicantPhotoUrl ? 'Attached & Processed' : 'Missing' },
-    { name: '2. Academic Certificate / DMC / Marksheet', status: docsCount >= 1 ? 'Attached & Verified' : 'Missing' },
-    { name: '3. CNIC / B-Form / Domicile Certificate', status: docsCount >= 2 ? 'Attached & Verified' : 'Standard B-Form Noted' },
-    { name: '4. Income Slip / Guardian Affidavit', status: docsCount >= 3 ? 'Attached & Verified' : 'Declared in Section 3' }
+    { 
+      name: '1. Candidate CNIC (Front & Back) / B-Form / Passport * (Mandatory)', 
+      status: reg.candidateCnicDoc || (reg.supportingDocumentsBase64 && reg.supportingDocumentsBase64.length >= 1) 
+        ? 'Attached & Verified' 
+        : 'Missing' 
+    },
+    { 
+      name: '2. Parents CNIC (Mother/Father Front & Back) * (Mandatory)', 
+      status: reg.parentCnicDoc || (reg.supportingDocumentsBase64 && reg.supportingDocumentsBase64.length >= 2) 
+        ? 'Attached & Verified' 
+        : 'Missing' 
+    },
+    { 
+      name: '3. Last Exam DMC / Marksheet * (Mandatory)', 
+      status: reg.lastExamDmcDoc || (reg.supportingDocumentsBase64 && reg.supportingDocumentsBase64.length >= 3) 
+        ? 'Attached & Verified' 
+        : 'Missing' 
+    },
+    { 
+      name: '4. Household Income Proof / Salary Slip (Optional / Non-Mandatory)', 
+      status: reg.incomeProofDoc || (reg.supportingDocumentsBase64 && reg.supportingDocumentsBase64.length >= 4) 
+        ? 'Attached & Recorded' 
+        : 'Not Provided (Declared in Section 3)' 
+    }
   ];
 
   docsList.forEach((d, i) => {
@@ -373,13 +392,15 @@ export async function generateApplicationDossierPdf(reg: ScholarshipRegistration
     doc.line(margin, curY + rHeight, margin + contentWidth, curY + rHeight);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(7.5);
+    doc.setFontSize(7.2);
     doc.setTextColor(71, 85, 105);
     doc.text(d.name, margin + 3, curY + 3.8);
 
     doc.setFont('helvetica', 'bold');
-    doc.setTextColor(d.status.includes('Attached') ? 16 : 100, d.status.includes('Attached') ? 185 : 116, d.status.includes('Attached') ? 129 : 139);
-    doc.text(d.status, margin + 110, curY + 3.8);
+    const isAttached = d.status.includes('Attached');
+    const isMissing = d.status.includes('Missing');
+    doc.setTextColor(isAttached ? 16 : isMissing ? 220 : 100, isAttached ? 185 : isMissing ? 38 : 116, isAttached ? 129 : isMissing ? 38 : 139);
+    doc.text(d.status, margin + 118, curY + 3.8);
 
     curY += rHeight;
   });
