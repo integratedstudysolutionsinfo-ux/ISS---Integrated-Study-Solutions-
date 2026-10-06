@@ -29,7 +29,8 @@ import {
   Mail,
   ShieldCheck,
   Ticket,
-  Megaphone
+  Megaphone,
+  Calendar
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -68,12 +69,15 @@ export default function AdminLayout() {
     { to: '/admin/scholarship-registrations', icon: Ticket, label: 'Scholarship Roll Numbers', permKey: 'manageScholarships' },
     { to: '/admin/scholarship-results', icon: Award, label: 'Scholarship Results', permKey: 'manageScholarshipResults' },
     { to: '/admin/announcements', icon: Bell, label: 'Announcements', permKey: 'manageAnnouncements' },
+    { to: '/admin/calendar-events', icon: Calendar, label: 'Calendar Manager', permKey: 'manageAnnouncements' },
+    { to: '/admin/events-passes', icon: Ticket, label: 'Events & Pass Manager', permKey: 'manageAnnouncements' },
     { to: '/admin/news-ticker', icon: Megaphone, label: 'News Ticker Manager', permKey: 'manageAnnouncements' },
     { to: '/admin/newsletter', icon: Mail, label: 'Monthly Newsletter', permKey: 'manageNewsletter' },
     { to: '/admin/gallery', icon: ImageIcon, label: 'Gallery', permKey: 'manageGallery' },
     { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox', permKey: 'manageInquiries' },
     { to: '/admin/parent-meetings', icon: MessageSquare, label: 'Parent Meetings', permKey: 'manageParentMeetings' },
     { to: '/admin/settings', icon: SettingsIcon, label: 'Academy Settings', permKey: 'manageSettings' },
+    { to: '/admin/verify', icon: ShieldCheck, label: 'Universal Trust Verifier' },
   ];
 
   const recognitionItems = [

@@ -34,6 +34,8 @@ const ScholarshipTestRunner = lazy(() => import('./pages/public/ScholarshipTestR
 const ScholarshipResultsPage = lazy(() => import('./pages/public/ScholarshipResultsPage'));
 const ScholarshipRollNumbersPage = lazy(() => import('./pages/public/ScholarshipRollNumbersPage'));
 const ExamRollNumbersPage = lazy(() => import('./pages/public/ExamRollNumbersPage'));
+const AcademicCalendarPage = lazy(() => import('./pages/public/AcademicCalendarPage'));
+const EventsPage = lazy(() => import('./pages/public/EventsPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Portals & Auth
@@ -103,8 +105,11 @@ const ManageNewsletter = lazy(() => import('./pages/admin/ManageNewsletter'));
 const ManageScholarshipResults = lazy(() => import('./pages/admin/ManageScholarshipResults'));
 const ManageScholarshipRegistrations = lazy(() => import('./pages/admin/ManageScholarshipRegistrations'));
 const ManageExamAdmitCards = lazy(() => import('./pages/admin/ManageExamAdmitCards'));
+const ManageCalendarEvents = lazy(() => import('./pages/admin/ManageCalendarEvents'));
+const ManageEventsAndPasses = lazy(() => import('./pages/admin/ManageEventsAndPasses'));
 const ManageNewsTicker = lazy(() => import('./pages/admin/ManageNewsTicker'));
 const ManageAdminAccounts = lazy(() => import('./pages/admin/ManageAdminAccounts'));
+const AdminVerifyPage = lazy(() => import('./pages/admin/AdminVerifyPage'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -188,6 +193,9 @@ export default function App() {
               <Route path="scholarship-results" element={<ManageScholarshipResults />} />
               <Route path="scholarship-registrations" element={<ManageScholarshipRegistrations />} />
               <Route path="exam-admit-cards" element={<ManageExamAdmitCards />} />
+              <Route path="calendar-events" element={<ManageCalendarEvents />} />
+              <Route path="events-passes" element={<ManageEventsAndPasses />} />
+              <Route path="verify" element={<AdminVerifyPage />} />
               <Route path="manage-admins" element={<ManageAdminAccounts />} />
             </Route>
 
@@ -233,8 +241,8 @@ export default function App() {
                     <Route path="/student-of-the-month" element={<StudentOfMonthPage />} />
                     <Route path="/scholarships" element={<ScholarshipPage />} />
                     <Route path="/prospectus" element={<ProspectusPage />} />
-                    <Route path="/verify/:id" element={<VerifyCertificate />} />
-                    <Route path="/verify" element={<VerifyCertificate />} />
+                    <Route path="/verify/:id" element={<VerifyPage />} />
+                    <Route path="/verify" element={<VerifyPage />} />
                     <Route path="/programs" element={<Courses />} />
                     <Route path="/apply" element={<ApplyPage />} />
                     <Route path="/admission-form" element={<ApplyPage />} />
@@ -247,6 +255,8 @@ export default function App() {
                     <Route path="/scholarship-results" element={<ScholarshipResultsPage />} />
                     <Route path="/exam-slips" element={<ExamRollNumbersPage />} />
                     <Route path="/exam-roll-numbers" element={<ExamRollNumbersPage />} />
+                    <Route path="/academic-calendar" element={<AcademicCalendarPage />} />
+                    <Route path="/events" element={<EventsPage />} />
 
                     <Route path="*" element={<NotFound />} />
                   </Routes>

@@ -302,17 +302,17 @@ export async function generateExamAdmitCardPdf(
 
   // 7. Section 3: Test Day Regulations & Instructions
   doc.setFillColor(238, 242, 246);
-  doc.rect(margin, y, contentWidth, 6.5, 'F');
+  doc.rect(margin, y, contentWidth, 6, 'F');
   doc.setTextColor(10, 30, 60);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(8.5);
-  doc.text('SECTION 3: MANDATORY EXAMINATION HALL INSTRUCTIONS', margin + 4, y + 4.5);
+  doc.setFontSize(8);
+  doc.text('SECTION 3: MANDATORY EXAMINATION HALL INSTRUCTIONS', margin + 4, y + 4.2);
 
-  y += 9;
+  y += 8;
   const rawInstructions = exam.instructions && exam.instructions.length > 0 ? exam.instructions : DEFAULT_EXAM_INSTRUCTIONS;
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(6.8);
+  doc.setFontSize(6.5);
   doc.setTextColor(51, 65, 85);
 
   rawInstructions.forEach((insText: string, index: number) => {
@@ -320,58 +320,60 @@ export async function generateExamAdmitCardPdf(
     const wrappedLines = doc.splitTextToSize(bulletText, contentWidth - 8);
     wrappedLines.forEach((line: string) => {
       doc.text(line, margin + 4, y);
-      y += 3.8;
+      y += 3.4;
     });
   });
 
-  // 8. Bottom Verification & Signatures
-  y += 3;
+  // 8. Bottom Verification & Signatures Anchor
+  const sigTopY = Math.max(y + 3, pageHeight - margin - 25);
+  
   doc.setDrawColor(203, 213, 225);
-  doc.line(margin, y, margin + contentWidth, y);
-  y += 3;
+  doc.setLineWidth(0.3);
+  doc.line(margin, sigTopY, margin + contentWidth, sigTopY);
 
-  // QR Code on bottom left
+  // QR Code
   if (qrDataUrl) {
     try {
-      doc.addImage(qrDataUrl, 'PNG', margin + 4, y, 20, 20);
-      doc.setFontSize(6);
+      doc.addImage(qrDataUrl, 'PNG', margin + 2, sigTopY + 2, 18, 18);
+      doc.setFontSize(5.5);
       doc.setTextColor(100, 116, 139);
-      doc.text('Official Security QR Code\nScan to verify Admit Card', margin + 26, y + 8);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Official Security QR Code\nScan to verify Admit Card', margin + 22, sigTopY + 8);
     } catch (e) {
       console.warn('QR render error:', e);
     }
   }
 
   // Signatures
-  const sigX1 = margin + contentWidth - 95;
-  const sigX2 = margin + contentWidth - 45;
+  const sigX1 = margin + contentWidth - 90;
+  const sigX2 = margin + contentWidth - 42;
 
   doc.setDrawColor(148, 163, 184);
   doc.setLineWidth(0.3);
-  doc.line(sigX1, y + 14, sigX1 + 35, y + 14);
-  doc.line(sigX2, y + 14, sigX2 + 38, y + 14);
+  doc.line(sigX1, sigTopY + 12, sigX1 + 32, sigTopY + 12);
+  doc.line(sigX2, sigTopY + 12, sigX2 + 36, sigTopY + 12);
 
-  doc.setFontSize(6.8);
+  doc.setFontSize(6.5);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42);
-  doc.text("Candidate's Signature", sigX1 + 17, y + 18, { align: 'center' });
-  doc.text("Controller of Examinations", sigX2 + 19, y + 18, { align: 'center' });
+  doc.text("Candidate's Signature", sigX1 + 16, sigTopY + 15.5, { align: 'center' });
+  doc.text("Controller of Examinations", sigX2 + 18, sigTopY + 15.5, { align: 'center' });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(5.5);
+  doc.setFontSize(5.2);
   doc.setTextColor(148, 163, 184);
-  doc.text("Integrated Study Solutions (ISS)", sigX2 + 19, y + 21, { align: 'center' });
+  doc.text("Integrated Study Solutions (ISS)", sigX2 + 18, sigTopY + 18.5, { align: 'center' });
 
   // System Footer bar
   doc.setFillColor(10, 30, 60);
-  doc.rect(margin, pageHeight - margin - 5, contentWidth, 5, 'F');
+  doc.rect(margin, pageHeight - margin - 4, contentWidth, 4, 'F');
   doc.setTextColor(255, 255, 255);
-  doc.setFontSize(6);
+  doc.setFontSize(5.8);
   doc.setFont('helvetica', 'normal');
   doc.text(
     `Official Admit Card Ref: ${card.rollNo} • Security ID: ${card.id.substring(0, 8).toUpperCase()} • Generated: ${new Date().toLocaleDateString('en-GB')} • www.iss.edu.pk`,
     margin + contentWidth / 2,
-    pageHeight - margin - 1.8,
+    pageHeight - margin - 1.2,
     { align: 'center' }
   );
 

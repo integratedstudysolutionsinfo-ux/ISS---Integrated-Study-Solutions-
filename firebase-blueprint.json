@@ -352,6 +352,22 @@
     "/subscribers/{subscriberId}": {
       "schema": "subscriber",
       "description": "Newsletter subscribers registry"
+    },
+    "/academic_calendar/{itemId}": {
+      "schema": "announcement",
+      "description": "Academic calendar schedule"
+    },
+    "/upcoming_events/{eventId}": {
+      "schema": "announcement",
+      "description": "Upcoming campus events"
+    },
+    "/event_registrations/{registrationId}": {
+      "schema": "student",
+      "description": "Student event participation registrations"
+    },
+    "/event_passes/{passId}": {
+      "schema": "student",
+      "description": "Student event pass requests"
     }
   }
 }

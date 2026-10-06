@@ -12,6 +12,7 @@ import {
   BookOpen, FileText, Award, HelpCircle, Plus, Upload, Bell, 
   ArrowRight, Loader2, GraduationCap, Users, Clock, Calendar 
 } from 'lucide-react';
+import AcademicCalendarAlertBanner from '../../components/common/AcademicCalendarAlertBanner';
 
 export default function TeacherDashboard() {
   const { userData } = useAuth();
@@ -71,6 +72,9 @@ export default function TeacherDashboard() {
 
   return (
     <div className="space-y-8 pb-12 font-['Poppins',sans-serif]">
+      {/* 1-Day Advance Academic Calendar Alert Banner */}
+      <AcademicCalendarAlertBanner />
+
       {/* Welcome Banner */}
       <div className="bg-gradient-to-r from-slate-800 via-slate-900 to-sky-950 rounded-3xl p-6 sm:p-8 text-white shadow-lg relative overflow-hidden border border-slate-700">
         <div className="absolute right-0 top-0 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>

@@ -27,7 +27,8 @@ import {
   Download,
   User,
   LogIn,
-  Ticket
+  Ticket,
+  Calendar
 } from 'lucide-react';
 import NavbarSearch from './NavbarSearch';
 
@@ -300,6 +301,20 @@ export default function Navbar() {
                 >
                   <Ticket className="w-3.5 h-3.5 text-blue-900 shrink-0" />
                   <span>Exam Admit Cards</span>
+                </Link>
+                <Link 
+                  to="/academic-calendar" 
+                  className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-amber-600 font-bold transition-colors ${currentPath === '/academic-calendar' ? 'text-amber-600 font-extrabold bg-amber-50/60' : ''}`}
+                >
+                  <Calendar className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                  <span>Academic Calendar</span>
+                </Link>
+                <Link 
+                  to="/events" 
+                  className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-emerald-700 font-bold transition-colors ${currentPath === '/events' ? 'text-emerald-700 font-extrabold bg-emerald-50/60' : ''}`}
+                >
+                  <Ticket className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>Upcoming Events &amp; Passes</span>
                 </Link>
                 <Link 
                   to="/prospectus" 

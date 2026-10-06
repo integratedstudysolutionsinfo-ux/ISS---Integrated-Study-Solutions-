@@ -25,6 +25,8 @@ import { Link } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase';
 
+import AcademicCalendarAlertBanner from '../../components/common/AcademicCalendarAlertBanner';
+
 export default function StudentDashboard() {
   const { userData } = useAuth();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
@@ -179,6 +181,9 @@ export default function StudentDashboard() {
 
   return (
     <div className="space-y-8 pb-12 font-['Poppins',sans-serif]">
+      {/* 1-Day Advance Academic Calendar Alert Banner */}
+      <AcademicCalendarAlertBanner />
+
       {/* Welcome Banner */}
       <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
         <div className="absolute right-0 top-0 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>

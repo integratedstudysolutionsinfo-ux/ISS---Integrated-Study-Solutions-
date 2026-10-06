@@ -91,6 +91,8 @@ export default function Footer() {
           <ul className="space-y-2.5 text-sm">
             <li><Link to="/about" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> About Us</Link></li>
             <li><Link to="/courses" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> All Programs</Link></li>
+            <li><Link to="/academic-calendar" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Academic Calendar</Link></li>
+            <li><Link to="/events" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Upcoming Events &amp; Passes</Link></li>
             <li><Link to="/faculty" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Faculty Directory</Link></li>
             <li><Link to="/results" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Hall of Fame</Link></li>
             <li><Link to="/gallery" className="hover:text-amber-400 transition-colors flex items-center gap-1.5"><ArrowRight className="w-3.5 h-3.5 text-amber-500" /> Campus Gallery</Link></li>

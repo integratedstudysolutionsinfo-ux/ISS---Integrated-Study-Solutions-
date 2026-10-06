@@ -250,5 +250,25 @@ service cloud.firestore {
     match /scholarship_settings/{settingId} {
       allow read, write: if true;
     }
+
+    // 23. Academic Calendar Schedule
+    match /academic_calendar/{itemId} {
+      allow read, write: if true;
+    }
+
+    // 24. Upcoming Campus Events
+    match /upcoming_events/{eventId} {
+      allow read, write: if true;
+    }
+
+    // 25. Event Registrations
+    match /event_registrations/{registrationId} {
+      allow read, write: if true;
+    }
+
+    // 26. Event Pass Requests
+    match /event_passes/{passId} {
+      allow read, write: if true;
+    }
   }
 }

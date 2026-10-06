@@ -19,6 +19,7 @@ import {
   GraduationCap, Award, Users, BookOpen, CheckCircle, 
   ArrowRight, Sparkles, Phone, MapPin, ShieldCheck, Zap, Download
 } from 'lucide-react';
+import UniversalTrustVerifier from '../components/public/UniversalTrustVerifier';
 
 const HIGHLIGHT_PROGRAMS = [
   "Cadet College Entry Test Prep",
@@ -641,6 +642,26 @@ export default function Home() {
               ))}
             </div>
           )}
+        </div>
+      </section>
+
+      {/* Universal Trust & Credential Verification Hub */}
+      <section className="bg-slate-50 py-20 border-t border-b border-slate-200">
+        <div className="max-w-4xl mx-auto px-4 sm:px-8 space-y-8">
+          <div className="text-center space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-900 text-xs font-bold uppercase tracking-wider">
+              <ShieldCheck className="w-4 h-4 text-amber-500" />
+              <span>ISS Global Integrity Network</span>
+            </div>
+            <h2 className="text-3xl font-serif font-black text-slate-900">
+              Universal Document Verification Hub
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
+              Verify official ISS Certificates, Student ID Cards, Examination Admit Cards, and Academic Results instantly. Scan the secure QR or input the serial ID below.
+            </p>
+          </div>
+
+          <UniversalTrustVerifier />
         </div>
       </section>
 
