@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import { StudentProfile } from '../services/studentService';
 import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import { calculateStudentAttendanceStats } from '../services/attendanceService';
+import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
 
 /**
  * Fetches an image URL and converts it to a Base64 data URL
@@ -93,8 +94,8 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   }
 
   // 2. Fetch Academy Logo
-  const logoUrl = academy.logoUrl || 'https://i.imgur.com/uchKZQE.png';
-  const logoBase64 = await getBase64ImageFromUrl(logoUrl);
+  const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
+  const logoBase64 = (await getBase64ImageFromUrl(logoUrl)) || ISS_LOGO_BASE64;
 
   // 3. Draw Header Background Banner (Rich Navy Blue RGB: 15, 28, 63)
   doc.setFillColor(15, 28, 63);

@@ -1,6 +1,9 @@
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import { ScholarshipRegistration } from '../services/scholarshipTestService';
+import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
+import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
 
 export async function generateApplicationDossierPdf(reg: ScholarshipRegistration): Promise<jsPDF> {
   const doc = new jsPDF({
@@ -13,6 +16,20 @@ export async function generateApplicationDossierPdf(reg: ScholarshipRegistration
   const pageHeight = 297;
   const margin = 14;
   const contentWidth = pageWidth - (margin * 2);
+
+  // Fetch Academy Settings & Logo
+  let academy = DEFAULT_ACADEMY_SETTINGS;
+  try {
+    const fetched = await getSettings();
+    if (fetched) {
+      academy = { ...DEFAULT_ACADEMY_SETTINGS, ...fetched };
+    }
+  } catch (e) {
+    console.warn('Using default academy settings for dossier PDF:', e);
+  }
+
+  const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
+  const logoBase64 = (await getBase64ImageFromUrl(logoUrl)) || ISS_LOGO_BASE64;
 
   // Helper for draw borders on a page
   const drawPageBorder = () => {
@@ -34,19 +51,31 @@ export async function generateApplicationDossierPdf(reg: ScholarshipRegistration
   doc.setFillColor(10, 30, 60);
   doc.rect(margin, margin, contentWidth, 32, 'F');
 
+  // Embed Academy Logo (Page 1)
+  if (logoBase64) {
+    try {
+      doc.addImage(logoBase64, 'PNG', margin + 3.5, margin + 3.5, 19, 19);
+    } catch (e) {
+      console.warn('Could not render logo in dossier PDF:', e);
+    }
+  }
+
+  const textLeft = logoBase64 ? margin + 25 : margin;
+  const textCenter = logoBase64 ? textLeft + (contentWidth - 25) / 2 : margin + contentWidth / 2;
+
   doc.setTextColor(255, 215, 0);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(14.5);
-  doc.text('INTEGRATED STUDY SOLUTIONS (ISS)', margin + contentWidth / 2, margin + 8.5, { align: 'center' });
+  doc.setFontSize(14);
+  doc.text(academy.name || 'INTEGRATED STUDY SOLUTIONS (ISS)', textCenter, margin + 8.5, { align: 'center' });
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8);
-  doc.text('Fides • Veritas • Ingenium  |  Charsadda & Peshawar Campuses, Khyber Pakhtunkhwa', margin + contentWidth / 2, margin + 14.5, { align: 'center' });
+  doc.setFontSize(7.5);
+  doc.text('Fides • Veritas • Ingenium  |  Charsadda & Peshawar Campuses, Khyber Pakhtunkhwa', textCenter, margin + 14, { align: 'center' });
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10);
-  doc.text('DIRECTORATE OF SCHOLARSHIPS & ACADEMIC SCRUTINY', margin + contentWidth / 2, margin + 21, { align: 'center' });
+  doc.setFontSize(9.5);
+  doc.text('DIRECTORATE OF SCHOLARSHIPS & ACADEMIC SCRUTINY', textCenter, margin + 20, { align: 'center' });
 
   // Gold Sub-bar
   doc.setFillColor(218, 165, 32);
@@ -210,11 +239,19 @@ export async function generateApplicationDossierPdf(reg: ScholarshipRegistration
   doc.setTextColor(15, 23, 42);
 
   let rX = margin;
-  doc.text(reg.currentInstitute || 'Govt High School / Institute', rX + 2, curY + 4.8);
+  const instStr = (reg.currentInstitute || 'Govt High School / Institute');
+  const splitInst = doc.splitTextToSize(instStr, colWidths[0] - 4);
+  doc.text(splitInst[0], rX + 2, curY + 4.8);
   rX += colWidths[0];
-  doc.text(reg.currentClassOrDegree || 'Matric', rX + 2, curY + 4.8);
+
+  const classStr = (reg.currentClassOrDegree || 'Matric');
+  const splitClass = doc.splitTextToSize(classStr, colWidths[1] - 4);
+  doc.text(splitClass[0], rX + 2, curY + 4.8);
   rX += colWidths[1];
-  doc.text(reg.lastExam || 'Matric / O-Levels', rX + 2, curY + 4.8);
+
+  const examStr = (reg.lastExam || 'Matric / O-Levels');
+  const splitExam = doc.splitTextToSize(examStr, colWidths[2] - 4);
+  doc.text(splitExam[0], rX + 2, curY + 4.8);
   rX += colWidths[2];
 
   doc.setFont('helvetica', 'bold');
@@ -283,15 +320,26 @@ export async function generateApplicationDossierPdf(reg: ScholarshipRegistration
   doc.setFillColor(10, 30, 60);
   doc.rect(margin, margin, contentWidth, 18, 'F');
 
+  if (logoBase64) {
+    try {
+      doc.addImage(logoBase64, 'PNG', margin + 2.5, margin + 2.5, 13, 13);
+    } catch {
+      // ignore
+    }
+  }
+
+  const p2TextLeft = logoBase64 ? margin + 18 : margin;
+  const p2TextCenter = logoBase64 ? p2TextLeft + (contentWidth - 18) / 2 : margin + contentWidth / 2;
+
   doc.setTextColor(255, 215, 0);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.text('INTEGRATED STUDY SOLUTIONS (ISS) — ADMISSION DOSSIER', margin + contentWidth / 2, margin + 7, { align: 'center' });
+  doc.text(`${academy.name || 'INTEGRATED STUDY SOLUTIONS (ISS)'} — ADMISSION DOSSIER`, p2TextCenter, margin + 7, { align: 'center' });
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(7.5);
   doc.setFont('helvetica', 'normal');
-  doc.text(`Candidate: ${reg.studentName} (${reg.cnic}) • Tracking ID: ${reg.trackingId || reg.id}`, margin + contentWidth / 2, margin + 13, { align: 'center' });
+  doc.text(`Candidate: ${reg.studentName} (${reg.cnic}) • Tracking ID: ${reg.trackingId || reg.id}`, p2TextCenter, margin + 13, { align: 'center' });
 
   curY = margin + 24;
 

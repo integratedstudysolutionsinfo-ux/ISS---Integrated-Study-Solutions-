@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import { CbtSubmission } from '../services/testService';
 import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
+import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
 
 /**
  * Generates an official Computer-Based Testing Result Card PDF
@@ -32,7 +33,7 @@ export async function generateResultCardPdf(submission: CbtSubmission): Promise<
 
   // 2. Fetch Academy Logo
   const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
-  const logoBase64 = await getBase64ImageFromUrl(logoUrl);
+  const logoBase64 = (await getBase64ImageFromUrl(logoUrl)) || ISS_LOGO_BASE64;
 
   // 3. Draw Header Background Banner (Rich Navy Blue RGB: 15, 28, 63)
   doc.setFillColor(15, 28, 63);

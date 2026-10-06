@@ -1,6 +1,9 @@
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
 import { ScholarshipRegistration } from '../services/scholarshipTestService';
+import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
+import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
 
 export async function generateRollNumberSlipPdf(reg: ScholarshipRegistration): Promise<jsPDF> {
   const doc = new jsPDF({
@@ -13,6 +16,20 @@ export async function generateRollNumberSlipPdf(reg: ScholarshipRegistration): P
   const pageHeight = 297;
   const margin = 14;
   const contentWidth = pageWidth - (margin * 2);
+
+  // Fetch Academy Settings & Logo
+  let academy = DEFAULT_ACADEMY_SETTINGS;
+  try {
+    const fetched = await getSettings();
+    if (fetched) {
+      academy = { ...DEFAULT_ACADEMY_SETTINGS, ...fetched };
+    }
+  } catch (e) {
+    console.warn('Using default academy settings for slip PDF:', e);
+  }
+
+  const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
+  const logoBase64 = (await getBase64ImageFromUrl(logoUrl)) || ISS_LOGO_BASE64;
 
   // Background subtle watermark / border
   doc.setDrawColor(218, 165, 32); // Gold border
@@ -27,28 +44,40 @@ export async function generateRollNumberSlipPdf(reg: ScholarshipRegistration): P
   doc.setFillColor(10, 30, 60); // Deep Navy
   doc.rect(margin, margin, contentWidth, 34, 'F');
 
+  // Embed Academy Logo
+  if (logoBase64) {
+    try {
+      doc.addImage(logoBase64, 'PNG', margin + 3.5, margin + 3.5, 20, 20);
+    } catch (e) {
+      console.warn('Could not render logo in slip PDF:', e);
+    }
+  }
+
+  const textLeft = logoBase64 ? margin + 26 : margin;
+  const textCenter = logoBase64 ? textLeft + (contentWidth - 26) / 2 : margin + contentWidth / 2;
+
   // Academy Name & Title
   doc.setTextColor(255, 215, 0); // Gold
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(15);
-  doc.text('INTEGRATED STUDY SOLUTIONS (ISS)', margin + contentWidth / 2, margin + 9, { align: 'center' });
+  doc.setFontSize(14);
+  doc.text(academy.name || 'INTEGRATED STUDY SOLUTIONS (ISS)', textCenter, margin + 9, { align: 'center' });
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.5);
-  doc.text('Center of Academic Excellence • Yousaf Plaza, Mardan Road, Charsadda, KP', margin + contentWidth / 2, margin + 15, { align: 'center' });
+  doc.setFontSize(8);
+  doc.text(`${academy.address || 'Yousaf Plaza, Mardan Road, Charsadda, KP'} | Phone: ${academy.phone || '+92 300 5020980'}`, textCenter, margin + 15, { align: 'center' });
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(10.5);
+  doc.setFontSize(9.5);
   doc.setTextColor(255, 255, 255);
-  doc.text('DIRECTORATE OF SCHOLARSHIPS & ACADEMIC ADMISSIONS', margin + contentWidth / 2, margin + 22, { align: 'center' });
+  doc.text('DIRECTORATE OF SCHOLARSHIPS & ACADEMIC ADMISSIONS', textCenter, margin + 22, { align: 'center' });
 
   doc.setFillColor(218, 165, 32); // Gold Sub-banner
   doc.rect(margin, margin + 27, contentWidth, 7, 'F');
   doc.setTextColor(10, 30, 60);
-  doc.setFontSize(8.5);
+  doc.setFontSize(8);
   doc.setFont('helvetica', 'bold');
-  doc.text('OFFICIAL SCHOLARSHIP ENTRANCE TEST ROLL NUMBER SLIP • SESSION 2026-2027', margin + contentWidth / 2, margin + 32, { align: 'center' });
+  doc.text('OFFICIAL SCHOLARSHIP ENTRANCE TEST ROLL NUMBER SLIP • SESSION 2026-2027', margin + contentWidth / 2, margin + 31.8, { align: 'center' });
 
   // Generate QR Code
   const qrString = `ISS-SCHOLARSHIP-VERIFIED\nRoll No: ${reg.rollNumber}\nName: ${reg.studentName}\nCNIC: ${reg.cnic}\nExam: ${reg.testTitle}\nDate: ${reg.testDate}\nVenue: ${reg.venue || 'ISS Main Campus'}`;
@@ -106,7 +135,7 @@ export async function generateRollNumberSlipPdf(reg: ScholarshipRegistration): P
 
   y += 10;
   const leftColX = margin + 4;
-  const labelWidth = 36;
+  const labelWidth = 52; // Ample width for longest Section 1 label ("Current Class / Qualification:")
   const valColX = leftColX + labelWidth;
   const photoWidth = 32;
   const photoHeight = 40;
@@ -141,7 +170,7 @@ export async function generateRollNumberSlipPdf(reg: ScholarshipRegistration): P
     { label: "CNIC / B-Form Number:", val: reg.cnic },
     { label: "Contact Phone / WhatsApp:", val: reg.phone },
     { label: "Gender / Domicile:", val: `${reg.gender || 'MALE'} / KP` },
-    { label: "Current Class / Qualification:", val: reg.currentClassOrDegree || 'Metric / F.Sc Pre-Medical' },
+    { label: "Current Class / Qualification:", val: reg.currentClassOrDegree || 'Matric / F.Sc Pre-Medical' },
     { label: "Current School / College:", val: reg.currentInstitute || 'Not Specified' }
   ];
 
@@ -149,13 +178,15 @@ export async function generateRollNumberSlipPdf(reg: ScholarshipRegistration): P
   bioData.forEach(row => {
     doc.setTextColor(100, 116, 139);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
+    doc.setFontSize(7.8);
     doc.text(row.label, leftColX, currentY);
 
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
-    doc.text(row.val, valColX, currentY);
+    doc.setFontSize(8.2);
+    const maxValW = photoX - valColX - 3;
+    const splitVal = doc.splitTextToSize(row.val, maxValW);
+    doc.text(splitVal, valColX, currentY);
 
     // subtle dashed line
     doc.setDrawColor(241, 245, 249);
@@ -173,6 +204,9 @@ export async function generateRollNumberSlipPdf(reg: ScholarshipRegistration): P
   doc.text('SECTION 2: EXAMINATION SCHEDULE & VENUE DETAILS', margin + 4, y + 4.5);
 
   y += 10;
+  const sec2LabelWidth = 58; // Ample width for longest Section 2 label ("Designated Examination Venue:")
+  const sec2ValColX = leftColX + sec2LabelWidth;
+
   const examDetails = [
     { label: 'Examination Title:', val: reg.testTitle },
     { label: 'Subject / Syllabus:', val: reg.subject || 'Comprehensive Scholarship Syllabus (English, Math, Science & IQ)' },
@@ -185,19 +219,20 @@ export async function generateRollNumberSlipPdf(reg: ScholarshipRegistration): P
   examDetails.forEach(row => {
     doc.setTextColor(100, 116, 139);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
+    doc.setFontSize(7.8);
     doc.text(row.label, leftColX, y);
 
     doc.setTextColor(15, 23, 42);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.2);
     // Wrap venue or long titles
-    const splitVal = doc.splitTextToSize(row.val, contentWidth - labelWidth - 12);
-    doc.text(splitVal, valColX, y);
+    const maxValW = (margin + contentWidth - 4) - sec2ValColX;
+    const splitVal = doc.splitTextToSize(row.val, maxValW);
+    doc.text(splitVal, sec2ValColX, y);
 
     doc.setDrawColor(241, 245, 249);
     doc.line(leftColX, y + 2.5, margin + contentWidth - 4, y + 2.5);
-    y += (splitVal.length > 1 ? 8 : 6);
+    y += (splitVal.length > 1 ? 8 : 6.2);
   });
 
   // Section 3: Official Test Day Instructions & Rules

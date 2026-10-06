@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { getSettings } from '../services/db';
+import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
 
 export interface PDFInvoiceData {
   invoiceNumber: string;
@@ -107,11 +108,8 @@ export async function generateInvoicePDF(data: PDFInvoiceData) {
   doc.rect(0, 0, pageWidth, 100, 'F');
 
   // Attempt to load Base64 logo from official URL
-  const primaryLogoUrl = settings.logoUrl || 'https://i.imgur.com/uchKZQE.png';
-  let logoBase64 = await getBase64ImageFromUrl(primaryLogoUrl);
-  if (!logoBase64 && primaryLogoUrl !== '/iss-full-logo.png') {
-    logoBase64 = await getBase64ImageFromUrl('/iss-full-logo.png');
-  }
+  const primaryLogoUrl = settings.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
+  let logoBase64 = (await getBase64ImageFromUrl(primaryLogoUrl)) || ISS_LOGO_BASE64;
 
   let textStartX = 40;
   if (logoBase64) {
@@ -305,11 +303,8 @@ export async function generateReceiptPDF(data: PDFPaymentData) {
   doc.rect(0, 0, pageWidth, 100, 'F');
 
   // Attempt to load Base64 logo from official URL
-  const primaryLogoUrl = settings.logoUrl || 'https://i.imgur.com/uchKZQE.png';
-  let logoBase64 = await getBase64ImageFromUrl(primaryLogoUrl);
-  if (!logoBase64 && primaryLogoUrl !== '/iss-full-logo.png') {
-    logoBase64 = await getBase64ImageFromUrl('/iss-full-logo.png');
-  }
+  const primaryLogoUrl = settings.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
+  let logoBase64 = (await getBase64ImageFromUrl(primaryLogoUrl)) || ISS_LOGO_BASE64;
 
   let textStartX = 40;
   if (logoBase64) {

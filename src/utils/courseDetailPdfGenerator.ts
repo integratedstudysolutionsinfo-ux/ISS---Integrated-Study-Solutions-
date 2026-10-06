@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import { CoachingProgram, Course, FeeItem, SubjectCurriculum, CourseBook, AcademySettings, getPaymentFrequencyMeta } from '../types';
 import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
+import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
 
 interface CoursePdfData {
   program?: CoachingProgram | null;
@@ -45,9 +46,9 @@ export async function generateCourseDetailPdf(data: CoursePdfData): Promise<void
   const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
   let logoBase64: string | null = null;
   try {
-    logoBase64 = await getBase64ImageFromUrl(logoUrl);
+    logoBase64 = (await getBase64ImageFromUrl(logoUrl)) || ISS_LOGO_BASE64;
   } catch (e) {
-    console.warn('Could not load logo for PDF:', e);
+    logoBase64 = ISS_LOGO_BASE64;
   }
 
   const title = data.program?.title || data.legacyCourse?.title || data.legacyCourse?.name || 'Academic Program';

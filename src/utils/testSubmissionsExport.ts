@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { CbtSubmission, CbtTest } from '../services/testService';
 import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
+import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
 
 interface ExportOptions {
   submissions: CbtSubmission[];
@@ -160,7 +161,7 @@ export async function exportSubmissionsToPdf({
   }
 
   const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
-  const logoBase64 = await getBase64ImageFromUrl(logoUrl);
+  const logoBase64 = (await getBase64ImageFromUrl(logoUrl)) || ISS_LOGO_BASE64;
 
   // 2. Top Header Navy Accent Banner
   doc.setFillColor(15, 28, 63); // Rich Navy

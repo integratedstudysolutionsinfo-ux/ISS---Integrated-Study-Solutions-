@@ -2,6 +2,8 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { ScholarshipSubmission } from '../services/scholarshipTestService';
 import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
+import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
 
 export async function generateScholarshipResultsPdf(
   submissions: ScholarshipSubmission[],
@@ -16,6 +18,7 @@ export async function generateScholarshipResultsPdf(
 
   const pageWidth = doc.internal.pageSize.getWidth(); // 210mm
   const pageHeight = doc.internal.pageSize.getHeight(); // 297mm
+  const margin = 14;
 
   // Fetch Academy Settings
   let academy = DEFAULT_ACADEMY_SETTINGS;
@@ -28,9 +31,23 @@ export async function generateScholarshipResultsPdf(
     console.warn('Using default settings for scholarship PDF');
   }
 
+  const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
+  const logoBase64 = (await getBase64ImageFromUrl(logoUrl)) || ISS_LOGO_BASE64;
+
   // 1. Header Banner
   doc.setFillColor(15, 28, 63); // Deep Navy (#0f1c3f)
   doc.rect(0, 0, pageWidth, 34, 'F');
+
+  // Embed Academy Logo
+  if (logoBase64) {
+    try {
+      doc.addImage(logoBase64, 'PNG', margin, 5, 24, 24);
+    } catch (e) {
+      console.warn('Could not embed logo in scholarship gazette:', e);
+    }
+  }
+
+  const textCenter = logoBase64 ? (margin + 26) + (pageWidth - margin - (margin + 26)) / 2 : pageWidth / 2;
 
   // Gold accent bar
   doc.setFillColor(245, 158, 11); // Amber-500
@@ -38,20 +55,20 @@ export async function generateScholarshipResultsPdf(
 
   // Academy Name
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(16);
+  doc.setFontSize(15);
   doc.setTextColor(255, 255, 255);
-  doc.text(academy.name.toUpperCase() || 'INTEGRATED STUDY SOLUTIONS (ISS)', pageWidth / 2, 13, { align: 'center' });
+  doc.text(academy.name.toUpperCase() || 'INTEGRATED STUDY SOLUTIONS (ISS)', textCenter, 13, { align: 'center' });
 
   // Subtitle / Gazette Title
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9);
+  doc.setFontSize(8.5);
   doc.setTextColor(245, 158, 11);
-  doc.text('OFFICIAL SCHOLARSHIP ENTRANCE TEST RESULTS GAZETTE', pageWidth / 2, 20, { align: 'center' });
+  doc.text('OFFICIAL SCHOLARSHIP ENTRANCE TEST RESULTS GAZETTE', textCenter, 19.5, { align: 'center' });
 
   // Contact / Address
   doc.setFontSize(7.5);
   doc.setTextColor(203, 213, 225);
-  doc.text(`${academy.address || 'Yousaf Plaza, Mardan Road, Charsadda, KPK'}  |  Helpline: ${academy.phone || '+92 300 5020980'}`, pageWidth / 2, 27, { align: 'center' });
+  doc.text(`${academy.address || 'Yousaf Plaza, Mardan Road, Charsadda, KPK'}  |  Helpline: ${academy.phone || '+92 300 5020980'}`, textCenter, 26, { align: 'center' });
 
   // 2. Metadata / Filter Card
   let currentY = 42;

@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { StudentIdCard } from '../types';
 import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
+import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
 
 export const ID_CARD_WATERMARK_URL = 'https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png';
 
@@ -717,11 +718,11 @@ export async function generateSingleIdCardPdf(card: StudentIdCard, theme: IdCard
     // ignore
   }
 
-  const logoBase64 = await getBase64ImageFromUrl(
+  const logoBase64 = (await getBase64ImageFromUrl(
     academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png'
-  );
+  )) || ISS_LOGO_BASE64;
 
-  const watermarkBase64 = await getBase64ImageFromUrl(ID_CARD_WATERMARK_URL);
+  const watermarkBase64 = (await getBase64ImageFromUrl(ID_CARD_WATERMARK_URL)) || ISS_LOGO_BASE64;
 
   // Page 1: Front
   await drawIdCardFront(doc, card, 0, 0, academy.name, logoBase64, watermarkBase64, theme);
@@ -754,11 +755,11 @@ export async function generateBulkIdCardsPdf(cards: StudentIdCard[], theme: IdCa
     // ignore
   }
 
-  const logoBase64 = await getBase64ImageFromUrl(
+  const logoBase64 = (await getBase64ImageFromUrl(
     academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png'
-  );
+  )) || ISS_LOGO_BASE64;
 
-  const watermarkBase64 = await getBase64ImageFromUrl(ID_CARD_WATERMARK_URL);
+  const watermarkBase64 = (await getBase64ImageFromUrl(ID_CARD_WATERMARK_URL)) || ISS_LOGO_BASE64;
 
   const cardW = 85.6;
   const cardH = 54;
