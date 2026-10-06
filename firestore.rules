@@ -230,5 +230,10 @@ service cloud.firestore {
       allow create: if true;
       allow update, delete: if true;
     }
+
+    // 19. Live News Ticker Headlines
+    match /news_ticker/{tickerId} {
+      allow read, write: if true;
+    }
   }
 }

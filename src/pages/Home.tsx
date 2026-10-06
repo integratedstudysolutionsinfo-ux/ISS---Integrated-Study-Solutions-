@@ -241,7 +241,7 @@ export default function Home() {
     <div className="space-y-20 pb-20 font-['Poppins',sans-serif]">
       
       {/* Animated Hero Section */}
-      <section className="relative bg-blue-950 text-white overflow-hidden pb-24 sm:pb-32">
+      <section className="relative bg-blue-950 text-white overflow-hidden pt-8 sm:pt-10 md:pt-12 pb-24 sm:pb-32">
 
         {/* Ambient Glowing Background Orbs */}
         <motion.div 
@@ -277,12 +277,6 @@ export default function Home() {
             animate="visible"
             className="lg:col-span-7 space-y-6"
           >
-            {/* Top Badge */}
-            <motion.div variants={itemVariants} className="inline-flex items-center gap-2 bg-blue-900/80 border border-amber-500/30 px-4 py-1.5 rounded-full text-xs font-semibold text-amber-400 shadow-lg backdrop-blur-md">
-              <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
-              <span>Premier Coaching Academy · Peshawar & Charsadda</span>
-            </motion.div>
-
             {/* Main Title & Motto */}
             <motion.div variants={itemVariants} className="space-y-3">
               <h1 className="text-4xl sm:text-6xl md:text-7xl font-['Bebas_Neue'] tracking-wider text-white leading-none drop-shadow-md">

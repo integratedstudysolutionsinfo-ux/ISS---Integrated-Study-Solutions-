@@ -1,114 +1,56 @@
-# Implementation Plan - Scholarship Test Date Announcements, Roll Number Slip System & Verification
+# Implementation Plan - News Ticker & Hero Section Spacing Refinement
 
 ## Overview
-Introduce a complete institutional workflow for Scholarship Tests:
-1. **Admin Announcements**: Admin sets official **Test Date**, **Test Time**, **Reporting Time**, **Registration Deadline**, and **Exam Venue** (CBT Online / On-Campus Hybrid).
-2. **Public Application Flow**: Students apply for upcoming scholarship tests with their details and passport photo.
-3. **Admin Roll Number Assignment & Publishing**: Admin generates sequential roll numbers (with manual override) and publishes roll numbers for students.
-4. **Public Roll Number Slip Portal (`/scholarship-roll-numbers`)**: Students search by CNIC to view and download a premium, print-ready official Roll Number Slip PDF with photo, QR code, and academy branding.
-5. **CBT Entrance Roll Number Gatekeeper**: Adding mandatory **Roll Number** verification before launching the CBT exam.
+Polish the news ticker bar and homepage hero layout based on user feedback:
+1. **Ticker Lead Badge**: Change the label text from `Latest Updates` to **`Updates`**.
+2. **Compact "All Notices" Pill**: Reduce the footprint and sizing of the right-side "All Notices" container.
+3. **Pacing Adjustment**: Slow down the continuous horizontal marquee from 42s to **65s per cycle** for a relaxed, easily readable pace.
+4. **Hero Heading Vertical Spacing**: Add comfortable top padding (32px / `pt-8 sm:pt-10`) to the hero section in `Home.tsx` so the main heading "INTEGRATED STUDY SOLUTIONS" has clear breathing room and never touches the news ticker bar.
 
 ---
 
-## Architecture & Data Flow
+## User Review & Critical Decisions
 
-```
-[Admin Creates/Announces Test]
-       │ Date, Time, Venue, Mode, Registration Deadline
-       ▼
-[Public Scholarship Tests Page] ──► [Apply for Scholarship Test Modal]
-       │ Shows Date & Time              │ Student details + Passport Photo
-       │                                ▼
-       │                    [Firestore: scholarship_registrations]
-       │                                │
-       │                                ▼
-       │                    [Admin: Manage Roll Numbers]
-       │                    • Auto-assign sequential (e.g. ISS-SCH-001)
-       │                    • Custom manual editing
-       │                    • Publish to public registry
-       ▼                                │
-[Public: Scholarship Roll Numbers] ◄────┘
-• Search by CNIC
-• View official slip with Photo, Venue, QR Code
-• Download PDF Slip with logo & branding
-       │
-       ▼
-[Take Scholarship Test]
-• Enter: Name + Father Name + CNIC + Access Key + [ROLL NUMBER]
-• Verified against assigned roll number before test starts
-```
+> [!IMPORTANT]
+> The following parameters were confirmed via user clarification:
+> - **Scrolling Speed**: Relaxed pace (65 seconds per marquee cycle).
+> - **Hero Spacing**: Comfortable spacing (32px padding above hero heading).
 
 ---
 
-## Key Components to Implement
+## 1. User Experience & Visual Refinements
 
-### 1. Database Schema & Security Rules (`firestore.rules` & `scholarshipTestService.ts`)
-- **`scholarship_registrations` Collection**:
-  - `id`: unique registration ID
-  - `testId`: associated scholarship test ID
-  - `testTitle`: title of the exam
-  - `studentName`, `fatherName`, `cnic`, `phone`, `email`
-  - `applicantPhotoBase64`: passport photo string
-  - `rollNumber`: string (e.g. `ISS-SCH-2026-001`)
-  - `isRollNumberPublished`: boolean
-  - `testDate`, `testTime`, `reportingTime`, `venue`, `examMode`
-  - `createdAt`: server timestamp
-- **Firestore Security Rules**: Allow public `create` and `read` for published slips; allow admin full `read`, `write`, `delete`.
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│ NAVBAR: ISS Academy [Home] [About Us] ... [Admissions] [Search]        │
+├────────────────────────────────────────────────────────────────────────┤
+│ NEWS TICKER: [● Updates]   ✦ Marquee Stream (65s loop) ✦   [All >]     │
+├────────────────────────────────────────────────────────────────────────┤
+│                                                                        │
+│ ▲ +32px Comfortable Vertical Breathing Room                            │
+│                                                                        │
+│ HERO SECTION:                                                          │
+│ INTEGRATED STUDY SOLUTIONS                                             │
+│ Fides, Veritas, Ingenium                                               │
+│ ...                                                                    │
+└────────────────────────────────────────────────────────────────────────┘
+```
 
-### 2. Admin Test Announcement Settings (`EditTestModal.tsx` & `BulkImportTestModal.tsx`)
-- Add fields for:
-  - `testDate` & `testTime` (e.g. `2026-10-25` at `10:00 AM PKT`)
-  - `reportingTime` (e.g. `09:15 AM PKT`)
-  - `registrationDeadline`
-  - `examVenue` (e.g. `ISS Academy Hall, Mardan Road, Charsadda / Online CBT Portal`)
-  - `examMode`: `ONLINE_CBT` | `ON_CAMPUS` | `HYBRID`
-
-### 3. Admin Roll Number Management (`ManageScholarshipRegistrations.tsx`)
-- Route: `/admin/scholarship-registrations`
-- Table of all applicants per scholarship test.
-- One-click **"Auto-Generate Sequential Roll Numbers"** (`ISS-SCH-001`, `ISS-SCH-002`, etc.) with customizable prefix.
-- Inline edit for individual roll numbers, venue, and reporting times.
-- **"Publish Roll Numbers"** toggle (individual and bulk).
-- Export candidate attendance roster PDF.
-
-### 4. Public Apply Modal & Date Display (`ScholarshipTestsPage.tsx`)
-- Display prominent scheduled **Date**, **Time**, and **Venue** on each scholarship test card.
-- **"Apply for Scholarship Test"** button opening a streamlined application modal (Name, Father Name, CNIC, Mobile, Photo upload with automatic image compression).
-- In the "Start Test" entrance modal, add the new mandatory **Roll Number** input and verify it matches the assigned roll number for the candidate's CNIC.
-
-### 5. Public Scholarship Roll Number Slips (`ScholarshipRollNumbersPage.tsx`)
-- Route: `/scholarship-roll-numbers`
-- Sub-item in **Admissions** navigation dropdown and mobile drawer.
-- Search by CNIC / B-Form.
-- Renders high-fidelity slip card:
-  - Official ISS crest header, candidate photo, Roll Number, Exam Date & Time, Reporting Time, Venue.
-  - Instructions for CBT test and on-campus identification.
-  - Verification QR Code.
-  - **"Download Roll Number Slip (PDF)"** button.
-
-### 6. Professional Roll Number PDF Generator (`scholarshipRollNoPdfGenerator.ts`)
-- Utilizes `jspdf` and canvas rendering.
-- Embedded academy header logo, candidate passport photo, watermark, official examination controller signature block, official institutional seal, and test-taking instructions.
+### Planned Adjustments
+1. **`NewsTicker.tsx` Lead Badge**:
+   - Change `Latest Updates` to `Updates` with the pulsing amber dot and megaphone icon.
+2. **`NewsTicker.tsx` Right Controls**:
+   - Streamline the container: reduce padding and font size to `text-[10px]` with subtle borders so the center marquee stream gets maximum width.
+3. **`NewsTicker.tsx` Keyframe Animation**:
+   - Update CSS animation duration: `animation: newsTickerMarquee 65s linear infinite;`
+4. **`Home.tsx` Hero Layout**:
+   - Add `pt-8 sm:pt-10 md:pt-12` to the hero content container, ensuring the title and Latin motto sit comfortably below the ticker.
 
 ---
 
 ## Verification Plan
-
-### Automated & Manual Verification
-1. **Admin Announcement**:
-   - Open `/admin/tests`, edit a scholarship test, specify Date (`Oct 25, 2026`), Time (`10:00 AM`), Reporting Time (`09:15 AM`), Venue, and Key.
-2. **Student Registration**:
-   - Go to `/scholarship-tests`, verify Date & Time badge appears.
-   - Click "Apply for Scholarship Test", upload photo and submit application.
-3. **Roll Number Assignment & Publishing**:
-   - In Admin `/admin/scholarship-registrations`, click "Auto-Generate Roll Numbers", review assigned numbers, and click "Publish Roll Numbers".
-4. **Slip Retrieval & PDF Download**:
-   - Visit `/scholarship-roll-numbers`, search CNIC.
-   - Verify official slip with candidate photo and exam schedule appears.
-   - Download PDF and verify print-ready layout with logo and watermark.
-5. **CBT Entrance Gatekeeper**:
-   - In `/scholarship-tests`, click "Start Scholarship Test".
-   - Verify test cannot start without valid matching Roll Number.
-   - Enter valid Roll Number + Key and confirm test launches smoothly.
-6. **Build & Lint Verification**:
-   - Run `compile_applet` and `lint_applet` to ensure zero compilation or type errors.
+1. **Badge Check**: Verify the ticker's left pill displays "Updates".
+2. **All Notices Check**: Verify the right-side button is compact and well-proportioned.
+3. **Speed Check**: Verify the marquee scrolls smoothly and at a gentle, readable 65s pace.
+4. **Spacing Check**: Verify that "INTEGRATED STUDY SOLUTIONS" has clear 32px+ separation from the bottom of the news ticker on desktop and mobile.
+5. **Compilation & Linting**: Run `lint_applet` and `compile_applet` to ensure zero regressions.

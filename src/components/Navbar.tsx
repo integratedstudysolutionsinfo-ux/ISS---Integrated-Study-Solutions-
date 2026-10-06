@@ -278,7 +278,7 @@ export default function Navbar() {
                   className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-amber-700 font-bold transition-colors ${currentPath === '/scholarship-tests' ? 'text-amber-700 font-extrabold bg-amber-50/60' : ''}`}
                 >
                   <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>Scholarship Tests (Guest)</span>
+                  <span>Scholarship Tests</span>
                 </Link>
                 <Link 
                   to="/scholarship-roll-numbers" 
@@ -497,7 +497,7 @@ export default function Navbar() {
                 }`}
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>Scholarship Tests (Guest)</span>
+                <span>Scholarship Tests</span>
               </Link>
               <Link
                 onClick={closeMobileMenu}

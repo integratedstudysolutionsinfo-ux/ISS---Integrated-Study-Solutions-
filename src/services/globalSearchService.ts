@@ -52,8 +52,8 @@ const ADMISSION_TOPICS: SearchResultItem[] = [
   },
   {
     id: 'adm-scholarship-tests',
-    title: 'Guest Scholarship Entrance Tests',
-    subtitle: 'Take official scholarship CBT mock tests online with access key',
+    title: 'Scholarship Entrance Tests',
+    subtitle: 'Take official scholarship CBT mock tests online with roll number & access key',
     type: 'admission',
     categoryLabel: 'Scholarship Exam',
     url: '/scholarship-tests',
