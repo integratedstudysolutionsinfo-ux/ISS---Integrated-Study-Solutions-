@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import QRCode from 'qrcode';
-import { ScholarshipRegistration } from '../services/scholarshipTestService';
+import { ScholarshipRegistration, fetchRollNoInstructions } from '../services/scholarshipTestService';
 import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
 import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
@@ -245,22 +245,19 @@ export async function generateRollNumberSlipPdf(reg: ScholarshipRegistration): P
   doc.text('SECTION 3: MANDATORY TEST DAY INSTRUCTIONS & REGULATIONS', margin + 4, y + 4.5);
 
   y += 9;
-  const instructions = [
-    "1. Print this Roll Number Slip and bring it along with your Original CNIC or B-Form to the test venue.",
-    "2. For Online CBT Exams, access the ISS Portal, enter your CNIC and the exact Roll Number printed above.",
-    "3. Report strictly by the reporting time. The entrance gate closes 15 minutes before exam commencement.",
-    "4. Cellular phones, smart watches, calculators, and unauthorized material are strictly prohibited inside the hall.",
-    "5. Candidates will be provided test paper/tablets and rough sheets inside the examination hall.",
-    "6. Any candidate found indulging in unfair means or impersonation will be disqualified permanently.",
-    "7. Scholarship award decisions will be announced on the ISS portal based strictly on merit."
-  ];
+  const rawInstructions = await fetchRollNoInstructions();
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(7.3);
+  doc.setFontSize(7.2);
   doc.setTextColor(51, 65, 85);
-  instructions.forEach(ins => {
-    doc.text(ins, margin + 4, y);
-    y += 4.5;
+
+  rawInstructions.forEach((insText, index) => {
+    const bulletText = `${index + 1}. ${insText.trim()}`;
+    const wrappedLines = doc.splitTextToSize(bulletText, contentWidth - 8);
+    wrappedLines.forEach((line: string) => {
+      doc.text(line, margin + 4, y);
+      y += 4.2;
+    });
   });
 
   // Bottom Verification Area: QR Code, Watermark Stamp, Signatures

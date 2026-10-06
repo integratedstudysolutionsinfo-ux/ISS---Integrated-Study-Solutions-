@@ -6,6 +6,10 @@ import {
   autoAssignSequentialRollNumbers, 
   bulkPublishRollNumbers,
   fetchPublicScholarshipTests,
+  fetchRollNoInstructions,
+  saveRollNoInstructions,
+  resetRollNoInstructions,
+  DEFAULT_ROLL_NO_INSTRUCTIONS,
   ScholarshipRegistration 
 } from '../../services/scholarshipTestService';
 import { CbtTest } from '../../services/testService';
@@ -37,7 +41,11 @@ import {
   ExternalLink,
   ZoomIn,
   Building2,
-  DollarSign
+  DollarSign,
+  ArrowUp,
+  ArrowDown,
+  Plus,
+  FileCode
 } from 'lucide-react';
 
 export default function ManageScholarshipRegistrations() {
@@ -66,6 +74,77 @@ export default function ManageScholarshipRegistrations() {
 
   // Document Lightbox Preview
   const [previewDocUrl, setPreviewDocUrl] = useState<string | null>(null);
+
+  // Instructions Modal State
+  const [isInstructionsModalOpen, setIsInstructionsModalOpen] = useState(false);
+  const [instructionsList, setInstructionsList] = useState<string[]>([]);
+  const [loadingInstructions, setLoadingInstructions] = useState(false);
+  const [savingInstructions, setSavingInstructions] = useState(false);
+
+  const openInstructionsModal = async () => {
+    setIsInstructionsModalOpen(true);
+    setLoadingInstructions(true);
+    try {
+      const list = await fetchRollNoInstructions();
+      setInstructionsList(list);
+    } catch (err) {
+      console.error('Error loading instructions:', err);
+      setInstructionsList([...DEFAULT_ROLL_NO_INSTRUCTIONS]);
+    } finally {
+      setLoadingInstructions(false);
+    }
+  };
+
+  const handleSaveInstructions = async () => {
+    try {
+      setSavingInstructions(true);
+      await saveRollNoInstructions(instructionsList);
+      showNotify('success', 'Custom Roll Number Slip instructions saved successfully!');
+      setIsInstructionsModalOpen(false);
+    } catch (err: any) {
+      showNotify('error', err.message || 'Failed to save instructions.');
+    } finally {
+      setSavingInstructions(false);
+    }
+  };
+
+  const handleResetInstructions = async () => {
+    if (!window.confirm('Reset instructions to official default rules?')) return;
+    try {
+      setSavingInstructions(true);
+      await resetRollNoInstructions();
+      setInstructionsList([...DEFAULT_ROLL_NO_INSTRUCTIONS]);
+      showNotify('success', 'Instructions reset to official default guidelines.');
+    } catch (err: any) {
+      showNotify('error', err.message || 'Failed to reset instructions.');
+    } finally {
+      setSavingInstructions(false);
+    }
+  };
+
+  const handleMoveInstruction = (index: number, direction: 'up' | 'down') => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= instructionsList.length) return;
+    const updated = [...instructionsList];
+    const temp = updated[index];
+    updated[index] = updated[targetIndex];
+    updated[targetIndex] = temp;
+    setInstructionsList(updated);
+  };
+
+  const handleInstructionChange = (index: number, val: string) => {
+    const updated = [...instructionsList];
+    updated[index] = val;
+    setInstructionsList(updated);
+  };
+
+  const handleRemoveInstruction = (index: number) => {
+    setInstructionsList(instructionsList.filter((_, i) => i !== index));
+  };
+
+  const handleAddInstruction = () => {
+    setInstructionsList([...instructionsList, 'New candidate regulation or examination instruction.']);
+  };
 
   // Message notifications
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
@@ -259,6 +338,15 @@ export default function ManageScholarshipRegistrations() {
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
+          </button>
+
+          <button
+            onClick={openInstructionsModal}
+            className="px-3.5 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-bold rounded-xl text-xs flex items-center gap-2 shadow-sm cursor-pointer transition-colors"
+            title="Edit instructions printed on candidate Roll Number Slips"
+          >
+            <FileCode className="w-4 h-4 text-amber-400" />
+            <span>Customize Slip Instructions</span>
           </button>
 
           <button
@@ -1103,6 +1191,154 @@ export default function ManageScholarshipRegistrations() {
                 className="max-h-[82vh] max-w-full object-contain"
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Customize Roll Number Slip Instructions Modal */}
+      {isInstructionsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in duration-150">
+            
+            {/* Modal Header */}
+            <div className="p-5 bg-blue-950 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <FileCode className="w-5 h-5 text-amber-400" />
+                <h3 className="font-serif font-bold text-base">
+                  Customize Roll Number Slip Instructions
+                </h3>
+              </div>
+              <button 
+                onClick={() => setIsInstructionsModalOpen(false)}
+                className="p-1 text-slate-400 hover:text-white rounded-lg cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="p-6 overflow-y-auto space-y-4 text-xs flex-1">
+              <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-xl">
+                <p className="font-semibold">
+                  Note: Instructions edited here will be printed live in <strong>Section 3 (Mandatory Test Day Instructions &amp; Regulations)</strong> on all generated Roll Number Slips.
+                </p>
+              </div>
+
+              {loadingInstructions ? (
+                <div className="py-12 text-center text-slate-400 flex items-center justify-center gap-2">
+                  <Loader2 className="w-5 h-5 animate-spin text-amber-500" />
+                  <span>Loading instructions from settings...</span>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-700 uppercase tracking-wider text-[11px]">
+                      Active Instruction Rules ({instructionsList.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleAddInstruction}
+                      className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-lg text-xs flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Rule</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {instructionsList.map((insText, index) => (
+                      <div 
+                        key={index} 
+                        className="p-3 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-2"
+                      >
+                        <span className="w-6 font-mono font-bold text-slate-500 text-center shrink-0">
+                          {index + 1}.
+                        </span>
+
+                        <input
+                          type="text"
+                          value={insText}
+                          onChange={(e) => handleInstructionChange(index, e.target.value)}
+                          placeholder="Type examination instruction line..."
+                          className="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs font-medium text-slate-800 outline-none focus:ring-2 focus:ring-amber-500"
+                        />
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={index === 0}
+                            onClick={() => handleMoveInstruction(index, 'up')}
+                            className="p-1.5 text-slate-500 hover:text-slate-800 disabled:opacity-30 rounded cursor-pointer"
+                            title="Move up"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={index === instructionsList.length - 1}
+                            onClick={() => handleMoveInstruction(index, 'down')}
+                            className="p-1.5 text-slate-500 hover:text-slate-800 disabled:opacity-30 rounded cursor-pointer"
+                            title="Move down"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveInstruction(index)}
+                            className="p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded cursor-pointer"
+                            title="Remove rule"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Modal Footer Actions */}
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={handleResetInstructions}
+                disabled={savingInstructions}
+                className="px-3.5 py-2 border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <RefreshCw className="w-3.5 h-3.5 text-slate-500" />
+                <span>Reset to Default</span>
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsInstructionsModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-xl text-slate-600 font-semibold hover:bg-slate-100 cursor-pointer text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveInstructions}
+                  disabled={savingInstructions}
+                  className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs disabled:opacity-50"
+                >
+                  {savingInstructions ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Saving Rules...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Save Instructions</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
           </div>
         </div>
       )}

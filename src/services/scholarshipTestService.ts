@@ -786,3 +786,47 @@ export async function verifyRollNumberForTest(
     return { valid: false, message: err.message || 'Error checking roll number verification.' };
   }
 }
+
+export const DEFAULT_ROLL_NO_INSTRUCTIONS: string[] = [
+  "Print this Roll Number Slip and bring it along with your Original CNIC or B-Form to the test venue.",
+  "For Online CBT Exams, access the ISS Portal, enter your CNIC and the exact Roll Number printed above.",
+  "Report strictly by the reporting time. The entrance gate closes 15 minutes before exam commencement.",
+  "Cellular phones, smart watches, calculators, and unauthorized material are strictly prohibited inside the hall.",
+  "Candidates will be provided test paper/tablets and rough sheets inside the examination hall.",
+  "Any candidate found indulging in unfair means or impersonation will be disqualified permanently.",
+  "Scholarship award decisions will be announced on the ISS portal based strictly on merit."
+];
+
+/**
+ * Fetch Roll Number Slip instructions from Firestore settings
+ */
+export async function fetchRollNoInstructions(): Promise<string[]> {
+  try {
+    const docRef = doc(db, 'scholarship_settings', 'roll_no_instructions');
+    const snap = await getDoc(docRef);
+    if (snap.exists() && Array.isArray(snap.data()?.instructions) && snap.data().instructions.length > 0) {
+      return snap.data().instructions;
+    }
+  } catch (err) {
+    console.warn('Error fetching roll number instructions:', err);
+  }
+  return DEFAULT_ROLL_NO_INSTRUCTIONS;
+}
+
+/**
+ * Save Roll Number Slip instructions to Firestore settings
+ */
+export async function saveRollNoInstructions(instructions: string[]): Promise<void> {
+  const docRef = doc(db, 'scholarship_settings', 'roll_no_instructions');
+  await setDoc(docRef, {
+    instructions: instructions.filter(i => i.trim().length > 0),
+    updatedAt: serverTimestamp()
+  }, { merge: true });
+}
+
+/**
+ * Reset Roll Number Slip instructions back to default
+ */
+export async function resetRollNoInstructions(): Promise<void> {
+  await saveRollNoInstructions(DEFAULT_ROLL_NO_INSTRUCTIONS);
+}

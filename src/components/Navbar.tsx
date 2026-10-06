@@ -271,7 +271,7 @@ export default function Navbar() {
                   className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/scholarships' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
                 >
                   <Award className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                  <span>Scholarships & Aid</span>
+                  <span>Scholarship Form</span>
                 </Link>
                 <Link 
                   to="/scholarship-tests" 
@@ -487,7 +487,7 @@ export default function Navbar() {
                 }`}
               >
                 <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                <span>Scholarships & Aid</span>
+                <span>Scholarship Form</span>
               </Link>
               <Link
                 onClick={closeMobileMenu}

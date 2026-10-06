@@ -1,102 +1,53 @@
-# Implementation Plan - Scholarship Test Scheduling & Live Countdown Timer System
+# Implementation Plan - Scholarship Form Update, News Ticker Manager, and Custom Roll Number Slip Instructions
 
-Enable administrators to schedule scholarship tests with specific start dates/times and exam windows, and display high-visibility real-time countdown timers across the scholarship test portal and examination entrance page that automatically unlock the test when the timer reaches zero.
-
----
-
-## User Clarifications & Critical Decisions
-
-> [!IMPORTANT]
-> The following parameters were confirmed by the user:
-> - **Timer Expiry Action**: Automatically unlock the **"Start Scholarship Test"** button for candidates without requiring a manual page refresh.
-> - **Countdown Display Surfaces**: Prominently display live countdown clocks on the public **Scholarship Test Cards** and the **Exam Entrance Gatekeeper / Waiting Room**.
+## Overview
+This plan addresses three user requests:
+1. Renaming "Scholarship & Aid" to "Scholarship Form" across the portal and ensuring when `/scholarship` is opened, the application form appears immediately at the top.
+2. Creating a new dedicated **News Ticker Manager** feature in the Admin Dashboard sidebar for full CRUD control over live portal news ticker announcements.
+3. Adding an interactive Roll Number Slip instructions editor in **Manage Scholarship Registrations** allowing admins to customize, add, remove, and reset test-day regulations rendered on candidate Roll Number Slips.
 
 ---
 
-## 1. User Experience & Dynamic State Flow
+## Proposed Changes
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│ 1. ADMIN TEST SCHEDULING (EditTestModal.tsx)                           │
-├────────────────────────────────────────────────────────────────────────┤
-│ • Set Test Date, Exact Start Time (e.g. 10:00 AM PKT) & Window Duration│
-│ • Enable "Schedule Test & Activate Live Countdown" toggle              │
-│ • Configure Auto-Unlock on Start Time                                  │
-└────────────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│ 2. PUBLIC SCHOLARSHIP PORTAL (/scholarship-tests)                      │
-├────────────────────────────────────────────────────────────────────────┤
-│ A. BEFORE START TIME (Upcoming / Scheduled):                           │
-│    • Badge: [⏳ Scheduled Test • Starts in 02d : 14h : 35m : 12s]       │
-│    • Apply Button: Active (Candidates can register & get Roll No)      │
-│    • Start Button: Locked [🔒 Unlocks when Countdown reaches 00:00:00] │
-│                                                                        │
-│ B. AT ZERO / DURING EXAM WINDOW (Live & Active):                       │
-│    • Badge: [🔴 LIVE EXAM IN PROGRESS • Closes in 01h : 45m]           │
-│    • Start Button: AUTOMATICALLY UNLOCKED [⚡ Start Scholarship Test]   │
-│                                                                        │
-│ C. AFTER WINDOW (Concluded):                                           │
-│    • Badge: [✓ Examination Concluded]                                  │
-└────────────────────────────────────────────────────────────────────────┘
-                                    │
-                                    ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│ 3. ENTRANCE GATEKEEPER & WAITING ROOM (ScholarshipTestRunner.tsx)      │
-├────────────────────────────────────────────────────────────────────────┤
-│ • Candidate enters Roll Number + CNIC                                  │
-│ • If test hasn't started yet: Displays Candidate Waiting Room with     │
-│   synchronized countdown clock and auto-initiates exam upon zero.      │
-└────────────────────────────────────────────────────────────────────────┘
-```
+### 1. Scholarship Form Section Update
+- **`src/components/layout/Navbar.tsx` & `src/components/layout/Footer.tsx`**:
+  - Rename navigation links and footer labels from "Scholarship & Aid" to "Scholarship Form".
+- **`src/pages/ScholarshipPage.tsx`**:
+  - Rename main page titles and breadcrumbs to "Scholarship Form".
+  - Adjust layout so the multi-step application form is prominently placed right at the top when opening `/scholarship`.
+- **`src/components/scholarship/ScholarshipApplicationModal.tsx`**:
+  - Update modal header title to "Scholarship Form Registration".
+
+### 2. Dedicated News Ticker Manager in Admin Dashboard
+- **`src/components/layout/AdminLayout.tsx`**:
+  - Add a dedicated sidebar navigation item titled **News Ticker Manager** (`/admin/news-ticker`) with a `Megaphone` / `Newspaper` icon.
+- **`src/pages/admin/ManageNewsTicker.tsx`** *(New File)*:
+  - Create a dedicated admin management view for news ticker notices.
+  - Provide full CRUD capabilities: Add new ticker notice, edit headline/text, select badge color (`amber`, `emerald`, `sky`, `red`), set target action link, toggle active status, and delete notice.
+  - Include live preview bar at top of the page reflecting exact portal display.
+- **`src/services/newsTickerService.ts`**:
+  - Ensure full real-time Firestore synchronization for active and archived news ticker items.
+
+### 3. Customizable Roll Number Slip Instructions
+- **`src/services/scholarshipTestService.ts`**:
+  - Add Firestore helpers (`fetchRollNoInstructions`, `saveRollNoInstructions`, `resetRollNoInstructions`) to persist custom test day instructions in `scholarship_settings/roll_no_instructions`.
+- **`src/pages/admin/ManageScholarshipRegistrations.tsx`**:
+  - Add a **"Customize Slip Instructions"** button in the header.
+  - Open an interactive modal dialog allowing admins to edit existing rules, add new custom instructions, delete instructions, reorder items, and click "Reset to Official Defaults".
+- **`src/utils/scholarshipRollNoPdfGenerator.ts`**:
+  - Update `generateRollNumberSlipPdf` to fetch and render dynamic custom instructions from Firestore (with fallback to official defaults).
+  - Use dynamic wrapping (`splitTextToSize`) to prevent any line overlaps in Section 3 of the PDF.
 
 ---
 
-## 2. Proposed Changes & Implementation Strategy
+## Verification Plan
 
-### A. Data Model Enhancements (`src/services/testService.ts`)
-- Extend the `CbtTest` interface with structured scheduling fields:
-  - `isScheduled?: boolean;`
-  - `scheduledStartDateTime?: string;` // ISO 8601 string e.g. "2026-10-25T10:00:00"
-  - `scheduledEndDateTime?: string;`   // Optional window close time
-  - `testStartTime?: string;`          // Formatted time e.g. "10:00 AM"
-  - `autoUnlockOnStart?: boolean;`     // Default true
+### Automated Build & Lint Verification
+1. Run `lint_applet` to check for syntax and type errors.
+2. Run `compile_applet` to confirm the entire Vite / React applet builds cleanly.
 
-### B. Admin Scheduling Controls (`src/components/admin/EditTestModal.tsx`)
-- Add a dedicated **"Test Scheduling & Countdown Configuration"** panel inside the Scholarship Test Settings tab:
-  - Date picker & 24h / 12h start time picker with timezone clarity (PKT / UTC+5).
-  - Optional test availability window duration (e.g. 2 hours, 4 hours, all day).
-  - Live preview of the calculated start datetime and current countdown test.
-
-### C. Live Countdown Hook & Component (`src/components/common/TestCountdownTimer.tsx`)
-- Build a lightweight, high-performance countdown timer component:
-  - Ticks every second using `requestAnimationFrame` or `setInterval` with zero drift.
-  - Formats output into `DD : HH : MM : SS` with clean typography.
-  - Triggers `onZero` callback to automatically transition state from `SCHEDULED` to `LIVE`.
-
-### D. Update Scholarship Tests Public Page (`src/pages/public/ScholarshipTestsPage.tsx`)
-- Render dynamic status cards for each scholarship test:
-  - **Scheduled State**: Render glowing amber timer badge, formatted date/time, and locked Start button showing countdown.
-  - **Live State**: Seamlessly switch to vibrant green active status with unlocked Start button upon countdown expiry.
-  - Allow application submission throughout the registration period prior to test launch.
-
-### E. Candidate Pre-Exam Waiting Room (`src/pages/public/ScholarshipTestRunner.tsx`)
-- Ensure that if a verified candidate arrives early at the exam runner, they see an official ISS waiting lounge with verified candidate details, rules, and a live countdown that launches the exam immediately once the clock strikes the start time.
-
----
-
-## 3. Verification & Acceptance Plan
-
-1. **Admin Scheduling Test**:
-   - Create or edit a scholarship test in the Admin Dashboard with a scheduled start time.
-   - Verify that start date, time, and window persist into Firestore.
-2. **Upcoming Countdown Verification**:
-   - Set a test start time 2 minutes into the future.
-   - Verify that `/scholarship-tests` shows the live countdown ticking down second by second.
-   - Verify that the Start Test button is locked during the countdown.
-3. **Auto-Unlock at Zero Verification**:
-   - Observe the timer reach `00:00:00`.
-   - Confirm that the status switches to **Live Exam** and the **"Start Scholarship Test"** button automatically unlocks without requiring a browser refresh.
-4. **Build & Lint Verification**:
-   - Run `lint_applet` and `compile_applet` to confirm zero build errors or regressions.
+### Functional Verification
+1. **Scholarship Form**: Navigate to `/scholarship` and verify the section title is "Scholarship Form" and the application form renders first.
+2. **News Ticker Manager**: Access `/admin/news-ticker` from the Admin sidebar, add/edit/toggle ticker items, and verify updates stream live to the top portal ticker.
+3. **Roll Number Slip Instructions**: Open "Manage Scholarship Registrations", edit instructions, generate a Roll Number Slip PDF, and verify the customized rules render in Section 3 without overlapping text.

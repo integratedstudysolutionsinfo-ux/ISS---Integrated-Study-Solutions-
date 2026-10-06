@@ -100,6 +100,7 @@ const ManageCertificates = lazy(() => import('./pages/admin/ManageCertificates')
 const ManageNewsletter = lazy(() => import('./pages/admin/ManageNewsletter'));
 const ManageScholarshipResults = lazy(() => import('./pages/admin/ManageScholarshipResults'));
 const ManageScholarshipRegistrations = lazy(() => import('./pages/admin/ManageScholarshipRegistrations'));
+const ManageNewsTicker = lazy(() => import('./pages/admin/ManageNewsTicker'));
 const ManageAdminAccounts = lazy(() => import('./pages/admin/ManageAdminAccounts'));
 
 function ScrollToTop() {
@@ -159,6 +160,7 @@ export default function App() {
               <Route path="tests" element={<AdminTests />} />
               <Route path="tests/preview/:testId" element={<TestPlayer isPreviewMode={true} returnUrl="/admin/tests" />} />
               <Route path="announcements" element={<AdminAnnouncements />} />
+              <Route path="news-ticker" element={<ManageNewsTicker />} />
               <Route path="gallery" element={<AdminGallery />} />
               <Route path="faqs" element={<AdminFaq />} />
               <Route path="inquiries" element={<AdminInquiries />} />

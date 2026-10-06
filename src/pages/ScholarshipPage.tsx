@@ -306,83 +306,28 @@ export default function ScholarshipPage() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-['Poppins',sans-serif]">
       
-      {/* Hero Header */}
-      <section className="relative py-20 bg-gradient-to-b from-[#0a0e1a] via-[#0f172a] to-[#0a0e1a] text-white overflow-hidden">
+      {/* Compact Hero Header */}
+      <section className="relative py-12 bg-gradient-to-b from-[#0a0e1a] via-[#0f172a] to-[#0a0e1a] text-white overflow-hidden">
         <div className="absolute inset-0 pointer-events-none opacity-20 bg-[radial-gradient(#38bdf8_1px,transparent_1px)] [background-size:24px_24px]" />
         
         <div className="max-w-5xl mx-auto px-4 sm:px-6 relative z-10 text-center">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-bold uppercase tracking-wider mb-4">
-            <GraduationCap className="w-4 h-4 text-sky-400" />
-            <span>Accessible Academic Excellence</span>
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/20 border border-amber-400/30 text-amber-300 text-xs font-bold uppercase tracking-wider mb-3">
+            <GraduationCap className="w-4 h-4 text-amber-400" />
+            <span>Official Admissions &amp; Financial Aid Portal</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-serif font-bold text-white tracking-tight mb-4">
-            Scholarships at The Atlas Academy
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-serif font-bold text-white tracking-tight mb-2">
+            Scholarship Application Form
           </h1>
 
-          <p className="max-w-2xl mx-auto text-slate-300 text-sm sm:text-base leading-relaxed">
-            Financial barriers must never extinguish intellectual ambition. We award full and partial scholarships to deserving cadets and scholars who demonstrate drive and character.
+          <p className="max-w-2xl mx-auto text-slate-300 text-xs sm:text-sm leading-relaxed">
+            Please complete the multi-step official scholarship form below with authentic personal, academic, and verification details.
           </p>
         </div>
       </section>
 
-      {/* Scholarship Categories */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 -mt-10 relative z-20">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          
-          {/* Merit Card */}
-          <div className="bg-white rounded-2xl p-6 shadow-xl border border-slate-200 hover:border-amber-400/80 transition-all group">
-            <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <Award className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-serif font-bold text-slate-900 mb-2">
-              Merit Scholarships
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed mb-4">
-              Up to 100% tuition concession awarded to top board scorers, high entrance test percentiles, and academic distinction holders.
-            </p>
-            <div className="text-[11px] font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-full inline-block">
-              Threshold: &gt;85% in Board Exams
-            </div>
-          </div>
-
-          {/* Need-Based Card */}
-          <div className="bg-white rounded-2xl p-6 shadow-xl border border-slate-200 hover:border-sky-400/80 transition-all group">
-            <div className="w-12 h-12 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <HeartHandshake className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-serif font-bold text-slate-900 mb-2">
-              Need-Based Aid
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed mb-4">
-              Comprehensive financial stipends and tuition waivers dedicated to orphans, low-income families, and children of martyrs.
-            </p>
-            <div className="text-[11px] font-bold text-sky-700 bg-sky-50 px-3 py-1 rounded-full inline-block">
-              Income Certification Required
-            </div>
-          </div>
-
-          {/* Sports & Talent Card */}
-          <div className="bg-white rounded-2xl p-6 shadow-xl border border-slate-200 hover:border-emerald-400/80 transition-all group">
-            <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
-              <Trophy className="w-6 h-6" />
-            </div>
-            <h3 className="text-lg font-serif font-bold text-slate-900 mb-2">
-              Sports & Leadership
-            </h3>
-            <p className="text-xs text-slate-600 leading-relaxed mb-4">
-              Specialized coaching grants for national/divisional athletes, outstanding debaters, and demonstrated cadet leadership qualities.
-            </p>
-            <div className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full inline-block">
-              State / Regional Certificates
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* Main Application Area */}
-      <section className="max-w-4xl mx-auto px-4 sm:px-6 py-16">
+      {/* Main Application Form Area - APPEARS FIRST */}
+      <section id="scholarship-form" className="max-w-4xl mx-auto px-4 sm:px-6 py-8 relative z-20">
         
         {successTrackingId ? (
           /* Success Screen */
@@ -1347,6 +1292,70 @@ export default function ScholarshipPage() {
           </div>
         )}
 
+      </section>
+
+      {/* Secondary Scholarship Category Reference Section (Below Form) */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 border-t border-slate-200/80">
+        <div className="text-center mb-8">
+          <h3 className="text-xl font-serif font-bold text-slate-900">
+            Available Scholarship Classifications &amp; Guidelines
+          </h3>
+          <p className="text-xs text-slate-500 mt-1">
+            Learn more about criteria for Merit, Need-Based, and Sports Grants
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          
+          {/* Merit Card */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:border-amber-400/80 transition-all group">
+            <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+              <Award className="w-6 h-6" />
+            </div>
+            <h4 className="text-base font-serif font-bold text-slate-900 mb-2">
+              Merit Scholarships
+            </h4>
+            <p className="text-xs text-slate-600 leading-relaxed mb-4">
+              Up to 100% tuition concession awarded to top board scorers, high entrance test percentiles, and academic distinction holders.
+            </p>
+            <div className="text-[11px] font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-full inline-block">
+              Threshold: &gt;85% in Board Exams
+            </div>
+          </div>
+
+          {/* Need-Based Card */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:border-sky-400/80 transition-all group">
+            <div className="w-12 h-12 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+              <HeartHandshake className="w-6 h-6" />
+            </div>
+            <h4 className="text-base font-serif font-bold text-slate-900 mb-2">
+              Need-Based Financial Aid
+            </h4>
+            <p className="text-xs text-slate-600 leading-relaxed mb-4">
+              Comprehensive financial stipends and tuition waivers dedicated to orphans, low-income families, and children of martyrs.
+            </p>
+            <div className="text-[11px] font-bold text-sky-700 bg-sky-50 px-3 py-1 rounded-full inline-block">
+              Income Certification Required
+            </div>
+          </div>
+
+          {/* Sports & Talent Card */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm border border-slate-200 hover:border-emerald-400/80 transition-all group">
+            <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+              <Trophy className="w-6 h-6" />
+            </div>
+            <h4 className="text-base font-serif font-bold text-slate-900 mb-2">
+              Sports &amp; Special Talent
+            </h4>
+            <p className="text-xs text-slate-600 leading-relaxed mb-4">
+              Specialized coaching grants for national/divisional athletes, outstanding debaters, and Hafiz-e-Quran candidates.
+            </p>
+            <div className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full inline-block">
+              State / Regional Certificates
+            </div>
+          </div>
+
+        </div>
       </section>
 
     </div>

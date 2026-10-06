@@ -28,7 +28,8 @@ import {
   HeartHandshake,
   Mail,
   ShieldCheck,
-  Ticket
+  Ticket,
+  Megaphone
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -66,6 +67,7 @@ export default function AdminLayout() {
     { to: '/admin/scholarship-registrations', icon: Ticket, label: 'Scholarship Roll Numbers', permKey: 'manageScholarships' },
     { to: '/admin/scholarship-results', icon: Award, label: 'Scholarship Results', permKey: 'manageScholarshipResults' },
     { to: '/admin/announcements', icon: Bell, label: 'Announcements', permKey: 'manageAnnouncements' },
+    { to: '/admin/news-ticker', icon: Megaphone, label: 'News Ticker Manager', permKey: 'manageAnnouncements' },
     { to: '/admin/newsletter', icon: Mail, label: 'Monthly Newsletter', permKey: 'manageNewsletter' },
     { to: '/admin/gallery', icon: ImageIcon, label: 'Gallery', permKey: 'manageGallery' },
     { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox', permKey: 'manageInquiries' },

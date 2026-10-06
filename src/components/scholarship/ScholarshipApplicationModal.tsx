@@ -396,7 +396,7 @@ export default function ScholarshipApplicationModal({
                 Official Application Form
               </div>
               <h2 className="text-xl sm:text-2xl font-serif font-bold text-white leading-tight">
-                Scholarship & Aid Registration
+                Scholarship Form Registration
               </h2>
             </div>
           </div>
