@@ -27,7 +27,8 @@ import {
   Star,
   HeartHandshake,
   Mail,
-  ShieldCheck
+  ShieldCheck,
+  Ticket
 } from 'lucide-react';
 
 export default function AdminLayout() {
@@ -62,6 +63,7 @@ export default function AdminLayout() {
     { to: '/admin/courses', icon: BookOpen, label: 'Manage Courses', permKey: 'manageCourses' },
     { to: '/admin/fees', icon: CreditCard, label: 'Fee Management', permKey: 'manageFees' },
     { to: '/admin/tests', icon: FileText, label: 'Tests & Results', permKey: 'manageTests' },
+    { to: '/admin/scholarship-registrations', icon: Ticket, label: 'Scholarship Roll Numbers', permKey: 'manageScholarships' },
     { to: '/admin/scholarship-results', icon: Award, label: 'Scholarship Results', permKey: 'manageScholarshipResults' },
     { to: '/admin/announcements', icon: Bell, label: 'Announcements', permKey: 'manageAnnouncements' },
     { to: '/admin/newsletter', icon: Mail, label: 'Monthly Newsletter', permKey: 'manageNewsletter' },

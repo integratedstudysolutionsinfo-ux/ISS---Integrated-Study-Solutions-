@@ -26,7 +26,8 @@ import {
   Search, 
   Download,
   User,
-  LogIn
+  LogIn,
+  Ticket
 } from 'lucide-react';
 import NavbarSearch from './NavbarSearch';
 
@@ -53,7 +54,7 @@ export default function Navbar() {
 
   const isAboutActive = ['/about', '/blog', '/student-of-the-month', '/gallery', '/announcements', '/partners'].some(p => currentPath.startsWith(p));
   const isCoursesActive = ['/courses', '/programs', '/results'].some(p => currentPath.startsWith(p));
-  const isAdmissionsActive = ['/admissions', '/apply', '/scholarships', '/scholarship-tests', '/scholarship-results', '/prospectus'].some(p => currentPath.startsWith(p));
+  const isAdmissionsActive = ['/admissions', '/apply', '/scholarships', '/scholarship-tests', '/scholarship-roll-numbers', '/scholarship-results', '/prospectus'].some(p => currentPath.startsWith(p));
 
   const closeMobileMenu = () => {
     setMobileOpen(false);
@@ -280,6 +281,13 @@ export default function Navbar() {
                   <span>Scholarship Tests (Guest)</span>
                 </Link>
                 <Link 
+                  to="/scholarship-roll-numbers" 
+                  className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-amber-700 font-bold transition-colors ${currentPath === '/scholarship-roll-numbers' ? 'text-amber-700 font-extrabold bg-amber-50/60' : ''}`}
+                >
+                  <Ticket className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>Scholarship Roll Numbers</span>
+                </Link>
+                <Link 
                   to="/scholarship-results" 
                   className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-amber-700 font-bold transition-colors ${currentPath === '/scholarship-results' ? 'text-amber-700 font-extrabold bg-amber-50/60' : ''}`}
                 >
@@ -490,6 +498,16 @@ export default function Navbar() {
               >
                 <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>Scholarship Tests (Guest)</span>
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/scholarship-roll-numbers"
+                className={`text-xs py-1 transition-colors flex items-center gap-2 ${
+                  currentPath === '/scholarship-roll-numbers' ? 'text-amber-300 font-extrabold' : 'text-white hover:text-amber-300 font-semibold'
+                }`}
+              >
+                <Ticket className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>Scholarship Roll Numbers</span>
               </Link>
               <Link
                 onClick={closeMobileMenu}

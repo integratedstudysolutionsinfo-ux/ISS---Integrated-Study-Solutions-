@@ -40,6 +40,35 @@ export interface ScholarshipSubmission {
   awardPercentage?: number; // e.g. 100, 75, 50, 25
   awardNotes?: string;
   decisionUpdatedAt?: any;
+  rollNumber?: string; // Roll number used to enter exam
+}
+
+export interface ScholarshipRegistration {
+  id: string;
+  testId: string;
+  testTitle: string;
+  subject?: string;
+  studentName: string;
+  fatherName: string;
+  cnic: string;
+  cleanCnic: string;
+  phone: string;
+  email?: string;
+  gender?: string;
+  currentClassOrDegree?: string;
+  currentInstitute?: string;
+  address?: string;
+  applicantPhotoUrl?: string; // base64 passport photo
+  rollNumber: string; // Assigned roll number
+  isRollNumberPublished: boolean;
+  publishedAt?: any;
+  testDate: string;
+  testTime?: string;
+  reportingTime?: string;
+  venue?: string;
+  examMode?: 'ONLINE_CBT' | 'ON_CAMPUS' | 'HYBRID';
+  createdAt: any;
+  notes?: string;
 }
 
 /**
@@ -127,6 +156,7 @@ export async function submitScholarshipExam(params: {
   studentName: string;
   fatherName: string;
   cnic: string;
+  rollNumber?: string;
   selectedAnswers: { [questionId: string]: number }; // questionId -> selectedIndex
 }): Promise<{
   success: boolean;
@@ -138,7 +168,7 @@ export async function submitScholarshipExam(params: {
   submissionId?: string;
   message?: string;
 }> {
-  const { testId, studentName, fatherName, cnic, selectedAnswers } = params;
+  const { testId, studentName, fatherName, cnic, rollNumber, selectedAnswers } = params;
   const clean = cleanCnicDigits(cnic);
   const formattedCnic = formatCnic(cnic);
 
@@ -200,6 +230,7 @@ export async function submitScholarshipExam(params: {
     fatherName: fatherName.trim(),
     cnic: formattedCnic,
     cleanCnic: clean,
+    rollNumber: (rollNumber || '').trim().toUpperCase(),
     score: obtainedScore,
     totalMarks: totalCalculatedMarks,
     percentage,
@@ -391,4 +422,306 @@ export async function bulkUpdateScholarshipAwardDecisions(
   await Promise.all(
     submissionIds.map(id => updateScholarshipAwardDecision(id, params))
   );
+}
+
+// ============================================================================
+// SCHOLARSHIP TEST REGISTRATION & ROLL NUMBER MANAGEMENT
+// ============================================================================
+
+/**
+ * Check if candidate with this CNIC has already registered for a specific test
+ */
+export async function checkCnicAlreadyRegistered(
+  testId: string, 
+  rawCnic: string
+): Promise<{ registered: boolean; existingRegistration?: ScholarshipRegistration }> {
+  const clean = cleanCnicDigits(rawCnic);
+  if (!clean || clean.length < 5) return { registered: false };
+
+  try {
+    const q = query(
+      collection(db, 'scholarship_registrations'),
+      where('testId', '==', testId)
+    );
+    const snap = await getDocs(q);
+    if (snap.empty) return { registered: false };
+
+    const match = snap.docs.find(d => {
+      const data = d.data();
+      const rClean = data.cleanCnic || cleanCnicDigits(data.cnic);
+      return rClean === clean;
+    });
+
+    if (match) {
+      return {
+        registered: true,
+        existingRegistration: { id: match.id, ...match.data() } as ScholarshipRegistration
+      };
+    }
+    return { registered: false };
+  } catch (err) {
+    console.error('Error checking CNIC registration:', err);
+    return { registered: false };
+  }
+}
+
+/**
+ * Register a candidate for a scholarship test
+ */
+export async function createScholarshipRegistration(params: {
+  testId: string;
+  testTitle: string;
+  subject?: string;
+  studentName: string;
+  fatherName: string;
+  cnic: string;
+  phone: string;
+  email?: string;
+  gender?: string;
+  currentClassOrDegree?: string;
+  currentInstitute?: string;
+  address?: string;
+  applicantPhotoUrl?: string;
+  testDate?: string;
+  testTime?: string;
+  reportingTime?: string;
+  venue?: string;
+  examMode?: 'ONLINE_CBT' | 'ON_CAMPUS' | 'HYBRID';
+}): Promise<ScholarshipRegistration> {
+  const clean = cleanCnicDigits(params.cnic);
+  const formattedCnic = formatCnic(params.cnic);
+
+  // Check duplicate
+  const check = await checkCnicAlreadyRegistered(params.testId, params.cnic);
+  if (check.registered) {
+    throw new Error(`Candidate with CNIC (${formattedCnic}) is already registered for this test with Roll No: ${check.existingRegistration?.rollNumber || 'Pending'}.`);
+  }
+
+  const regRef = doc(collection(db, 'scholarship_registrations'));
+  const newRegistration: ScholarshipRegistration = {
+    id: regRef.id,
+    testId: params.testId,
+    testTitle: params.testTitle,
+    subject: params.subject || '',
+    studentName: params.studentName.trim(),
+    fatherName: params.fatherName.trim(),
+    cnic: formattedCnic,
+    cleanCnic: clean,
+    phone: params.phone.trim(),
+    email: params.email?.trim() || '',
+    gender: params.gender || 'MALE',
+    currentClassOrDegree: params.currentClassOrDegree?.trim() || '',
+    currentInstitute: params.currentInstitute?.trim() || '',
+    address: params.address?.trim() || '',
+    applicantPhotoUrl: params.applicantPhotoUrl || '',
+    rollNumber: '', // Unassigned initially, admin will assign
+    isRollNumberPublished: false,
+    testDate: params.testDate || new Date().toISOString().split('T')[0],
+    testTime: params.testTime || '10:00 AM PKT',
+    reportingTime: params.reportingTime || '09:15 AM PKT',
+    venue: params.venue || 'ISS Main Campus, Yousaf Plaza, Mardan Road, Charsadda',
+    examMode: params.examMode || 'ONLINE_CBT',
+    createdAt: serverTimestamp()
+  };
+
+  await setDoc(regRef, newRegistration);
+  return newRegistration;
+}
+
+/**
+ * Fetch all registrations (with optional testId filter)
+ */
+export async function fetchScholarshipRegistrations(testId?: string): Promise<ScholarshipRegistration[]> {
+  try {
+    const snap = await getDocs(collection(db, 'scholarship_registrations'));
+    if (snap.empty) return [];
+
+    let list = snap.docs.map(d => ({ id: d.id, ...d.data() } as ScholarshipRegistration));
+
+    if (testId && testId !== 'ALL') {
+      list = list.filter(r => r.testId === testId);
+    }
+
+    // Sort by createdAt descending (or rollNumber if assigned)
+    return list.sort((a, b) => {
+      const timeA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : 0;
+      const timeB = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : 0;
+      return timeB - timeA;
+    });
+  } catch (err) {
+    console.error('Error fetching registrations:', err);
+    return [];
+  }
+}
+
+/**
+ * Update an individual registration (roll number, schedule, venue, status)
+ */
+export async function updateScholarshipRegistration(
+  regId: string, 
+  updates: Partial<ScholarshipRegistration>
+): Promise<void> {
+  const ref = doc(db, 'scholarship_registrations', regId);
+  const payload: any = { ...updates };
+  if (updates.isRollNumberPublished !== undefined) {
+    payload.publishedAt = updates.isRollNumberPublished ? serverTimestamp() : null;
+  }
+  await updateDoc(ref, payload);
+}
+
+/**
+ * Delete a registration
+ */
+export async function deleteScholarshipRegistration(regId: string): Promise<void> {
+  await deleteDoc(doc(db, 'scholarship_registrations', regId));
+}
+
+/**
+ * Auto-assign sequential roll numbers to all candidates for a test
+ * e.g., ISS-SCH-2026-001, ISS-SCH-2026-002...
+ */
+export async function autoAssignSequentialRollNumbers(params: {
+  testId: string;
+  prefix?: string;
+  startSeq?: number;
+  digits?: number;
+  autoPublish?: boolean;
+}): Promise<{ updatedCount: number }> {
+  const { 
+    testId, 
+    prefix = `ISS-SCH-${new Date().getFullYear()}-`, 
+    startSeq = 1, 
+    digits = 3,
+    autoPublish = true
+  } = params;
+
+  const registrations = await fetchScholarshipRegistrations(testId);
+  if (registrations.length === 0) return { updatedCount: 0 };
+
+  // Sort earliest applicant first to get earlier roll number
+  const sorted = [...registrations].sort((a, b) => {
+    const timeA = a.createdAt?.toDate ? a.createdAt.toDate().getTime() : 0;
+    const timeB = b.createdAt?.toDate ? b.createdAt.toDate().getTime() : 0;
+    return timeA - timeB;
+  });
+
+  let currentSeq = startSeq;
+  let updatedCount = 0;
+
+  for (const reg of sorted) {
+    const seqStr = String(currentSeq).padStart(digits, '0');
+    const assignedRollNo = `${prefix}${seqStr}`;
+
+    const updateData: Partial<ScholarshipRegistration> = {
+      rollNumber: assignedRollNo,
+      isRollNumberPublished: autoPublish
+    };
+
+    await updateScholarshipRegistration(reg.id, updateData);
+    currentSeq++;
+    updatedCount++;
+  }
+
+  return { updatedCount };
+}
+
+/**
+ * Bulk publish or unpublish roll numbers
+ */
+export async function bulkPublishRollNumbers(
+  registrationIds: string[], 
+  isPublished: boolean
+): Promise<void> {
+  await Promise.all(
+    registrationIds.map(id => updateScholarshipRegistration(id, { isRollNumberPublished: isPublished }))
+  );
+}
+
+/**
+ * Public Search: find published roll numbers by candidate CNIC
+ */
+export async function searchPublicScholarshipRollNumber(rawCnic: string): Promise<ScholarshipRegistration[]> {
+  const clean = cleanCnicDigits(rawCnic);
+  if (!clean || clean.length < 5) return [];
+
+  try {
+    const snap = await getDocs(collection(db, 'scholarship_registrations'));
+    if (snap.empty) return [];
+
+    const matches = snap.docs
+      .map(d => ({ id: d.id, ...d.data() } as ScholarshipRegistration))
+      .filter(r => {
+        // Must be published and have a non-empty roll number
+        if (!r.isRollNumberPublished || !r.rollNumber) return false;
+        const rClean = r.cleanCnic || cleanCnicDigits(r.cnic);
+        return rClean === clean;
+      });
+
+    return matches;
+  } catch (err) {
+    console.error('Error searching public roll number:', err);
+    return [];
+  }
+}
+
+/**
+ * Verify candidate roll number before entering test
+ */
+export async function verifyRollNumberForTest(
+  testId: string, 
+  rawCnic: string, 
+  rollNumber: string
+): Promise<{ valid: boolean; registration?: ScholarshipRegistration; message?: string }> {
+  const clean = cleanCnicDigits(rawCnic);
+  const targetRoll = (rollNumber || '').trim().toUpperCase();
+
+  if (!clean || !targetRoll) {
+    return { valid: false, message: 'Please provide both CNIC and official Roll Number.' };
+  }
+
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'scholarship_registrations'), where('testId', '==', testId))
+    );
+
+    if (snap.empty) {
+      return { 
+        valid: false, 
+        message: 'No applicant registration records found for this scholarship examination.' 
+      };
+    }
+
+    const reg = snap.docs
+      .map(d => ({ id: d.id, ...d.data() } as ScholarshipRegistration))
+      .find(r => {
+        const rClean = r.cleanCnic || cleanCnicDigits(r.cnic);
+        return rClean === clean;
+      });
+
+    if (!reg) {
+      return { 
+        valid: false, 
+        message: 'No scholarship registration record found for this CNIC. Please submit an application form first.' 
+      };
+    }
+
+    if (!reg.isRollNumberPublished || !reg.rollNumber) {
+      return { 
+        valid: false, 
+        message: 'Your roll number has not yet been assigned or published by the administration. Please check back shortly in the Scholarship Roll Numbers section.' 
+      };
+    }
+
+    if (reg.rollNumber.trim().toUpperCase() !== targetRoll) {
+      return { 
+        valid: false, 
+        message: `The entered roll number (${targetRoll}) does not match the official roll number assigned to your CNIC (${reg.rollNumber}).` 
+      };
+    }
+
+    return { valid: true, registration: reg };
+  } catch (err: any) {
+    console.error('Error verifying roll number:', err);
+    return { valid: false, message: err.message || 'Error checking roll number verification.' };
+  }
 }

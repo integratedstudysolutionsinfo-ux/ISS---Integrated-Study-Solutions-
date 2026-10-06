@@ -30,6 +30,7 @@ export default function ScholarshipTestRunner() {
     studentName: string;
     fatherName: string;
     cnic: string;
+    rollNumber?: string;
     passingPercentage: number;
   } | null>(null);
 
@@ -145,6 +146,7 @@ export default function ScholarshipTestRunner() {
         studentName: guestData.studentName,
         fatherName: guestData.fatherName,
         cnic: guestData.cnic,
+        rollNumber: guestData.rollNumber,
         selectedAnswers
       });
 
@@ -213,6 +215,12 @@ export default function ScholarshipTestRunner() {
               <span className="text-slate-500 font-medium">CNIC / B-Form:</span>
               <strong className="font-mono text-slate-900">{guestData?.cnic}</strong>
             </div>
+            {guestData?.rollNumber && (
+              <div className="flex justify-between">
+                <span className="text-slate-500 font-medium">Roll Number:</span>
+                <strong className="font-mono text-amber-800">{guestData.rollNumber}</strong>
+              </div>
+            )}
           </div>
 
           {/* Score & Pass/Fail Badge */}
@@ -266,7 +274,11 @@ export default function ScholarshipTestRunner() {
       <header className="bg-slate-950 border-b border-slate-800 px-6 py-4 flex items-center justify-between sticky top-0 z-40">
         <div>
           <h1 className="text-sm font-bold text-slate-200 truncate max-w-md">{test?.title}</h1>
-          <p className="text-[11px] text-slate-400">Candidate: <strong className="text-amber-400">{guestData?.studentName}</strong> ({guestData?.cnic})</p>
+          <p className="text-[11px] text-slate-400">
+            Candidate: <strong className="text-amber-400">{guestData?.studentName}</strong> 
+            {guestData?.rollNumber && <> • Roll No: <strong className="text-amber-300 font-mono">{guestData.rollNumber}</strong></>}
+            {' '}({guestData?.cnic})
+          </p>
         </div>
 
         <div className="flex items-center gap-4">

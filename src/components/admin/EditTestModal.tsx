@@ -63,6 +63,11 @@ export default function EditTestModal({
   const [isScholarshipTest, setIsScholarshipTest] = useState(false);
   const [scholarshipAccessKey, setScholarshipAccessKey] = useState('');
   const [passingPercentage, setPassingPercentage] = useState(50);
+  const [testTime, setTestTime] = useState('10:00 AM PKT');
+  const [reportingTime, setReportingTime] = useState('09:15 AM PKT');
+  const [examVenue, setExamVenue] = useState('ISS Main Campus, Yousaf Plaza, Mardan Road, Charsadda');
+  const [examMode, setExamMode] = useState<'ONLINE_CBT' | 'ON_CAMPUS' | 'HYBRID'>('ONLINE_CBT');
+  const [registrationDeadline, setRegistrationDeadline] = useState('');
 
   // Questions State
   const [questions, setQuestions] = useState<CbtQuestion[]>([]);
@@ -105,6 +110,11 @@ export default function EditTestModal({
         setIsScholarshipTest(targetTest.isScholarshipTest || false);
         setScholarshipAccessKey(targetTest.scholarshipAccessKey || '');
         setPassingPercentage(targetTest.passingPercentage !== undefined ? targetTest.passingPercentage : 50);
+        setTestTime(targetTest.testTime || '10:00 AM PKT');
+        setReportingTime(targetTest.reportingTime || '09:15 AM PKT');
+        setExamVenue(targetTest.examVenue || 'ISS Main Campus, Yousaf Plaza, Mardan Road, Charsadda');
+        setExamMode(targetTest.examMode || 'ONLINE_CBT');
+        setRegistrationDeadline(targetTest.registrationDeadline || '');
 
         // Fetch programs & batches dropdowns
         const [progs, bts] = await Promise.all([
@@ -249,7 +259,12 @@ export default function EditTestModal({
         // Scholarship attributes
         isScholarshipTest,
         scholarshipAccessKey: isScholarshipTest ? (scholarshipAccessKey.trim().toUpperCase() || 'ISS-SCHOLAR') : '',
-        passingPercentage: isScholarshipTest ? (Number(passingPercentage) || 50) : 50
+        passingPercentage: isScholarshipTest ? (Number(passingPercentage) || 50) : 50,
+        testTime: isScholarshipTest ? testTime.trim() : undefined,
+        reportingTime: isScholarshipTest ? reportingTime.trim() : undefined,
+        examVenue: isScholarshipTest ? examVenue.trim() : undefined,
+        examMode: isScholarshipTest ? examMode : undefined,
+        registrationDeadline: isScholarshipTest ? registrationDeadline.trim() : undefined
       };
 
       await updateCbtTestAndQuestions(test.id, updatedPayload, questions);
@@ -537,8 +552,63 @@ export default function EditTestModal({
                         <span className="text-xs font-bold text-slate-600">%</span>
                       </div>
                       <p className="text-[11px] text-slate-500 mt-1">
-                        Students scoring at or above this percentage will be marked as <strong className="text-emerald-700">PASS</strong>; below will be marked as <strong className="text-red-700">FAIL</strong>.
+                        Students scoring at or above this percentage will be marked as <strong className="text-emerald-700">PASS</strong>.
                       </p>
+                    </div>
+
+                    {/* Announcement: Date & Time Details */}
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Test Start Time (Announced)
+                      </label>
+                      <input
+                        type="text"
+                        value={testTime}
+                        onChange={e => setTestTime(e.target.value)}
+                        placeholder="e.g. 10:00 AM PKT"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-slate-900 text-xs font-medium focus:ring-2 focus:ring-amber-500 outline-none bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Mandatory Reporting Time
+                      </label>
+                      <input
+                        type="text"
+                        value={reportingTime}
+                        onChange={e => setReportingTime(e.target.value)}
+                        placeholder="e.g. 09:15 AM PKT"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-slate-900 text-xs font-medium focus:ring-2 focus:ring-amber-500 outline-none bg-white"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Examination Mode
+                      </label>
+                      <select
+                        value={examMode}
+                        onChange={e => setExamMode(e.target.value as any)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-slate-900 text-xs font-bold focus:ring-2 focus:ring-amber-500 outline-none bg-white"
+                      >
+                        <option value="ONLINE_CBT">Online Computer-Based Testing (CBT)</option>
+                        <option value="ON_CAMPUS">On-Campus Physical Exam</option>
+                        <option value="HYBRID">Hybrid (Online CBT / On-Campus)</option>
+                      </select>
+                    </div>
+
+                    <div className="md:col-span-2">
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1.5">
+                        Designated Examination Venue / Portal Address
+                      </label>
+                      <input
+                        type="text"
+                        value={examVenue}
+                        onChange={e => setExamVenue(e.target.value)}
+                        placeholder="e.g. ISS Main Campus, Yousaf Plaza, Mardan Road, Charsadda"
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-amber-300 text-slate-900 text-xs font-medium focus:ring-2 focus:ring-amber-500 outline-none bg-white"
+                      />
                     </div>
                   </div>
                 )}

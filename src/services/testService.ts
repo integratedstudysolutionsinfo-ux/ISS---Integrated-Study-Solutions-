@@ -36,6 +36,11 @@ export interface CbtTest {
   isScholarshipTest?: boolean;
   scholarshipAccessKey?: string;
   passingPercentage?: number;
+  testTime?: string;
+  reportingTime?: string;
+  registrationDeadline?: string;
+  examVenue?: string;
+  examMode?: 'ONLINE_CBT' | 'ON_CAMPUS' | 'HYBRID';
 }
 
 export interface CbtQuestion {

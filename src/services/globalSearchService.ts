@@ -60,6 +60,15 @@ const ADMISSION_TOPICS: SearchResultItem[] = [
     badgeColor: 'bg-amber-50 text-amber-800 border-amber-200'
   },
   {
+    id: 'adm-scholarship-roll-numbers',
+    title: 'Scholarship Roll Number Slips',
+    subtitle: 'Search CNIC to view and download official scholarship examination slip with photo & venue',
+    type: 'admission',
+    categoryLabel: 'Roll Numbers',
+    url: '/scholarship-roll-numbers',
+    badgeColor: 'bg-amber-50 text-amber-800 border-amber-200'
+  },
+  {
     id: 'adm-scholarship-results',
     title: 'Public Scholarship Results & Scorecards',
     subtitle: 'Search official merit exam scores and tuition waiver awards by CNIC',
