@@ -1,6 +1,6 @@
 {
-  "summary":  "Implementation plan for News Ticker badge label update to 'Updates', reducing the 'All notices' container size, slowing down ticker marquee speed to 65s, and adding vertical breathing room above the hero heading in Home.tsx.",
-  "updatedAt":  "2026-10-06T10:15:11.193249616Z",
+  "summary":  "Comprehensive plan to unify the Scholarship Test application with the full multi-section Scholarships & Aid form, enforce mandatory validation across all sections, enable admin document viewing and multi-page official application dossier PDF download, and integrate roll number assignment and publishing.",
+  "updatedAt":  "2026-10-06T10:26:45.115763055Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

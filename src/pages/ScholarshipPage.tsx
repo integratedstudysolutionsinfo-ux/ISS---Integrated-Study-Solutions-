@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
 import { 
   GraduationCap, 
@@ -14,9 +15,15 @@ import {
   ShieldCheck, 
   AlertCircle,
   Copy,
-  Check
+  Check,
+  Eye
 } from 'lucide-react';
 import { submitScholarshipApplication } from '../services/scholarshipService';
+import { 
+  createScholarshipRegistration, 
+  formatCnic, 
+  cleanCnicDigits 
+} from '../services/scholarshipTestService';
 import { ScholarshipApplication } from '../types';
 
 export default function ScholarshipPage() {
@@ -131,18 +138,39 @@ export default function ScholarshipPage() {
   const validateStep = (currentStep: number): boolean => {
     setErrorMsg('');
     if (currentStep === 1) {
-      if (!formData.applicantName.trim() || !formData.fatherName.trim() || !formData.phone.trim() || !formData.email.trim()) {
-        setErrorMsg('Please complete all required personal details (Name, Father Name, Phone, Email).');
+      if (!formData.applicantName.trim() || !formData.fatherName.trim() || !formData.phone.trim() || !formData.email.trim() || !formData.cnic.trim() || !formData.dob || !formData.address.trim()) {
+        setErrorMsg('Please complete all personal and contact details marked with an asterisk (Name, Father Name, CNIC, DOB, Phone, Email, Address).');
+        return false;
+      }
+      if (cleanCnicDigits(formData.cnic).length < 13) {
+        setErrorMsg('Please enter a valid 13-digit CNIC / B-Form number.');
         return false;
       }
     } else if (currentStep === 2) {
-      if (!formData.obtainedMarks || obtainedNum <= 0) {
-        setErrorMsg('Please enter valid obtained marks.');
+      if (!formData.currentSchool.trim() || !formData.lastExam || !formData.obtainedMarks || obtainedNum <= 0) {
+        setErrorMsg('Please complete academic records with valid institution and marks.');
+        return false;
+      }
+      if (obtainedNum > totalNum) {
+        setErrorMsg('Obtained marks cannot exceed total marks.');
         return false;
       }
     } else if (currentStep === 3) {
       if (!formData.reason.trim() || formData.reason.length < 30) {
         setErrorMsg('Please provide a substantive statement of purpose (at least 30 characters).');
+        return false;
+      }
+      if (!formData.householdIncome) {
+        setErrorMsg('Please select your household monthly income bracket.');
+        return false;
+      }
+    } else if (currentStep === 4) {
+      if (!formData.applicantPhotoBase64) {
+        setErrorMsg('A candidate passport photograph is mandatory.');
+        return false;
+      }
+      if (formData.supportingDocumentsBase64.length === 0) {
+        setErrorMsg('At least one verification document (e.g. DMC / Marksheet, B-Form, or Salary Certificate) is mandatory.');
         return false;
       }
     }
@@ -169,10 +197,11 @@ export default function ScholarshipPage() {
       setSubmitting(true);
       setErrorMsg('');
 
+      // 1. Submit general scholarship aid record
       const docId = await submitScholarshipApplication({
         applicantName: formData.applicantName.trim(),
         fatherName: formData.fatherName.trim(),
-        cnic: formData.cnic.trim(),
+        cnic: formatCnic(formData.cnic),
         dob: formData.dob,
         phone: formData.phone.trim(),
         email: formData.email.trim(),
@@ -190,6 +219,43 @@ export default function ScholarshipPage() {
         supportingDocumentsBase64: formData.supportingDocumentsBase64,
         applicantPhotoBase64: formData.applicantPhotoBase64
       });
+
+      // 2. Also register in scholarship_registrations to ensure full roll number lifecycle integration
+      try {
+        await createScholarshipRegistration({
+          testId: 'GENERAL_SCHOLARSHIP',
+          testTitle: `${formData.programAppliedFor} (${formData.scholarshipType} Scholarship)`,
+          subject: 'Comprehensive Assessment',
+          studentName: formData.applicantName.trim(),
+          fatherName: formData.fatherName.trim(),
+          cnic: formData.cnic.trim(),
+          phone: formData.phone.trim(),
+          email: formData.email.trim(),
+          gender: 'MALE',
+          dob: formData.dob,
+          address: formData.address.trim(),
+          currentClassOrDegree: formData.lastExam,
+          currentInstitute: formData.currentSchool.trim(),
+          lastExam: formData.lastExam,
+          obtainedMarks: obtainedNum,
+          totalMarks: totalNum,
+          percentage,
+          programAppliedFor: formData.programAppliedFor,
+          scholarshipType: formData.scholarshipType,
+          householdIncome: formData.householdIncome,
+          reason: formData.reason.trim(),
+          achievements: formData.achievements.trim(),
+          supportingDocumentsBase64: formData.supportingDocumentsBase64,
+          applicantPhotoUrl: formData.applicantPhotoBase64,
+          testDate: new Date().toISOString().split('T')[0],
+          testTime: '10:00 AM PKT',
+          reportingTime: '09:15 AM PKT',
+          venue: 'ISS Main Campus, Yousaf Plaza, Mardan Road, Charsadda',
+          examMode: 'ONLINE_CBT'
+        });
+      } catch (regErr) {
+        console.warn('Registration sync note:', regErr);
+      }
 
       setSuccessTrackingId(docId);
       window.scrollTo({ top: 100, behavior: 'smooth' });
@@ -332,6 +398,13 @@ export default function ScholarshipPage() {
             </div>
 
             <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <Link
+                to="/scholarship-roll-numbers"
+                className="w-full sm:w-auto px-6 py-2.5 bg-blue-900 text-white font-bold rounded-xl text-sm hover:bg-blue-800 transition-colors flex items-center justify-center gap-2 shadow-sm"
+              >
+                <Eye className="w-4 h-4" />
+                <span>Search Scholarship Roll Numbers</span>
+              </Link>
               <button
                 type="button"
                 onClick={() => {
@@ -362,12 +435,6 @@ export default function ScholarshipPage() {
               >
                 Submit Another Application
               </button>
-              <a
-                href="/prospectus"
-                className="w-full sm:w-auto px-6 py-2.5 bg-sky-50 text-sky-700 font-bold rounded-xl text-sm hover:bg-sky-100 transition-colors border border-sky-200"
-              >
-                Download Academy Prospectus
-              </a>
             </div>
           </div>
         ) : (

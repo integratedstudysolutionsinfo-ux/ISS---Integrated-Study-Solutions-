@@ -10,6 +10,7 @@ import {
 } from '../../services/scholarshipTestService';
 import { CbtTest } from '../../services/testService';
 import { downloadRollNumberSlipPdf } from '../../utils/scholarshipRollNoPdfGenerator';
+import { downloadApplicationDossierPdf } from '../../utils/scholarshipApplicationDossierPdfGenerator';
 import { 
   Award, 
   Ticket, 
@@ -31,7 +32,12 @@ import {
   User, 
   Check, 
   X,
-  FileSpreadsheet
+  FileSpreadsheet,
+  FileText,
+  ExternalLink,
+  ZoomIn,
+  Building2,
+  DollarSign
 } from 'lucide-react';
 
 export default function ManageScholarshipRegistrations() {
@@ -57,6 +63,9 @@ export default function ManageScholarshipRegistrations() {
 
   // Candidate Details Modal
   const [viewCandidate, setViewCandidate] = useState<ScholarshipRegistration | null>(null);
+
+  // Document Lightbox Preview
+  const [previewDocUrl, setPreviewDocUrl] = useState<string | null>(null);
 
   // Message notifications
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; msg: string } | null>(null);
@@ -584,11 +593,20 @@ export default function ManageScholarshipRegistrations() {
                             {reg.isRollNumberPublished ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
                           </button>
 
+                          {/* Complete Application Form Dossier PDF Download */}
+                          <button
+                            onClick={() => downloadApplicationDossierPdf(reg)}
+                            className="p-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 hover:bg-amber-100 transition-colors cursor-pointer"
+                            title="Download Complete Application Form (Official Dossier PDF)"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                          </button>
+
                           {/* PDF Slip Download */}
                           <button
                             onClick={() => downloadRollNumberSlipPdf(reg)}
                             disabled={!reg.rollNumber}
-                            className="p-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 hover:bg-blue-100 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 hover:bg-blue-100 transition-colors cursor-pointer disabled:opacity-40"
                             title="Download Official PDF Slip"
                           >
                             <Download className="w-3.5 h-3.5" />
@@ -598,7 +616,7 @@ export default function ManageScholarshipRegistrations() {
                           <button
                             onClick={() => setViewCandidate(reg)}
                             className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors cursor-pointer"
-                            title="View Full Application Details"
+                            title="View Full Application Details & Uploaded Documents"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </button>
@@ -714,14 +732,27 @@ export default function ManageScholarshipRegistrations() {
         </div>
       )}
 
-      {/* Candidate Full Details Modal */}
+      {/* Candidate Full Application Dossier Modal */}
       {viewCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-            <div className="bg-gradient-to-r from-blue-950 to-slate-900 text-white px-6 py-5 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 my-6">
+            
+            {/* Modal Header */}
+            <div className="bg-gradient-to-r from-blue-950 via-[#071733] to-blue-900 text-white px-6 py-5 flex items-center justify-between shrink-0">
               <div>
-                <span className="text-[10px] font-extrabold uppercase text-amber-400 tracking-wider">Candidate Profile</span>
-                <h3 className="text-base font-bold">{viewCandidate.studentName}</h3>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-extrabold uppercase text-amber-400 tracking-wider">
+                    Official Application Dossier
+                  </span>
+                  {viewCandidate.trackingId && (
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/10 text-slate-200 font-bold">
+                      {viewCandidate.trackingId}
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-lg font-serif font-bold text-white mt-0.5">
+                  {viewCandidate.studentName}
+                </h3>
               </div>
               <button 
                 onClick={() => setViewCandidate(null)}
@@ -731,75 +762,243 @@ export default function ManageScholarshipRegistrations() {
               </button>
             </div>
 
-            <div className="p-6 space-y-5">
-              <div className="flex items-center gap-4">
-                <div className="w-20 h-24 rounded-xl border border-slate-200 overflow-hidden bg-slate-100 shrink-0">
+            {/* Modal Scrollable Content */}
+            <div className="p-6 overflow-y-auto space-y-6 flex-1 text-xs">
+              
+              {/* Profile Card & Photo */}
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center sm:items-start gap-5">
+                <div 
+                  onClick={() => viewCandidate.applicantPhotoUrl && setPreviewDocUrl(viewCandidate.applicantPhotoUrl)}
+                  className="w-24 h-28 rounded-xl border border-slate-300 overflow-hidden bg-white shrink-0 cursor-pointer group relative shadow-inner"
+                  title="Click to enlarge photo"
+                >
                   {viewCandidate.applicantPhotoUrl ? (
-                    <img src={viewCandidate.applicantPhotoUrl} alt={viewCandidate.studentName} className="w-full h-full object-cover" />
+                    <>
+                      <img src={viewCandidate.applicantPhotoUrl} alt={viewCandidate.studentName} className="w-full h-full object-cover" />
+                      <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
+                        <ZoomIn className="w-5 h-5" />
+                      </div>
+                    </>
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-400">
-                      <User className="w-8 h-8" />
+                    <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1">
+                      <User className="w-8 h-8 opacity-40" />
+                      <span className="text-[9px] font-bold">No Photo</span>
                     </div>
                   )}
                 </div>
 
-                <div className="space-y-1">
-                  <div className="font-extrabold text-base text-slate-900">{viewCandidate.studentName}</div>
-                  <div className="text-xs text-slate-500">Father: <strong>{viewCandidate.fatherName}</strong></div>
-                  <div className="text-xs text-slate-500">CNIC: <strong className="font-mono">{viewCandidate.cnic}</strong></div>
-                  <div className="text-xs text-slate-500">Mobile: <strong>{viewCandidate.phone}</strong></div>
+                <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs w-full">
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Father / Guardian</span>
+                    <strong className="text-slate-900 font-bold">{viewCandidate.fatherName}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">CNIC / B-Form</span>
+                    <strong className="text-slate-900 font-mono font-bold">{viewCandidate.cnic}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Date of Birth &amp; Gender</span>
+                    <span className="text-slate-800 font-semibold">{viewCandidate.dob || 'N/A'} • {viewCandidate.gender || 'MALE'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Contact Mobile</span>
+                    <strong className="text-slate-900 font-mono">{viewCandidate.phone}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Email Address</span>
+                    <span className="text-slate-800 truncate block">{viewCandidate.email || 'N/A'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Residential Address</span>
+                    <span className="text-slate-800 truncate block" title={viewCandidate.address}>{viewCandidate.address || 'N/A'}</span>
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-100">
-                <div>
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Assigned Roll No</span>
-                  <strong className="text-amber-800 font-mono font-bold text-sm">
-                    {viewCandidate.rollNumber || 'Not assigned yet'}
-                  </strong>
+              {/* Academic Record Breakdown */}
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+                <div className="font-bold text-slate-900 flex items-center gap-2 border-b border-slate-200/80 pb-2">
+                  <Building2 className="w-4 h-4 text-sky-600" />
+                  <span>Academic Record &amp; Prior Qualifications</span>
                 </div>
-
-                <div>
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Slip Published</span>
-                  <strong className={viewCandidate.isRollNumberPublished ? 'text-emerald-700 font-bold' : 'text-slate-500 font-bold'}>
-                    {viewCandidate.isRollNumberPublished ? 'Yes (Public)' : 'No (Hidden)'}
-                  </strong>
-                </div>
-
-                <div>
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Class / Degree</span>
-                  <span className="text-slate-800 font-semibold">{viewCandidate.currentClassOrDegree || 'N/A'}</span>
-                </div>
-
-                <div>
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Current Institute</span>
-                  <span className="text-slate-800 font-semibold">{viewCandidate.currentInstitute || 'N/A'}</span>
-                </div>
-
-                <div className="col-span-2">
-                  <span className="text-slate-400 block text-[10px] uppercase font-bold">Designated Venue</span>
-                  <span className="text-slate-800 font-semibold">{viewCandidate.venue || 'ISS Main Campus, Yousaf Plaza, Mardan Road, Charsadda'}</span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="sm:col-span-2">
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Current Institute</span>
+                    <strong className="text-slate-900">{viewCandidate.currentInstitute || 'N/A'}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Last Examination</span>
+                    <strong className="text-slate-900">{viewCandidate.lastExam || viewCandidate.currentClassOrDegree || 'Matric'}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Score Aggregate</span>
+                    <div className="text-emerald-700 font-bold font-mono">
+                      {viewCandidate.obtainedMarks || 0} / {viewCandidate.totalMarks || 1100} ({viewCandidate.percentage || 0}%)
+                    </div>
+                  </div>
                 </div>
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-3">
+              {/* Classification & Financials */}
+              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-3">
+                <div className="font-bold text-slate-900 flex items-center gap-2 border-b border-slate-200/80 pb-2">
+                  <DollarSign className="w-4 h-4 text-sky-600" />
+                  <span>Scholarship Category &amp; Assessment Setup</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Category</span>
+                    <strong className="text-amber-800 font-bold">{viewCandidate.scholarshipType || 'Merit'} Scholarship</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Monthly Household Income</span>
+                    <strong className="text-slate-800">{viewCandidate.householdIncome || 'Declared in Form'}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-400 block text-[10px] uppercase font-bold">Assigned Roll Number</span>
+                    <strong className="text-blue-900 font-mono font-black text-sm">
+                      {viewCandidate.rollNumber || 'PENDING ASSIGNMENT'}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Statement of Purpose & Achievements */}
+              {(viewCandidate.reason || viewCandidate.achievements) && (
+                <div className="space-y-3">
+                  {viewCandidate.reason && (
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-500 block mb-1">
+                        Statement of Purpose / Justification:
+                      </span>
+                      <div className="p-3.5 bg-amber-50/50 rounded-xl border border-amber-200/70 text-slate-800 leading-relaxed italic text-xs">
+                        "{viewCandidate.reason}"
+                      </div>
+                    </div>
+                  )}
+
+                  {viewCandidate.achievements && (
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-500 block mb-1">
+                        Notable Achievements &amp; Extracurriculars:
+                      </span>
+                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-slate-700 leading-relaxed text-xs">
+                        {viewCandidate.achievements}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Uploaded Verification Documents Gallery */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                  <span className="font-bold text-slate-900 flex items-center gap-1.5 text-xs">
+                    <FileText className="w-4 h-4 text-sky-600" />
+                    <span>Uploaded Supporting Documents ({viewCandidate.supportingDocumentsBase64?.length || 0})</span>
+                  </span>
+                  <span className="text-[11px] text-slate-400">Click any document to view in high resolution</span>
+                </div>
+
+                {viewCandidate.supportingDocumentsBase64 && viewCandidate.supportingDocumentsBase64.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {viewCandidate.supportingDocumentsBase64.map((docB64, idx) => (
+                      <div
+                        key={idx}
+                        onClick={() => setPreviewDocUrl(docB64)}
+                        className="group relative rounded-xl overflow-hidden border border-slate-200 bg-slate-100 hover:border-sky-400 cursor-pointer transition-all shadow-xs"
+                      >
+                        <img
+                          src={docB64}
+                          alt={`Document ${idx + 1}`}
+                          className="w-full h-32 object-cover group-hover:scale-105 transition-transform duration-200"
+                        />
+                        <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1.5 font-bold text-xs">
+                          <ZoomIn className="w-4 h-4" />
+                          <span>View Doc</span>
+                        </div>
+                        <div className="p-2 text-center text-[11px] font-bold text-slate-700 bg-white border-t border-slate-100">
+                          Document #{idx + 1}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-4 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-center text-slate-400 text-xs">
+                    No additional document images attached for this candidate record.
+                  </div>
+                )}
+              </div>
+
+            </div>
+
+            {/* Modal Bottom Actions */}
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setViewCandidate(null)}
+                className="px-4 py-2 border border-slate-300 rounded-xl text-slate-700 font-bold hover:bg-slate-100 transition-colors cursor-pointer text-xs"
+              >
+                Close Window
+              </button>
+
+              <div className="flex items-center gap-2">
+                {/* Download Application Dossier PDF */}
+                <button
+                  type="button"
+                  onClick={() => downloadApplicationDossierPdf(viewCandidate)}
+                  className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Download Application PDF</span>
+                </button>
+
+                {/* Download Roll Number Slip PDF */}
                 {viewCandidate.rollNumber && (
                   <button
+                    type="button"
                     onClick={() => downloadRollNumberSlipPdf(viewCandidate)}
-                    className="px-4 py-2 bg-blue-900 hover:bg-blue-950 text-white rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs transition-colors"
+                    className="px-4 py-2 bg-blue-900 hover:bg-blue-800 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Download Slip PDF</span>
                   </button>
                 )}
-
-                <button
-                  onClick={() => setViewCandidate(null)}
-                  className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl text-xs font-bold cursor-pointer transition-colors"
-                >
-                  Close
-                </button>
               </div>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* High-Resolution Document Inspection Lightbox Modal */}
+      {previewDocUrl && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4 animate-in fade-in duration-150">
+          <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center">
+            <div className="absolute -top-12 right-0 flex items-center gap-3">
+              <a
+                href={previewDocUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-3 py-1.5 bg-white/20 hover:bg-white/30 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open in New Tab</span>
+              </a>
+              <button
+                onClick={() => setPreviewDocUrl(null)}
+                className="p-1.5 bg-white/20 hover:bg-white/30 text-white rounded-lg transition-colors cursor-pointer"
+                title="Close lightbox"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-black">
+              <img
+                src={previewDocUrl}
+                alt="Enlarged Document"
+                className="max-h-[82vh] max-w-full object-contain"
+              />
             </div>
           </div>
         </div>

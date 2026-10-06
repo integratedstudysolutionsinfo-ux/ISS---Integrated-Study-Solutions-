@@ -45,6 +45,7 @@ export interface ScholarshipSubmission {
 
 export interface ScholarshipRegistration {
   id: string;
+  trackingId?: string;
   testId: string;
   testTitle: string;
   subject?: string;
@@ -55,9 +56,20 @@ export interface ScholarshipRegistration {
   phone: string;
   email?: string;
   gender?: string;
+  dob?: string;
+  address?: string;
   currentClassOrDegree?: string;
   currentInstitute?: string;
-  address?: string;
+  lastExam?: string;
+  obtainedMarks?: number;
+  totalMarks?: number;
+  percentage?: number;
+  programAppliedFor?: string;
+  scholarshipType?: 'Merit' | 'Need-Based' | 'Sports' | 'Special Talent';
+  householdIncome?: string;
+  reason?: string;
+  achievements?: string;
+  supportingDocumentsBase64?: string[];
   applicantPhotoUrl?: string; // base64 passport photo
   rollNumber: string; // Assigned roll number
   isRollNumberPublished: boolean;
@@ -478,9 +490,20 @@ export async function createScholarshipRegistration(params: {
   phone: string;
   email?: string;
   gender?: string;
+  dob?: string;
+  address?: string;
   currentClassOrDegree?: string;
   currentInstitute?: string;
-  address?: string;
+  lastExam?: string;
+  obtainedMarks?: number;
+  totalMarks?: number;
+  percentage?: number;
+  programAppliedFor?: string;
+  scholarshipType?: 'Merit' | 'Need-Based' | 'Sports' | 'Special Talent';
+  householdIncome?: string;
+  reason?: string;
+  achievements?: string;
+  supportingDocumentsBase64?: string[];
   applicantPhotoUrl?: string;
   testDate?: string;
   testTime?: string;
@@ -497,9 +520,13 @@ export async function createScholarshipRegistration(params: {
     throw new Error(`Candidate with CNIC (${formattedCnic}) is already registered for this test with Roll No: ${check.existingRegistration?.rollNumber || 'Pending'}.`);
   }
 
+  const randomTrackingSuffix = Math.floor(100000 + Math.random() * 900000);
+  const trackingId = `ISS-SCH-${randomTrackingSuffix}`;
+
   const regRef = doc(collection(db, 'scholarship_registrations'));
   const newRegistration: ScholarshipRegistration = {
     id: regRef.id,
+    trackingId,
     testId: params.testId,
     testTitle: params.testTitle,
     subject: params.subject || '',
@@ -510,9 +537,20 @@ export async function createScholarshipRegistration(params: {
     phone: params.phone.trim(),
     email: params.email?.trim() || '',
     gender: params.gender || 'MALE',
+    dob: params.dob || '',
+    address: params.address?.trim() || '',
     currentClassOrDegree: params.currentClassOrDegree?.trim() || '',
     currentInstitute: params.currentInstitute?.trim() || '',
-    address: params.address?.trim() || '',
+    lastExam: params.lastExam || '',
+    obtainedMarks: params.obtainedMarks ?? 0,
+    totalMarks: params.totalMarks ?? 1100,
+    percentage: params.percentage ?? 0,
+    programAppliedFor: params.programAppliedFor || params.testTitle,
+    scholarshipType: params.scholarshipType || 'Merit',
+    householdIncome: params.householdIncome || '',
+    reason: params.reason?.trim() || '',
+    achievements: params.achievements?.trim() || '',
+    supportingDocumentsBase64: params.supportingDocumentsBase64 || [],
     applicantPhotoUrl: params.applicantPhotoUrl || '',
     rollNumber: '', // Unassigned initially, admin will assign
     isRollNumberPublished: false,
