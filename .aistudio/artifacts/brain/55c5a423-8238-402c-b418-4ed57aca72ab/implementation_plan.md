@@ -1,48 +1,51 @@
-# Implementation Plan - Unified Normalization & Exact Targeted Verification
+# Secure Sub-Admin Password Generation & Enforcement
 
-We will redesign and implement the verification engine inside `UniversalTrustVerifier.tsx` to replace loose client-side array filtering with a strict **Data Normalization Layer** and **Targeted Firestore Queries**. This ensures 100% accurate results matching, avoids document cross-contamination, and resolves CNIC/Roll Number lookup failures.
+This plan adds a secure, temporary password generation feature for sub-admin creation, ensuring the Primary Admin can easily provision new sub-admins with temporary credentials that must be changed on first login.
 
----
+## User Review & Critical Decisions
 
-### 📋 Phase 1: Strict Targeted Querying
-Instead of fetching full Firestore collections into memory with `getDocs` and using loose `.find()` match functions (which cause CNIC/Roll number mismatches and slow performance), we will run targeted index queries.
+> [!IMPORTANT]
+> The Primary Admin will now be able to generate and share secure temporary passwords when provisioning new sub-admins.
 
-1. **Input Normalization**:
-   * Normalize search query inputs:
-     * **CNICs**: Stripped of dashes and whitespaces (e.g., `1730112345671`) for index matching.
-     * **Identifiers**: Standardized to uppercase, trimmed.
-2. **Category Isolation & Strict `where` Queries**:
-   * Use targeted Firestore queries (`query(collection, where(field, '==', value))`) on specific fields corresponding to the active category tab.
-   * If searching a CNIC, query *only* the `cnic` or `studentCnic` fields.
-   * If searching a Roll Number, query *only* the `rollNo` or `studentRollNo` fields.
-   * If searching an Invoice/Pass Number, query *only* the respective unique sequence keys.
+*   **Confirmed Decision 1 (Auto-Generation)**: Sub-admin accounts will be provisioned with a secure, auto-generated, randomized temporary password upon creation.
+*   **Confirmed Decision 2 (Secure Manual Sharing)**: The generated password will be displayed in the Admin Portal immediately after provisioning with a "Copy to Clipboard" action for secure manual sharing with the new sub-admin.
+*   **Confirmed Decision 3 (Forced Change Logic)**: The system will flag new sub-admin accounts with a `forcePasswordChange: true` property in Firestore, enforcing a mandatory password update on their first login.
 
 ---
 
-### 🔄 Phase 2: Unified Data Normalization Layer
-We will define a single, pure normalization function `normalizeDocument(category, data, docId)` that maps the raw fields of any verified collection document to the standard `DynamicVerifiedRecord` interface:
+## 1. Overview & Core Concept
 
-```typescript
-export interface DynamicVerifiedRecord {
-  category: CredentialCategory;
-  type: string;
-  title: string;
-  subtitle: string;
-  recipientName: string;
-  fatherName?: string;
-  cnic?: string;
-  identifier: string;
-  status: 'ACTIVE' | 'REVOKED' | 'EXPIRED' | 'BLOCKED_PENDING' | 'VERIFIED' | 'PAID' | 'PARTIALLY_PAID' | 'UNPAID';
-  issuedAt?: string;
-  details: Record<string, any>;
-}
-```
-
-This maps fields exactly and uniformly, preventing empty or missing database values from rendering random fallback values.
+### What It Does
+When the Primary Admin creates a sub-admin, the system automatically generates a cryptographically strong, temporary password. This temporary password is stored in the user's Firestore document along with a `forcePasswordChange` flag. The Primary Admin can copy this password to their clipboard to share with the sub-admin. Upon the sub-admin's first login, the application detects this flag and redirects the sub-admin to a mandatory password change interface.
 
 ---
 
-### 🧪 Phase 3: Verification & Safeguards
-1. **No-Collision Matching**: Ensure query matches are clean and isolated.
-2. **Simulation Data Verification**: Verify all mock data matching routes conform to the exact same schema.
-3. **Pristine Build**: Compile and lint after implementing.
+## 2. Technical Architecture & Data Strategy
+
+### Changes to Firestore Schema (`firebase-blueprint.json` & `User` entity)
+- Add `pending_password` (string, optional)
+- Add `forcePasswordChange` (boolean, default: true)
+
+### Data Lifecycle
+1. **Provisioning (Primary Admin Action)**:
+   - Generate secure random password (e.g., 12-char alphanumeric).
+   - `createOrUpdateSubAdmin` service receives the new sub-admin request.
+   - Saves `pending_password` (plaintext for temporary usage) and sets `forcePasswordChange: true`.
+2. **First Login (Sub-Admin Action)**:
+   - `AuthContext` detects `forcePasswordChange` on the authenticated user.
+   - Sub-admin is redirected to a "Change Password" screen before entering the dashboard.
+   - Once the password change is successfully handled via Firebase Auth, the `forcePasswordChange` flag is set to `false` and `pending_password` is cleared.
+
+---
+
+## 3. Implementation Steps
+
+1.  **Backend (adminManagementService.ts)**:
+    - Update `AdminAccount` interface to include `pending_password?` and `forcePasswordChange?`.
+    - Modify `createOrUpdateSubAdmin` to handle the generation and storage of the temporary password *only* on creation.
+2.  **Frontend (ManageAdminAccounts.tsx)**:
+    - Add logic to display the temporary password in a success toast or modal after sub-admin creation.
+    - Implement the "Copy to Clipboard" button.
+3.  **Authentication Flow (AuthContext.tsx / Login logic)**:
+    - Add logic in the authentication flow to detect the `forcePasswordChange` flag for `role: 'admin'`.
+    - Redirect to a secure password change page.

@@ -271,7 +271,9 @@
       "type": "object",
       "properties": {
         "id": { "type": "string" },
-        "role": { "type": "string", "enum": ["admin", "teacher", "student", "guest"] }
+        "role": { "type": "string", "enum": ["admin", "teacher", "student", "guest"] },
+        "pending_password": { "type": "string" },
+        "forcePasswordChange": { "type": "boolean" }
       }
     },
     "subscriber": {

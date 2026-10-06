@@ -109,6 +109,7 @@ const ManageCalendarEvents = lazy(() => import('./pages/admin/ManageCalendarEven
 const ManageEventsAndPasses = lazy(() => import('./pages/admin/ManageEventsAndPasses'));
 const ManageNewsTicker = lazy(() => import('./pages/admin/ManageNewsTicker'));
 const ManageAdminAccounts = lazy(() => import('./pages/admin/ManageAdminAccounts'));
+const ChangePasswordPage = lazy(() => import('./pages/admin/ChangePasswordPage'));
 const AdminVerifyPage = lazy(() => import('./pages/admin/AdminVerifyPage'));
 
 function ScrollToTop() {
@@ -197,6 +198,7 @@ export default function App() {
               <Route path="events-passes" element={<ManageEventsAndPasses />} />
               <Route path="verify" element={<AdminVerifyPage />} />
               <Route path="manage-admins" element={<ManageAdminAccounts />} />
+              <Route path="change-password" element={<ChangePasswordPage />} />
             </Route>
 
             {/* Student Portal Routes */}

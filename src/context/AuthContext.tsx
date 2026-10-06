@@ -27,6 +27,9 @@ export interface UserData {
   isSuperAdmin?: boolean;
   canManageAdmins?: boolean;
   permissions?: AdminPermissions;
+  department?: string;
+  pending_password?: string;
+  forcePasswordChange?: boolean;
 }
 
 interface AuthContextType {
@@ -66,7 +69,10 @@ async function resolveAndHealUserRole(
           createdAt: data.createdAt || new Date(),
           isSuperAdmin: isMaster || !!data?.isSuperAdmin,
           canManageAdmins: isMaster || !!data?.canManageAdmins || !!data?.isSuperAdmin,
-          permissions: data.permissions ? { ...DEFAULT_ALL_PERMISSIONS, ...data.permissions } : DEFAULT_ALL_PERMISSIONS
+          permissions: data.permissions ? { ...DEFAULT_ALL_PERMISSIONS, ...data.permissions } : DEFAULT_ALL_PERMISSIONS,
+          department: data.department || 'General Operations',
+          pending_password: data.pending_password,
+          forcePasswordChange: !!data.forcePasswordChange
         };
       }
     }

@@ -59,8 +59,18 @@ export default function UniversalTrustVerifier() {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
   const [hasSearched, setHasSearched] = useState<boolean>(false);
+  const [verifiedRecords, setVerifiedRecords] = useState<DynamicVerifiedRecord[]>([]);
   const [verifiedRecord, setVerifiedRecord] = useState<DynamicVerifiedRecord | null>(null);
   const [downloadingCert, setDownloadingCert] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (verifiedRecords.length > 0) {
+      const match = verifiedRecords.find(r => r.category === activeCategory);
+      setVerifiedRecord(match || null);
+    } else {
+      setVerifiedRecord(null);
+    }
+  }, [activeCategory, verifiedRecords]);
 
   // Camera QR Scanner states
   const [isScanning, setIsScanning] = useState<boolean>(false);
@@ -118,8 +128,6 @@ export default function UniversalTrustVerifier() {
     const cleanQuery = queryStr.trim();
     if (!cleanQuery) return;
 
-    const catToVerify = forcedCategory || activeCategory;
-
     // Helper functions for precise matching
     const isCnicFormat = (val: string) => {
       const digits = val.replace(/[^0-9]/g, '');
@@ -131,64 +139,60 @@ export default function UniversalTrustVerifier() {
       return String(val).replace(/[^0-9]/g, '');
     };
 
-    const normalizeText = (val: any): string => {
+    const normalizeIdentifier = (val: any): string => {
       if (!val) return '';
-      return String(val).trim().toUpperCase();
+      return String(val).replace(/[\s-]/g, '').trim().toUpperCase();
     };
 
     const isCnicSearch = isCnicFormat(cleanQuery);
 
-    const matchValue = (dbVal: any, isCnicField: boolean): boolean => {
-      if (!dbVal) return false;
-      const cleanDb = normalizeText(dbVal);
-      const cleanQ = normalizeText(cleanQuery);
-      
-      if (isCnicField) {
-        const dbCnic = normalizeCnic(dbVal);
-        const qCnic = normalizeCnic(cleanQuery);
-        return dbCnic !== '' && dbCnic === qCnic;
-      } else {
-        if (isCnicSearch) return false; // Prevent CNIC search queries from matching ID/Roll No fields loosely
-        if (cleanDb === cleanQ) return true;
-        
-        // Strip common organizational prefixes
-        const strippedDb = cleanDb.replace(/^(ISS-|PASS-EVT-|ISS-CERT-|ISS-INV-)/, '');
-        const strippedQ = cleanQ.replace(/^(ISS-|PASS-EVT-|ISS-CERT-|ISS-INV-)/, '');
-        return strippedDb === strippedQ && strippedDb.length > 0;
-      }
-    };
-
-    const matchName = (dbVal: any): boolean => {
-      if (!dbVal || isCnicSearch) return false; // Disable name match for CNIC queries
-      const cleanDb = normalizeText(dbVal);
-      const cleanQ = normalizeText(cleanQuery);
-      return cleanDb.includes(cleanQ) && cleanQ.length >= 3;
-    };
-
     try {
       setLoading(true);
       setHasSearched(true);
+      setVerifiedRecords([]);
       setVerifiedRecord(null);
       setMessage(null);
 
-      // -----------------------------------------------------------------------
-      // 1. RESULTS VERIFICATION ROUTE
-      // -----------------------------------------------------------------------
-      if (catToVerify === 'RESULTS') {
-        // A. Try Scholarship Test Results (scholarship_submissions collection)
-        const subSnap = await getDocs(collection(db, 'scholarship_submissions'));
-        const subDoc = subSnap.docs.find(d => {
-          const data = d.data();
-          if (isCnicSearch) {
-            return matchValue(data.cnic, true) || matchValue(data.cleanCnic, true);
-          } else {
-            return matchValue(data.rollNumber, false) || matchValue(data.studentId, false) || matchValue(d.id, false);
-          }
-        });
+      const tempRecords: DynamicVerifiedRecord[] = [];
 
-        if (subDoc) {
-          const data = subDoc.data();
-          setVerifiedRecord({
+      // Parallel fetching from all relevant collections
+      const [
+        subSnap,
+        resSnap,
+        sRegSnap,
+        cardsSnap,
+        idCardsSnap,
+        certsSnap,
+        passesSnap,
+        invSnap
+      ] = await Promise.all([
+        getDocs(collection(db, 'scholarship_submissions')),
+        getDocs(collection(db, 'results')),
+        getDocs(collection(db, 'scholarship_registrations')),
+        getDocs(collection(db, 'institutional_admit_cards')),
+        getDocs(collection(db, 'id_cards')),
+        getDocs(collection(db, 'certificates')),
+        getDocs(collection(db, 'event_passes')),
+        getDocs(collection(db, 'invoices'))
+      ]);
+
+      // 1. RESULTS: Scholarship submissions
+      subSnap.docs.forEach(d => {
+        const data = d.data();
+        let matched = false;
+        if (isCnicSearch) {
+          const qCnic = normalizeCnic(cleanQuery);
+          matched = (data.cnic && normalizeCnic(data.cnic) === qCnic) || 
+                    (data.cleanCnic && normalizeCnic(data.cleanCnic) === qCnic);
+        } else {
+          const qId = normalizeIdentifier(cleanQuery);
+          matched = (data.rollNumber && normalizeIdentifier(data.rollNumber) === qId) ||
+                    (data.studentId && normalizeIdentifier(data.studentId) === qId) ||
+                    (d.id && normalizeIdentifier(d.id) === qId);
+        }
+
+        if (matched) {
+          tempRecords.push({
             category: 'RESULTS',
             type: 'Scholarship Merit Result',
             title: data.testTitle || 'Diagnostic Scholarship Test 2026',
@@ -196,9 +200,9 @@ export default function UniversalTrustVerifier() {
             recipientName: data.studentName || data.fullName || 'Scholarship Candidate',
             fatherName: data.fatherName,
             cnic: data.cnic,
-            identifier: data.rollNumber || subDoc.id,
+            identifier: data.rollNumber || d.id,
             status: 'VERIFIED',
-            issuedAt: data.submittedAt || new Date().toLocaleDateString('en-GB'),
+            issuedAt: data.submittedAt?.toDate ? data.submittedAt.toDate().toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB'),
             details: {
               obtainedMarks: data.score || data.obtainedMarks || 0,
               totalMarks: data.totalMarks || 100,
@@ -207,29 +211,33 @@ export default function UniversalTrustVerifier() {
               rank: data.rank || 'Merit Position Holders'
             }
           });
-          return;
+        }
+      });
+
+      // 2. RESULTS: Institutional results
+      resSnap.docs.forEach(d => {
+        const data = d.data();
+        let matched = false;
+        if (isCnicSearch) {
+          const qCnic = normalizeCnic(cleanQuery);
+          matched = (data.studentCnic && normalizeCnic(data.studentCnic) === qCnic) ||
+                    (data.cnic && normalizeCnic(data.cnic) === qCnic);
+        } else {
+          const qId = normalizeIdentifier(cleanQuery);
+          matched = (data.studentRollNo && normalizeIdentifier(data.studentRollNo) === qId) ||
+                    (data.rollNo && normalizeIdentifier(data.rollNo) === qId) ||
+                    (data.studentId && normalizeIdentifier(data.studentId) === qId) ||
+                    (d.id && normalizeIdentifier(d.id) === qId);
         }
 
-        // B. Try Institutional Class Results (results collection)
-        const resSnap = await getDocs(collection(db, 'results'));
-        const resDoc = resSnap.docs.find(d => {
-          const data = d.data();
-          if (isCnicSearch) {
-            return matchValue(data.studentCnic, true) || matchValue(data.cnic, true);
-          } else {
-            return matchValue(data.studentRollNo, false) || matchValue(data.rollNo, false) || matchValue(data.studentId, false) || matchValue(d.id, false);
-          }
-        });
-
-        if (resDoc) {
-          const data = resDoc.data();
-          setVerifiedRecord({
+        if (matched) {
+          tempRecords.push({
             category: 'RESULTS',
             type: 'Official Exam Result Card',
             title: data.examTitle || 'Institutional Terminal Assessment',
             subtitle: 'Academic Grading & Merit Registry',
             recipientName: data.studentName || data.fullName || 'Student',
-            identifier: data.studentRollNo || data.rollNo || data.studentId || resDoc.id,
+            identifier: data.studentRollNo || data.rollNo || data.studentId || d.id,
             status: 'VERIFIED',
             issuedAt: data.gradedAt || new Date().toLocaleDateString('en-GB'),
             details: {
@@ -240,28 +248,27 @@ export default function UniversalTrustVerifier() {
               remarks: data.remarks || 'Satisfactory academic performance.'
             }
           });
-          return;
         }
-      }
+      });
 
-      // -----------------------------------------------------------------------
-      // 2. ADMIT CARDS & ROLL NUMBERS VERIFICATION ROUTE
-      // -----------------------------------------------------------------------
-      if (catToVerify === 'ADMIT_CARDS') {
-        // A. Try Scholarship Test Roll Slips (scholarship_registrations collection)
-        const sRegSnap = await getDocs(collection(db, 'scholarship_registrations'));
-        const sRegDoc = sRegSnap.docs.find(d => {
-          const data = d.data();
-          if (isCnicSearch) {
-            return matchValue(data.cnic, true) || matchValue(data.cleanCnic, true);
-          } else {
-            return matchValue(data.rollNumber, false) || matchValue(data.studentId, false) || matchValue(d.id, false);
-          }
-        });
+      // 3. ADMIT CARDS: Scholarship registrations
+      sRegSnap.docs.forEach(d => {
+        const data = d.data();
+        let matched = false;
+        if (isCnicSearch) {
+          const qCnic = normalizeCnic(cleanQuery);
+          matched = (data.cnic && normalizeCnic(data.cnic) === qCnic) ||
+                    (data.cleanCnic && normalizeCnic(data.cleanCnic) === qCnic);
+        } else {
+          const qId = normalizeIdentifier(cleanQuery);
+          matched = (data.rollNumber && normalizeIdentifier(data.rollNumber) === qId) ||
+                    (data.trackingId && normalizeIdentifier(data.trackingId) === qId) ||
+                    (data.studentId && normalizeIdentifier(data.studentId) === qId) ||
+                    (d.id && normalizeIdentifier(d.id) === qId);
+        }
 
-        if (sRegDoc) {
-          const data = sRegDoc.data();
-          setVerifiedRecord({
+        if (matched) {
+          tempRecords.push({
             category: 'ADMIT_CARDS',
             type: 'Scholarship Admission Roll Slip',
             title: data.testTitle || 'Merit Scholarship Diagnostic Test 2026',
@@ -269,32 +276,35 @@ export default function UniversalTrustVerifier() {
             recipientName: data.studentName || data.fullName || 'Candidate',
             fatherName: data.fatherName,
             cnic: data.cnic,
-            identifier: data.rollNumber || sRegDoc.id,
+            identifier: data.rollNumber || data.trackingId || d.id,
             status: 'VERIFIED',
             details: {
               testDate: data.testDate || '2026-10-25',
               testTime: data.testTime || '10:00 AM PKT',
-              venue: data.testVenue || 'ISS Main Auditorium, Charsadda Campus',
-              appliedCourse: data.courseTitle || 'National Scholarship Wing'
+              venue: data.testVenue || data.venue || 'ISS Main Campus, Charsadda Campus',
+              appliedCourse: data.courseTitle || data.programAppliedFor || 'National Scholarship Wing'
             }
           });
-          return;
+        }
+      });
+
+      // 4. ADMIT CARDS: Institutional admit cards
+      cardsSnap.docs.forEach(d => {
+        const data = d.data();
+        let matched = false;
+        if (isCnicSearch) {
+          const qCnic = normalizeCnic(cleanQuery);
+          matched = (data.cnic && normalizeCnic(data.cnic) === qCnic) ||
+                    (data.studentCnic && normalizeCnic(data.studentCnic) === qCnic);
+        } else {
+          const qId = normalizeIdentifier(cleanQuery);
+          matched = (data.rollNo && normalizeIdentifier(data.rollNo) === qId) ||
+                    (data.studentId && normalizeIdentifier(data.studentId) === qId) ||
+                    (d.id && normalizeIdentifier(d.id) === qId);
         }
 
-        // B. Try Institutional Exam Admit Cards (institutional_admit_cards collection)
-        const cardsSnap = await getDocs(collection(db, 'institutional_admit_cards'));
-        const cardDoc = cardsSnap.docs.find(d => {
-          const data = d.data();
-          if (isCnicSearch) {
-            return matchValue(data.cnic, true) || matchValue(data.studentCnic, true);
-          } else {
-            return matchValue(data.rollNo, false) || matchValue(data.studentId, false) || matchValue(d.id, false);
-          }
-        });
-
-        if (cardDoc) {
-          const data = cardDoc.data();
-          setVerifiedRecord({
+        if (matched) {
+          tempRecords.push({
             category: 'ADMIT_CARDS',
             type: 'Institutional Examination Admit Card',
             title: data.examTitle || 'Midterm Assessment Slip',
@@ -302,7 +312,7 @@ export default function UniversalTrustVerifier() {
             recipientName: data.studentName || 'Candidate',
             fatherName: data.fatherName,
             cnic: data.cnic,
-            identifier: data.rollNo || data.studentId || cardDoc.id,
+            identifier: data.rollNo || data.studentId || d.id,
             status: data.eligibilityStatus === 'ADMIN_WAIVED' ? 'VERIFIED' : 
                     (data.eligibilityStatus === 'ELIGIBLE' ? 'ACTIVE' : 'BLOCKED_PENDING'),
             details: {
@@ -314,27 +324,27 @@ export default function UniversalTrustVerifier() {
               batch: data.batchName || 'Batch 2026'
             }
           });
-          return;
         }
-      }
+      });
 
-      // -----------------------------------------------------------------------
-      // 3. STUDENT ID CARDS ROUTE
-      // -----------------------------------------------------------------------
-      if (catToVerify === 'ID_CARDS') {
-        const idCardsSnap = await getDocs(collection(db, 'id_cards'));
-        const idDoc = idCardsSnap.docs.find(d => {
-          const data = d.data();
-          if (isCnicSearch) {
-            return matchValue(data.cnic, true) || matchValue(data.cnicNumber, true) || matchValue(data.bformNumber, true);
-          } else {
-            return matchValue(data.rollNo, false) || matchValue(data.studentId, false) || matchValue(d.id, false) || matchName(data.studentName || data.fullName);
-          }
-        });
+      // 5. ID CARDS
+      idCardsSnap.docs.forEach(d => {
+        const data = d.data();
+        let matched = false;
+        if (isCnicSearch) {
+          const qCnic = normalizeCnic(cleanQuery);
+          matched = (data.cnic && normalizeCnic(data.cnic) === qCnic) ||
+                    (data.cnicNumber && normalizeCnic(data.cnicNumber) === qCnic) ||
+                    (data.bformNumber && normalizeCnic(data.bformNumber) === qCnic);
+        } else {
+          const qId = normalizeIdentifier(cleanQuery);
+          matched = (data.rollNo && normalizeIdentifier(data.rollNo) === qId) ||
+                    (data.studentId && normalizeIdentifier(data.studentId) === qId) ||
+                    (d.id && normalizeIdentifier(d.id) === qId);
+        }
 
-        if (idDoc) {
-          const data = idDoc.data();
-          setVerifiedRecord({
+        if (matched) {
+          tempRecords.push({
             category: 'ID_CARDS',
             type: 'Official Student Identity Profile',
             title: 'Student Identity Card',
@@ -342,7 +352,7 @@ export default function UniversalTrustVerifier() {
             recipientName: data.studentName || data.fullName || 'Student Name',
             fatherName: data.fatherName || data.parentName || 'Guardian',
             cnic: data.cnic,
-            identifier: data.rollNo || data.studentId || idDoc.id,
+            identifier: data.rollNo || data.studentId || d.id,
             status: data.isRevoked ? 'REVOKED' : data.isActive ? 'ACTIVE' : 'EXPIRED',
             issuedAt: data.issuedDate || new Date().toLocaleDateString('en-GB'),
             details: {
@@ -354,28 +364,29 @@ export default function UniversalTrustVerifier() {
               revokedReason: data.revokedReason || ''
             }
           });
-          return;
         }
-      }
+      });
 
-      // -----------------------------------------------------------------------
-      // 4. ACADEMIC CERTIFICATES ROUTE
-      // -----------------------------------------------------------------------
-      if (catToVerify === 'CERTIFICATES') {
-        const certsSnap = await getDocs(collection(db, 'certificates'));
-        const certDoc = certsSnap.docs.find(d => {
-          const data = d.data();
-          if (isCnicSearch) {
-            return matchValue(data.cnic, true) || matchValue(data.studentCnic, true);
-          } else {
-            return matchValue(data.certificateNumber, false) || matchValue(data.rollNo, false) || matchValue(data.studentId, false) || matchValue(data.registrationNo, false) || matchValue(d.id, false) || matchName(data.studentName);
-          }
-        });
+      // 6. CERTIFICATES
+      certsSnap.docs.forEach(d => {
+        const data = d.data();
+        let matched = false;
+        if (isCnicSearch) {
+          const qCnic = normalizeCnic(cleanQuery);
+          matched = (data.cnic && normalizeCnic(data.cnic) === qCnic) ||
+                    (data.studentCnic && normalizeCnic(data.studentCnic) === qCnic);
+        } else {
+          const qId = normalizeIdentifier(cleanQuery);
+          matched = (data.certificateNumber && normalizeIdentifier(data.certificateNumber) === qId) ||
+                    (data.rollNo && normalizeIdentifier(data.rollNo) === qId) ||
+                    (data.studentId && normalizeIdentifier(data.studentId) === qId) ||
+                    (data.registrationNo && normalizeIdentifier(data.registrationNo) === qId) ||
+                    (d.id && normalizeIdentifier(d.id) === qId);
+        }
 
-        if (certDoc) {
-          const data = certDoc.data();
+        if (matched) {
           const certObj: Certificate = {
-            id: certDoc.id,
+            id: d.id,
             studentId: data.studentId || '',
             studentName: data.studentName || '',
             rollNo: data.rollNo || '',
@@ -401,13 +412,13 @@ export default function UniversalTrustVerifier() {
             revokedReason: data.revokedReason || ''
           };
 
-          setVerifiedRecord({
+          tempRecords.push({
             category: 'CERTIFICATES',
             type: 'Official Graduating / Merit Certificate',
             title: data.title || 'Certificate of Academic Excellence',
             subtitle: `${data.certificateType || 'Merit'} Registry Certificate`,
             recipientName: data.studentName || 'Recipient',
-            identifier: data.certificateNumber || data.rollNo || certDoc.id,
+            identifier: data.certificateNumber || data.rollNo || d.id,
             status: data.isRevoked ? 'REVOKED' : 'VERIFIED',
             issuedAt: data.issuedAt?.toDate ? data.issuedAt.toDate().toLocaleDateString('en-GB') : new Date().toLocaleDateString('en-GB'),
             details: {
@@ -417,28 +428,25 @@ export default function UniversalTrustVerifier() {
               originalCert: certObj
             }
           });
-
-          return;
         }
-      }
+      });
 
-      // -----------------------------------------------------------------------
-      // 5. EVENT ENTRANCE PASSES ROUTE
-      // -----------------------------------------------------------------------
-      if (catToVerify === 'EVENT_PASSES') {
-        const passesSnap = await getDocs(collection(db, 'event_passes'));
-        const passDoc = passesSnap.docs.find(d => {
-          const data = d.data();
-          if (isCnicSearch) {
-            return matchValue(data.cnic, true);
-          } else {
-            return matchValue(data.passNo, false) || matchValue(data.studentId, false) || matchValue(d.id, false) || matchName(data.studentName);
-          }
-        });
+      // 7. EVENT PASSES
+      passesSnap.docs.forEach(d => {
+        const data = d.data();
+        let matched = false;
+        if (isCnicSearch) {
+          const qCnic = normalizeCnic(cleanQuery);
+          matched = data.cnic && normalizeCnic(data.cnic) === qCnic;
+        } else {
+          const qId = normalizeIdentifier(cleanQuery);
+          matched = (data.passNo && normalizeIdentifier(data.passNo) === qId) ||
+                    (data.studentId && normalizeIdentifier(data.studentId) === qId) ||
+                    (d.id && normalizeIdentifier(d.id) === qId);
+        }
 
-        if (passDoc) {
-          const data = passDoc.data();
-          setVerifiedRecord({
+        if (matched) {
+          tempRecords.push({
             category: 'EVENT_PASSES',
             type: 'Official Event Entry Pass',
             title: data.eventTitle || 'Campus Event Entry Pass',
@@ -446,7 +454,7 @@ export default function UniversalTrustVerifier() {
             recipientName: data.studentName || 'Registered Student',
             fatherName: data.fatherName,
             cnic: data.cnic,
-            identifier: data.passNo || passDoc.id,
+            identifier: data.passNo || d.id,
             status: data.checkedIn ? 'EXPIRED' : (data.status === 'approved' ? 'ACTIVE' : 'BLOCKED_PENDING'),
             details: {
               eventDate: data.eventDate || '2026-10-30',
@@ -458,33 +466,32 @@ export default function UniversalTrustVerifier() {
               checkedInBy: data.checkedInBy || ''
             }
           });
-          return;
         }
-      }
+      });
 
-      // -----------------------------------------------------------------------
-      // 6. FEE INVOICES & RECEIPT ROUTE
-      // -----------------------------------------------------------------------
-      if (catToVerify === 'INVOICES') {
-        const invSnap = await getDocs(collection(db, 'invoices'));
-        const invDoc = invSnap.docs.find(d => {
-          const data = d.data();
-          if (isCnicSearch) {
-            return matchValue(data.cnic, true);
-          } else {
-            return matchValue(data.invoiceNumber, false) || matchValue(data.studentRollNo, false) || matchValue(data.studentId, false) || matchValue(d.id, false) || matchName(data.studentName);
-          }
-        });
+      // 8. INVOICES
+      invSnap.docs.forEach(d => {
+        const data = d.data();
+        let matched = false;
+        if (isCnicSearch) {
+          const qCnic = normalizeCnic(cleanQuery);
+          matched = data.cnic && normalizeCnic(data.cnic) === qCnic;
+        } else {
+          const qId = normalizeIdentifier(cleanQuery);
+          matched = (data.invoiceNumber && normalizeIdentifier(data.invoiceNumber) === qId) ||
+                    (data.studentRollNo && normalizeIdentifier(data.studentRollNo) === qId) ||
+                    (data.studentId && normalizeIdentifier(data.studentId) === qId) ||
+                    (d.id && normalizeIdentifier(d.id) === qId);
+        }
 
-        if (invDoc) {
-          const data = invDoc.data();
-          setVerifiedRecord({
+        if (matched) {
+          tempRecords.push({
             category: 'INVOICES',
             type: 'Official Fee Receipt & Voucher Ledger',
             title: `Fee Invoice Receipt: ${data.invoiceNumber || 'INV-2026'}`,
             subtitle: 'Accounts Department Receipt Verification',
             recipientName: data.studentName || 'Student Name',
-            identifier: data.invoiceNumber || invDoc.id,
+            identifier: data.invoiceNumber || d.id,
             status: data.status || 'UNPAID',
             issuedAt: data.issuedDate || new Date().toLocaleDateString('en-GB'),
             details: {
@@ -497,9 +504,16 @@ export default function UniversalTrustVerifier() {
               updatedAt: data.updatedAt?.toDate ? data.updatedAt.toDate().toLocaleDateString('en-GB') : 'N/A'
             }
           });
-          return;
         }
-      }
+      });
+
+      setVerifiedRecords(tempRecords);
+
+      // Auto-set the tab and prefill verifiedRecord with first matched record category
+      const targetCat = forcedCategory || (tempRecords.length > 0 ? tempRecords[0].category : activeCategory);
+      setActiveCategory(targetCat);
+      const matchedRec = tempRecords.find(r => r.category === targetCat) || tempRecords[0] || null;
+      setVerifiedRecord(matchedRec);
 
     } catch (err) {
       console.error('Universal Verification Error:', err);
@@ -797,14 +811,16 @@ export default function UniversalTrustVerifier() {
         {categoriesList.map(cat => {
           const IconObj = cat.icon;
           const isActive = activeCategory === cat.id;
+          const count = verifiedRecords.filter(r => r.category === cat.id).length;
           return (
             <button
               key={cat.id}
               onClick={() => {
                 setActiveCategory(cat.id);
-                setVerifiedRecord(null);
-                setHasSearched(false);
-                setMessage(null);
+                if (verifiedRecords.length === 0) {
+                  setHasSearched(false);
+                  setMessage(null);
+                }
               }}
               className={`flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-[11px] font-bold tracking-wider transition-all cursor-pointer whitespace-nowrap ${
                 isActive ? 'bg-blue-950 text-white shadow' : 'text-slate-600 hover:bg-slate-200'
@@ -812,6 +828,13 @@ export default function UniversalTrustVerifier() {
             >
               <IconObj className={`w-3.5 h-3.5 ${isActive ? 'text-amber-400' : 'text-slate-400'}`} />
               <span>{cat.label.toUpperCase()}</span>
+              {count > 0 && (
+                <span className={`ml-1.5 px-1.5 py-0.5 text-[9px] font-black rounded-full leading-none ${
+                  isActive ? 'bg-amber-400 text-slate-900' : 'bg-blue-900 text-white'
+                }`}>
+                  {count}
+                </span>
+              )}
             </button>
           );
         })}
@@ -955,9 +978,36 @@ export default function UniversalTrustVerifier() {
           <Loader2 className="w-8 h-8 animate-spin text-blue-900 mx-auto mb-3" />
           <p className="text-xs font-bold text-slate-700">Connecting to Central Registry ledger...</p>
         </div>
-      ) : hasSearched && verifiedRecord ? (
-        
-        <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden animate-in fade-in duration-300">
+      ) : hasSearched && (verifiedRecord || verifiedRecords.length > 0) ? (
+        <div className="space-y-4">
+          {verifiedRecords.length > 1 && (
+            <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-4 text-xs text-blue-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in duration-300">
+              <span className="font-semibold flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                Found {verifiedRecords.length} matched verified records for this search. Switch tabs or click categories to view details:
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {categoriesList.map(cat => {
+                  const count = verifiedRecords.filter(r => r.category === cat.id).length;
+                  if (count === 0) return null;
+                  return (
+                    <button
+                      key={cat.id}
+                      onClick={() => setActiveCategory(cat.id)}
+                      className={`px-2.5 py-1 rounded-lg font-bold text-[10px] transition ${
+                        activeCategory === cat.id ? 'bg-blue-950 text-white shadow-xs' : 'bg-white hover:bg-slate-100 text-slate-700 border border-slate-200'
+                      }`}
+                    >
+                      {cat.label.replace(' & Scores', '').replace(' / Slips', '')} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {verifiedRecord ? (
+            <div className="bg-white rounded-3xl border border-slate-200 shadow-xl overflow-hidden animate-in fade-in duration-300">
           
           {/* Top Verification Header Bar */}
           <div className="p-6 bg-emerald-600 text-white text-center space-y-1 relative">
@@ -1344,6 +1394,42 @@ export default function UniversalTrustVerifier() {
 
           </div>
 
+        </div>
+          ) : (
+            <div className="bg-white rounded-3xl p-8 border border-amber-200 shadow-xl text-center space-y-4 animate-in fade-in duration-300">
+              <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-full flex items-center justify-center mx-auto border border-amber-100">
+                <AlertTriangle className="w-8 h-8 text-amber-600 shrink-0" />
+              </div>
+
+              <div className="space-y-1">
+                <span className="inline-block text-[9px] font-black uppercase tracking-widest text-amber-600 bg-amber-50 px-3 py-0.5 rounded-full border border-amber-100">
+                  Matches Found In Other Categories
+                </span>
+                <h2 className="text-xl font-serif font-black text-slate-900 pt-1">
+                  Record Exists in Other Tabs
+                </h2>
+                <p className="text-slate-500 text-xs max-w-sm mx-auto">
+                  No registered <strong className="text-slate-800">{activeCategory.toLowerCase().replace('_', ' ')}</strong> matches this query, but matched records exist in other divisions. Click below to view:
+                </p>
+              </div>
+
+              <div className="flex flex-wrap gap-2 justify-center max-w-md mx-auto pt-2">
+                {categoriesList.map(cat => {
+                  const count = verifiedRecords.filter(r => r.category === cat.id).length;
+                  if (count === 0) return null;
+                  return (
+                    <button
+                      key={cat.id}
+                      onClick={() => setActiveCategory(cat.id)}
+                      className="px-3 py-2 bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-900 font-bold text-xs rounded-xl transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>{cat.label} ({count})</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
       ) : hasSearched && !verifiedRecord ? (

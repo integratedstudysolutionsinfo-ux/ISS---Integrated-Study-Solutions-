@@ -1,42 +1,42 @@
-import { useState } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import Logo from './Logo';
 import { 
   LayoutDashboard, 
-  Users, 
-  UserPlus, 
-  UserCheck, 
-  BookOpen, 
-  CreditCard, 
-  FileText, 
-  Award,
-  Bell, 
-  Image as ImageIcon, 
-  HelpCircle, 
-  MessageSquare,
   Settings as SettingsIcon, 
   LogOut, 
   Menu, 
   X, 
-  GraduationCap,
-  Layers,
-  Sparkles,
-  Handshake,
-  FolderTree,
-  Star,
-  HeartHandshake,
-  Mail,
-  ShieldCheck,
-  Ticket,
-  Megaphone,
-  Calendar
+  ChevronDown,
+  ChevronRight,
+  ShieldCheck
 } from 'lucide-react';
+import { ADMIN_SIDEBAR_CATEGORIES, NavLinkItem } from '../services/adminNavigationConfig';
 
 export default function AdminLayout() {
   const { userData, signOut } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    if (userData?.forcePasswordChange && location.pathname !== '/admin/change-password') {
+      navigate('/admin/change-password');
+    }
+  }, [userData, location.pathname, navigate]);
+
+  // Accordion open states (all sections open by default)
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    users: true,
+    academics: true,
+    content: true,
+    system: true
+  });
+
+  const toggleSection = (id: string) => {
+    setOpenSections(prev => ({ ...prev, [id]: !prev[id] }));
+  };
 
   const handleLogout = async () => {
     await signOut();
@@ -53,68 +53,33 @@ export default function AdminLayout() {
     return (perms as any)[permKey] !== false;
   };
 
-  const navItems = [
-    { to: '/admin', icon: LayoutDashboard, label: 'Dashboard', end: true, permKey: 'manageDashboard' },
-    { to: '/admin/attendance', icon: UserCheck, label: 'Attendance System', permKey: 'manageAttendance' },
-    { to: '/admin/students', icon: Users, label: 'Manage Students', permKey: 'manageStudents' },
-    { to: '/admin/programs', icon: GraduationCap, label: 'Manage Programs', permKey: 'managePrograms' },
-    { to: '/admin/program-categories', icon: Layers, label: 'Program Categories', permKey: 'managePrograms' },
-    { to: '/admin/toppers', icon: Award, label: 'Manage Toppers', permKey: 'manageToppers' },
-    { to: '/admin/admissions', icon: UserPlus, label: 'Admission Applications', permKey: 'manageAdmissions' },
-    { to: '/admin/faculty', icon: UserCheck, label: 'Manage Faculty', permKey: 'manageFaculty' },
-    { to: '/admin/courses', icon: BookOpen, label: 'Manage Courses', permKey: 'manageCourses' },
-    { to: '/admin/fees', icon: CreditCard, label: 'Fee Management', permKey: 'manageFees' },
-    { to: '/admin/tests', icon: FileText, label: 'Tests & Results', permKey: 'manageTests' },
-    { to: '/admin/exam-admit-cards', icon: Ticket, label: 'Exam Admit Cards', permKey: 'manageTests' },
-    { to: '/admin/scholarship-registrations', icon: Ticket, label: 'Scholarship Roll Numbers', permKey: 'manageScholarships' },
-    { to: '/admin/scholarship-results', icon: Award, label: 'Scholarship Results', permKey: 'manageScholarshipResults' },
-    { to: '/admin/announcements', icon: Bell, label: 'Announcements', permKey: 'manageAnnouncements' },
-    { to: '/admin/calendar-events', icon: Calendar, label: 'Calendar Manager', permKey: 'manageAnnouncements' },
-    { to: '/admin/events-passes', icon: Ticket, label: 'Events & Pass Manager', permKey: 'manageAnnouncements' },
-    { to: '/admin/news-ticker', icon: Megaphone, label: 'News Ticker Manager', permKey: 'manageAnnouncements' },
-    { to: '/admin/newsletter', icon: Mail, label: 'Monthly Newsletter', permKey: 'manageNewsletter' },
-    { to: '/admin/gallery', icon: ImageIcon, label: 'Gallery', permKey: 'manageGallery' },
-    { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox', permKey: 'manageInquiries' },
-    { to: '/admin/parent-meetings', icon: MessageSquare, label: 'Parent Meetings', permKey: 'manageParentMeetings' },
-    { to: '/admin/settings', icon: SettingsIcon, label: 'Academy Settings', permKey: 'manageSettings' },
-    { to: '/admin/verify', icon: ShieldCheck, label: 'Universal Trust Verifier' },
-  ];
-
-  const recognitionItems = [
-    { to: '/admin/student-of-the-month', icon: Star, label: 'Student of the Month', permKey: 'manageStudentOfMonth' },
-    { to: '/admin/certificates', icon: Award, label: 'Certificates', permKey: 'manageCertificates' },
-    { to: '/admin/id-cards', icon: CreditCard, label: 'ID Cards', permKey: 'manageIdCards' },
-  ];
-
-  const administrationItems = [
-    { to: '/admin/scholarships', icon: HeartHandshake, label: 'Scholarships', permKey: 'manageScholarships' },
-    { to: '/admin/prospectus', icon: BookOpen, label: 'Prospectus', permKey: 'manageProspectus' },
-    { to: '/admin/faqs', icon: HelpCircle, label: 'Manage FAQs', permKey: 'manageFaqs' },
-  ];
-
-  const networkItems = [
-    { to: '/admin/prestige-wall', icon: Sparkles, label: 'Prestige Wall', permKey: 'managePrestigeWall' },
-    { to: '/admin/partners', icon: Handshake, label: 'Partner Institutions', permKey: 'managePartners' },
-  ];
-
-  const contentItems = [
-    { to: '/admin/blog', icon: BookOpen, label: 'Blog Posts', permKey: 'manageBlog' },
-    { to: '/admin/blog/categories', icon: FolderTree, label: 'Blog Categories', permKey: 'manageBlog' },
-  ];
-
-  const superAdminItems = [
-    { to: '/admin/manage-admins', icon: ShieldCheck, label: 'Manage Admin Accounts' },
-  ];
+  // Append manage-admins item to system tab if user is super admin
+  const categories = ADMIN_SIDEBAR_CATEGORIES.map(cat => {
+    if (cat.id === 'system' && isSuperAdmin) {
+      // Prevent duplicates
+      const hasAdminsLink = cat.items.some(i => i.to === '/admin/manage-admins');
+      if (!hasAdminsLink) {
+        return {
+          ...cat,
+          items: [
+            ...cat.items,
+            { to: '/admin/manage-admins', icon: ShieldCheck, label: 'Manage Admin Accounts', permKey: 'canManageAdmins' }
+          ]
+        };
+      }
+    }
+    return cat;
+  });
 
   const displayName = userData?.displayName || 'Niaz Muhammad (Director)';
   const initial = displayName.charAt(0).toUpperCase();
 
-  const renderNavList = (items: Array<{ to: string; icon: any; label: string; end?: boolean; permKey?: string }>) => {
+  const renderNavList = (items: NavLinkItem[]) => {
     const visibleItems = items.filter(item => hasPerm(item.permKey));
     if (visibleItems.length === 0) return null;
 
     return (
-      <nav className="space-y-1">
+      <nav className="space-y-1 pl-2">
         {visibleItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -124,13 +89,13 @@ export default function AdminLayout() {
               end={item.end}
               onClick={() => setSidebarOpen(false)}
               className={({ isActive }) => `
-                flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all
+                flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold transition-all
                 ${isActive 
-                  ? 'bg-amber-500 text-slate-950 shadow-md font-bold' 
+                  ? 'bg-amber-500 text-slate-950 shadow-xs font-bold' 
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'}
               `}
             >
-              <Icon className="w-4 h-4 shrink-0" />
+              <Icon className="w-3.5 h-3.5 shrink-0 opacity-80" />
               <span className="truncate">{item.label}</span>
             </NavLink>
           );
@@ -180,63 +145,81 @@ export default function AdminLayout() {
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
           top-16 sm:top-20 lg:top-0
         `}>
-          <div className="p-3 pt-5 space-y-4">
+          <div className="p-3 pt-5 space-y-3 pb-8">
             
-            {/* Student Recognition Sidebar Group */}
+            {/* 1. Dashboard Direct Link */}
             <div className="px-2">
-              <p className="text-[11px] font-bold text-amber-800 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-                <Star className="w-3.5 h-3.5 text-amber-600" />
-                <span>Student Recognition</span>
-              </p>
-              {renderNavList(recognitionItems)}
+              <NavLink
+                to="/admin"
+                end
+                onClick={() => setSidebarOpen(false)}
+                className={({ isActive }) => `
+                  flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-bold transition-all
+                  ${isActive && location.pathname === '/admin'
+                    ? 'bg-blue-950 text-white shadow-md' 
+                    : 'bg-slate-900 text-white hover:bg-slate-800'}
+                `}
+              >
+                <LayoutDashboard className="w-4 h-4 text-amber-400 shrink-0" />
+                <span className="truncate">Admin Dashboard</span>
+              </NavLink>
             </div>
 
-            {/* Administration Sidebar Group */}
-            <div className="px-2 pt-3 border-t border-slate-200/80">
-              <p className="text-[11px] font-bold text-sky-800 uppercase tracking-widest mb-3 flex items-center gap-1.5">
-                <HeartHandshake className="w-3.5 h-3.5 text-sky-600" />
-                <span>Administration</span>
-              </p>
-              {renderNavList(administrationItems)}
+            {/* 2. Universal Trust Verifier Quick Access */}
+            <div className="px-2">
+              <NavLink
+                to="/admin/verify"
+                onClick={() => setSidebarOpen(false)}
+                className={({ isActive }) => `
+                  flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all border border-blue-100
+                  ${isActive 
+                    ? 'bg-blue-50 text-blue-900 border-blue-300 shadow-xs' 
+                    : 'bg-slate-50 text-slate-700 hover:bg-slate-100'}
+                `}
+              >
+                <ShieldCheck className="w-4 h-4 text-blue-700 shrink-0" />
+                <span className="truncate">Universal Trust Verifier</span>
+              </NavLink>
             </div>
 
-            {/* Academy Operations Group */}
-            <div className="px-2 pt-3 border-t border-slate-200/80">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">
-                Academy Operations
-              </p>
-              {renderNavList(navItems)}
-            </div>
+            {/* 3. Collapsible Accordion Hubs */}
+            <div className="space-y-2 pt-2 border-t border-slate-200">
+              {categories.map((cat) => {
+                const isOpen = openSections[cat.id];
+                const Icon = cat.icon;
+                const visibleCount = cat.items.filter(i => hasPerm(i.permKey)).length;
+                if (visibleCount === 0) return null;
 
-            {/* Our Network Sidebar Group */}
-            <div className="px-2 pt-3 border-t border-slate-200/80">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">
-                Our Network
-              </p>
-              {renderNavList(networkItems)}
-            </div>
+                return (
+                  <div key={cat.id} className="bg-slate-50/60 rounded-2xl border border-slate-200/80 overflow-hidden">
+                    <button
+                      onClick={() => toggleSection(cat.id)}
+                      className="w-full flex items-center justify-between px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100/80 transition cursor-pointer"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-6 h-6 rounded-lg bg-blue-100 text-blue-900 flex items-center justify-center shrink-0">
+                          <Icon className="w-3.5 h-3.5" />
+                        </div>
+                        <span className="tracking-wide uppercase text-[11px] font-extrabold text-slate-800">{cat.title}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-slate-400">
+                        <span className="text-[10px] bg-slate-200/70 text-slate-600 px-1.5 py-0.5 rounded-full font-mono">{visibleCount}</span>
+                        {isOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                      </div>
+                    </button>
 
-            {/* Content Sidebar Group */}
-            <div className="px-2 pt-3 border-t border-slate-200/80">
-              <p className="text-[11px] font-bold text-slate-400 uppercase tracking-widest mb-3">
-                Content
-              </p>
-              {renderNavList(contentItems)}
+                    {isOpen && (
+                      <div className="p-2 pt-0 pb-2 bg-white border-t border-slate-100">
+                        {renderNavList(cat.items)}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-
-            {/* Super Admin Governance Group */}
-            {isSuperAdmin && (
-              <div className="px-2 pt-3 border-t border-amber-200/80 bg-amber-50/40 rounded-2xl p-2 my-1">
-                <p className="text-[11px] font-extrabold text-amber-900 uppercase tracking-widest mb-2.5 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span>Super Admin Governance</span>
-                </p>
-                {renderNavList(superAdminItems)}
-              </div>
-            )}
 
             {/* Profile placed directly below sidebar items */}
-            <div className="pt-3 border-t border-slate-200/80 px-2 space-y-2.5 pb-6">
+            <div className="pt-3 border-t border-slate-200/80 px-2">
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center gap-3 shadow-2xs">
                 <div className="w-9 h-9 rounded-full bg-amber-500 text-slate-950 font-bold flex items-center justify-center text-sm shadow-xs shrink-0">
                   {initial}
@@ -245,12 +228,13 @@ export default function AdminLayout() {
                   <div className="text-xs font-bold text-slate-900 truncate leading-tight" title={displayName}>
                     {displayName}
                   </div>
-                  <div className="text-[10px] text-amber-700 font-semibold tracking-wide mt-0.5">
-                    Principal / Admin
+                  <div className="text-[10px] text-amber-700 font-semibold tracking-wide mt-0.5 truncate" title={isSuperAdmin ? 'Super Administration' : (userData?.department || 'General Operations')}>
+                    {isSuperAdmin ? 'Super Administration' : (userData?.department || 'General Operations')}
                   </div>
                 </div>
               </div>
             </div>
+
           </div>
         </aside>
 

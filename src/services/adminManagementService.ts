@@ -10,7 +10,10 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
 
+import { DYNAMIC_ALL_PERMISSIONS } from './adminNavigationConfig';
+
 export interface AdminPermissions {
+  [key: string]: boolean | undefined;
   // Academy Operations
   manageDashboard?: boolean;
   manageAttendance?: boolean;
@@ -45,32 +48,7 @@ export interface AdminPermissions {
 }
 
 export const DEFAULT_ALL_PERMISSIONS: AdminPermissions = {
-  manageDashboard: true,
-  manageAttendance: true,
-  manageStudents: true,
-  managePrograms: true,
-  manageToppers: true,
-  manageAdmissions: true,
-  manageFaculty: true,
-  manageCourses: true,
-  manageFees: true,
-  manageTests: true,
-  manageScholarshipResults: true,
-  manageAnnouncements: true,
-  manageNewsletter: true,
-  manageGallery: true,
-  manageInquiries: true,
-  manageParentMeetings: true,
-  manageSettings: true,
-  manageStudentOfMonth: true,
-  manageCertificates: true,
-  manageIdCards: true,
-  manageScholarships: true,
-  manageProspectus: true,
-  manageFaqs: true,
-  managePrestigeWall: true,
-  managePartners: true,
-  manageBlog: true
+  ...DYNAMIC_ALL_PERMISSIONS
 };
 
 export interface AdminAccount {
@@ -86,6 +64,9 @@ export interface AdminAccount {
   createdAt?: any;
   updatedAt?: any;
   status?: 'active' | 'suspended';
+  department?: string;
+  pending_password?: string;
+  forcePasswordChange?: boolean;
 }
 
 // 1. Fetch all admin accounts (Super Admin only)
@@ -109,12 +90,15 @@ export async function fetchAllAdminAccounts(): Promise<AdminAccount[]> {
         displayName: data.displayName || data.fullName || 'Admin User',
         fullName: data.fullName || data.displayName || 'Admin User',
         role: 'admin',
-        isSuperAdmin: isMaster || !!data.isSuperAdmin,
-        canManageAdmins: isMaster || !!data.canManageAdmins || !!data.isSuperAdmin,
+        isSuperAdmin: isMaster || !!data?.isSuperAdmin,
+        canManageAdmins: isMaster || !!data?.canManageAdmins || !!data?.isSuperAdmin,
         permissions: data.permissions ? { ...DEFAULT_ALL_PERMISSIONS, ...data.permissions } : DEFAULT_ALL_PERMISSIONS,
         createdByAdminEmail: data.createdByAdminEmail || 'System Owner',
         createdAt: data.createdAt || new Date().toISOString(),
-        status: data.status || 'active'
+        status: data.status || 'active',
+        department: data.department || 'General Operations',
+        pending_password: data.pending_password,
+        forcePasswordChange: !!data.forcePasswordChange
       };
     });
   } catch (err) {
@@ -131,32 +115,53 @@ export async function createOrUpdateSubAdmin(
     displayName: string;
     permissions?: AdminPermissions;
     status?: 'active' | 'suspended';
+    department?: string;
   },
   creatorAdminEmail: string
-): Promise<string> {
+): Promise<{ uid: string; tempPassword?: string }> {
   try {
     const cleanEmail = adminData.email.toLowerCase().trim();
     const targetUid = adminData.uid || `admin_${cleanEmail.replace(/[^a-z0-9]/g, '_')}`;
 
     const userDocRef = doc(db, 'users', targetUid);
-
-    const docPayload: AdminAccount = {
-      uid: targetUid,
-      email: cleanEmail,
-      displayName: adminData.displayName.trim(),
-      fullName: adminData.displayName.trim(),
-      role: 'admin',
-      isSuperAdmin: false, // Secondary Admins are NEVER Super Admins
-      canManageAdmins: false, // Secondary Admins CANNOT manage other admin accounts
-      permissions: adminData.permissions || DEFAULT_ALL_PERMISSIONS,
-      createdByAdminEmail: creatorAdminEmail,
-      createdAt: serverTimestamp(),
+    
+    let generatedPassword;
+    let payloadUpdate: any = {
       updatedAt: serverTimestamp(),
-      status: adminData.status || 'active'
+      status: adminData.status || 'active',
+      department: adminData.department || 'General Operations'
     };
 
-    await setDoc(userDocRef, docPayload, { merge: true });
-    return targetUid;
+    if (!adminData.uid) {
+      // Creation: Generate temporary password
+      generatedPassword = Math.random().toString(36).slice(-10) + Math.random().toString(36).slice(-4);
+      payloadUpdate = {
+        ...payloadUpdate,
+        uid: targetUid,
+        email: cleanEmail,
+        displayName: adminData.displayName.trim(),
+        fullName: adminData.displayName.trim(),
+        role: 'admin',
+        isSuperAdmin: false,
+        canManageAdmins: false,
+        permissions: adminData.permissions || DEFAULT_ALL_PERMISSIONS,
+        createdByAdminEmail: creatorAdminEmail,
+        createdAt: serverTimestamp(),
+        pending_password: generatedPassword,
+        forcePasswordChange: true
+      };
+    } else {
+      // Update
+      payloadUpdate = {
+        ...payloadUpdate,
+        displayName: adminData.displayName.trim(),
+        fullName: adminData.displayName.trim(),
+        permissions: adminData.permissions || DEFAULT_ALL_PERMISSIONS,
+      };
+    }
+
+    await setDoc(userDocRef, payloadUpdate, { merge: true });
+    return { uid: targetUid, tempPassword: generatedPassword };
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, 'users');
     throw err;

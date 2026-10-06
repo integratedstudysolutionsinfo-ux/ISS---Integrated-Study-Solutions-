@@ -31,75 +31,30 @@ import {
   Mail,
   HeartHandshake,
   Star,
-  FileText
+  FileText,
+  Building2,
+  Copy
 } from 'lucide-react';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
 import ConfirmDeleteModal from '../../components/admin/ConfirmDeleteModal';
+import { ADMIN_SIDEBAR_CATEGORIES, ADMIN_DEPARTMENTS, DYNAMIC_ALL_PERMISSIONS } from '../../services/adminNavigationConfig';
 
 interface PermissionGroup {
   groupName: string;
   groupIcon: any;
-  items: { key: keyof AdminPermissions; label: string }[];
+  items: { key: keyof AdminPermissions; label: string; to: string }[];
 }
 
-const PERMISSION_GROUPS: PermissionGroup[] = [
-  {
-    groupName: 'Academy Operations',
-    groupIcon: Users,
-    items: [
-      { key: 'manageDashboard', label: 'Dashboard Overview' },
-      { key: 'manageAttendance', label: 'Attendance System' },
-      { key: 'manageStudents', label: 'Manage Students' },
-      { key: 'managePrograms', label: 'Manage Programs & Categories' },
-      { key: 'manageToppers', label: 'Toppers & Merit Wall' },
-      { key: 'manageAdmissions', label: 'Admission Applications' },
-      { key: 'manageFaculty', label: 'Faculty Management' },
-      { key: 'manageCourses', label: 'Course Catalog' },
-      { key: 'manageFees', label: 'Fee Management & Invoices' },
-      { key: 'manageTests', label: 'Tests & CBT Exams' },
-      { key: 'manageScholarshipResults', label: 'Scholarship Results' },
-      { key: 'manageAnnouncements', label: 'Announcements' },
-      { key: 'manageNewsletter', label: 'Monthly Newsletter' },
-      { key: 'manageGallery', label: 'Photo Gallery' },
-      { key: 'manageInquiries', label: 'Inquiries Inbox' },
-      { key: 'manageParentMeetings', label: 'Parent Meetings' },
-      { key: 'manageSettings', label: 'Academy Settings' },
-    ]
-  },
-  {
-    groupName: 'Student Recognition',
-    groupIcon: Star,
-    items: [
-      { key: 'manageStudentOfMonth', label: 'Student of the Month' },
-      { key: 'manageCertificates', label: 'Certificates & Verification' },
-      { key: 'manageIdCards', label: 'Student ID Cards' },
-    ]
-  },
-  {
-    groupName: 'Administration & Aid',
-    groupIcon: HeartHandshake,
-    items: [
-      { key: 'manageScholarships', label: 'Scholarships & Grants' },
-      { key: 'manageProspectus', label: 'Prospectus Management' },
-      { key: 'manageFaqs', label: 'Manage FAQs' },
-    ]
-  },
-  {
-    groupName: 'Network & Prestige',
-    groupIcon: Sparkles,
-    items: [
-      { key: 'managePrestigeWall', label: 'Prestige Wall' },
-      { key: 'managePartners', label: 'Partner Institutions' },
-    ]
-  },
-  {
-    groupName: 'Content & Media',
-    groupIcon: BookOpen,
-    items: [
-      { key: 'manageBlog', label: 'Blog Posts & Categories' },
-    ]
-  }
-];
+const PERMISSION_GROUPS: PermissionGroup[] = ADMIN_SIDEBAR_CATEGORIES.map(cat => ({
+  groupName: cat.title,
+  groupIcon: cat.icon,
+  items: cat.items.map(item => ({
+    key: item.permKey as keyof AdminPermissions,
+    label: item.label,
+    to: item.to
+  }))
+}));
+
 
 export default function ManageAdminAccounts() {
   const { userData } = useAuth();
@@ -120,10 +75,15 @@ export default function ManageAdminAccounts() {
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
+  const [department, setDepartment] = useState('General Operations');
   const [permissions, setPermissions] = useState<AdminPermissions>({ ...DEFAULT_ALL_PERMISSIONS });
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Temporary Password Display State
+  const [createdAdminInfo, setCreatedAdminInfo] = useState<{ displayName: string; email: string; tempPassword?: string } | null>(null);
+  const [copied, setCopied] = useState(false);
 
   // Delete State
   const [deleteTarget, setDeleteTarget] = useState<{ uid: string; name: string; email: string } | null>(null);
@@ -155,6 +115,7 @@ export default function ManageAdminAccounts() {
     setEditingAdmin(null);
     setDisplayName('');
     setEmail('');
+    setDepartment('General Operations');
     setPermissions({ ...DEFAULT_ALL_PERMISSIONS });
     setErrorMsg('');
     setIsModalOpen(true);
@@ -164,6 +125,7 @@ export default function ManageAdminAccounts() {
     setEditingAdmin(admin);
     setDisplayName(admin.displayName);
     setEmail(admin.email);
+    setDepartment(admin.department || 'General Operations');
     setPermissions(admin.permissions ? { ...DEFAULT_ALL_PERMISSIONS, ...admin.permissions } : { ...DEFAULT_ALL_PERMISSIONS });
     setErrorMsg('');
     setIsModalOpen(true);
@@ -200,19 +162,27 @@ export default function ManageAdminAccounts() {
       setSaving(true);
       setErrorMsg('');
 
-      await createOrUpdateSubAdmin({
+      const result = await createOrUpdateSubAdmin({
         uid: editingAdmin?.uid,
         email: email.trim(),
         displayName: displayName.trim(),
-        permissions
+        permissions,
+        department
       }, userData?.email || 'Admin A');
 
-      setToast({ 
-        type: 'success', 
-        text: editingAdmin 
-          ? `Feature access rights updated for Sub-Admin ${displayName}.` 
-          : `Secondary Sub-Admin ${displayName} provisioned successfully.` 
-      });
+      if (result.tempPassword) {
+        setCreatedAdminInfo({
+          displayName: displayName.trim(),
+          email: email.trim(),
+          tempPassword: result.tempPassword
+        });
+        setCopied(false);
+      } else {
+        setToast({ 
+          type: 'success', 
+          text: `Feature access rights updated for Sub-Admin ${displayName}.`
+        });
+      }
 
       setIsModalOpen(false);
       loadData();
@@ -302,6 +272,7 @@ export default function ManageAdminAccounts() {
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px] font-bold uppercase tracking-wider">
                   <th className="py-4 px-6">Admin User & Email</th>
+                  <th className="py-4 px-6 text-center">Assigned Department</th>
                   <th className="py-4 px-6 text-center">Role Level</th>
                   <th className="py-4 px-6 text-center">Admin Rights Creation</th>
                   <th className="py-4 px-6">Granted Dashboard Modules</th>
@@ -326,6 +297,12 @@ export default function ManageAdminAccounts() {
                           )}
                         </div>
                         <div className="text-[11px] font-mono text-slate-500">{adm.email}</div>
+                      </td>
+
+                      <td className="py-4 px-6 text-center">
+                        <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-800 border border-slate-200 text-[10px] font-bold">
+                          {isMaster ? 'All Operations' : (adm.department || 'General Operations')}
+                        </span>
                       </td>
 
                       <td className="py-4 px-6 text-center">
@@ -461,6 +438,19 @@ export default function ManageAdminAccounts() {
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-medium text-slate-900 focus:outline-none focus:border-blue-900 bg-slate-50/50 disabled:opacity-60"
                   />
                 </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-1">Assigned Department *</label>
+                  <select
+                    value={department}
+                    onChange={e => setDepartment(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-900 focus:outline-none focus:border-blue-900 bg-slate-50/50 cursor-pointer"
+                  >
+                    {ADMIN_DEPARTMENTS.map(dept => (
+                      <option key={dept} value={dept}>{dept}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               {/* Global Quick Select Controls */}
@@ -510,11 +500,11 @@ export default function ManageAdminAccounts() {
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                        {group.items.map((item) => {
+                        {group.items.map((item, itemIdx) => {
                           const isChecked = !!permissions[item.key];
                           return (
                             <button
-                              key={item.key}
+                              key={`${group.groupName}-${item.key}-${item.to}`}
                               type="button"
                               onClick={() => setPermissions(prev => ({ ...prev, [item.key]: !prev[item.key] }))}
                               className={`p-2.5 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${
@@ -573,6 +563,117 @@ export default function ManageAdminAccounts() {
           </div>
         </div>
       )}
+
+      {/* 4. One-Time Temporary Password Display Modal */}
+      {createdAdminInfo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-md p-4">
+          <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            
+            {/* Header */}
+            <div className="bg-gradient-to-r from-blue-950 to-slate-900 text-white px-6 py-5 text-center relative">
+              <div className="mx-auto w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-emerald-400 mb-3">
+                <ShieldCheck className="w-6 h-6" />
+              </div>
+              <h3 className="text-sm font-bold uppercase tracking-wider">Sub-Admin Provisioned!</h3>
+              <p className="text-[11px] text-slate-300 mt-1">One-time temporary credentials generated below</p>
+            </div>
+
+            {/* Content */}
+            <div className="p-6 space-y-4">
+              <div className="space-y-3">
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-500 tracking-wider mb-1">Full Name</label>
+                  <div className="px-3.5 py-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-bold text-slate-800">
+                    {createdAdminInfo.displayName}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-500 tracking-wider mb-1">Login Email Address</label>
+                  <div className="px-3.5 py-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs font-mono font-medium text-slate-800 break-all">
+                    {createdAdminInfo.email}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase text-slate-500 tracking-wider mb-1">Temporary Password</label>
+                  <div className="relative">
+                    <div className="px-3.5 py-3 pr-12 bg-amber-50 rounded-xl border border-amber-200 text-sm font-mono font-black tracking-wide text-amber-950 select-all">
+                      {createdAdminInfo.tempPassword}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (createdAdminInfo.tempPassword) {
+                          try {
+                            await navigator.clipboard.writeText(createdAdminInfo.tempPassword);
+                            setCopied(true);
+                            setTimeout(() => setCopied(false), 2000);
+                          } catch (err) {
+                            console.error("Clipboard copy failed:", err);
+                          }
+                        }
+                      }}
+                      className="absolute right-2 top-2 p-1.5 rounded-lg bg-white border border-amber-200 hover:bg-amber-100 text-amber-900 transition-all cursor-pointer"
+                      title="Copy Password"
+                    >
+                      {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Warning Notice */}
+              <div className="p-3 bg-red-50 border border-red-200 rounded-2xl flex gap-2.5 items-start text-[11px] text-red-900 leading-relaxed">
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                <div>
+                  <strong>CRITICAL WARNING:</strong> This temporary password will <strong>NEVER</strong> be displayed again. Please copy and share it securely with the sub-admin right now. They will be forced to change it upon first login.
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (createdAdminInfo.tempPassword) {
+                      try {
+                        const credentialsText = `Sub-Admin Credentials\nName: ${createdAdminInfo.displayName}\nEmail: ${createdAdminInfo.email}\nTemporary Password: ${createdAdminInfo.tempPassword}`;
+                        await navigator.clipboard.writeText(credentialsText);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 2000);
+                      } catch (err) {
+                        console.error("Clipboard copy failed:", err);
+                      }
+                    }
+                  }}
+                  className="flex-1 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold rounded-xl border border-slate-300 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  <span>{copied ? 'Copied Full Details!' : 'Copy All Details'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreatedAdminInfo(null);
+                    setToast({
+                      type: 'success',
+                      text: `Sub-Admin account initialized successfully.`
+                    });
+                  }}
+                  className="flex-1 py-2.5 bg-blue-950 hover:bg-blue-900 text-white text-xs font-extrabold rounded-xl shadow-md border border-blue-950 hover:border-blue-900 transition-colors cursor-pointer text-center"
+                >
+                  Done & Close
+                </button>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }
