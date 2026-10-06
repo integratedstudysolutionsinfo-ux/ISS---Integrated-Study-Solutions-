@@ -645,7 +645,7 @@ export async function approveAdmissionAndCreateStudent(
   // 2. Prepare comprehensive student dossier data (matching all StudentProfile fields)
   const studentData: Record<string, any> = {
     id: uid,
-    studentId: uid,
+    studentId: rollNo,
     userId: uid,
     uid,
     fullName: (app.fullName || '').trim(),

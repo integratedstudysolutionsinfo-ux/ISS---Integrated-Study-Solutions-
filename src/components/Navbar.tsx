@@ -295,6 +295,13 @@ export default function Navbar() {
                   <span>Scholarship Results</span>
                 </Link>
                 <Link 
+                  to="/exam-slips" 
+                  className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-blue-900 font-bold transition-colors ${currentPath === '/exam-slips' || currentPath === '/exam-roll-numbers' ? 'text-blue-900 font-extrabold bg-blue-50/70' : ''}`}
+                >
+                  <Ticket className="w-3.5 h-3.5 text-blue-900 shrink-0" />
+                  <span>Exam Admit Cards</span>
+                </Link>
+                <Link 
                   to="/prospectus" 
                   className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/prospectus' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
                 >
@@ -518,6 +525,16 @@ export default function Navbar() {
               >
                 <Search className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>Scholarship Results</span>
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/exam-slips"
+                className={`text-xs py-1 transition-colors flex items-center gap-2 ${
+                  currentPath === '/exam-slips' || currentPath === '/exam-roll-numbers' ? 'text-amber-300 font-extrabold' : 'text-white hover:text-amber-300 font-semibold'
+                }`}
+              >
+                <Ticket className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>Exam Admit Cards</span>
               </Link>
               <Link
                 onClick={closeMobileMenu}

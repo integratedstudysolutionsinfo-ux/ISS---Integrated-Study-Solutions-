@@ -33,6 +33,7 @@ const ScholarshipTestsPage = lazy(() => import('./pages/public/ScholarshipTestsP
 const ScholarshipTestRunner = lazy(() => import('./pages/public/ScholarshipTestRunner'));
 const ScholarshipResultsPage = lazy(() => import('./pages/public/ScholarshipResultsPage'));
 const ScholarshipRollNumbersPage = lazy(() => import('./pages/public/ScholarshipRollNumbersPage'));
+const ExamRollNumbersPage = lazy(() => import('./pages/public/ExamRollNumbersPage'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Portals & Auth
@@ -45,6 +46,7 @@ const StudentLayout = lazy(() => import('./components/StudentLayout'));
 const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard'));
 const StudentCourses = lazy(() => import('./pages/student/StudentCourses'));
 const StudentTests = lazy(() => import('./pages/student/StudentTests'));
+const StudentExamAdmitCards = lazy(() => import('./pages/student/StudentExamAdmitCards'));
 const TestPlayer = lazy(() => import('./pages/student/TestPlayer'));
 const StudentResults = lazy(() => import('./pages/student/StudentResults'));
 const TestReview = lazy(() => import('./pages/student/TestReview'));
@@ -100,6 +102,7 @@ const ManageCertificates = lazy(() => import('./pages/admin/ManageCertificates')
 const ManageNewsletter = lazy(() => import('./pages/admin/ManageNewsletter'));
 const ManageScholarshipResults = lazy(() => import('./pages/admin/ManageScholarshipResults'));
 const ManageScholarshipRegistrations = lazy(() => import('./pages/admin/ManageScholarshipRegistrations'));
+const ManageExamAdmitCards = lazy(() => import('./pages/admin/ManageExamAdmitCards'));
 const ManageNewsTicker = lazy(() => import('./pages/admin/ManageNewsTicker'));
 const ManageAdminAccounts = lazy(() => import('./pages/admin/ManageAdminAccounts'));
 
@@ -184,6 +187,7 @@ export default function App() {
               <Route path="newsletter" element={<ManageNewsletter />} />
               <Route path="scholarship-results" element={<ManageScholarshipResults />} />
               <Route path="scholarship-registrations" element={<ManageScholarshipRegistrations />} />
+              <Route path="exam-admit-cards" element={<ManageExamAdmitCards />} />
               <Route path="manage-admins" element={<ManageAdminAccounts />} />
             </Route>
 
@@ -197,6 +201,7 @@ export default function App() {
               <Route path="attendance" element={<StudentAttendance />} />
               <Route path="courses" element={<StudentCourses />} />
               <Route path="tests" element={<StudentTests />} />
+              <Route path="exam-slips" element={<StudentExamAdmitCards />} />
               <Route path="tests/:testId" element={<TestPlayer />} />
               <Route path="results" element={<StudentResults />} />
               <Route path="results/:submissionId" element={<TestReview />} />
@@ -240,6 +245,8 @@ export default function App() {
                     <Route path="/scholarship-test-runner/:testId" element={<ScholarshipTestRunner />} />
                     <Route path="/scholarship-roll-numbers" element={<ScholarshipRollNumbersPage />} />
                     <Route path="/scholarship-results" element={<ScholarshipResultsPage />} />
+                    <Route path="/exam-slips" element={<ExamRollNumbersPage />} />
+                    <Route path="/exam-roll-numbers" element={<ExamRollNumbersPage />} />
 
                     <Route path="*" element={<NotFound />} />
                   </Routes>

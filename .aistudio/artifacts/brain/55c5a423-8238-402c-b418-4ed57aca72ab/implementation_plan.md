@@ -1,53 +1,32 @@
-# Implementation Plan - Scholarship Form Update, News Ticker Manager, and Custom Roll Number Slip Instructions
+# Implementation Plan - Individual Student Admit Card Creation & Roster Loading Fix
 
 ## Overview
-This plan addresses three user requests:
-1. Renaming "Scholarship & Aid" to "Scholarship Form" across the portal and ensuring when `/scholarship` is opened, the application form appears immediately at the top.
-2. Creating a new dedicated **News Ticker Manager** feature in the Admin Dashboard sidebar for full CRUD control over live portal news ticker announcements.
-3. Adding an interactive Roll Number Slip instructions editor in **Manage Scholarship Registrations** allowing admins to customize, add, remove, and reset test-day regulations rendered on candidate Roll Number Slips.
+This plan fixes the zero-student display issue in the Exam Admit Cards section by ensuring robust roster fetching from the `students` collection and adding an **"Add Individual Student Admit Card"** modal to allow admins to manually create, customize roll numbers, venues, timings, and clearance status for individual students.
 
 ---
 
 ## Proposed Changes
 
-### 1. Scholarship Form Section Update
-- **`src/components/layout/Navbar.tsx` & `src/components/layout/Footer.tsx`**:
-  - Rename navigation links and footer labels from "Scholarship & Aid" to "Scholarship Form".
-- **`src/pages/ScholarshipPage.tsx`**:
-  - Rename main page titles and breadcrumbs to "Scholarship Form".
-  - Adjust layout so the multi-step application form is prominently placed right at the top when opening `/scholarship`.
-- **`src/components/scholarship/ScholarshipApplicationModal.tsx`**:
-  - Update modal header title to "Scholarship Form Registration".
+### 1. Service Update (`src/services/examAdmitCardService.ts`)
+- **Robust Student Roster Fetching**: Ensure `generateAdmitCardsForExam` correctly queries the `students` collection without strict program mismatch filtering, falling back gracefully so all registered students appear.
+- **Individual Admit Card Creator Function**: Add `saveIndividualAdmitCard(examId, studentData)` to allow creating or updating a single student's admit card directly with custom Roll No, venue, reporting time, attendance %, and fee balance.
 
-### 2. Dedicated News Ticker Manager in Admin Dashboard
-- **`src/components/layout/AdminLayout.tsx`**:
-  - Add a dedicated sidebar navigation item titled **News Ticker Manager** (`/admin/news-ticker`) with a `Megaphone` / `Newspaper` icon.
-- **`src/pages/admin/ManageNewsTicker.tsx`** *(New File)*:
-  - Create a dedicated admin management view for news ticker notices.
-  - Provide full CRUD capabilities: Add new ticker notice, edit headline/text, select badge color (`amber`, `emerald`, `sky`, `red`), set target action link, toggle active status, and delete notice.
-  - Include live preview bar at top of the page reflecting exact portal display.
-- **`src/services/newsTickerService.ts`**:
-  - Ensure full real-time Firestore synchronization for active and archived news ticker items.
-
-### 3. Customizable Roll Number Slip Instructions
-- **`src/services/scholarshipTestService.ts`**:
-  - Add Firestore helpers (`fetchRollNoInstructions`, `saveRollNoInstructions`, `resetRollNoInstructions`) to persist custom test day instructions in `scholarship_settings/roll_no_instructions`.
-- **`src/pages/admin/ManageScholarshipRegistrations.tsx`**:
-  - Add a **"Customize Slip Instructions"** button in the header.
-  - Open an interactive modal dialog allowing admins to edit existing rules, add new custom instructions, delete instructions, reorder items, and click "Reset to Official Defaults".
-- **`src/utils/scholarshipRollNoPdfGenerator.ts`**:
-  - Update `generateRollNumberSlipPdf` to fetch and render dynamic custom instructions from Firestore (with fallback to official defaults).
-  - Use dynamic wrapping (`splitTextToSize`) to prevent any line overlaps in Section 3 of the PDF.
+### 2. Admin Dashboard Update (`src/pages/admin/ManageExamAdmitCards.tsx`)
+- **"Add Individual Student" Button**: Add a button in the header action bar next to "Auto-Generate Admit Cards".
+- **Individual Student Modal**:
+  - Fields: Student Name, Father Name, Student ID / Reg No, CNIC, Program/Batch, Custom Roll Number, Venue, Reporting Time, Attendance %, Fee Balance, and Eligibility Override.
+  - Allows admins to instantly issue an admit card to any individual student.
+- **Improved Roster Loading**: Display feedback when students are synced from the `students` collection.
 
 ---
 
 ## Verification Plan
 
-### Automated Build & Lint Verification
-1. Run `lint_applet` to check for syntax and type errors.
-2. Run `compile_applet` to confirm the entire Vite / React applet builds cleanly.
+### Automated Build Verification
+1. Run `lint_applet` to check for type errors.
+2. Run `compile_applet` to confirm successful build.
 
 ### Functional Verification
-1. **Scholarship Form**: Navigate to `/scholarship` and verify the section title is "Scholarship Form" and the application form renders first.
-2. **News Ticker Manager**: Access `/admin/news-ticker` from the Admin sidebar, add/edit/toggle ticker items, and verify updates stream live to the top portal ticker.
-3. **Roll Number Slip Instructions**: Open "Manage Scholarship Registrations", edit instructions, generate a Roll Number Slip PDF, and verify the customized rules render in Section 3 without overlapping text.
+1. Navigate to `/admin/exam-admit-cards`.
+2. Click **"Add Individual Student"**, fill in custom student details, roll number, and venue, and save. Verify the student appears immediately in the table.
+3. Click **"Auto-Generate Admit Cards"** and verify students from the `students` roster are correctly imported.

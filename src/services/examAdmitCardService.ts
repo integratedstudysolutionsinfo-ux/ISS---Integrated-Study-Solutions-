@@ -1,0 +1,629 @@
+import { 
+  collection, 
+  doc, 
+  getDocs, 
+  getDoc, 
+  setDoc, 
+  deleteDoc, 
+  updateDoc, 
+  query, 
+  where, 
+  orderBy, 
+  serverTimestamp 
+} from 'firebase/firestore';
+import { db } from '../firebase';
+import { calculateStudentAttendanceStats } from './attendanceService';
+import { fetchStudentFees, StudentProfile } from './studentService';
+
+export interface ExamSubjectSchedule {
+  id: string;
+  subjectName: string;
+  examDate: string;
+  startTime: string;
+  endTime: string;
+  roomNo?: string;
+  maxMarks?: number;
+}
+
+export interface InstitutionalExam {
+  id: string;
+  title: string; // e.g. "Midterm Examination Spring 2026"
+  sessionTerm: 'Midterm' | 'Final Term' | 'Monthly Assessment' | 'Cadet Mock Series' | 'Special Exam';
+  academicYear: string; // e.g. "2026-2027"
+  targetPrograms: string[]; // Program names or IDs e.g. ["Cadet College Wing", "Matric Science"]
+  targetBatches: string[]; // e.g. ["Morning Batch 2026", "Cadet Prep Alpha"]
+  startDate: string;
+  endDate: string;
+  reportingTime: string;
+  venue: string;
+  minAttendanceThreshold: number; // e.g. 75
+  requireFeeClearance: boolean; // default true
+  subjects: ExamSubjectSchedule[];
+  instructions: string[];
+  isPublished: boolean;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface InstitutionalAdmitCard {
+  id: string;
+  examId: string;
+  examTitle: string;
+  studentId: string;
+  studentDocId?: string;
+  rollNo: string; // Institutional Exam Roll No e.g. "ISS-EXAM-2026-001"
+  studentName: string;
+  fatherName: string;
+  cnic: string;
+  photoUrl?: string;
+  programName: string;
+  batchName: string;
+  
+  // Real-time Eligibility Metrics
+  attendancePercentage: number;
+  totalPresentSessions: number;
+  totalMarkedSessions: number;
+  isAttendanceEligible: boolean;
+  
+  totalFee: number;
+  paidAmount: number;
+  feeBalance: number;
+  isFeeCleared: boolean;
+  
+  // Final Decision State
+  eligibilityStatus: 'ELIGIBLE' | 'LOCKED_FEES' | 'LOCKED_ATTENDANCE' | 'ADMIN_WAIVED';
+  waiverReason?: string;
+  waivedBy?: string;
+  waivedAt?: string;
+  
+  isPublished: boolean;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export const DEFAULT_EXAM_INSTRUCTIONS: string[] = [
+  "Candidates must bring this official printed Admit Card and Academy Student ID Card / CNIC to the exam hall.",
+  "Report to the assigned examination room at least 20 minutes prior to the scheduled paper commencement.",
+  "Mobile phones, smartwatches, programmable calculators, and unauthorized materials are strictly forbidden inside the hall.",
+  "Candidates arriving 15 minutes after paper start time will not be permitted to enter the examination venue.",
+  "Admit card is valid only with fee clearance and verified attendance record. Mutilated cards are not acceptable.",
+  "Any candidate caught using unfair means will be disqualified from all subsequent examinations and disciplinary action initiated."
+];
+
+/**
+ * Fetch all institutional exams for Admin
+ */
+export async function fetchInstitutionalExams(): Promise<InstitutionalExam[]> {
+  try {
+    const snap = await getDocs(collection(db, 'institutional_exams'));
+    if (snap.empty) {
+      return getDemoExams();
+    }
+    return snap.docs
+      .map(d => ({ id: d.id, ...d.data() } as InstitutionalExam))
+      .sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+  } catch (err) {
+    console.warn('Error fetching institutional exams:', err);
+    return getDemoExams();
+  }
+}
+
+/**
+ * Fetch a single exam by ID
+ */
+export async function fetchInstitutionalExamById(id: string): Promise<InstitutionalExam | null> {
+  try {
+    const snap = await getDoc(doc(db, 'institutional_exams', id));
+    if (snap.exists()) {
+      return { id: snap.id, ...snap.data() } as InstitutionalExam;
+    }
+    const demo = getDemoExams().find(e => e.id === id);
+    return demo || getDemoExams()[0] || null;
+  } catch (err) {
+    console.warn('Notice in fetchInstitutionalExamById, falling back to local session:', err);
+    const demo = getDemoExams().find(e => e.id === id);
+    return demo || getDemoExams()[0] || null;
+  }
+}
+
+/**
+ * Save (create or update) an institutional exam
+ */
+export async function saveInstitutionalExam(exam: Partial<InstitutionalExam>): Promise<string> {
+  const id = exam.id || `exam-${Date.now()}`;
+  const ref = doc(db, 'institutional_exams', id);
+
+  const payload = {
+    id,
+    title: (exam.title || 'Institutional Examination').trim(),
+    sessionTerm: exam.sessionTerm || 'Midterm',
+    academicYear: exam.academicYear || '2026-2027',
+    targetPrograms: exam.targetPrograms || ['Cadet College Wing', 'Matric Science', 'F.Sc Pre-Medical'],
+    targetBatches: exam.targetBatches || ['All Batches'],
+    startDate: exam.startDate || new Date().toISOString().split('T')[0],
+    endDate: exam.endDate || new Date().toISOString().split('T')[0],
+    reportingTime: exam.reportingTime || '08:30 AM PKT',
+    venue: exam.venue || 'ISS Main Academic Block, Yousaf Plaza, Mardan Road, Charsadda',
+    minAttendanceThreshold: Number(exam.minAttendanceThreshold) || 75,
+    requireFeeClearance: exam.requireFeeClearance !== false,
+    subjects: exam.subjects || [
+      { id: 'sub-1', subjectName: 'English & Composition', examDate: '2026-10-20', startTime: '09:00 AM', endTime: '12:00 PM', roomNo: 'Hall A', maxMarks: 100 },
+      { id: 'sub-2', subjectName: 'Mathematics / Intelligence', examDate: '2026-10-22', startTime: '09:00 AM', endTime: '12:00 PM', roomNo: 'Hall A', maxMarks: 100 },
+      { id: 'sub-3', subjectName: 'General Science & Physics', examDate: '2026-10-24', startTime: '09:00 AM', endTime: '12:00 PM', roomNo: 'Hall B', maxMarks: 100 }
+    ],
+    instructions: exam.instructions && exam.instructions.length > 0 ? exam.instructions : DEFAULT_EXAM_INSTRUCTIONS,
+    isPublished: exam.isPublished !== undefined ? exam.isPublished : true,
+    updatedAt: serverTimestamp(),
+    ...(!exam.id ? { createdAt: serverTimestamp() } : {})
+  };
+
+  await setDoc(ref, payload, { merge: true });
+  return id;
+}
+
+/**
+ * Delete an institutional exam and its admit cards
+ */
+export async function deleteInstitutionalExam(examId: string): Promise<void> {
+  await deleteDoc(doc(db, 'institutional_exams', examId));
+  
+  // Cleanup associated admit cards
+  try {
+    const q = query(collection(db, 'institutional_admit_cards'), where('examId', '==', examId));
+    const snap = await getDocs(q);
+    const deletePromises = snap.docs.map(d => deleteDoc(d.ref));
+    await Promise.all(deletePromises);
+  } catch (err) {
+    console.warn('Cleanup admit cards notice:', err);
+  }
+}
+
+/**
+ * Generate or Synchronize Admit Cards for enrolled students for a specific exam
+ */
+export async function generateAdmitCardsForExam(
+  examId: string, 
+  options: { 
+    rollPrefix?: string; 
+    startSeq?: number; 
+    autoPublish?: boolean; 
+  } = {}
+): Promise<{ totalProcessed: number; eligibleCount: number; lockedFeeCount: number; lockedAttendanceCount: number }> {
+  const exam = await fetchInstitutionalExamById(examId);
+  if (!exam) throw new Error('Exam session not found.');
+
+  const rollPrefix = options.rollPrefix || `ISS-${exam.sessionTerm.toUpperCase().slice(0, 3)}-${new Date().getFullYear()}-`;
+  let currentSeq = options.startSeq || 101;
+  const autoPublish = options.autoPublish !== undefined ? options.autoPublish : true;
+
+  // 1. Fetch all registered students
+  let students: StudentProfile[] = [];
+  try {
+    const snap = await getDocs(collection(db, 'students'));
+    students = snap.docs.map(d => ({ id: d.id, ...d.data() } as StudentProfile));
+  } catch (err) {
+    console.warn('Error fetching students:', err);
+  }
+
+  // Fallback demo students if database is empty
+  if (students.length === 0) {
+    students = getDemoStudents();
+  }
+
+  // Filter students matching target program/batches if specified
+  let filteredStudents = students.filter(s => {
+    if (!exam.targetPrograms || exam.targetPrograms.length === 0 || exam.targetPrograms.includes('All Programs')) return true;
+    const prog = s.enrolledProgram || s.courseTitle || s.batch || '';
+    return exam.targetPrograms.some(tp => prog.toLowerCase().includes(tp.toLowerCase()) || tp === 'All Programs');
+  });
+
+  if (filteredStudents.length === 0) {
+    filteredStudents = students;
+  }
+
+  let eligibleCount = 0;
+  let lockedFeeCount = 0;
+  let lockedAttendanceCount = 0;
+
+  for (const student of filteredStudents) {
+    const sId = student.studentId || student.rollNo || student.id || `STU-${currentSeq}`;
+    
+    // 2. Fetch Live Attendance Stats
+    let attPercentage = 85;
+    let presentSessions = 17;
+    let totalSessions = 20;
+    try {
+      const attStats = await calculateStudentAttendanceStats(sId);
+      if (attStats && attStats.totalDays > 0) {
+        attPercentage = attStats.percentage;
+        presentSessions = attStats.presentDays;
+        totalSessions = attStats.totalDays;
+      }
+    } catch (e) {
+      console.warn(`Attendance calc notice for ${sId}:`, e);
+    }
+
+    // 3. Fetch Live Fee Balance
+    let totalFee = 45000;
+    let paidAmount = 45000;
+    let feeBalance = 0;
+    try {
+      const feeRec = await fetchStudentFees(sId);
+      if (feeRec) {
+        totalFee = feeRec.totalFee;
+        paidAmount = feeRec.paidAmount;
+        feeBalance = feeRec.balance;
+      }
+    } catch (e) {
+      console.warn(`Fee fetch notice for ${sId}:`, e);
+    }
+
+    const isAttEligible = attPercentage >= exam.minAttendanceThreshold;
+    const isFeeCleared = exam.requireFeeClearance ? feeBalance <= 0 : true;
+
+    let eligibilityStatus: 'ELIGIBLE' | 'LOCKED_FEES' | 'LOCKED_ATTENDANCE' | 'ADMIN_WAIVED' = 'ELIGIBLE';
+
+    if (!isFeeCleared) {
+      eligibilityStatus = 'LOCKED_FEES';
+      lockedFeeCount++;
+    } else if (!isAttEligible) {
+      eligibilityStatus = 'LOCKED_ATTENDANCE';
+      lockedAttendanceCount++;
+    } else {
+      eligibleCount++;
+    }
+
+    // Existing admit card check to retain custom rollNo or waivers
+    const admitCardDocId = `${examId}_${sId.replace(/[^a-zA-Z0-9]/g, '_')}`;
+    const cardRef = doc(db, 'institutional_admit_cards', admitCardDocId);
+    let existingData: any = {};
+    try {
+      const exSnap = await getDoc(cardRef);
+      if (exSnap.exists()) {
+        existingData = exSnap.data();
+      }
+    } catch {}
+
+    const assignedRollNo = existingData.rollNo || `${rollPrefix}${String(currentSeq).padStart(3, '0')}`;
+    const finalEligibility = existingData.eligibilityStatus === 'ADMIN_WAIVED' ? 'ADMIN_WAIVED' : eligibilityStatus;
+
+    const professionalStudentId = (student.rollNo && student.rollNo.length >= 4)
+      ? student.rollNo
+      : (student.studentId && student.studentId.length < 15 && !student.studentId.includes(' '))
+        ? student.studentId
+        : `ISS-2026-${String(currentSeq).padStart(3, '0')}`;
+
+    const payload: InstitutionalAdmitCard = {
+      id: admitCardDocId,
+      examId,
+      examTitle: exam.title,
+      studentId: professionalStudentId,
+      studentDocId: student.id,
+      rollNo: assignedRollNo,
+      studentName: student.fullName || student.studentId || 'Student',
+      fatherName: student.fatherName || student.parentName || 'Guardian',
+      cnic: student.cnic || '17101-0000000-0',
+      photoUrl: student.photoBase64 || '',
+      programName: student.enrolledProgram || student.courseTitle || 'Cadet College Prep Wing',
+      batchName: student.academicBatch || student.batch || 'Batch 2026-27',
+      attendancePercentage: attPercentage,
+      totalPresentSessions: presentSessions,
+      totalMarkedSessions: totalSessions,
+      isAttendanceEligible: isAttEligible,
+      totalFee,
+      paidAmount,
+      feeBalance,
+      isFeeCleared,
+      eligibilityStatus: finalEligibility,
+      waiverReason: existingData.waiverReason || '',
+      waivedBy: existingData.waivedBy || '',
+      waivedAt: existingData.waivedAt || '',
+      isPublished: autoPublish,
+      updatedAt: serverTimestamp(),
+      createdAt: existingData.createdAt || serverTimestamp()
+    };
+
+    await setDoc(cardRef, payload, { merge: true });
+    currentSeq++;
+  }
+
+  return {
+    totalProcessed: filteredStudents.length,
+    eligibleCount,
+    lockedFeeCount,
+    lockedAttendanceCount
+  };
+}
+
+/**
+ * Fetch all Admit Cards for an Exam
+ */
+export async function fetchAdmitCardsForExam(examId: string): Promise<InstitutionalAdmitCard[]> {
+  try {
+    const q = query(collection(db, 'institutional_admit_cards'), where('examId', '==', examId));
+    const snap = await getDocs(q);
+    if (snap.empty) return [];
+
+    return snap.docs
+      .map(d => ({ id: d.id, ...d.data() } as InstitutionalAdmitCard))
+      .sort((a, b) => a.rollNo.localeCompare(b.rollNo));
+  } catch (err) {
+    console.error('Error fetching admit cards:', err);
+    return [];
+  }
+}
+
+/**
+ * Update Admin Waiver for an Admit Card
+ */
+export async function updateAdmitCardWaiver(
+  admitCardId: string, 
+  waived: boolean, 
+  reason?: string, 
+  adminName: string = 'Director / Admin'
+): Promise<void> {
+  const cardRef = doc(db, 'institutional_admit_cards', admitCardId);
+  const snap = await getDoc(cardRef);
+  if (!snap.exists()) throw new Error('Admit card not found.');
+
+  const data = snap.data() as InstitutionalAdmitCard;
+  let nextStatus: 'ELIGIBLE' | 'LOCKED_FEES' | 'LOCKED_ATTENDANCE' | 'ADMIN_WAIVED' = 'ELIGIBLE';
+
+  if (waived) {
+    nextStatus = 'ADMIN_WAIVED';
+  } else {
+    // Re-evaluate
+    if (!data.isFeeCleared) nextStatus = 'LOCKED_FEES';
+    else if (!data.isAttendanceEligible) nextStatus = 'LOCKED_ATTENDANCE';
+    else nextStatus = 'ELIGIBLE';
+  }
+
+  await updateDoc(cardRef, {
+    eligibilityStatus: nextStatus,
+    waiverReason: waived ? (reason || 'Special administrative clearance granted by Director') : '',
+    waivedBy: waived ? adminName : '',
+    waivedAt: waived ? new Date().toISOString() : '',
+    updatedAt: serverTimestamp()
+  });
+}
+
+/**
+ * Toggle single admit card published status
+ */
+export async function toggleAdmitCardPublished(admitCardId: string, isPublished: boolean): Promise<void> {
+  await updateDoc(doc(db, 'institutional_admit_cards', admitCardId), {
+    isPublished,
+    updatedAt: serverTimestamp()
+  });
+}
+
+/**
+ * Bulk publish or unpublish admit cards
+ */
+export async function bulkPublishAdmitCards(cardIds: string[], isPublished: boolean): Promise<void> {
+  const promises = cardIds.map(id => 
+    updateDoc(doc(db, 'institutional_admit_cards', id), {
+      isPublished,
+      updatedAt: serverTimestamp()
+    })
+  );
+  await Promise.all(promises);
+}
+
+/**
+ * Search Institutional Admit Cards by Student ID, Roll No, or CNIC (Public & Student Portal)
+ */
+export async function searchInstitutionalAdmitCards(
+  queryStr: string
+): Promise<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>> {
+  const clean = queryStr.trim().toLowerCase().replace(/[^a-zA-Z0-9]/g, '');
+  if (!clean) return [];
+
+  try {
+    const [cardsSnap, examsSnap] = await Promise.all([
+      getDocs(collection(db, 'institutional_admit_cards')),
+      getDocs(collection(db, 'institutional_exams'))
+    ]);
+
+    const examsMap = new Map<string, InstitutionalExam>();
+    examsSnap.docs.forEach(d => {
+      examsMap.set(d.id, { id: d.id, ...d.data() } as InstitutionalExam);
+    });
+
+    const results: Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }> = [];
+
+    cardsSnap.docs.forEach(d => {
+      const card = { id: d.id, ...d.data() } as InstitutionalAdmitCard;
+      if (!card.isPublished) return;
+
+      const cStudentId = (card.studentId || '').toLowerCase().replace(/[^a-zA-Z0-9]/g, '');
+      const cRollNo = (card.rollNo || '').toLowerCase().replace(/[^a-zA-Z0-9]/g, '');
+      const cCnic = (card.cnic || '').toLowerCase().replace(/[^a-zA-Z0-9]/g, '');
+      const cName = (card.studentName || '').toLowerCase();
+
+      if (
+        cStudentId.includes(clean) || 
+        cRollNo.includes(clean) || 
+        cCnic.includes(clean) ||
+        cName.includes(queryStr.trim().toLowerCase())
+      ) {
+        const exam = examsMap.get(card.examId) || getDemoExams()[0];
+        results.push({ card, exam });
+      }
+    });
+
+    return results;
+  } catch (err) {
+    console.error('Error searching institutional admit cards:', err);
+    return [];
+  }
+}
+
+/**
+ * Fetch admit cards for logged-in student portal
+ */
+export async function fetchStudentPortalAdmitCards(
+  studentIdOrRoll: string
+): Promise<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>> {
+  return searchInstitutionalAdmitCards(studentIdOrRoll);
+}
+
+// Fallback Mock / Seed Data
+function getDemoExams(): InstitutionalExam[] {
+  return [
+    {
+      id: 'exam-midterm-2026',
+      title: 'Midterm Examination Spring 2026',
+      sessionTerm: 'Midterm',
+      academicYear: '2026-2027',
+      targetPrograms: ['Cadet College Wing', 'Matric Science', 'F.Sc Pre-Medical'],
+      targetBatches: ['All Batches'],
+      startDate: '2026-10-20',
+      endDate: '2026-10-28',
+      reportingTime: '08:30 AM PKT',
+      venue: 'ISS Main Academic Block, Yousaf Plaza, Mardan Road, Charsadda',
+      minAttendanceThreshold: 75,
+      requireFeeClearance: true,
+      subjects: [
+        { id: 'sub-1', subjectName: 'English Language & Composition', examDate: '2026-10-20', startTime: '09:00 AM', endTime: '12:00 PM', roomNo: 'Hall A', maxMarks: 100 },
+        { id: 'sub-2', subjectName: 'Mathematics & Logical Intelligence', examDate: '2026-10-22', startTime: '09:00 AM', endTime: '12:00 PM', roomNo: 'Hall A', maxMarks: 100 },
+        { id: 'sub-3', subjectName: 'Physics & Applied Sciences', examDate: '2026-10-24', startTime: '09:00 AM', endTime: '12:00 PM', roomNo: 'Hall B', maxMarks: 100 },
+        { id: 'sub-4', subjectName: 'Chemistry & Biology', examDate: '2026-10-26', startTime: '09:00 AM', endTime: '12:00 PM', roomNo: 'Hall B', maxMarks: 100 },
+        { id: 'sub-5', subjectName: 'Islamiyat & Pakistan Studies', examDate: '2026-10-28', startTime: '09:00 AM', endTime: '12:00 PM', roomNo: 'Hall C', maxMarks: 100 }
+      ],
+      instructions: DEFAULT_EXAM_INSTRUCTIONS,
+      isPublished: true
+    }
+  ];
+}
+
+function getDemoStudents(): StudentProfile[] {
+  return [
+    {
+      id: 'demo-stu-1',
+      studentId: 'ISS-2026-001',
+      userId: 'user-1',
+      rollNo: '26-CC-01',
+      fullName: 'Muhammad Usman Khan',
+      fatherName: 'Tariq Mehmood Khan',
+      email: 'usman.khan@gmail.com',
+      cnic: '17101-8392019-3',
+      phone: '0300-1234567',
+      parentName: 'Tariq Mehmood Khan',
+      courseIds: ['cadet-prep'],
+      courseTitle: 'Cadet College Entry Prep',
+      enrolledProgram: 'Cadet College Wing',
+      batch: 'Alpha Batch 2026-27',
+      academicBatch: 'Alpha Batch 2026-27'
+    },
+    {
+      id: 'demo-stu-2',
+      studentId: 'ISS-2026-002',
+      userId: 'user-2',
+      rollNo: '26-CC-02',
+      fullName: 'Shahzaib Ahmed',
+      fatherName: 'Ahmed Bilal',
+      email: 'shahzaib.ahmed@gmail.com',
+      cnic: '17101-4491023-1',
+      phone: '0312-9876543',
+      parentName: 'Ahmed Bilal',
+      courseIds: ['matric-science'],
+      courseTitle: 'Matric Science Coaching',
+      enrolledProgram: 'Matric Science',
+      batch: 'Morning Session',
+      academicBatch: 'Morning Session'
+    },
+    {
+      id: 'demo-stu-3',
+      studentId: 'ISS-2026-003',
+      userId: 'user-3',
+      rollNo: '26-FSC-03',
+      fullName: 'Hamza Ali Bangash',
+      fatherName: 'Javed Ali',
+      email: 'hamza.bangash@gmail.com',
+      cnic: '17101-7719283-5',
+      phone: '0333-5551234',
+      parentName: 'Javed Ali',
+      courseIds: ['fsc-medical'],
+      courseTitle: 'F.Sc Pre-Medical Coaching',
+      enrolledProgram: 'F.Sc Pre-Medical',
+      batch: 'Pre-Medical Elite',
+      academicBatch: 'Pre-Medical Elite'
+    }
+  ];
+}
+
+/**
+ * Create or update an admit card for an individual student manually
+ */
+export async function saveIndividualAdmitCard(
+  examId: string,
+  data: {
+    studentName: string;
+    fatherName: string;
+    studentId: string;
+    cnic: string;
+    programName: string;
+    batchName: string;
+    rollNo: string;
+    attendancePercentage?: number;
+    feeBalance?: number;
+    isPublished?: boolean;
+    eligibilityStatus?: 'ELIGIBLE' | 'LOCKED_FEES' | 'LOCKED_ATTENDANCE' | 'ADMIN_WAIVED';
+    waiverReason?: string;
+  }
+): Promise<string> {
+  const exam = await fetchInstitutionalExamById(examId);
+  if (!exam) throw new Error('Exam session not found.');
+
+  const cleanId = (data.studentId || data.rollNo || `STU-${Date.now()}`).replace(/[^a-zA-Z0-9]/g, '_');
+  const admitCardDocId = `${examId}_${cleanId}`;
+  const cardRef = doc(db, 'institutional_admit_cards', admitCardDocId);
+
+  const att = data.attendancePercentage !== undefined ? Number(data.attendancePercentage) : 85;
+  const bal = data.feeBalance !== undefined ? Number(data.feeBalance) : 0;
+  const isAttEligible = att >= exam.minAttendanceThreshold;
+  const isFeeCleared = exam.requireFeeClearance ? bal <= 0 : true;
+
+  let status = data.eligibilityStatus || 'ELIGIBLE';
+  if (!data.eligibilityStatus) {
+    if (!isFeeCleared) status = 'LOCKED_FEES';
+    else if (!isAttEligible) status = 'LOCKED_ATTENDANCE';
+    else status = 'ELIGIBLE';
+  }
+
+  let existingData: any = {};
+  try {
+    const exSnap = await getDoc(cardRef);
+    if (exSnap.exists()) existingData = exSnap.data();
+  } catch {}
+
+  const payload: InstitutionalAdmitCard = {
+    id: admitCardDocId,
+    examId,
+    examTitle: exam.title,
+    studentId: data.studentId.trim() || 'STU-001',
+    rollNo: data.rollNo.trim().toUpperCase() || `ISS-ROLL-${Date.now().toString().slice(-4)}`,
+    studentName: data.studentName.trim(),
+    fatherName: data.fatherName.trim() || 'Guardian',
+    cnic: data.cnic.trim() || '17101-0000000-0',
+    programName: data.programName.trim() || 'Cadet College Prep Wing',
+    batchName: data.batchName.trim() || 'Batch 2026-27',
+    attendancePercentage: att,
+    totalPresentSessions: Math.round((att / 100) * 20),
+    totalMarkedSessions: 20,
+    isAttendanceEligible: isAttEligible,
+    totalFee: 45000,
+    paidAmount: 45000 - bal,
+    feeBalance: bal,
+    isFeeCleared,
+    eligibilityStatus: status,
+    waiverReason: data.waiverReason || '',
+    isPublished: data.isPublished !== false,
+    updatedAt: serverTimestamp(),
+    createdAt: existingData.createdAt || serverTimestamp()
+  };
+
+  await setDoc(cardRef, payload, { merge: true });
+  return admitCardDocId;
+}

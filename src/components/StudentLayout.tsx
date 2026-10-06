@@ -13,7 +13,8 @@ import {
   LogOut, 
   Menu, 
   X,
-  UserCheck
+  UserCheck,
+  Ticket
 } from 'lucide-react';
 
 export default function StudentLayout() {
@@ -31,6 +32,7 @@ export default function StudentLayout() {
     { to: '/student/attendance', icon: UserCheck, label: 'My Attendance' },
     { to: '/student/courses', icon: BookOpen, label: 'My Courses' },
     { to: '/student/tests', icon: FileText, label: 'My Tests' },
+    { to: '/student/exam-slips', icon: Ticket, label: 'Exam Admit Cards' },
     { to: '/student/results', icon: Award, label: 'My Results' },
     { to: '/student/fees', icon: CreditCard, label: 'Fee Status' },
     { to: '/student/announcements', icon: Bell, label: 'Announcements' },

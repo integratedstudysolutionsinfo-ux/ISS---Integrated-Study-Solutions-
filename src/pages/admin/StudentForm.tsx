@@ -313,7 +313,7 @@ export default function StudentForm() {
         const docId = existingUserId || id;
         await setDoc(doc(db, 'students', docId), {
           ...dossierData,
-          studentId: docId,
+          studentId: rollNo.trim(),
           userId: docId,
           updatedAt: serverTimestamp()
         }, { merge: true });
@@ -372,7 +372,7 @@ export default function StudentForm() {
         // 5. Save to students/{newUid} with all form details and userId: newUid
         await setDoc(doc(db, 'students', newUid), {
           ...dossierData,
-          studentId: newUid,
+          studentId: rollNo.trim(),
           userId: newUid,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()

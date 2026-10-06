@@ -235,5 +235,20 @@ service cloud.firestore {
     match /news_ticker/{tickerId} {
       allow read, write: if true;
     }
+
+    // 20. Institutional Exams & Schedules
+    match /institutional_exams/{examId} {
+      allow read, write: if true;
+    }
+
+    // 21. Institutional Exam Admit Cards & Roll Number Slips
+    match /institutional_admit_cards/{cardId} {
+      allow read, write: if true;
+    }
+
+    // 22. Scholarship and Exam Settings (Custom Instructions)
+    match /scholarship_settings/{settingId} {
+      allow read, write: if true;
+    }
   }
 }
