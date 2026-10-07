@@ -34,7 +34,7 @@ export default function ProtectedRoute({
   }
 
   const userRole = userData?.role;
-  if (!userRole || !['admin', 'teacher', 'student'].includes(userRole)) {
+  if (!userRole || !['admin', 'teacher', 'student', 'applicant'].includes(userRole)) {
     signOut();
     return <Navigate to="/login" replace />;
   }
@@ -46,6 +46,9 @@ export default function ProtectedRoute({
     }
     if (userRole === 'teacher') {
       return <Navigate to="/teacher" replace />;
+    }
+    if (userRole === 'applicant') {
+      return <Navigate to="/applicant" replace />;
     }
     if (userRole === 'student') {
       return <Navigate to="/student" replace />;

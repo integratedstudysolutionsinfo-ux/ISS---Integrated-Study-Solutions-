@@ -1,0 +1,1063 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
+import { db } from '../../firebase';
+import { useAuth } from '../../context/AuthContext';
+import { 
+  subscribeToApplicantAdmissions, 
+  subscribeToApplicantScholarships,
+  registerApplicantAndSubmitAdmission 
+} from '../../services/applicantService';
+import { 
+  fetchPublicScholarshipTests, 
+  ScholarshipRegistration 
+} from '../../services/scholarshipTestService';
+import { CbtTest } from '../../services/testService';
+import { AdmissionApplication, Course } from '../../types';
+import ScholarshipApplicationModal from '../../components/scholarship/ScholarshipApplicationModal';
+import imageCompression from 'browser-image-compression';
+import { 
+  ShieldCheck, 
+  User, 
+  CreditCard, 
+  Calendar, 
+  Clock, 
+  FileText, 
+  CheckCircle2, 
+  AlertCircle, 
+  Printer, 
+  ExternalLink, 
+  Building2, 
+  GraduationCap, 
+  Award, 
+  HelpCircle, 
+  LogOut, 
+  ArrowRight,
+  Eye,
+  MapPin,
+  ChevronRight,
+  Phone,
+  Mail,
+  Plus,
+  Sparkles,
+  BookOpen,
+  Camera,
+  Upload,
+  Send,
+  Loader2,
+  X,
+  DollarSign
+} from 'lucide-react';
+
+export default function ApplicantDashboard() {
+  const { currentUser, userData, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  // Data States
+  const [admissions, setAdmissions] = useState<AdmissionApplication[]>([]);
+  const [scholarships, setScholarships] = useState<ScholarshipRegistration[]>([]);
+  const [programs, setPrograms] = useState<Course[]>([]);
+  const [scholarshipTests, setScholarshipTests] = useState<CbtTest[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Active View Tab
+  const [activeTab, setActiveTab] = useState<'all' | 'programs' | 'scholarships' | 'submissions'>('all');
+
+  // Modals
+  const [selectedScholarshipTest, setSelectedScholarshipTest] = useState<CbtTest | null>(null);
+  const [isScholarshipModalOpen, setIsScholarshipModalOpen] = useState(false);
+  const [selectedAdmissionProgram, setSelectedAdmissionProgram] = useState<Course | null>(null);
+  const [isAdmissionModalOpen, setIsAdmissionModalOpen] = useState(false);
+
+  // Quick Admission Form State (inside Modal)
+  const [shiftPreference, setShiftPreference] = useState<'Morning' | 'Evening' | 'Weekend'>('Morning');
+  const [applicantMessage, setApplicantMessage] = useState('');
+  const [photoPreview, setPhotoPreview] = useState<string | null>(userData?.photoBase64 || null);
+  const [candidateCnicDoc, setCandidateCnicDoc] = useState<string | null>(null);
+  const [parentCnicDoc, setParentCnicDoc] = useState<string | null>(null);
+  const [lastExamDmcDoc, setLastExamDmcDoc] = useState<string | null>(null);
+  const [submittingAdmission, setSubmittingAdmission] = useState(false);
+  const [admissionError, setAdmissionError] = useState<string | null>(null);
+  const [admissionSuccess, setAdmissionSuccess] = useState<string | null>(null);
+  const [compressing, setCompressing] = useState<string | null>(null);
+
+  const applicantUid = currentUser?.uid || '';
+  const applicantEmail = currentUser?.email || userData?.email || '';
+  const applicantCnic = userData?.cnic || '';
+
+  // 1. Subscribe to Candidate's Submitted Records
+  useEffect(() => {
+    if (!applicantUid && !applicantEmail) {
+      setLoading(false);
+      return;
+    }
+
+    const unsubAdmissions = subscribeToApplicantAdmissions(
+      applicantUid,
+      applicantEmail,
+      applicantCnic,
+      (data) => {
+        setAdmissions(data);
+        setLoading(false);
+      }
+    );
+
+    const unsubScholarships = subscribeToApplicantScholarships(
+      applicantUid,
+      applicantEmail,
+      applicantCnic,
+      (data) => {
+        setScholarships(data);
+        setLoading(false);
+      }
+    );
+
+    return () => {
+      unsubAdmissions();
+      unsubScholarships();
+    };
+  }, [applicantUid, applicantEmail, applicantCnic]);
+
+  // 2. Fetch Available Academic Programs
+  useEffect(() => {
+    let unsubCourses = () => {};
+    const unsubPrograms = onSnapshot(
+      collection(db, 'programs'), 
+      (snap) => {
+        if (!snap.empty) {
+          const list = snap.docs.map(d => ({
+            id: d.id,
+            title: d.data().title || d.id,
+            name: d.data().title || d.id,
+            slug: d.data().slug || d.id,
+            category: d.data().categoryName || 'Academic Coaching',
+            duration: d.data().duration || 'Full Session',
+            fee: d.data().totalFee || 0,
+            paymentFrequency: d.data().paymentFrequency || 'total-course',
+            description: d.data().description || 'Comprehensive academic coaching and test preparation cohort.'
+          } as Course));
+          setPrograms(list);
+        } else {
+          unsubCourses = onSnapshot(
+            collection(db, 'courses'), 
+            (cSnap) => {
+              const cList = cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
+              setPrograms(cList);
+            }
+          );
+        }
+      }
+    );
+
+    // 3. Fetch Public Scholarship Tests
+    fetchPublicScholarshipTests().then(tests => {
+      setScholarshipTests(tests);
+    });
+
+    return () => {
+      unsubPrograms();
+      unsubCourses();
+    };
+  }, []);
+
+  const latestAdmission = admissions[0] || null;
+  const latestScholarship = scholarships[0] || null;
+
+  // Document Compression Handler
+  const handleDocUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: (b64: string) => void,
+    slotName: string
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setAdmissionError(null);
+    setCompressing(slotName);
+
+    try {
+      const options = {
+        maxSizeMB: 0.35,
+        maxWidthOrHeight: 1200,
+        useWebWorker: true,
+      };
+      const compressedFile = await imageCompression(file, options);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setter(reader.result as string);
+        setCompressing(null);
+      };
+      reader.readAsDataURL(compressedFile);
+    } catch (error) {
+      console.error(`Error processing ${slotName}:`, error);
+      setAdmissionError(`Failed to process ${slotName}. Please try a smaller image.`);
+      setCompressing(null);
+    }
+  };
+
+  // Open Admission Modal for a specific program
+  const handleOpenAdmissionModal = (prog: Course) => {
+    setSelectedAdmissionProgram(prog);
+    setAdmissionError(null);
+    setAdmissionSuccess(null);
+    setIsAdmissionModalOpen(true);
+  };
+
+  // Submit Admission Application from candidate portal
+  const handleSubmitAdmissionForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedAdmissionProgram) return;
+
+    if (!photoPreview && !userData?.photoBase64) {
+      setAdmissionError('Candidate passport photograph is mandatory.');
+      return;
+    }
+    if (!candidateCnicDoc) {
+      setAdmissionError('Candidate CNIC / B-Form document is mandatory.');
+      return;
+    }
+    if (!parentCnicDoc) {
+      setAdmissionError('Parent / Guardian CNIC document is mandatory.');
+      return;
+    }
+    if (!lastExamDmcDoc) {
+      setAdmissionError('Last Exam DMC / Marksheet document is mandatory.');
+      return;
+    }
+
+    setSubmittingAdmission(true);
+    setAdmissionError(null);
+
+    try {
+      const payload = {
+        name: userData?.displayName || userData?.fullName || currentUser?.displayName || 'Candidate',
+        fatherName: userData?.fatherName || '',
+        cnic: userData?.cnic || '',
+        dob: userData?.dob || '',
+        phone: userData?.phone || '',
+        email: currentUser?.email || userData?.email || '',
+        course: selectedAdmissionProgram.title || selectedAdmissionProgram.name || 'Academic Coaching',
+        programId: selectedAdmissionProgram.id,
+        shiftPreference,
+        message: applicantMessage,
+        photoBase64: photoPreview || userData?.photoBase64 || '',
+        candidateCnicDoc,
+        parentCnicDoc,
+        lastExamDmcDoc
+      };
+
+      const result = await registerApplicantAndSubmitAdmission(payload, currentUser?.uid);
+      setAdmissionSuccess(`Admission application submitted successfully! Tracking ID: ${result.applicationId}`);
+      setTimeout(() => {
+        setIsAdmissionModalOpen(false);
+        setActiveTab('submissions');
+      }, 1800);
+    } catch (err: any) {
+      console.error('Error submitting admission:', err);
+      setAdmissionError(err.message || 'Failed to submit admission application.');
+    } finally {
+      setSubmittingAdmission(false);
+    }
+  };
+
+  // Print Test Roll Number Slip for scholarship applicants
+  const handlePrintSlip = (reg: ScholarshipRegistration) => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      window.print();
+      return;
+    }
+
+    const testTitle = reg.testTitle || 'ISS Annual Scholarship Diagnostic Examination';
+    const rollNo = reg.rollNumber || 'PENDING-VERIFICATION';
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Test Roll Number Slip — ${rollNo}</title>
+        <style>
+          @page { size: A4 portrait; margin: 15mm; }
+          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; margin: 0; padding: 10px; }
+          .header { border-bottom: 3px double #0f172a; padding-bottom: 12px; margin-bottom: 20px; text-align: center; }
+          .inst-name { font-size: 20px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #0f172a; }
+          .inst-tag { font-size: 11px; color: #475569; margin-top: 2px; }
+          .slip-badge { display: inline-block; margin-top: 8px; font-size: 12px; font-weight: 800; text-transform: uppercase; padding: 4px 12px; background: #0f172a; color: #ffffff; border-radius: 4px; }
+          .grid { display: flex; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+          .info-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+          .info-table td { padding: 6px 10px; border: 1px solid #cbd5e1; }
+          .info-table td.label { font-weight: bold; background: #f8fafc; width: 35%; color: #334155; }
+          .photo-box { width: 110px; height: 130px; border: 2px dashed #94a3b8; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 11px; color: #64748b; }
+          .photo-box img { width: 100%; height: 100%; object-fit: cover; }
+          .roll-highlight { font-size: 20px; font-family: monospace; font-weight: 900; color: #1e3a8a; background: #eff6ff; padding: 6px 12px; border-radius: 6px; border: 1px solid #bfdbfe; display: inline-block; }
+          .instructions { margin-top: 25px; padding: 12px; border: 1px solid #e2e8f0; background: #f8fafc; border-radius: 6px; font-size: 11px; line-height: 1.6; }
+          .instructions h5 { margin: 0 0 6px 0; font-size: 12px; text-transform: uppercase; color: #0f172a; }
+          .footer { margin-top: 40px; display: flex; justify-content: space-between; font-size: 11px; color: #475569; padding-top: 10px; border-top: 1px solid #cbd5e1; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="inst-name">Integrated Study Solutions (ISS)</div>
+          <div class="inst-tag">Testing &amp; Admissions Board • Charsadda Campus</div>
+          <div class="slip-badge">Official Test Roll Number Slip</div>
+        </div>
+
+        <div class="grid">
+          <div style="flex: 1;">
+            <table class="info-table">
+              <tr>
+                <td class="label">Roll Number:</td>
+                <td><span class="roll-highlight">${rollNo}</span></td>
+              </tr>
+              <tr>
+                <td class="label">Candidate Name:</td>
+                <td><strong>${reg.studentName || userData?.displayName || 'Candidate'}</strong></td>
+              </tr>
+              <tr>
+                <td class="label">Father's Name:</td>
+                <td>${reg.fatherName || userData?.fatherName || 'On Record'}</td>
+              </tr>
+              <tr>
+                <td class="label">CNIC / B-Form:</td>
+                <td><strong style="font-family: monospace;">${reg.cnic || userData?.cnic || 'Verified'}</strong></td>
+              </tr>
+              <tr>
+                <td class="label">Test Applied For:</td>
+                <td><strong>${testTitle}</strong></td>
+              </tr>
+              <tr>
+                <td class="label">Test Center / Lab:</td>
+                <td>${reg.testCenter || reg.venue || 'ISS Central Computer Lab & Examination Hall, Charsadda'}</td>
+              </tr>
+              <tr>
+                <td class="label">Test Date &amp; Time:</td>
+                <td><strong>${reg.testDate || 'As announced on schedule'} · Reporting: ${reg.reportingTime || '08:30 AM'}</strong></td>
+              </tr>
+            </table>
+          </div>
+          <div style="width: 120px; flex-shrink: 0; text-align: center;">
+            <div class="photo-box">
+              ${reg.applicantPhotoUrl || userData?.photoBase64 ? `<img src="${reg.applicantPhotoUrl || userData?.photoBase64}" />` : 'Candidate Photo'}
+            </div>
+            <div style="margin-top: 6px; font-size: 10px; color: #64748b;">Verified Identity</div>
+          </div>
+        </div>
+
+        <div class="instructions">
+          <h5>Important Examination Instructions:</h5>
+          <ol style="margin: 0; padding-left: 18px;">
+            <li>Bring this printed Roll Number Slip along with your original CNIC / B-Form or Student ID Card.</li>
+            <li>Reporting time is strictly 30 minutes before the scheduled exam commencement. Late arrivals will not be accommodated.</li>
+            <li>Mobile phones, smartwatches, and programmable calculators are strictly prohibited inside the examination center.</li>
+            <li>Failure to produce original identity documents may result in disqualification.</li>
+          </ol>
+        </div>
+
+        <div class="footer">
+          <div>Verified By: <strong>Admissions &amp; Testing Desk</strong></div>
+          <div>Printed on: ${new Date().toLocaleString()}</div>
+          <div>Controller of Examinations, ISS</div>
+        </div>
+
+        <script>
+          window.onload = function() {
+            setTimeout(function() { window.print(); }, 400);
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 font-['Poppins',sans-serif] pb-16">
+      
+      {/* Top Navigation Bar */}
+      <nav className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <Link to="/" className="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-400 to-amber-200 text-slate-950 font-bold flex items-center justify-center font-serif text-lg shadow-sm">
+              ISS
+            </Link>
+            <div>
+              <div className="font-bold text-sm tracking-tight">Integrated Study Solutions</div>
+              <div className="text-[10px] text-amber-400 font-semibold uppercase tracking-wider">Candidate &amp; Applicant Discovery Portal</div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-2 text-xs text-slate-300 bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
+              <User className="w-3.5 h-3.5 text-amber-400" />
+              <span>{userData?.displayName || currentUser?.email}</span>
+            </div>
+            <button
+              onClick={() => signOut().then(() => navigate('/'))}
+              className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
+              title="Sign Out"
+            >
+              <LogOut className="w-4 h-4" />
+              <span className="hidden sm:inline">Sign Out</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+
+      {/* Main Container */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+        
+        {/* Banner: Verified Identity Strip */}
+        <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 rounded-3xl p-7 text-white shadow-xl relative overflow-hidden border border-blue-800/40">
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-2 max-w-2xl">
+              <div className="inline-flex items-center gap-1.5 bg-amber-400/20 text-amber-300 text-[11px] font-bold px-3 py-1 rounded-full border border-amber-400/30">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>Verified Candidate Account (Stage 1 Complete)</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold font-serif tracking-tight">
+                Welcome, {userData?.displayName || 'Applicant'}
+              </h1>
+              <p className="text-xs sm:text-sm text-blue-200 leading-relaxed">
+                National Identity CNIC: <strong className="text-white font-mono">{userData?.cnic || 'Verified'}</strong> · Father: <strong className="text-white">{userData?.fatherName || 'On Record'}</strong> · Phone: <strong className="text-white">{userData?.phone || 'On Record'}</strong>. Select your academic programs or scholarship diagnostic assessments below.
+              </p>
+            </div>
+
+            <div className="shrink-0 flex flex-col sm:flex-row gap-3">
+              <button
+                onClick={() => {
+                  if (programs.length > 0) {
+                    handleOpenAdmissionModal(programs[0]);
+                  }
+                }}
+                className="px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm rounded-2xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Fill Admission Form</span>
+              </button>
+              <button
+                onClick={() => {
+                  setSelectedScholarshipTest(scholarshipTests[0] || null);
+                  setIsScholarshipModalOpen(true);
+                }}
+                className="px-5 py-3 bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm rounded-2xl border border-white/20 transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Award className="w-4 h-4 text-amber-400" />
+                <span>Apply for Scholarship</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Notice of Stage Progression */}
+        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <strong className="block text-amber-950 font-bold text-xs uppercase mb-0.5">
+              Candidate Portal Notice &amp; Isolation
+            </strong>
+            <p className="leading-relaxed">
+              You are currently logged into the <strong>Candidate Portal (Stage 2)</strong>. You have full access to submit admission forms and scholarship exam registrations. Full student portal modules (enrolled courses, class routines, fee vouchers, and exam gradebook) will unlock automatically when administrative office registration is completed. Your login credentials will remain unchanged.
+            </p>
+          </div>
+        </div>
+
+        {/* Dynamic Navigation Tabs */}
+        <div className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs">
+          <button
+            onClick={() => setActiveTab('all')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+              activeTab === 'all' ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            All Portals &amp; Opportunities
+          </button>
+          <button
+            onClick={() => setActiveTab('programs')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'programs' ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Available Academic Programs ({programs.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('scholarships')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'scholarships' ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <Award className="w-3.5 h-3.5 text-amber-500" />
+            <span>Scholarship Exams ({scholarshipTests.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab('submissions')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'submissions' ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5 text-blue-600" />
+            <span>My Submitted Applications ({admissions.length + scholarships.length})</span>
+          </button>
+        </div>
+
+        {/* SECTION 1: STAGE PROGRESSION TRACKER */}
+        {(activeTab === 'all' || activeTab === 'submissions') && (
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-lg sm:text-xl font-bold font-serif text-slate-900">
+                  Admission Review &amp; Onboarding Pipeline
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Official transparent milestones for document verification, test roll number slips, and office registration.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {/* Stage 1 */}
+              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-emerald-800 uppercase tracking-wider">Stage 1</span>
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                </div>
+                <h4 className="font-bold text-xs text-slate-900">Candidate Bio Registered</h4>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  Verified CNIC ({userData?.cnic || 'On Record'}) and candidate credentials active.
+                </p>
+              </div>
+
+              {/* Stage 2 */}
+              <div className={`p-4 rounded-2xl space-y-2 border ${
+                (latestAdmission?.status === 'approved' || latestAdmission?.status === 'documents_verified' || latestAdmission?.status === 'office_visit_scheduled' || latestScholarship?.status === 'approved')
+                  ? 'bg-emerald-50 border-emerald-200'
+                  : 'bg-blue-50 border-blue-200'
+              }`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-blue-800 uppercase tracking-wider">Stage 2</span>
+                  {(latestAdmission?.status === 'approved' || latestAdmission?.status === 'documents_verified' || latestScholarship?.status === 'approved') ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  ) : (
+                    <Clock className="w-4 h-4 text-blue-600 animate-pulse" />
+                  )}
+                </div>
+                <h4 className="font-bold text-xs text-slate-900">Document Review</h4>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  {(latestAdmission?.status === 'approved' || latestAdmission?.status === 'documents_verified' || latestScholarship?.status === 'approved')
+                    ? 'CNIC, Parent CNIC, and DMCs verified by Admissions Board.'
+                    : 'Admissions committee reviews submitted transcripts & documents.'}
+                </p>
+              </div>
+
+              {/* Stage 3 */}
+              <div className={`p-4 rounded-2xl space-y-2 border ${
+                (latestScholarship?.rollNumber || latestAdmission?.status === 'office_visit_scheduled' || latestAdmission?.status === 'approved')
+                  ? 'bg-emerald-50 border-emerald-200'
+                  : 'bg-slate-50 border-slate-200 opacity-80'
+              }`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Stage 3</span>
+                  {(latestScholarship?.rollNumber || latestAdmission?.status === 'office_visit_scheduled' || latestAdmission?.status === 'approved') ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  ) : (
+                    <Clock className="w-4 h-4 text-slate-400" />
+                  )}
+                </div>
+                <h4 className="font-bold text-xs text-slate-900">
+                  {latestScholarship ? 'Test Roll Number Issued' : 'Physical Office Call'}
+                </h4>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  {latestScholarship?.rollNumber
+                    ? `Roll Number assigned: ${latestScholarship.rollNumber}. Slip ready to print.`
+                    : latestAdmission?.status === 'office_visit_scheduled'
+                    ? 'Official office visit call pass generated. Visit campus for physical formalities.'
+                    : 'Issued upon verification approval.'}
+                </p>
+              </div>
+
+              {/* Stage 4 */}
+              <div className={`p-4 rounded-2xl space-y-2 border ${
+                (userData?.role === 'student' || latestAdmission?.status === 'admitted' || latestAdmission?.status === 'approved')
+                  ? 'bg-emerald-50 border-emerald-200'
+                  : 'bg-slate-50 border-slate-200 opacity-60'
+              }`}>
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Stage 4</span>
+                  <GraduationCap className="w-4 h-4 text-slate-400" />
+                </div>
+                <h4 className="font-bold text-xs text-slate-900">Student Portal Unlock</h4>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  1-Click registration by Admin will unlock full courses, class schedules, and ID cards.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SECTION 2: AVAILABLE ACADEMIC PROGRAMS & ADMISSION FORMS */}
+        {(activeTab === 'all' || activeTab === 'programs') && (
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900 bg-blue-50 px-2.5 py-0.5 rounded border border-blue-200">
+                  Admissions Catalog
+                </span>
+                <h3 className="text-lg sm:text-xl font-bold font-serif text-slate-900 mt-1">
+                  Available Academic Coaching Cohorts
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Select a program to submit your online admission application. Your candidate bio is automatically pre-filled.
+                </p>
+              </div>
+            </div>
+
+            {programs.length === 0 ? (
+              <div className="text-center py-8 text-xs text-slate-400">
+                Loading active academic programs...
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {programs.map((prog) => (
+                  <div 
+                    key={prog.id} 
+                    className="bg-slate-50/70 hover:bg-slate-50 rounded-2xl border border-slate-200 p-5 flex flex-col justify-between space-y-4 hover:shadow-md transition group"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-[11px] text-slate-500">
+                        <span className="font-semibold text-blue-900">{prog.category || 'Coaching'}</span>
+                        <span>{prog.duration || 'Session'}</span>
+                      </div>
+                      <h4 className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-blue-950 transition">
+                        {prog.title || prog.name}
+                      </h4>
+                      <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
+                        {prog.description || 'Intensive pedagogical coaching, weekly test series, and board exam preparation.'}
+                      </p>
+                      {prog.fee ? (
+                        <div className="pt-2 text-xs font-bold text-slate-900">
+                          PKR {Number(prog.fee).toLocaleString()} <span className="text-[10px] font-normal text-slate-500">({prog.paymentFrequency || 'total'})</span>
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <button
+                      onClick={() => handleOpenAdmissionModal(prog)}
+                      className="w-full py-2.5 bg-blue-950 hover:bg-blue-900 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Fill Admission Form</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* SECTION 3: AVAILABLE SCHOLARSHIP EXAMS & FORMS */}
+        {(activeTab === 'all' || activeTab === 'scholarships') && (
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded border border-amber-200">
+                  Scholarships &amp; Grants
+                </span>
+                <h3 className="text-lg sm:text-xl font-bold font-serif text-slate-900 mt-1">
+                  Active Scholarship Diagnostic Examinations
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Apply for merit-based and need-based tuition waivers. Approved candidates receive instant test roll number slips.
+                </p>
+              </div>
+            </div>
+
+            {scholarshipTests.length === 0 ? (
+              <div className="p-6 bg-slate-50 rounded-2xl border border-slate-200 text-center text-xs text-slate-500 space-y-2">
+                <Award className="w-8 h-8 text-amber-400 mx-auto" />
+                <p>General ISS Annual Scholarship Registration is currently accepting candidates.</p>
+                <button
+                  onClick={() => {
+                    setSelectedScholarshipTest(null);
+                    setIsScholarshipModalOpen(true);
+                  }}
+                  className="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl text-xs transition cursor-pointer"
+                >
+                  Apply for General Scholarship
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {scholarshipTests.map((t) => (
+                  <div 
+                    key={t.id} 
+                    className="bg-amber-50/30 hover:bg-amber-50/60 rounded-2xl border border-amber-200/80 p-5 flex flex-col justify-between space-y-4 hover:shadow-md transition group"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-[11px] text-amber-800 font-semibold">
+                        <span>{t.subject || 'Comprehensive'}</span>
+                        <span>{t.testDate || 'Upcoming'}</span>
+                      </div>
+                      <h4 className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-amber-900 transition">
+                        {t.title}
+                      </h4>
+                      <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
+                        Venue: {t.examVenue || 'ISS Main Examination Hall, Charsadda'}
+                      </p>
+                      <div className="text-[11px] text-slate-500 flex items-center gap-2">
+                        <Clock className="w-3.5 h-3.5 text-amber-600" />
+                        <span>Reporting: {t.reportingTime || '08:30 AM'}</span>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        setSelectedScholarshipTest(t);
+                        setIsScholarshipModalOpen(true);
+                      }}
+                      className="w-full py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Award className="w-3.5 h-3.5" />
+                      <span>Apply for Scholarship</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* SECTION 4: MY SUBMITTED APPLICATIONS & ROLL SLIPS */}
+        {(activeTab === 'all' || activeTab === 'submissions') && (
+          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+              <div>
+                <h3 className="text-lg font-bold font-serif text-slate-900">
+                  Submitted Applications &amp; Petitions Record
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Full list of admission requests and scholarship test registrations linked to CNIC {userData?.cnic}.
+                </p>
+              </div>
+            </div>
+
+            {admissions.length === 0 && scholarships.length === 0 ? (
+              <div className="text-center py-10 text-xs text-slate-500 space-y-3">
+                <FileText className="w-10 h-10 text-slate-300 mx-auto" />
+                <p>No applications submitted yet. Browse the catalogs above to submit your form.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* Admission Applications */}
+                {admissions.map(app => (
+                  <div key={app.id} className="p-5 bg-slate-50 hover:bg-slate-100/80 rounded-2xl border border-slate-200 space-y-3 text-xs transition">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] font-bold text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                            {app.id}
+                          </span>
+                          <strong className="text-slate-900 text-sm">{app.enrolledProgram || app.course}</strong>
+                        </div>
+                        <p className="text-slate-500 text-[11px]">
+                          Shift: <strong>{app.shiftPreference || 'Morning'}</strong> · Submitted: {app.submittedAt?.toDate?.()?.toLocaleDateString() || 'Recent'}
+                        </p>
+                      </div>
+                      <div>
+                        <span className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase ${
+                          app.status === 'approved' || app.status === 'admitted' ? 'bg-emerald-100 text-emerald-800' :
+                          app.status === 'rejected' ? 'bg-rose-100 text-rose-800' :
+                          'bg-amber-100 text-amber-800'
+                        }`}>
+                          {app.status === 'approved' ? 'Admission Approved (Admitted)' : app.status}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Office Call letter callout */}
+                    <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-100 text-[11px] text-blue-950 flex items-start gap-2">
+                      <Building2 className="w-4 h-4 text-blue-900 shrink-0 mt-0.5" />
+                      <div>
+                        <strong>Physical Campus Formalities:</strong> Visit ISS Admissions Desk (08:30 AM - 05:00 PM) with original CNIC/B-Form, Matric/FSc DMC, and 2 passport photos to finalize enrollment.
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                {/* Scholarship Applications */}
+                {scholarships.map(sch => (
+                  <div key={sch.id} className="p-5 bg-amber-50/50 hover:bg-amber-50 rounded-2xl border border-amber-200 space-y-3 text-xs transition">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded border border-amber-300">
+                            {sch.trackingId || sch.id}
+                          </span>
+                          <strong className="text-slate-900 text-sm">{sch.testTitle || 'Scholarship Diagnostic Exam'}</strong>
+                        </div>
+                        <p className="text-slate-600 text-[11px]">
+                          Category: <strong>{sch.scholarshipType || 'Merit'}</strong> · Applied: {sch.appliedAt?.toDate?.()?.toLocaleDateString() || 'Recent'}
+                        </p>
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        {sch.rollNumber ? (
+                          <button
+                            onClick={() => handlePrintSlip(sch)}
+                            className="px-4 py-2 bg-blue-950 hover:bg-blue-900 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            <span>Print Roll Slip ({sch.rollNumber})</span>
+                          </button>
+                        ) : (
+                          <span className="px-3 py-1 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">
+                            Under Document Review
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+      </main>
+
+      {/* MODAL 1: PRE-FILLED ADMISSION APPLICATION MODAL */}
+      {isAdmissionModalOpen && selectedAdmissionProgram && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto">
+          <div className="relative bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-6 animate-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
+            
+            {/* Header */}
+            <div className="bg-slate-900 text-white p-5 sm:p-6 flex items-center justify-between border-b border-slate-800 shrink-0">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 font-bold flex items-center justify-center">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base sm:text-lg">Submit Admission Application</h3>
+                  <p className="text-xs text-slate-400">{selectedAdmissionProgram.title || selectedAdmissionProgram.name}</p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsAdmissionModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Form Body */}
+            <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs">
+              
+              {admissionError && (
+                <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{admissionError}</span>
+                </div>
+              )}
+
+              {admissionSuccess && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl flex items-center gap-2 font-bold">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span>{admissionSuccess}</span>
+                </div>
+              )}
+
+              {/* Verified Candidate Summary Box */}
+              <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-1.5">
+                <span className="text-[10px] font-bold uppercase text-blue-900 tracking-wider block">
+                  Applicant Identity (Pre-filled from Account)
+                </span>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-700">
+                  <div>Name: <strong className="text-slate-900 block">{userData?.displayName || 'Candidate'}</strong></div>
+                  <div>Father: <strong className="text-slate-900 block">{userData?.fatherName || 'On Record'}</strong></div>
+                  <div>CNIC: <strong className="text-slate-900 block font-mono">{userData?.cnic || 'Verified'}</strong></div>
+                  <div>Phone: <strong className="text-slate-900 block">{userData?.phone || 'On Record'}</strong></div>
+                </div>
+              </div>
+
+              <form onSubmit={handleSubmitAdmissionForm} className="space-y-4">
+                
+                {/* Shift Preference */}
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
+                    Shift Preference *
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {(['Morning', 'Evening', 'Weekend'] as const).map(shift => (
+                      <button
+                        type="button"
+                        key={shift}
+                        onClick={() => setShiftPreference(shift)}
+                        className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                          shiftPreference === shift
+                            ? 'bg-blue-950 text-white border-blue-950 shadow-xs'
+                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        {shift} Shift
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Candidate Photo */}
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
+                    Candidate Passport Photograph *
+                  </label>
+                  <div className="flex items-center gap-4">
+                    <div className="w-16 h-20 rounded-xl bg-slate-100 border border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
+                      {photoPreview || userData?.photoBase64 ? (
+                        <img src={photoPreview || userData?.photoBase64} alt="Candidate" className="w-full h-full object-cover" />
+                      ) : (
+                        <Camera className="w-6 h-6 text-slate-400" />
+                      )}
+                    </div>
+                    <label className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl border border-slate-300 font-bold cursor-pointer transition flex items-center gap-1.5">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{photoPreview ? 'Change Photo' : 'Upload Passport Photo'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => handleDocUpload(e, setPhotoPreview, 'Passport Photo')}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {/* 3 Mandatory Documents */}
+                <div className="space-y-3 pt-2 border-t border-slate-100">
+                  <span className="font-bold text-slate-900 text-xs block">
+                    Upload Verification Documents (Mandatory for Admission)
+                  </span>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    {/* Doc 1: Candidate CNIC */}
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                      <span className="text-[10px] font-bold text-slate-700 block">1. Candidate CNIC / B-Form</span>
+                      {candidateCnicDoc ? (
+                        <span className="text-emerald-700 font-bold text-[11px] flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Attached
+                        </span>
+                      ) : (
+                        <label className="block text-center py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[10px] font-bold text-slate-700 cursor-pointer">
+                          {compressing === 'Candidate CNIC' ? 'Compressing...' : 'Upload Image'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleDocUpload(e, setCandidateCnicDoc, 'Candidate CNIC')}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* Doc 2: Parent CNIC */}
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                      <span className="text-[10px] font-bold text-slate-700 block">2. Parent / Guardian CNIC</span>
+                      {parentCnicDoc ? (
+                        <span className="text-emerald-700 font-bold text-[11px] flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Attached
+                        </span>
+                      ) : (
+                        <label className="block text-center py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[10px] font-bold text-slate-700 cursor-pointer">
+                          {compressing === 'Parent CNIC' ? 'Compressing...' : 'Upload Image'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleDocUpload(e, setParentCnicDoc, 'Parent CNIC')}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
+                    </div>
+
+                    {/* Doc 3: Last Exam DMC */}
+                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+                      <span className="text-[10px] font-bold text-slate-700 block">3. Last Exam DMC / Marksheet</span>
+                      {lastExamDmcDoc ? (
+                        <span className="text-emerald-700 font-bold text-[11px] flex items-center gap-1">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Attached
+                        </span>
+                      ) : (
+                        <label className="block text-center py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[10px] font-bold text-slate-700 cursor-pointer">
+                          {compressing === 'Last Exam DMC' ? 'Compressing...' : 'Upload Image'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleDocUpload(e, setLastExamDmcDoc, 'Last Exam DMC')}
+                            className="hidden"
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Additional Note */}
+                <div>
+                  <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
+                    Special Academic Background / Remarks (Optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={applicantMessage}
+                    onChange={e => setApplicantMessage(e.target.value)}
+                    placeholder="Provide any additional academic remarks, previous marks, or career objectives..."
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-950"
+                  />
+                </div>
+
+                {/* Submit Action */}
+                <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsAdmissionModalOpen(false)}
+                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingAdmission}
+                    className="px-6 py-2.5 bg-blue-950 hover:bg-blue-900 text-white font-bold rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {submittingAdmission ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>Submitting Application...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Send className="w-4 h-4" />
+                        <span>Submit Admission Application</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+              </form>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* MODAL 2: SCHOLARSHIP APPLICATION MODAL */}
+      <ScholarshipApplicationModal
+        isOpen={isScholarshipModalOpen}
+        onClose={() => setIsScholarshipModalOpen(false)}
+        targetTest={selectedScholarshipTest}
+        onSuccess={() => {
+          setIsScholarshipModalOpen(false);
+          setActiveTab('submissions');
+        }}
+      />
+
+    </div>
+  );
+}

@@ -42,6 +42,8 @@ const NotFound = lazy(() => import('./pages/NotFound'));
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 const LoginPage = lazy(() => import('./pages/LoginPage'));
+const SignupPage = lazy(() => import('./pages/SignupPage'));
+const ApplicantDashboard = lazy(() => import('./pages/applicant/ApplicantDashboard'));
 
 // Student Portal Pages
 const StudentLayout = lazy(() => import('./components/StudentLayout'));
@@ -131,8 +133,10 @@ export default function App() {
         <ErrorBoundary>
           <Suspense fallback={<LoadingScreen />}>
             <Routes>
-            {/* Login Route */}
+            {/* Login & Signup Routes */}
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/signup" element={<SignupPage />} />
+            <Route path="/register" element={<SignupPage />} />
 
             {/* Teacher Portal Routes */}
             <Route path="/teacher" element={
@@ -205,6 +209,13 @@ export default function App() {
               <Route path="manage-admins" element={<ManageAdminAccounts />} />
               <Route path="change-password" element={<ChangePasswordPage />} />
             </Route>
+
+            {/* Applicant Portal Route */}
+            <Route path="/applicant" element={
+              <ProtectedRoute allowedRoles={['applicant', 'student']}>
+                <ApplicantDashboard />
+              </ProtectedRoute>
+            } />
 
             {/* Student Portal Routes */}
             <Route path="/student" element={

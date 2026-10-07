@@ -43,10 +43,10 @@ export default function CreateCredentialsModal({
         <div className="flex items-center justify-between border-b border-slate-100 pb-4">
           <div>
             <span className="text-xs font-bold text-emerald-700 uppercase tracking-wider bg-emerald-50 px-3 py-1 rounded-full">
-              Final Approval Workflow
+              Registration &amp; Enrollment
             </span>
-            <h3 className="text-xl font-extrabold text-slate-900 mt-2">Create Student Credentials</h3>
-            <p className="text-xs text-slate-500">Maps 100% of application fields to the student dossier.</p>
+            <h3 className="text-xl font-extrabold text-slate-900 mt-2">1-Click Register Student</h3>
+            <p className="text-xs text-slate-500">Unlocks student portal dashboard and assigns official Roll Number.</p>
           </div>
           <button 
             onClick={onClose} 
@@ -69,13 +69,22 @@ export default function CreateCredentialsModal({
             <h4 className="text-sm font-bold text-slate-900 truncate">{app.fullName}</h4>
             <p className="text-xs text-slate-500 truncate">Father: <span className="text-slate-700 font-medium">{app.fatherName || 'N/A'}</span></p>
             <p className="text-xs text-blue-900 font-semibold truncate mt-0.5">
-              Program: {app.enrolledProgram || app.programId || 'Academic Coaching'}
+              Program: {app.enrolledProgram || app.course || app.programId || 'Academic Coaching'}
             </p>
             <p className="text-[11px] text-slate-500 truncate">
-              Batch: {app.academicBatch || app.batchId || 'Default'} | CNIC: {app.cnic || 'N/A'}
+              Shift: {app.shiftPreference || 'Morning'} | CNIC: {app.cnic || 'N/A'}
             </p>
           </div>
         </div>
+
+        {app.applicantUid ? (
+          <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900 flex items-start gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            <div>
+              <strong>Applicant Account Linked:</strong> Candidate credentials created during application submission will remain exactly the same. Full student portal features (courses, tests, fee challans, dockets) will unlock immediately.
+            </div>
+          </div>
+        ) : null}
 
         {errorMsg && (
           <div className="p-3 bg-red-50 border border-red-200 text-xs text-red-700 rounded-xl">
@@ -96,28 +105,29 @@ export default function CreateCredentialsModal({
               onChange={e => setEmail(e.target.value)} 
               className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-hidden" 
             />
-            <p className="text-[11px] text-slate-400 mt-1">Student will use this email to log in to their student portal.</p>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-              <Key className="w-3.5 h-3.5 text-blue-900" />
-              <span>Temporary Password *</span>
-            </label>
-            <input 
-              type="text" 
-              required 
-              value={password} 
-              onChange={e => setPassword(e.target.value)} 
-              placeholder="Minimum 6 characters" 
-              className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-hidden font-mono" 
-            />
-          </div>
+          {!app.applicantUid && (
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                <Key className="w-3.5 h-3.5 text-blue-900" />
+                <span>Default / Temporary Password *</span>
+              </label>
+              <input 
+                type="text" 
+                required 
+                value={password} 
+                onChange={e => setPassword(e.target.value)} 
+                placeholder="Minimum 6 characters" 
+                className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-hidden font-mono" 
+              />
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1 flex items-center gap-1.5">
               <Award className="w-3.5 h-3.5 text-blue-900" />
-              <span>Assigned Roll Number *</span>
+              <span>Official Assigned Roll Number *</span>
             </label>
             <input 
               type="text" 
@@ -127,7 +137,7 @@ export default function CreateCredentialsModal({
               placeholder="e.g. ISS-2026-001" 
               className="w-full px-4 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-blue-600 focus:outline-hidden font-mono uppercase" 
             />
-            <p className="text-[11px] text-slate-400 mt-1">Appears on official attendance sheets, test results, and Student Dossier PDF.</p>
+            <p className="text-[11px] text-slate-400 mt-1">Auto-generated institutional roll number (editable). Appears on attendance, tests, and ID cards.</p>
           </div>
 
           <div className="pt-3 border-t border-slate-100 flex items-center gap-3">

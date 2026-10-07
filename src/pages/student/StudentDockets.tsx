@@ -9,8 +9,13 @@ import {
   CommunicationDocket, 
   DocketCategory, 
   DocketPriority, 
-  DocketStatus 
+  DocketStatus,
+  DocketAttachment 
 } from '../../types/communication';
+import { 
+  DocketAttachmentUploader,
+  DocketAttachmentList
+} from '../../components/common/DocketAttachmentManager';
 import { 
   subscribeToDockets, 
   createCommunicationDocket, 
@@ -47,14 +52,15 @@ export default function StudentDockets() {
   const [category, setCategory] = useState<DocketCategory>('Fee & Financial Concession');
   const [priority, setPriority] = useState<DocketPriority>('normal');
   const [description, setDescription] = useState('');
-  const [docUrlInput, setDocUrlInput] = useState('');
-  const [docUrls, setDocUrls] = useState<string[]>([]);
+  const [newAttachments, setNewAttachments] = useState<DocketAttachment[]>([]);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Inspect Modal
   const [selectedDocket, setSelectedDocket] = useState<CommunicationDocket | null>(null);
   const [revisionNotes, setRevisionNotes] = useState('');
-  const [revisionDocUrl, setRevisionDocUrl] = useState('');
+  const [revisionAttachments, setRevisionAttachments] = useState<DocketAttachment[]>([]);
+  const [revisionError, setRevisionError] = useState<string | null>(null);
   const [submittingRevision, setSubmittingRevision] = useState(false);
 
   useEffect(() => {
@@ -75,22 +81,12 @@ export default function StudentDockets() {
     return () => unsub();
   }, [currentActor]);
 
-  const handleAddDocUrl = () => {
-    if (docUrlInput.trim()) {
-      setDocUrls([...docUrls, docUrlInput.trim()]);
-      setDocUrlInput('');
-    }
-  };
-
-  const handleRemoveDocUrl = (idx: number) => {
-    setDocUrls(docUrls.filter((_, i) => i !== idx));
-  };
-
   const handleCreateDocket = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !description.trim()) return;
 
     setSubmitting(true);
+    setCreateError(null);
     try {
       await createCommunicationDocket({
         title,
@@ -101,16 +97,15 @@ export default function StudentDockets() {
         originatorRollNo: (userData as any)?.rollNo || (userData as any)?.studentRollNo,
         originatorProgram: (userData as any)?.program || (userData as any)?.course,
         originatorPhone: (userData as any)?.phone,
-        attachments: docUrls
+        attachments: newAttachments
       });
 
       setIsCreateOpen(false);
       setTitle('');
       setDescription('');
-      setDocUrls([]);
-      setDocUrlInput('');
+      setNewAttachments([]);
     } catch (err: any) {
-      alert(`Error submitting petition: ${err.message}`);
+      setCreateError(err.message || 'Error submitting petition.');
     } finally {
       setSubmitting(false);
     }
@@ -121,18 +116,18 @@ export default function StudentDockets() {
     if (!selectedDocket || !revisionNotes.trim()) return;
 
     setSubmittingRevision(true);
+    setRevisionError(null);
     try {
-      const extraDocs = revisionDocUrl.trim() ? [revisionDocUrl.trim()] : [];
       await submitDocketRevision(selectedDocket, {
         additionalNotes: revisionNotes,
-        newAttachments: extraDocs,
+        newAttachments: revisionAttachments,
         currentActor
       });
 
       setRevisionNotes('');
-      setRevisionDocUrl('');
+      setRevisionAttachments([]);
     } catch (err: any) {
-      alert(`Error submitting revision: ${err.message}`);
+      setRevisionError(err.message || 'Error submitting revision.');
     } finally {
       setSubmittingRevision(false);
     }
@@ -360,22 +355,13 @@ export default function StudentDockets() {
                 {selectedDocket.description}
               </div>
 
-              {selectedDocket.attachments && selectedDocket.attachments.length > 0 && (
-                <div className="pt-1 flex flex-wrap gap-2">
-                  {selectedDocket.attachments.map((url, i) => (
-                    <a
-                      key={i}
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 rounded-xl text-xs font-semibold flex items-center gap-1.5 border border-blue-200"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      <span>Attached File {i + 1}</span>
-                    </a>
-                  ))}
-                </div>
-              )}
+              {/* Attached Documents - View, Download, Print */}
+              <div className="pt-1">
+                <DocketAttachmentList
+                  attachments={selectedDocket.attachments}
+                  docketNumber={selectedDocket.docketNumber}
+                />
+              </div>
             </div>
 
             {/* Approval / Rejection Resolution Box */}
@@ -418,13 +404,23 @@ export default function StudentDockets() {
                   required
                   className="w-full px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs text-slate-800 focus:outline-hidden"
                 />
-                <input
-                  type="url"
-                  placeholder="Optional Link to supporting document / Google Drive / image..."
-                  value={revisionDocUrl}
-                  onChange={(e) => setRevisionDocUrl(e.target.value)}
-                  className="w-full px-3 py-2 bg-white border border-amber-300 rounded-xl text-xs text-slate-800 focus:outline-hidden"
-                />
+
+                {/* Attach Multi-Files / Evidence for Revision */}
+                <div className="pt-1">
+                  <DocketAttachmentUploader
+                    attachments={revisionAttachments}
+                    onChange={setRevisionAttachments}
+                    maxFiles={4}
+                    label="Attach Clarification Documents / Evidence"
+                  />
+                </div>
+
+                {revisionError && (
+                  <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs">
+                    {revisionError}
+                  </div>
+                )}
+
                 <div className="flex justify-end">
                   <button
                     type="submit"
@@ -471,6 +467,16 @@ export default function StudentDockets() {
                       <div className="text-xs text-slate-700 bg-white p-3 rounded-xl border border-slate-100">
                         <strong>Official Remarks:</strong> {event.remarks}
                       </div>
+
+                      {/* Event Attachments */}
+                      {event.attachments && event.attachments.length > 0 && (
+                        <div className="mt-2">
+                          <DocketAttachmentList
+                            attachments={event.attachments}
+                            docketNumber={selectedDocket.docketNumber}
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -562,39 +568,21 @@ export default function StudentDockets() {
                 />
               </div>
 
-              {/* Supporting Document URLs */}
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700 uppercase">
-                  Supporting Evidence / Document Link (Optional)
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="url"
-                    placeholder="Link to medical certificate, fee voucher, or parent letter..."
-                    value={docUrlInput}
-                    onChange={(e) => setDocUrlInput(e.target.value)}
-                    className="flex-1 px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddDocUrl}
-                    className="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-slate-700 cursor-pointer"
-                  >
-                    Attach
-                  </button>
-                </div>
-
-                {docUrls.length > 0 && (
-                  <div className="flex flex-wrap gap-2 pt-1">
-                    {docUrls.map((url, i) => (
-                      <span key={i} className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 rounded-lg text-xs font-medium text-slate-800">
-                        <span>Doc {i + 1}</span>
-                        <button type="button" onClick={() => handleRemoveDocUrl(i)} className="text-red-500 hover:text-red-700 font-bold">×</button>
-                      </span>
-                    ))}
-                  </div>
-                )}
+              {/* Supporting Document Uploads */}
+              <div className="pt-1">
+                <DocketAttachmentUploader
+                  attachments={newAttachments}
+                  onChange={setNewAttachments}
+                  maxFiles={6}
+                  label="Attach Supporting Evidence & Documents"
+                />
               </div>
+
+              {createError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs">
+                  {createError}
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button

@@ -76,6 +76,7 @@ export interface ScholarshipRegistration {
   incomeProofDoc?: string;   // 4) Home Income Proof (Non-mandatory)
   supportingDocumentsBase64?: string[];
   applicantPhotoUrl?: string; // base64 passport photo
+  applicantUid?: string;
   rollNumber: string; // Assigned roll number
   isRollNumberPublished: boolean;
   publishedAt?: any;
@@ -83,6 +84,10 @@ export interface ScholarshipRegistration {
   testTime?: string;
   reportingTime?: string;
   venue?: string;
+  testCenter?: string;
+  registrationNumber?: string;
+  status?: string;
+  appliedAt?: any;
   examMode?: 'ONLINE_CBT' | 'ON_CAMPUS' | 'HYBRID';
   createdAt: any;
   notes?: string;

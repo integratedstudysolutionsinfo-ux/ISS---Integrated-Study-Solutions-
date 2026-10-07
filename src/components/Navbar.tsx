@@ -44,12 +44,14 @@ export default function Navbar() {
   const getUserPortalPath = () => {
     if (userData?.role === 'admin') return '/admin';
     if (userData?.role === 'teacher') return '/teacher';
+    if (userData?.role === 'applicant') return '/applicant';
     return '/student';
   };
 
   const getPortalLabel = () => {
     if (userData?.role === 'admin') return 'Admin Portal';
     if (userData?.role === 'teacher') return 'Teacher Portal';
+    if (userData?.role === 'applicant') return 'Candidate Portal';
     return 'Student Portal';
   };
 
@@ -254,6 +256,13 @@ export default function Navbar() {
             <div className="absolute top-full left-0 pt-2 hidden group-hover:block w-60 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               <div className="bg-white rounded-xl shadow-xl border border-slate-100 py-2 text-slate-800 text-xs xl:text-sm overflow-hidden">
                 <Link 
+                  to="/signup" 
+                  className={`flex items-center gap-2 px-4 py-2 hover:bg-amber-50 hover:text-amber-800 font-bold transition-colors ${currentPath === '/signup' ? 'text-amber-800 font-bold bg-amber-50/60' : ''}`}
+                >
+                  <User className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>Candidate Sign Up</span>
+                </Link>
+                <Link 
                   to="/admissions" 
                   className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/admissions' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
                 >
@@ -370,13 +379,21 @@ export default function Navbar() {
               <span>{getPortalLabel()}</span>
             </button>
           ) : (
-            <Link 
-              to="/login" 
-              className="bg-sky-500 hover:bg-sky-400 text-white px-4 py-2 rounded-lg text-xs xl:text-sm font-bold transition-colors flex items-center gap-1.5"
-            >
-              <LogIn className="w-3.5 h-3.5 shrink-0" />
-              <span>Login</span>
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link 
+                to="/signup" 
+                className="bg-amber-400 hover:bg-amber-300 text-slate-950 px-3.5 py-1.5 rounded-lg text-xs xl:text-sm font-bold transition-colors shadow-xs"
+              >
+                Sign Up
+              </Link>
+              <Link 
+                to="/login" 
+                className="bg-sky-500 hover:bg-sky-400 text-white px-3.5 py-1.5 rounded-lg text-xs xl:text-sm font-bold transition-colors flex items-center gap-1"
+              >
+                <LogIn className="w-3.5 h-3.5 shrink-0" />
+                <span>Login</span>
+              </Link>
+            </div>
           )}
 
           {/* Mobile Menu Hamburger */}

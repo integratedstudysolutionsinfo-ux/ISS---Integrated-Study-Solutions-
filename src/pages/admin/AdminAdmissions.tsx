@@ -158,9 +158,9 @@ export default function AdminAdmissions() {
             <button 
               onClick={() => setCredentialApp(row)}
               className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-500 font-semibold rounded-xl text-xs transition-colors cursor-pointer shadow-xs"
-              title="Approve and create student credentials"
+              title="1-Click Register Student & Unlock Portal"
             >
-              <CheckCircle className="w-3.5 h-3.5" /> Approve
+              <CheckCircle className="w-3.5 h-3.5" /> Register Student
             </button>
           )}
           {row.status === 'approved' && (

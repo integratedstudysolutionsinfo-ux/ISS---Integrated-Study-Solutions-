@@ -18,7 +18,8 @@ import {
   DocketCategory, 
   DocketPriority, 
   DocketStatus,
-  ActionType 
+  ActionType,
+  DocketAttachment 
 } from '../types/communication';
 
 export interface CurrentActorInfo {
@@ -84,7 +85,7 @@ export async function createCommunicationDocket(data: {
   originatorProgram?: string;
   originatorPhone?: string;
   departmentTarget?: string;
-  attachments?: string[];
+  attachments?: (string | DocketAttachment)[];
 }): Promise<string> {
   try {
     const docketRef = doc(collection(db, 'communication_dockets'));
@@ -211,6 +212,7 @@ export async function forwardDocket(
     toDepartment: string;
     targetOfficerEmail?: string;
     remarks: string;
+    attachments?: (string | DocketAttachment)[];
     currentActor: CurrentActorInfo;
   }
 ): Promise<void> {
@@ -228,10 +230,15 @@ export async function forwardDocket(
       fromStage: docket.currentStage || '',
       toStage: `${params.toDepartment} Review`,
       remarks: params.remarks.trim(),
+      attachments: params.attachments || [],
       createdAt: new Date().toISOString()
     };
 
     const updatedTimeline = [...(docket.timeline || []), cleanFirestorePayload(event)];
+    const mergedAttachments = [
+      ...(docket.attachments || []),
+      ...(params.attachments || [])
+    ];
 
     await updateDoc(docketRef, cleanFirestorePayload({
       departmentTarget: params.toDepartment,
@@ -240,6 +247,7 @@ export async function forwardDocket(
       forwardedBy: params.currentActor.name || '',
       endorsementNotes: params.remarks.trim(),
       status: 'forwarded' as DocketStatus,
+      attachments: mergedAttachments,
       timeline: updatedTimeline,
       updatedAt: serverTimestamp()
     }));
@@ -256,6 +264,7 @@ export async function endorseDocket(
   docket: CommunicationDocket,
   params: {
     remarks: string;
+    attachments?: (string | DocketAttachment)[];
     currentActor: CurrentActorInfo;
     escalateToSuperAdmin?: boolean;
   }
@@ -275,15 +284,21 @@ export async function endorseDocket(
       fromStage: docket.currentStage || '',
       toStage: newStage,
       remarks: params.remarks.trim(),
+      attachments: params.attachments || [],
       createdAt: new Date().toISOString()
     };
 
     const updatedTimeline = [...(docket.timeline || []), cleanFirestorePayload(event)];
+    const mergedAttachments = [
+      ...(docket.attachments || []),
+      ...(params.attachments || [])
+    ];
 
     const updates: any = {
       endorsementNotes: params.remarks.trim(),
       status: params.escalateToSuperAdmin ? 'forwarded' : 'under_triage',
       currentStage: newStage,
+      attachments: mergedAttachments,
       timeline: updatedTimeline,
       updatedAt: serverTimestamp()
     };
@@ -306,6 +321,7 @@ export async function requestRevisionOnDocket(
   docket: CommunicationDocket,
   params: {
     remarks: string;
+    attachments?: (string | DocketAttachment)[];
     currentActor: CurrentActorInfo;
   }
 ): Promise<void> {
@@ -323,14 +339,20 @@ export async function requestRevisionOnDocket(
       fromStage: docket.currentStage || '',
       toStage: 'Pending Requester Revision',
       remarks: params.remarks.trim(),
+      attachments: params.attachments || [],
       createdAt: new Date().toISOString()
     };
 
     const updatedTimeline = [...(docket.timeline || []), cleanFirestorePayload(event)];
+    const mergedAttachments = [
+      ...(docket.attachments || []),
+      ...(params.attachments || [])
+    ];
 
     await updateDoc(docketRef, cleanFirestorePayload({
       status: 'needs_revision' as DocketStatus,
       currentStage: 'Pending Requester Revision',
+      attachments: mergedAttachments,
       timeline: updatedTimeline,
       updatedAt: serverTimestamp()
     }));
@@ -347,7 +369,7 @@ export async function submitDocketRevision(
   docket: CommunicationDocket,
   params: {
     additionalNotes: string;
-    newAttachments?: string[];
+    newAttachments?: (string | DocketAttachment)[];
     currentActor: CurrentActorInfo;
   }
 ): Promise<void> {
@@ -398,6 +420,7 @@ export async function approveDocket(
   params: {
     resolutionSummary: string;
     remarks: string;
+    attachments?: (string | DocketAttachment)[];
     currentActor: CurrentActorInfo;
   }
 ): Promise<void> {
@@ -415,15 +438,21 @@ export async function approveDocket(
       fromStage: docket.currentStage || '',
       toStage: 'Sanctioned & Resolved',
       remarks: params.remarks.trim(),
+      attachments: params.attachments || [],
       createdAt: new Date().toISOString()
     };
 
     const updatedTimeline = [...(docket.timeline || []), cleanFirestorePayload(event)];
+    const mergedAttachments = [
+      ...(docket.attachments || []),
+      ...(params.attachments || [])
+    ];
 
     await updateDoc(docketRef, cleanFirestorePayload({
       status: 'approved' as DocketStatus,
       currentStage: 'Sanctioned & Resolved',
       resolutionSummary: params.resolutionSummary.trim(),
+      attachments: mergedAttachments,
       timeline: updatedTimeline,
       updatedAt: serverTimestamp()
     }));

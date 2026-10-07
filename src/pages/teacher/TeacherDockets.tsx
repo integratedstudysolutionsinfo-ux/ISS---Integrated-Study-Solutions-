@@ -9,8 +9,13 @@ import {
   CommunicationDocket, 
   DocketCategory, 
   DocketPriority, 
-  DocketStatus 
+  DocketStatus,
+  DocketAttachment 
 } from '../../types/communication';
+import { 
+  DocketAttachmentUploader,
+  DocketAttachmentList
+} from '../../components/common/DocketAttachmentManager';
 import { 
   subscribeToDockets, 
   createCommunicationDocket, 
@@ -47,6 +52,8 @@ export default function TeacherDockets() {
   const [priority, setPriority] = useState<DocketPriority>('normal');
   const [description, setDescription] = useState('');
   const [targetDept, setTargetDept] = useState('General Operations');
+  const [newAttachments, setNewAttachments] = useState<DocketAttachment[]>([]);
+  const [createError, setCreateError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Inspect Modal
@@ -75,6 +82,7 @@ export default function TeacherDockets() {
     if (!title.trim() || !description.trim()) return;
 
     setSubmitting(true);
+    setCreateError(null);
     try {
       await createCommunicationDocket({
         title,
@@ -82,14 +90,16 @@ export default function TeacherDockets() {
         priority,
         description,
         originator: currentActor,
-        departmentTarget: targetDept
+        departmentTarget: targetDept,
+        attachments: newAttachments
       });
 
       setIsCreateOpen(false);
       setTitle('');
       setDescription('');
+      setNewAttachments([]);
     } catch (err: any) {
-      alert(`Error submitting memo: ${err.message}`);
+      setCreateError(err.message || 'Error submitting memo.');
     } finally {
       setSubmitting(false);
     }
@@ -270,6 +280,14 @@ export default function TeacherDockets() {
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs text-slate-800 whitespace-pre-line leading-relaxed">
                 {selectedDocket.description}
               </div>
+
+              {/* Attached Documents - View, Download, Print */}
+              <div className="pt-1">
+                <DocketAttachmentList
+                  attachments={selectedDocket.attachments}
+                  docketNumber={selectedDocket.docketNumber}
+                />
+              </div>
             </div>
 
             {/* Resolution */}
@@ -319,6 +337,16 @@ export default function TeacherDockets() {
                       <div className="text-xs text-slate-700 bg-white p-3 rounded-xl border border-slate-100">
                         <strong>Official Remarks:</strong> {event.remarks}
                       </div>
+
+                      {/* Event Attachments */}
+                      {event.attachments && event.attachments.length > 0 && (
+                        <div className="mt-2">
+                          <DocketAttachmentList
+                            attachments={event.attachments}
+                            docketNumber={selectedDocket.docketNumber}
+                          />
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -425,6 +453,22 @@ export default function TeacherDockets() {
                   className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-hidden focus:border-sky-600"
                 />
               </div>
+
+              {/* Supporting Document Uploads */}
+              <div className="pt-1">
+                <DocketAttachmentUploader
+                  attachments={newAttachments}
+                  onChange={setNewAttachments}
+                  maxFiles={6}
+                  label="Attach Lesson Plans, Syllabus or Supporting Files"
+                />
+              </div>
+
+              {createError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs">
+                  {createError}
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button

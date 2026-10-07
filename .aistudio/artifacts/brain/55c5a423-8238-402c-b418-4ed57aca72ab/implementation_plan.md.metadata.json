@@ -1,6 +1,6 @@
 {
-  "summary":  "Architecture and implementation plan for a two-way institutional docket and communication workflow connecting Admins, Sub-Admins, Faculty, and Students with hierarchical forwarding, endorsements, remarks, and complete transparent audit trails.",
-  "updatedAt":  "2026-10-07T13:31:39.427602900Z",
+  "summary":  "Architectural and UX implementation plan for the two-stage upfront candidate account creation, program & scholarship discovery hub, and verification pipeline.",
+  "updatedAt":  "2026-10-07T15:22:12.567097498Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

@@ -6,6 +6,8 @@ import {
   deleteDoc, 
   getDoc,
   doc,
+  query,
+  where,
   serverTimestamp
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
@@ -617,39 +619,77 @@ export async function adminSaveFaq(data: FaqItem, id?: string): Promise<void> {
 
 /**
  * Approves an online admission application and provisions a student account.
+/**
+ * Approves an online admission application and provisions/promotes student account.
  * Synchronizes 100% of the application fields to students/{uid} and users/{uid}
  * so the Student Dossier PDF renders all personal, academic, and guardian data.
+ * If candidate already created an account during application submission, their
+ * existing credentials remain untouched while student portal access unlocks immediately.
  */
 export async function approveAdmissionAndCreateStudent(
   app: any,
-  loginEmail: string,
-  loginPassword: string,
-  assignedRollNo: string
+  loginEmail?: string,
+  loginPassword?: string,
+  assignedRollNo?: string
 ): Promise<{ uid: string; rollNo: string }> {
   const email = (loginEmail || app.email || '').trim().toLowerCase();
-  const password = loginPassword.trim();
-  // 1. Use the pre-assigned roll number stored in admission_applications, or admin override, or fallback
   const rollNo = (assignedRollNo || app.rollNo || generateCandidateRollNumber()).trim();
 
   if (!email) {
     throw new Error('Student email is required for portal account creation.');
   }
-  if (!password || password.length < 6) {
-    throw new Error('Temporary password must be at least 6 characters.');
+
+  let uid = app.applicantUid || app.userId || app.studentId;
+
+  // 1. If UID not already resolved, check if an existing user doc exists with this email
+  if (!uid) {
+    try {
+      const q = query(collection(db, 'users'), where('email', '==', email));
+      const userSnap = await getDocs(q);
+      if (!userSnap.empty) {
+        uid = userSnap.docs[0].id;
+      }
+    } catch (e) {
+      console.warn('User lookup warning:', e);
+    }
   }
 
-  // 1. Create student authentication via Secondary App
-  const user = await createStudentWithSecondaryApp(email, password);
-  const uid = user.uid;
+  // 2. If still no account, create student authentication via Secondary App
+  if (!uid) {
+    const password = (loginPassword || 'ISS@2026!').trim();
+    if (password.length < 6) {
+      throw new Error('Password must be at least 6 characters.');
+    }
+    try {
+      const user = await createStudentWithSecondaryApp(email, password);
+      uid = user.uid;
+    } catch (authErr: any) {
+      if (authErr?.code === 'auth/email-already-in-use') {
+        const q = query(collection(db, 'users'), where('email', '==', email));
+        const userSnap = await getDocs(q);
+        if (!userSnap.empty) {
+          uid = userSnap.docs[0].id;
+        } else {
+          throw new Error('Account with this email exists in Firebase Auth. Please verify user record.');
+        }
+      } else {
+        throw authErr;
+      }
+    }
+  }
 
-  // 2. Prepare comprehensive student dossier data (matching all StudentProfile fields)
+  if (!uid) {
+    throw new Error('Could not resolve or create user authentication ID.');
+  }
+
+  // 3. Prepare comprehensive student dossier data (matching all StudentProfile fields)
   const studentData: Record<string, any> = {
     id: uid,
     studentId: rollNo,
     userId: uid,
     uid,
-    fullName: (app.fullName || '').trim(),
-    name: (app.fullName || '').trim(),
+    fullName: (app.fullName || app.name || '').trim(),
+    name: (app.fullName || app.name || '').trim(),
     fatherName: (app.fatherName || app.guardianName || '').trim(),
     parentName: (app.fatherName || app.guardianName || '').trim(),
     dob: app.dob || '',
@@ -675,8 +715,8 @@ export async function approveAdmissionAndCreateStudent(
     yearOfPassing: String(app.passingYear || app.yearOfPassing || '2025'),
     boardUniversity: (app.boardUniversity || 'BISE Peshawar').trim(),
     programId: app.programId || '',
-    enrolledProgram: app.enrolledProgram || app.courseTitle || 'General Academic Coaching',
-    courseTitle: app.enrolledProgram || app.courseTitle || 'General Academic Coaching',
+    enrolledProgram: app.enrolledProgram || app.course || app.courseTitle || 'General Academic Coaching',
+    courseTitle: app.enrolledProgram || app.course || app.courseTitle || 'General Academic Coaching',
     batchId: app.batchId || 'general',
     academicBatch: app.academicBatch || app.batch || 'Current Batch',
     batch: app.academicBatch || app.batch || 'Current Batch',
@@ -696,6 +736,8 @@ export async function approveAdmissionAndCreateStudent(
     email,
     phone: (app.phone || app.guardianPhone || '').trim(),
     role: 'student',
+    applicantStatus: 'admitted',
+    enrollmentStatus: 'admitted',
     isActive: true,
     status: 'active',
     examEligible: true,
@@ -703,31 +745,50 @@ export async function approveAdmissionAndCreateStudent(
     updatedAt: serverTimestamp(),
   };
 
-  // 3. Save to users/{uid} collection
+  // 4. Save/Update users/{uid} collection (upgrade role from applicant to student)
   await setDoc(doc(db, 'users', uid), {
     uid,
     email,
     role: 'student',
-    displayName: (app.fullName || '').trim(),
-    fullName: (app.fullName || '').trim(),
-    photoBase64: app.photoBase64 || '',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
-
-  // 4. Save to students/{uid} collection
-  await setDoc(doc(db, 'students', uid), studentData);
-
-  // 5. Update admission_applications document to 'approved'
-  await setDoc(doc(db, 'admission_applications', app.id), {
-    status: 'approved',
-    studentId: uid,
+    applicantStatus: 'admitted',
+    enrollmentStatus: 'admitted',
+    displayName: (app.fullName || app.name || '').trim(),
+    fullName: (app.fullName || app.name || '').trim(),
+    fatherName: (app.fatherName || app.guardianName || '').trim(),
+    cnic: (app.cnic || '').trim(),
+    dob: app.dob || '',
+    phone: (app.phone || '').trim(),
     rollNo,
-    reviewedAt: serverTimestamp(),
-    reviewedBy: 'Admin'
+    photoBase64: app.photoBase64 || '',
+    updatedAt: serverTimestamp(),
   }, { merge: true });
+
+  // 5. Save/Update students/{uid} collection
+  await setDoc(doc(db, 'students', uid), studentData, { merge: true });
+
+  // 6. Update admission_applications document to 'approved'
+  if (app.id) {
+    await setDoc(doc(db, 'admission_applications', app.id), {
+      status: 'approved',
+      studentId: uid,
+      rollNo,
+      reviewedAt: serverTimestamp(),
+      reviewedBy: 'Admin'
+    }, { merge: true });
+  }
 
   return { uid, rollNo };
 }
+
+/**
+ * 1-Click Register Student from Admission Application
+ */
+export async function oneClickRegisterStudent(
+  app: any,
+  overrideRollNo?: string
+): Promise<{ uid: string; rollNo: string }> {
+  return approveAdmissionAndCreateStudent(app, app.email, 'ISS@2026!', overrideRollNo);
+}
+
 
 

@@ -70,7 +70,9 @@ export default function LoginPage() {
   // If already authenticated and the selected portal tab matches their account role, redirect
   React.useEffect(() => {
     if (currentUser && userData?.role) {
-      if (userData.role === selectedRole) {
+      if (userData.role === 'applicant') {
+        navigate('/applicant', { replace: true });
+      } else if (userData.role === selectedRole) {
         if (userData.role === 'admin') {
           navigate('/admin', { replace: true });
         } else if (userData.role === 'teacher') {
@@ -107,6 +109,8 @@ export default function LoginPage() {
         navigate('/admin', { replace: true });
       } else if (actualRole === 'teacher') {
         navigate('/teacher', { replace: true });
+      } else if (actualRole === 'applicant') {
+        navigate('/applicant', { replace: true });
       } else {
         navigate('/student', { replace: true });
       }

@@ -27,6 +27,14 @@ export type ActionType =
   | 'APPROVED'
   | 'REJECTED';
 
+export interface DocketAttachment {
+  name: string;
+  url: string; // base64 data uri or http/https url
+  type?: string; // mime type e.g. 'application/pdf', 'image/jpeg'
+  size?: number | string;
+  uploadedAt?: string;
+}
+
 export interface DocketTimelineEvent {
   id: string;
   actorUid: string;
@@ -38,7 +46,7 @@ export interface DocketTimelineEvent {
   fromStage: string;
   toStage: string;
   remarks: string;
-  attachments?: string[];
+  attachments?: (string | DocketAttachment)[];
   createdAt: string; // ISO string for robust JSON handling
 }
 
@@ -70,7 +78,7 @@ export interface CommunicationDocket {
   status: DocketStatus;
   resolutionSummary?: string;
   rejectionReason?: string;
-  attachments?: string[];
+  attachments?: (string | DocketAttachment)[];
 
   // Full Transparent Audit History
   timeline: DocketTimelineEvent[];

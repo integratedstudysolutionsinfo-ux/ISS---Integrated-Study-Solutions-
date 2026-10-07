@@ -13,8 +13,13 @@ import {
   DocketStatus, 
   DocketCategory, 
   DocketPriority,
-  ActionType 
+  ActionType,
+  DocketAttachment 
 } from '../../types/communication';
+import { 
+  DocketAttachmentUploader,
+  DocketAttachmentList
+} from '../../components/common/DocketAttachmentManager';
 import { 
   subscribeToDockets, 
   forwardDocket, 
@@ -73,6 +78,7 @@ export default function ManageCommunicationDockets() {
   const [escalateToSuperAdmin, setEscalateToSuperAdmin] = useState(true);
   const [submittingAction, setSubmittingAction] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [actionAttachments, setActionAttachments] = useState<DocketAttachment[]>([]);
 
   // New Memo Modal state
   const [isNewMemoOpen, setIsNewMemoOpen] = useState(false);
@@ -81,6 +87,8 @@ export default function ManageCommunicationDockets() {
   const [newPriority, setNewPriority] = useState<DocketPriority>('normal');
   const [newDescription, setNewDescription] = useState('');
   const [newTargetDept, setNewTargetDept] = useState('Student Affairs');
+  const [newAttachments, setNewAttachments] = useState<DocketAttachment[]>([]);
+  const [newMemoError, setNewMemoError] = useState<string | null>(null);
   const [creatingMemo, setCreatingMemo] = useState(false);
 
   useEffect(() => {
@@ -163,23 +171,27 @@ export default function ManageCommunicationDockets() {
           toDepartment: targetDepartment,
           targetOfficerEmail: targetOfficerEmail.trim() || undefined,
           remarks: actionRemarks,
+          attachments: actionAttachments,
           currentActor
         });
       } else if (actionModalType === 'endorse') {
         await endorseDocket(inspectDocket, {
           remarks: actionRemarks,
+          attachments: actionAttachments,
           currentActor,
           escalateToSuperAdmin
         });
       } else if (actionModalType === 'revision') {
         await requestRevisionOnDocket(inspectDocket, {
           remarks: actionRemarks,
+          attachments: actionAttachments,
           currentActor
         });
       } else if (actionModalType === 'approve') {
         await approveDocket(inspectDocket, {
           resolutionSummary: resolutionSummary.trim() || 'Approved pursuant to institutional guidelines.',
           remarks: actionRemarks,
+          attachments: actionAttachments,
           currentActor
         });
       } else if (actionModalType === 'reject') {
@@ -193,6 +205,7 @@ export default function ManageCommunicationDockets() {
       setActionModalType(null);
       setActionRemarks('');
       setResolutionSummary('');
+      setActionAttachments([]);
     } catch (err: any) {
       setActionError(err.message || 'Failed to execute docket action.');
     } finally {
@@ -206,6 +219,7 @@ export default function ManageCommunicationDockets() {
     if (!newTitle.trim() || !newDescription.trim()) return;
 
     setCreatingMemo(true);
+    setNewMemoError(null);
     try {
       await createCommunicationDocket({
         title: newTitle,
@@ -213,14 +227,16 @@ export default function ManageCommunicationDockets() {
         priority: newPriority,
         description: newDescription,
         originator: currentActor,
-        departmentTarget: newTargetDept
+        departmentTarget: newTargetDept,
+        attachments: newAttachments
       });
 
       setIsNewMemoOpen(false);
       setNewTitle('');
       setNewDescription('');
+      setNewAttachments([]);
     } catch (err: any) {
-      alert(`Error creating docket memo: ${err.message}`);
+      setNewMemoError(`Error creating docket memo: ${err.message}`);
     } finally {
       setCreatingMemo(false);
     }
@@ -584,26 +600,13 @@ export default function ManageCommunicationDockets() {
                 {inspectDocket.description}
               </div>
 
-              {/* Attachments */}
-              {inspectDocket.attachments && inspectDocket.attachments.length > 0 && (
-                <div className="pt-2">
-                  <span className="text-xs font-bold text-slate-700 block mb-1">Attached Documentation:</span>
-                  <div className="flex flex-wrap gap-2">
-                    {inspectDocket.attachments.map((att, i) => (
-                      <a 
-                        key={i} 
-                        href={att} 
-                        target="_blank" 
-                        rel="noreferrer"
-                        className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Document {i + 1}</span>
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {/* Attached Documents - Receiver View, Download, Print */}
+              <div className="pt-2">
+                <DocketAttachmentList
+                  attachments={inspectDocket.attachments}
+                  docketNumber={inspectDocket.docketNumber}
+                />
+              </div>
             </div>
 
             {/* Resolution Seal if Approved or Rejected */}
@@ -685,6 +688,16 @@ export default function ManageCommunicationDockets() {
                         <div className="text-xs text-slate-800 bg-white p-3 rounded-xl border border-slate-200/60 leading-relaxed font-sans">
                           <strong>Official Remarks:</strong> {event.remarks}
                         </div>
+
+                        {/* Event Attachments */}
+                        {event.attachments && event.attachments.length > 0 && (
+                          <div className="pt-2">
+                            <DocketAttachmentList
+                              attachments={event.attachments}
+                              docketNumber={inspectDocket.docketNumber}
+                            />
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -903,6 +916,16 @@ export default function ManageCommunicationDockets() {
                     />
                   </div>
 
+                  {/* Attachments for this official action */}
+                  <div className="pt-1">
+                    <DocketAttachmentUploader
+                      attachments={actionAttachments}
+                      onChange={setActionAttachments}
+                      maxFiles={4}
+                      label="Attach Sanction Order / Official Reference (Optional)"
+                    />
+                  </div>
+
                   {actionError && (
                     <div className="p-3 bg-red-950/80 border border-red-700 rounded-xl text-xs text-red-200">
                       {actionError}
@@ -1030,6 +1053,22 @@ export default function ManageCommunicationDockets() {
                   className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 focus:outline-hidden focus:border-blue-900"
                 />
               </div>
+
+              {/* Attach Multiple Documents */}
+              <div className="pt-1">
+                <DocketAttachmentUploader
+                  attachments={newAttachments}
+                  onChange={setNewAttachments}
+                  maxFiles={6}
+                  label="Attach Official Supporting Documents & Files"
+                />
+              </div>
+
+              {newMemoError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs">
+                  {newMemoError}
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                 <button

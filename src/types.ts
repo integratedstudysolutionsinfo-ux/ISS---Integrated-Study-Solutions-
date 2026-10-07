@@ -142,16 +142,40 @@ export interface Announcement {
   category?: string;
 }
 
-export interface AdmissionEnquiry {
+export interface AdmissionApplication {
   id?: string;
-  name: string;
-  email: string;
+  applicantUid?: string;
+  fullName: string;
+  name?: string;
+  fatherName: string;
+  cnic: string;
+  dob: string;
   phone: string;
+  email: string;
   course: string;
-  message: string;
+  enrolledProgram?: string;
+  programId?: string;
+  shiftPreference?: 'Morning' | 'Evening' | 'Weekend';
+  message?: string;
   photoBase64?: string;
-  createdAt?: string;
+  candidateCnicDoc?: string;
+  parentCnicDoc?: string;
+  lastExamDmcDoc?: string;
+  status: 'pending' | 'documents_verified' | 'office_visit_scheduled' | 'admitted' | 'approved' | 'rejected';
+  assignedRollNo?: string;
+  assignedBatch?: string;
+  officeVisitDate?: string;
+  officeVisitNotes?: string;
+  rejectionReason?: string;
+  adminNotes?: string;
+  reviewedBy?: string;
+  reviewedAt?: any;
+  submittedAt?: any;
+  createdAt?: any;
+  updatedAt?: any;
 }
+
+export type AdmissionEnquiry = AdmissionApplication;
 
 export interface ContactEnquiry {
   id?: string;

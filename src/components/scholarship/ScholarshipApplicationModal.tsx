@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
+import { useAuth } from '../../context/AuthContext';
 import { 
-  createScholarshipRegistration, 
   formatCnic, 
   cleanCnicDigits,
   ScholarshipRegistration 
 } from '../../services/scholarshipTestService';
+import { registerApplicantAndSubmitScholarship } from '../../services/applicantService';
 import { CbtTest } from '../../services/testService';
 import { 
   GraduationCap, 
@@ -25,11 +26,13 @@ import {
   Calendar, 
   Clock, 
   MapPin, 
-  Trash2,
-  Eye,
-  ShieldCheck,
-  Building2,
-  DollarSign
+  Trash2, 
+  Eye, 
+  EyeOff,
+  Lock,
+  ShieldCheck, 
+  Building2, 
+  DollarSign 
 } from 'lucide-react';
 
 interface ScholarshipApplicationModalProps {
@@ -46,9 +49,11 @@ export default function ScholarshipApplicationModal({
   onSuccess
 }: ScholarshipApplicationModalProps) {
   const navigate = useNavigate();
+  const { currentUser, userData } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
   const [lightboxDoc, setLightboxDoc] = useState<{ title: string; url: string } | null>(null);
@@ -57,16 +62,18 @@ export default function ScholarshipApplicationModal({
 
   // Form State
   const [formData, setFormData] = useState({
-    // Step 1: Personal
-    studentName: '',
-    fatherName: '',
-    cnic: '',
-    dob: '',
-    phone: '',
-    email: '',
+    // Step 1: Personal & In-Flow Auth
+    studentName: userData?.displayName || userData?.fullName || '',
+    fatherName: userData?.fatherName || '',
+    cnic: userData?.cnic || '',
+    dob: userData?.dob || '',
+    phone: userData?.phone || '',
+    email: currentUser?.email || userData?.email || '',
+    password: '',
+    confirmPassword: '',
     gender: 'MALE' as 'MALE' | 'FEMALE',
     address: '',
-    applicantPhotoUrl: '',
+    applicantPhotoUrl: userData?.photoBase64 || '',
 
     // Step 2: Academic
     currentInstitute: '',
@@ -102,8 +109,20 @@ export default function ScholarshipApplicationModal({
       setCurrentStep(1);
       setErrorMsg('');
       setSubmittedReg(null);
+      if (currentUser || userData) {
+        setFormData(prev => ({
+          ...prev,
+          studentName: prev.studentName || userData?.displayName || userData?.fullName || '',
+          fatherName: prev.fatherName || userData?.fatherName || '',
+          cnic: prev.cnic || userData?.cnic || '',
+          dob: prev.dob || userData?.dob || '',
+          phone: prev.phone || userData?.phone || '',
+          email: prev.email || currentUser?.email || userData?.email || '',
+          applicantPhotoUrl: prev.applicantPhotoUrl || userData?.photoBase64 || ''
+        }));
+      }
     }
-  }, [isOpen, targetTest]);
+  }, [isOpen, targetTest, currentUser, userData]);
 
   if (!isOpen) return null;
 
@@ -219,6 +238,18 @@ export default function ScholarshipApplicationModal({
         setErrorMsg('A passport-size candidate photograph is mandatory for exam registration.');
         return false;
       }
+
+      // In-flow Candidate Account Creation Check (If not already logged in)
+      if (!currentUser) {
+        if (!formData.password || formData.password.length < 6) {
+          setErrorMsg('Password must be at least 6 characters to create your Candidate Account.');
+          return false;
+        }
+        if (formData.password !== formData.confirmPassword) {
+          setErrorMsg('Password and Confirm Password do not match.');
+          return false;
+        }
+      }
     }
 
     if (step === 2) {
@@ -320,13 +351,62 @@ export default function ScholarshipApplicationModal({
         formData.incomeProofDoc
       ].filter(Boolean) as string[];
 
-      const reg = await createScholarshipRegistration({
+      const { uid, registrationId } = await registerApplicantAndSubmitScholarship({
+        studentName: formData.studentName,
+        fatherName: formData.fatherName,
+        cnic: formData.cnic,
+        dob: formData.dob,
+        phone: formData.phone,
+        email: formData.email,
+        password: formData.password || undefined,
+        photoBase64: formData.applicantPhotoUrl,
+        scholarshipData: {
+          testId,
+          testTitle,
+          subject,
+          studentName: formData.studentName,
+          fatherName: formData.fatherName,
+          cnic: formData.cnic,
+          phone: formData.phone,
+          email: formData.email,
+          gender: formData.gender,
+          dob: formData.dob,
+          address: formData.address,
+          currentClassOrDegree: formData.currentClassOrDegree,
+          currentInstitute: formData.currentInstitute,
+          lastExam: formData.lastExam,
+          obtainedMarks: obtainedNum,
+          totalMarks: totalNum,
+          percentage: calculatedPercentage,
+          programAppliedFor: testTitle,
+          scholarshipType: formData.scholarshipType,
+          householdIncome: formData.householdIncome,
+          reason: formData.reason,
+          achievements: formData.achievements,
+          candidateCnicDoc: formData.candidateCnicDoc,
+          parentCnicDoc: formData.parentCnicDoc,
+          lastExamDmcDoc: formData.lastExamDmcDoc,
+          incomeProofDoc: formData.incomeProofDoc,
+          supportingDocumentsBase64: docList,
+          applicantPhotoUrl: formData.applicantPhotoUrl,
+          testDate,
+          testTime,
+          reportingTime,
+          venue,
+          examMode
+        }
+      }, currentUser?.uid);
+
+      const reg = {
+        id: registrationId,
+        trackingId: `ISS-SCH-${registrationId.slice(0, 6).toUpperCase()}`,
         testId,
         testTitle,
         subject,
         studentName: formData.studentName,
         fatherName: formData.fatherName,
         cnic: formData.cnic,
+        cleanCnic: cleanCnicDigits(formData.cnic),
         phone: formData.phone,
         email: formData.email,
         gender: formData.gender,
@@ -349,12 +429,15 @@ export default function ScholarshipApplicationModal({
         incomeProofDoc: formData.incomeProofDoc,
         supportingDocumentsBase64: docList,
         applicantPhotoUrl: formData.applicantPhotoUrl,
+        rollNumber: '',
+        isRollNumberPublished: false,
         testDate,
         testTime,
         reportingTime,
         venue,
-        examMode
-      });
+        examMode,
+        createdAt: new Date()
+      } as ScholarshipRegistration;
 
       setSubmittedReg(reg);
       if (onSuccess) onSuccess(reg);
@@ -505,19 +588,27 @@ export default function ScholarshipApplicationModal({
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-3">
                 <Link
+                  to="/applicant"
+                  onClick={onClose}
+                  className="px-6 py-2.5 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                >
+                  <User className="w-4 h-4" />
+                  <span>Go to Candidate Portal</span>
+                </Link>
+                <Link
                   to="/scholarship-roll-numbers"
                   onClick={onClose}
-                  className="px-6 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 cursor-pointer"
+                  className="px-5 py-2.5 bg-blue-900 hover:bg-blue-800 text-white font-bold rounded-xl text-xs sm:text-sm shadow-md transition-all flex items-center gap-2 cursor-pointer"
                 >
                   <Eye className="w-4 h-4" />
-                  <span>Go to Scholarship Roll Numbers</span>
+                  <span>Search Roll Numbers</span>
                 </Link>
                 <button
                   type="button"
                   onClick={onClose}
                   className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs sm:text-sm transition-colors cursor-pointer"
                 >
-                  Close Window
+                  Close
                 </button>
               </div>
             </div>
@@ -667,7 +758,7 @@ export default function ScholarshipApplicationModal({
 
                     <div className="sm:col-span-2">
                       <label className="block font-bold text-slate-700 mb-1">
-                        Email Address <span className="text-red-500">*</span>
+                        Email Address (Used for Login &amp; Notifications) <span className="text-red-500">*</span>
                       </label>
                       <input
                         type="email"
@@ -677,8 +768,55 @@ export default function ScholarshipApplicationModal({
                         placeholder="candidate@example.com"
                         className="w-full p-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-sky-500"
                         required
+                        disabled={!!currentUser}
                       />
                     </div>
+
+                    {!currentUser && (
+                      <>
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1 flex items-center justify-between">
+                            <span className="flex items-center gap-1">
+                              <Lock className="w-3.5 h-3.5 text-amber-600" />
+                              <span>Create Portal Password <span className="text-red-500">*</span></span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setShowPassword(!showPassword)}
+                              className="text-[10px] text-slate-400 hover:text-slate-600 flex items-center gap-1 cursor-pointer"
+                            >
+                              {showPassword ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                              <span>{showPassword ? 'Hide' : 'Show'}</span>
+                            </button>
+                          </label>
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            name="password"
+                            value={formData.password}
+                            onChange={handleInputChange}
+                            placeholder="Minimum 6 characters"
+                            className="w-full p-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-sky-500 font-mono text-xs"
+                            required
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1">
+                            <Lock className="w-3.5 h-3.5 text-amber-600" />
+                            <span>Confirm Password <span className="text-red-500">*</span></span>
+                          </label>
+                          <input
+                            type={showPassword ? 'text' : 'password'}
+                            name="confirmPassword"
+                            value={formData.confirmPassword}
+                            onChange={handleInputChange}
+                            placeholder="Re-type password"
+                            className="w-full p-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-sky-500 font-mono text-xs"
+                            required
+                          />
+                        </div>
+                      </>
+                    )}
 
                     <div className="sm:col-span-2">
                       <label className="block font-bold text-slate-700 mb-1">

@@ -238,7 +238,7 @@ export default function ReviewApplicationModal({
                 className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md cursor-pointer inline-flex items-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Approve &amp; Create Credentials</span>
+                <span>1-Click Register Student</span>
               </button>
             </div>
           )}

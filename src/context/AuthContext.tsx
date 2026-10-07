@@ -22,9 +22,20 @@ import { AdminPermissions, DEFAULT_ALL_PERMISSIONS } from '../services/adminMana
 export interface UserData {
   uid: string;
   email: string;
-  role: 'student' | 'teacher' | 'admin';
+  role: 'applicant' | 'student' | 'teacher' | 'admin';
   displayName: string;
+  fullName?: string;
+  photoBase64?: string;
   createdAt: any;
+  fatherName?: string;
+  cnic?: string;
+  dob?: string;
+  phone?: string;
+  rollNo?: string;
+  program?: string;
+  batch?: string;
+  applicantStatus?: 'pending' | 'documents_verified' | 'office_visit_scheduled' | 'admitted' | 'rejected';
+  enrollmentStatus?: 'applicant' | 'admitted' | 'alumni';
   isSuperAdmin?: boolean;
   canManageAdmins?: boolean;
   permissions?: AdminPermissions;
@@ -37,7 +48,7 @@ interface AuthContextType {
   currentUser: FirebaseUser | null;
   userData: UserData | null;
   loading: boolean;
-  signIn: (email: string, pass: string, targetRole?: 'student' | 'teacher' | 'admin') => Promise<UserData>;
+  signIn: (email: string, pass: string, targetRole?: 'applicant' | 'student' | 'teacher' | 'admin') => Promise<UserData>;
   signOut: () => Promise<void>;
   refreshUserData: () => Promise<UserData | null>;
 }
@@ -49,7 +60,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
  */
 async function resolveAndHealUserRole(
   user: FirebaseUser, 
-  targetRoleHint?: 'student' | 'teacher' | 'admin'
+  targetRoleHint?: 'applicant' | 'student' | 'teacher' | 'admin'
 ): Promise<UserData> {
   const userDocRef = doc(db, 'users', user.uid);
   const email = (user.email || '').toLowerCase().trim();
@@ -68,14 +79,23 @@ async function resolveAndHealUserRole(
     if (userDoc.exists()) {
       const data = userDoc.data();
       const role = data?.role;
-      if (role && ['admin', 'teacher', 'student'].includes(role)) {
+      if (role && ['admin', 'teacher', 'student', 'applicant'].includes(role)) {
         const isMaster = email === 'integratedstudysolutionsinfo@gmail.com' || email === 'niaz.muhammad758@gmail.com';
         const uData: UserData = {
           uid: user.uid,
           email: user.email || data.email || '',
-          role: role as 'admin' | 'teacher' | 'student',
+          role: role as 'admin' | 'teacher' | 'student' | 'applicant',
           displayName: data.displayName || data.fullName || data.name || user.displayName || 'ISS User',
           createdAt: data.createdAt || new Date(),
+          fatherName: data.fatherName,
+          cnic: data.cnic,
+          dob: data.dob,
+          phone: data.phone,
+          rollNo: data.rollNo,
+          program: data.program || data.course,
+          batch: data.batch,
+          applicantStatus: data.applicantStatus,
+          enrollmentStatus: data.enrollmentStatus,
           isSuperAdmin: isMaster || !!data?.isSuperAdmin,
           canManageAdmins: isMaster || !!data?.canManageAdmins || !!data?.isSuperAdmin,
           permissions: data.permissions ? { ...DEFAULT_ALL_PERMISSIONS, ...data.permissions } : DEFAULT_ALL_PERMISSIONS,
@@ -297,7 +317,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signIn = async (
     email: string, 
     pass: string, 
-    targetRole?: 'student' | 'teacher' | 'admin'
+    targetRole?: 'applicant' | 'student' | 'teacher' | 'admin'
   ): Promise<UserData> => {
     setLoading(true);
     const cleanEmail = email.toLowerCase().trim();
