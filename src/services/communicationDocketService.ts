@@ -54,6 +54,23 @@ export function getDefaultDepartmentForCategory(category: DocketCategory): strin
   }
 }
 
+export function cleanFirestorePayload<T extends Record<string, any>>(obj: T): T {
+  const cleaned: any = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value === undefined) {
+      continue;
+    }
+    if (value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date) && typeof (value as any).toMillis !== 'function') {
+      cleaned[key] = cleanFirestorePayload(value);
+    } else if (Array.isArray(value)) {
+      cleaned[key] = value.map(v => (v !== null && typeof v === 'object') ? cleanFirestorePayload(v) : v);
+    } else {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
 /**
  * 1. Create a new petition or docket
  */
@@ -76,11 +93,11 @@ export async function createCommunicationDocket(data: {
 
     const initialEvent: DocketTimelineEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      actorUid: data.originator.uid,
-      actorName: data.originator.name,
-      actorEmail: data.originator.email,
+      actorUid: data.originator.uid || '',
+      actorName: data.originator.name || '',
+      actorEmail: data.originator.email || '',
       actorRole: data.originator.role,
-      actorDepartment: data.originator.department,
+      actorDepartment: data.originator.department || '',
       action: 'CREATED',
       fromStage: 'Drafting',
       toStage: `${department} Triage`,
@@ -89,30 +106,30 @@ export async function createCommunicationDocket(data: {
       createdAt: new Date().toISOString()
     };
 
-    const newDocket: CommunicationDocket = {
+    const newDocket: any = {
       id: docketRef.id,
       docketNumber,
       title: data.title.trim(),
       category: data.category,
       priority: data.priority,
       description: data.description.trim(),
-      originatorUid: data.originator.uid,
+      originatorUid: data.originator.uid || '',
       originatorEmail: data.originator.email.toLowerCase().trim(),
       originatorName: data.originator.name.trim(),
       originatorRole: data.originator.role,
-      originatorRollNo: data.originatorRollNo?.trim(),
-      originatorProgram: data.originatorProgram?.trim(),
-      originatorPhone: data.originatorPhone?.trim(),
+      originatorRollNo: data.originatorRollNo ? data.originatorRollNo.trim() : '',
+      originatorProgram: data.originatorProgram ? data.originatorProgram.trim() : '',
+      originatorPhone: data.originatorPhone ? data.originatorPhone.trim() : '',
       departmentTarget: department,
       currentStage: `${department} Triage`,
       status: 'submitted',
       attachments: data.attachments || [],
-      timeline: [initialEvent],
+      timeline: [cleanFirestorePayload(initialEvent)],
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp()
     };
 
-    await setDoc(docketRef, newDocket);
+    await setDoc(docketRef, cleanFirestorePayload(newDocket));
     return docketRef.id;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, 'communication_dockets');
@@ -202,30 +219,30 @@ export async function forwardDocket(
 
     const event: DocketTimelineEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      actorUid: params.currentActor.uid,
-      actorName: params.currentActor.name,
-      actorEmail: params.currentActor.email,
+      actorUid: params.currentActor.uid || '',
+      actorName: params.currentActor.name || '',
+      actorEmail: params.currentActor.email || '',
       actorRole: params.currentActor.role,
-      actorDepartment: params.currentActor.department,
+      actorDepartment: params.currentActor.department || '',
       action: 'FORWARDED',
-      fromStage: docket.currentStage,
+      fromStage: docket.currentStage || '',
       toStage: `${params.toDepartment} Review`,
       remarks: params.remarks.trim(),
       createdAt: new Date().toISOString()
     };
 
-    const updatedTimeline = [...(docket.timeline || []), event];
+    const updatedTimeline = [...(docket.timeline || []), cleanFirestorePayload(event)];
 
-    await updateDoc(docketRef, {
+    await updateDoc(docketRef, cleanFirestorePayload({
       departmentTarget: params.toDepartment,
       currentStage: `${params.toDepartment} Review`,
-      currentAssigneeEmail: params.targetOfficerEmail?.toLowerCase().trim() || null,
-      forwardedBy: params.currentActor.name,
+      currentAssigneeEmail: params.targetOfficerEmail ? params.targetOfficerEmail.toLowerCase().trim() : '',
+      forwardedBy: params.currentActor.name || '',
       endorsementNotes: params.remarks.trim(),
       status: 'forwarded' as DocketStatus,
       timeline: updatedTimeline,
       updatedAt: serverTimestamp()
-    });
+    }));
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `communication_dockets/${docket.id}`);
     throw err;
@@ -245,23 +262,23 @@ export async function endorseDocket(
 ): Promise<void> {
   try {
     const docketRef = doc(db, 'communication_dockets', docket.id);
-    const newStage = params.escalateToSuperAdmin ? 'Super Admin Sanction' : docket.currentStage;
+    const newStage = params.escalateToSuperAdmin ? 'Super Admin Sanction' : (docket.currentStage || 'Under Triage');
 
     const event: DocketTimelineEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      actorUid: params.currentActor.uid,
-      actorName: params.currentActor.name,
-      actorEmail: params.currentActor.email,
+      actorUid: params.currentActor.uid || '',
+      actorName: params.currentActor.name || '',
+      actorEmail: params.currentActor.email || '',
       actorRole: params.currentActor.role,
-      actorDepartment: params.currentActor.department,
+      actorDepartment: params.currentActor.department || '',
       action: 'ENDORSED',
-      fromStage: docket.currentStage,
+      fromStage: docket.currentStage || '',
       toStage: newStage,
       remarks: params.remarks.trim(),
       createdAt: new Date().toISOString()
     };
 
-    const updatedTimeline = [...(docket.timeline || []), event];
+    const updatedTimeline = [...(docket.timeline || []), cleanFirestorePayload(event)];
 
     const updates: any = {
       endorsementNotes: params.remarks.trim(),
@@ -275,7 +292,7 @@ export async function endorseDocket(
       updates.departmentTarget = 'Super Administration';
     }
 
-    await updateDoc(docketRef, updates);
+    await updateDoc(docketRef, cleanFirestorePayload(updates));
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `communication_dockets/${docket.id}`);
     throw err;
@@ -297,26 +314,26 @@ export async function requestRevisionOnDocket(
 
     const event: DocketTimelineEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      actorUid: params.currentActor.uid,
-      actorName: params.currentActor.name,
-      actorEmail: params.currentActor.email,
+      actorUid: params.currentActor.uid || '',
+      actorName: params.currentActor.name || '',
+      actorEmail: params.currentActor.email || '',
       actorRole: params.currentActor.role,
-      actorDepartment: params.currentActor.department,
+      actorDepartment: params.currentActor.department || '',
       action: 'REVISION_REQUESTED',
-      fromStage: docket.currentStage,
+      fromStage: docket.currentStage || '',
       toStage: 'Pending Requester Revision',
       remarks: params.remarks.trim(),
       createdAt: new Date().toISOString()
     };
 
-    const updatedTimeline = [...(docket.timeline || []), event];
+    const updatedTimeline = [...(docket.timeline || []), cleanFirestorePayload(event)];
 
-    await updateDoc(docketRef, {
+    await updateDoc(docketRef, cleanFirestorePayload({
       status: 'needs_revision' as DocketStatus,
       currentStage: 'Pending Requester Revision',
       timeline: updatedTimeline,
       updatedAt: serverTimestamp()
-    });
+    }));
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `communication_dockets/${docket.id}`);
     throw err;
@@ -337,14 +354,15 @@ export async function submitDocketRevision(
   try {
     const docketRef = doc(db, 'communication_dockets', docket.id);
 
-    const returnStage = `${docket.departmentTarget} Triage`;
+    const returnStage = `${docket.departmentTarget || 'Department'} Triage`;
 
     const event: DocketTimelineEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      actorUid: params.currentActor.uid,
-      actorName: params.currentActor.name,
-      actorEmail: params.currentActor.email,
+      actorUid: params.currentActor.uid || '',
+      actorName: params.currentActor.name || '',
+      actorEmail: params.currentActor.email || '',
       actorRole: params.currentActor.role,
+      actorDepartment: params.currentActor.department || '',
       action: 'REVISED',
       fromStage: 'Pending Requester Revision',
       toStage: returnStage,
@@ -353,19 +371,19 @@ export async function submitDocketRevision(
       createdAt: new Date().toISOString()
     };
 
-    const updatedTimeline = [...(docket.timeline || []), event];
+    const updatedTimeline = [...(docket.timeline || []), cleanFirestorePayload(event)];
     const combinedAttachments = [
       ...(docket.attachments || []),
       ...(params.newAttachments || [])
     ];
 
-    await updateDoc(docketRef, {
+    await updateDoc(docketRef, cleanFirestorePayload({
       status: 'under_triage' as DocketStatus,
       currentStage: returnStage,
       attachments: combinedAttachments,
       timeline: updatedTimeline,
       updatedAt: serverTimestamp()
-    });
+    }));
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `communication_dockets/${docket.id}`);
     throw err;
@@ -388,27 +406,27 @@ export async function approveDocket(
 
     const event: DocketTimelineEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      actorUid: params.currentActor.uid,
-      actorName: params.currentActor.name,
-      actorEmail: params.currentActor.email,
+      actorUid: params.currentActor.uid || '',
+      actorName: params.currentActor.name || '',
+      actorEmail: params.currentActor.email || '',
       actorRole: params.currentActor.role,
-      actorDepartment: params.currentActor.department,
+      actorDepartment: params.currentActor.department || '',
       action: 'APPROVED',
-      fromStage: docket.currentStage,
+      fromStage: docket.currentStage || '',
       toStage: 'Sanctioned & Resolved',
       remarks: params.remarks.trim(),
       createdAt: new Date().toISOString()
     };
 
-    const updatedTimeline = [...(docket.timeline || []), event];
+    const updatedTimeline = [...(docket.timeline || []), cleanFirestorePayload(event)];
 
-    await updateDoc(docketRef, {
+    await updateDoc(docketRef, cleanFirestorePayload({
       status: 'approved' as DocketStatus,
       currentStage: 'Sanctioned & Resolved',
       resolutionSummary: params.resolutionSummary.trim(),
       timeline: updatedTimeline,
       updatedAt: serverTimestamp()
-    });
+    }));
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `communication_dockets/${docket.id}`);
     throw err;
@@ -431,27 +449,27 @@ export async function rejectDocket(
 
     const event: DocketTimelineEvent = {
       id: `evt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-      actorUid: params.currentActor.uid,
-      actorName: params.currentActor.name,
-      actorEmail: params.currentActor.email,
+      actorUid: params.currentActor.uid || '',
+      actorName: params.currentActor.name || '',
+      actorEmail: params.currentActor.email || '',
       actorRole: params.currentActor.role,
-      actorDepartment: params.currentActor.department,
+      actorDepartment: params.currentActor.department || '',
       action: 'REJECTED',
-      fromStage: docket.currentStage,
+      fromStage: docket.currentStage || '',
       toStage: 'Rejected / Closed',
       remarks: `Grounds: ${params.rejectionReason.trim()} — ${params.remarks.trim()}`,
       createdAt: new Date().toISOString()
     };
 
-    const updatedTimeline = [...(docket.timeline || []), event];
+    const updatedTimeline = [...(docket.timeline || []), cleanFirestorePayload(event)];
 
-    await updateDoc(docketRef, {
+    await updateDoc(docketRef, cleanFirestorePayload({
       status: 'rejected' as DocketStatus,
       currentStage: 'Rejected / Closed',
       rejectionReason: params.rejectionReason.trim(),
       timeline: updatedTimeline,
       updatedAt: serverTimestamp()
-    });
+    }));
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `communication_dockets/${docket.id}`);
     throw err;

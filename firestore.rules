@@ -20,6 +20,11 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    // Connection health check
+    match /test/{docId} {
+      allow read: if true;
+    }
+
     // 1. Public Academy Content & Program Catalog
     match /program_categories/{categoryId} {
       allow read, write: if true;

@@ -20,7 +20,7 @@ const databaseId = "ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab";
 export const db = initializeFirestore(
   app,
   {
-    experimentalAutoDetectLongPolling: true,
+    experimentalForceLongPolling: true,
   },
   databaseId
 );
