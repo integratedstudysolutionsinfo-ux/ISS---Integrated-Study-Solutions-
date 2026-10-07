@@ -14,7 +14,8 @@ import {
   Menu, 
   X,
   UserCheck,
-  Ticket
+  Ticket,
+  MessageSquare
 } from 'lucide-react';
 
 export default function StudentLayout() {
@@ -36,6 +37,7 @@ export default function StudentLayout() {
     { to: '/student/results', icon: Award, label: 'My Results' },
     { to: '/student/fees', icon: CreditCard, label: 'Fee Status' },
     { to: '/student/announcements', icon: Bell, label: 'Announcements' },
+    { to: '/student/dockets', icon: MessageSquare, label: 'Petitions & Dockets' },
     { to: '/student/inquiries', icon: HelpCircle, label: 'Inquiries Inbox' },
   ];
 

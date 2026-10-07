@@ -52,6 +52,7 @@ export const ADMIN_SIDEBAR_CATEGORIES: AccordionCategory[] = [
       { to: '/admin/admissions', icon: UserPlus, label: 'Admission Applications', permKey: 'manageAdmissions' },
       { to: '/admin/parent-meetings', icon: MessageSquare, label: 'Parent Meetings', permKey: 'manageParentMeetings' },
       { to: '/admin/inquiries', icon: MessageSquare, label: 'Inquiries Inbox', permKey: 'manageInquiries' },
+      { to: '/admin/dockets', icon: MessageSquare, label: 'Communication Dockets', permKey: 'manageDockets' },
     ]
   },
   {

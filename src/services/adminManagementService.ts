@@ -8,7 +8,18 @@ import {
   where, 
   serverTimestamp 
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { initializeApp, getApps } from 'firebase/app';
+import { getAuth, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { db, firebaseConfig, handleFirestoreError, OperationType } from '../firebase';
+
+function generateSecureTempPassword(): string {
+  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz';
+  let pwd = '';
+  for (let i = 0; i < 10; i++) {
+    pwd += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+  return pwd;
+}
 
 import { DYNAMIC_ALL_PERMISSIONS } from './adminNavigationConfig';
 
@@ -31,6 +42,7 @@ export interface AdminPermissions {
   manageGallery?: boolean;
   manageInquiries?: boolean;
   manageParentMeetings?: boolean;
+  manageDockets?: boolean;
   manageSettings?: boolean;
   // Student Recognition
   manageStudentOfMonth?: boolean;
@@ -121,11 +133,33 @@ export async function createOrUpdateSubAdmin(
 ): Promise<{ uid: string; tempPassword?: string }> {
   try {
     const cleanEmail = adminData.email.toLowerCase().trim();
-    const targetUid = adminData.uid || `admin_${cleanEmail.replace(/[^a-z0-9]/g, '_')}`;
+    let generatedPassword: string | undefined;
+    let targetUid = adminData.uid;
+
+    if (!adminData.uid) {
+      // Creation: Generate clean, secure temporary password (e.g. 10 chars)
+      generatedPassword = generateSecureTempPassword();
+
+      // Pre-provision directly into Firebase Auth using secondary app instance
+      try {
+        const secondaryApp = getApps().find(a => a.name === 'SecondaryAdminAuth') 
+          || initializeApp(firebaseConfig, 'SecondaryAdminAuth');
+        const secondaryAuth = getAuth(secondaryApp);
+        const userCred = await createUserWithEmailAndPassword(secondaryAuth, cleanEmail, generatedPassword);
+        targetUid = userCred.user.uid;
+        await signOut(secondaryAuth);
+      } catch (authErr: any) {
+        console.warn("Secondary Auth pre-provisioning notice:", authErr?.message);
+        // If user already exists or offline, targetUid will fallback to email-based ID and auto-sync on login
+      }
+    }
+
+    if (!targetUid) {
+      targetUid = `admin_${cleanEmail.replace(/[^a-z0-9]/g, '_')}`;
+    }
 
     const userDocRef = doc(db, 'users', targetUid);
     
-    let generatedPassword;
     let payloadUpdate: any = {
       updatedAt: serverTimestamp(),
       status: adminData.status || 'active',
@@ -133,8 +167,6 @@ export async function createOrUpdateSubAdmin(
     };
 
     if (!adminData.uid) {
-      // Creation: Generate temporary password
-      generatedPassword = Math.random().toString(36).slice(-10) + Math.random().toString(36).slice(-4);
       payloadUpdate = {
         ...payloadUpdate,
         uid: targetUid,
@@ -161,6 +193,13 @@ export async function createOrUpdateSubAdmin(
     }
 
     await setDoc(userDocRef, payloadUpdate, { merge: true });
+
+    // Also write a copy to users/admin_{email} if targetUid is a Firebase Auth UID, ensuring queries find it easily
+    if (targetUid && !targetUid.startsWith('admin_')) {
+      const aliasDocRef = doc(db, 'users', `admin_${cleanEmail.replace(/[^a-z0-9]/g, '_')}`);
+      await setDoc(aliasDocRef, payloadUpdate, { merge: true });
+    }
+
     return { uid: targetUid, tempPassword: generatedPassword };
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, 'users');

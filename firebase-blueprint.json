@@ -288,6 +288,26 @@
         "updatedAt": { "type": "string" }
       },
       "required": ["email", "status"]
+    },
+    "communication_docket": {
+      "title": "Communication Docket",
+      "description": "Institutional petitions, faculty memos, forwarding stages, and official remarks",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "docketNumber": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "priority": { "type": "string" },
+        "description": { "type": "string" },
+        "originatorEmail": { "type": "string" },
+        "originatorName": { "type": "string" },
+        "originatorRole": { "type": "string" },
+        "departmentTarget": { "type": "string" },
+        "currentStage": { "type": "string" },
+        "status": { "type": "string" }
+      },
+      "required": ["docketNumber", "title", "category", "description", "originatorEmail", "status"]
     }
   },
   "firestore": {
@@ -370,6 +390,10 @@
     "/event_passes/{passId}": {
       "schema": "student",
       "description": "Student event pass requests"
+    },
+    "/communication_dockets/{docketId}": {
+      "schema": "communication_docket",
+      "description": "Institutional petitions, faculty memos, forwarding stages, and official remarks"
     }
   }
 }

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { 
   signInWithEmailAndPassword, 
+  createUserWithEmailAndPassword,
   signOut as firebaseSignOut, 
   onAuthStateChanged, 
   User as FirebaseUser 
@@ -53,15 +54,23 @@ async function resolveAndHealUserRole(
   const userDocRef = doc(db, 'users', user.uid);
   const email = (user.email || '').toLowerCase().trim();
 
-  // 1. Check direct users/{uid} document
+  // 1. Check direct users/{uid} document or fallback to users by email
   try {
-    const userDoc = await getDoc(userDocRef);
+    let userDoc = await getDoc(userDocRef);
+    if (!userDoc.exists() && email) {
+      const q = query(collection(db, 'users'), where('email', '==', email));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        userDoc = snap.docs[0];
+      }
+    }
+
     if (userDoc.exists()) {
       const data = userDoc.data();
       const role = data?.role;
       if (role && ['admin', 'teacher', 'student'].includes(role)) {
         const isMaster = email === 'integratedstudysolutionsinfo@gmail.com' || email === 'niaz.muhammad758@gmail.com';
-        return {
+        const uData: UserData = {
           uid: user.uid,
           email: user.email || data.email || '',
           role: role as 'admin' | 'teacher' | 'student',
@@ -74,6 +83,13 @@ async function resolveAndHealUserRole(
           pending_password: data.pending_password,
           forcePasswordChange: !!data.forcePasswordChange
         };
+
+        // If the document was under an alias ID (e.g. admin_...), save to users/{user.uid}
+        if (userDoc.id !== user.uid) {
+          await setDoc(userDocRef, { ...data, uid: user.uid }, { merge: true });
+        }
+
+        return uData;
       }
     }
   } catch (err) {
@@ -284,8 +300,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     targetRole?: 'student' | 'teacher' | 'admin'
   ): Promise<UserData> => {
     setLoading(true);
+    const cleanEmail = email.toLowerCase().trim();
+    const cleanPass = pass.trim();
+
     try {
-      const cred = await signInWithEmailAndPassword(auth, email.trim(), pass);
+      const cred = await signInWithEmailAndPassword(auth, cleanEmail, cleanPass);
       const user = cred.user;
       setCurrentUser(user);
 
@@ -294,9 +313,74 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUserData(uData);
       setLoading(false);
       return uData;
-    } catch (error) {
+    } catch (primaryError: any) {
+      console.warn("Primary signIn notice:", primaryError?.code || primaryError?.message);
+
+      // Check if this is an admin account with a pending temporary password
+      if (
+        primaryError?.code === 'auth/invalid-credential' || 
+        primaryError?.code === 'auth/user-not-found' || 
+        primaryError?.code === 'auth/wrong-password' ||
+        primaryError?.code === 'auth/invalid-login-credentials'
+      ) {
+        try {
+          const q = query(
+            collection(db, 'users'), 
+            where('email', '==', cleanEmail)
+          );
+          const snap = await getDocs(q);
+
+          if (!snap.empty) {
+            const matchedDoc = snap.docs[0];
+            const docData = matchedDoc.data();
+
+            if (
+              docData.role === 'admin' &&
+              docData.pending_password &&
+              docData.pending_password.trim() === cleanPass
+            ) {
+              // Valid temporary password! Create Firebase Auth user and sign in immediately
+              let authUser: FirebaseUser;
+              try {
+                const newCred = await createUserWithEmailAndPassword(auth, cleanEmail, cleanPass);
+                authUser = newCred.user;
+              } catch (createErr: any) {
+                if (createErr?.code === 'auth/email-already-in-use') {
+                  throw new Error('This account already exists in Firebase Auth with a different password. Please check credentials or contact Super Admin.');
+                }
+                throw createErr;
+              }
+
+              setCurrentUser(authUser);
+
+              // Merge docData to users/{authUser.uid}
+              const targetDocRef = doc(db, 'users', authUser.uid);
+              await setDoc(targetDocRef, {
+                ...docData,
+                uid: authUser.uid,
+                email: cleanEmail,
+                forcePasswordChange: true,
+                pending_password: cleanPass,
+                updatedAt: serverTimestamp()
+              }, { merge: true });
+
+              const uData = await resolveAndHealUserRole(authUser, 'admin');
+              setUserData(uData);
+              setLoading(false);
+              return uData;
+            }
+          }
+        } catch (subAdminFallbackErr: any) {
+          console.error("Sub-admin temp password provisioning notice:", subAdminFallbackErr);
+          if (subAdminFallbackErr?.message && !subAdminFallbackErr.message.includes('auth/')) {
+            setLoading(false);
+            throw subAdminFallbackErr;
+          }
+        }
+      }
+
       setLoading(false);
-      throw error;
+      throw primaryError;
     }
   };
 

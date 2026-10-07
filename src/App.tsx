@@ -111,6 +111,9 @@ const ManageNewsTicker = lazy(() => import('./pages/admin/ManageNewsTicker'));
 const ManageAdminAccounts = lazy(() => import('./pages/admin/ManageAdminAccounts'));
 const ChangePasswordPage = lazy(() => import('./pages/admin/ChangePasswordPage'));
 const AdminVerifyPage = lazy(() => import('./pages/admin/AdminVerifyPage'));
+const ManageCommunicationDockets = lazy(() => import('./pages/admin/ManageCommunicationDockets'));
+const StudentDockets = lazy(() => import('./pages/student/StudentDockets'));
+const TeacherDockets = lazy(() => import('./pages/teacher/TeacherDockets'));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -143,6 +146,7 @@ export default function App() {
               <Route path="tests/preview/:testId" element={<TestPlayer isPreviewMode={true} returnUrl="/teacher/tests" />} />
               <Route path="results" element={<TeacherResults />} />
               <Route path="announcements" element={<TeacherAnnouncements />} />
+              <Route path="dockets" element={<TeacherDockets />} />
               <Route path="inquiries" element={<TeacherInquiries />} />
             </Route>
 
@@ -173,6 +177,7 @@ export default function App() {
               <Route path="gallery" element={<AdminGallery />} />
               <Route path="faqs" element={<AdminFaq />} />
               <Route path="inquiries" element={<AdminInquiries />} />
+              <Route path="dockets" element={<ManageCommunicationDockets />} />
               <Route path="parent-meetings" element={<AdminParentMeetings />} />
               <Route path="settings" element={<AdminSettings />} />
               <Route path="prestige-wall" element={<ManagePrestigeWall />} />
@@ -217,6 +222,7 @@ export default function App() {
               <Route path="results/:submissionId" element={<TestReview />} />
               <Route path="fees" element={<StudentFees />} />
               <Route path="announcements" element={<StudentAnnouncements />} />
+              <Route path="dockets" element={<StudentDockets />} />
               <Route path="inquiries" element={<StudentInquiries />} />
             </Route>
 

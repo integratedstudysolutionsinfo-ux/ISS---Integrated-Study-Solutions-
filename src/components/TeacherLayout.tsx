@@ -11,7 +11,8 @@ import {
   LogOut, 
   Menu, 
   X,
-  UserCheck
+  UserCheck,
+  MessageSquare
 } from 'lucide-react';
 
 export default function TeacherLayout() {
@@ -30,6 +31,7 @@ export default function TeacherLayout() {
     { to: '/teacher/tests', icon: FileText, label: 'Manage Tests' },
     { to: '/teacher/results', icon: Award, label: 'Results Management' },
     { to: '/teacher/announcements', icon: Bell, label: 'Course Announcements' },
+    { to: '/teacher/dockets', icon: MessageSquare, label: 'Faculty Memos & Dockets' },
     { to: '/teacher/inquiries', icon: HelpCircle, label: 'Student Inquiries' },
   ];
 

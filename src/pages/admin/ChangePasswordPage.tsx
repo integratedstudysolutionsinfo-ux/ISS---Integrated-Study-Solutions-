@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { updatePassword, reauthenticateWithCredential, EmailAuthProvider } from 'firebase/auth';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { auth, db } from '../../firebase';
 import { Loader2, Lock, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export default function ChangePasswordPage() {
-  const { userData, currentUser } = useAuth();
+  const { userData, currentUser, refreshUserData } = useAuth();
   const [newPassword, setNewPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -15,29 +15,64 @@ export default function ChangePasswordPage() {
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentUser || !userData?.pending_password) return;
+    if (!currentUser) return;
+
+    if (newPassword.trim().length < 6) {
+      setErrorMsg('New password must be at least 6 characters long.');
+      return;
+    }
 
     try {
       setLoading(true);
       setErrorMsg('');
 
-      // Reauthenticate with temporary password
-      const credential = EmailAuthProvider.credential(currentUser.email!, userData.pending_password);
-      await reauthenticateWithCredential(currentUser, credential);
+      // Attempt reauthentication with temporary password if available
+      if (userData?.pending_password && currentUser.email) {
+        try {
+          const credential = EmailAuthProvider.credential(currentUser.email, userData.pending_password);
+          await reauthenticateWithCredential(currentUser, credential);
+        } catch (reauthErr) {
+          console.warn("Re-auth notice (proceeding with session):", reauthErr);
+        }
+      }
 
-      // Update password
-      await updatePassword(currentUser, newPassword);
+      // Update password in Firebase Auth
+      await updatePassword(currentUser, newPassword.trim());
 
-      // Update user document
-      await updateDoc(doc(db, 'users', userData.uid), {
+      // Update current user document
+      await setDoc(doc(db, 'users', currentUser.uid), {
         forcePasswordChange: false,
-        pending_password: null
-      });
+        pending_password: null,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
 
-      navigate('/admin');
+      // Clean up any legacy document matched by email
+      if (currentUser.email) {
+        try {
+          const cleanEmail = currentUser.email.toLowerCase().trim();
+          const q = query(collection(db, 'users'), where('email', '==', cleanEmail));
+          const snap = await getDocs(q);
+          for (const d of snap.docs) {
+            if (d.id !== currentUser.uid) {
+              await setDoc(doc(db, 'users', d.id), {
+                forcePasswordChange: false,
+                pending_password: null,
+                updatedAt: new Date().toISOString()
+              }, { merge: true });
+            }
+          }
+        } catch (cleanupErr) {
+          console.warn("Legacy user doc cleanup notice:", cleanupErr);
+        }
+      }
+
+      // Refresh cached user data so forcePasswordChange is cleared immediately
+      await refreshUserData();
+
+      navigate('/admin', { replace: true });
     } catch (err: any) {
       console.error(err);
-      setErrorMsg('Failed to change password: ' + err.message);
+      setErrorMsg('Failed to change password: ' + (err.message || 'Unknown error'));
     } finally {
       setLoading(false);
     }

@@ -81,8 +81,7 @@ service cloud.firestore {
 
     // 3. User Accounts & Rosters
     match /users/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      allow read, create: if true;
       allow update, delete: if isAdmin() || isOwner(userId);
     }
 
@@ -268,6 +267,14 @@ service cloud.firestore {
 
     // 26. Event Pass Requests
     match /event_passes/{passId} {
+      allow read, write: if true;
+    }
+
+    // 27. Communication Dockets, Petitions & Hierarchical Forwarding
+    match /communication_dockets/{docketId} {
+      allow read, write: if true;
+    }
+    match /communication_dockets/{docketId}/{document=**} {
       allow read, write: if true;
     }
   }

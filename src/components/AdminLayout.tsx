@@ -10,7 +10,8 @@ import {
   X, 
   ChevronDown,
   ChevronRight,
-  ShieldCheck
+  ShieldCheck,
+  ShieldAlert
 } from 'lucide-react';
 import { ADMIN_SIDEBAR_CATEGORIES, NavLinkItem } from '../services/adminNavigationConfig';
 
@@ -71,7 +72,7 @@ export default function AdminLayout() {
     return cat;
   });
 
-  const displayName = userData?.displayName || 'Niaz Muhammad (Director)';
+  const displayName = userData?.displayName || (isSuperAdmin ? 'Niaz Muhammad (Director)' : 'Sub-Admin Officer');
   const initial = displayName.charAt(0).toUpperCase();
 
   const renderNavList = (items: NavLinkItem[]) => {
@@ -104,6 +105,22 @@ export default function AdminLayout() {
     );
   };
 
+  // Determine if direct URL navigation points to an unallocated module
+  const isUnauthorizedRoute = (() => {
+    if (isSuperAdmin) return false;
+    if (location.pathname === '/admin' || location.pathname === '/admin/') return false;
+    if (location.pathname.startsWith('/admin/change-password')) return false;
+    if (location.pathname.startsWith('/admin/manage-admins')) return true;
+
+    const matchingItems = ADMIN_SIDEBAR_CATEGORIES.flatMap(c => c.items).filter(i => 
+      location.pathname === i.to || location.pathname.startsWith(i.to + '/')
+    );
+    if (matchingItems.length > 0) {
+      return !matchingItems.some(i => hasPerm(i.permKey));
+    }
+    return false;
+  })();
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-['Poppins',sans-serif]">
       {/* Top Header */}
@@ -125,8 +142,12 @@ export default function AdminLayout() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <span className="bg-amber-500 text-slate-950 text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-full uppercase tracking-wider shrink-0 shadow-xs">
-            Admin Portal
+          <span className={`text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-full uppercase tracking-wider shrink-0 shadow-xs ${
+            isSuperAdmin 
+              ? 'bg-amber-500 text-slate-950' 
+              : 'bg-blue-700 text-white border border-blue-500/50'
+          }`}>
+            {isSuperAdmin ? 'Super Admin Portal' : `${userData?.department || 'Sub-Admin'} Desk`}
           </span>
           <button
             onClick={handleLogout}
@@ -221,15 +242,19 @@ export default function AdminLayout() {
             {/* Profile placed directly below sidebar items */}
             <div className="pt-3 border-t border-slate-200/80 px-2">
               <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center gap-3 shadow-2xs">
-                <div className="w-9 h-9 rounded-full bg-amber-500 text-slate-950 font-bold flex items-center justify-center text-sm shadow-xs shrink-0">
+                <div className={`w-9 h-9 rounded-full font-bold flex items-center justify-center text-sm shadow-xs shrink-0 ${
+                  isSuperAdmin ? 'bg-amber-500 text-slate-950' : 'bg-blue-900 text-white'
+                }`}>
                   {initial}
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-bold text-slate-900 truncate leading-tight" title={displayName}>
                     {displayName}
                   </div>
-                  <div className="text-[10px] text-amber-700 font-semibold tracking-wide mt-0.5 truncate" title={isSuperAdmin ? 'Super Administration' : (userData?.department || 'General Operations')}>
-                    {isSuperAdmin ? 'Super Administration' : (userData?.department || 'General Operations')}
+                  <div className={`text-[10px] font-semibold tracking-wide mt-0.5 truncate ${
+                    isSuperAdmin ? 'text-amber-700' : 'text-blue-700'
+                  }`} title={isSuperAdmin ? 'Super Administration' : (userData?.department || 'General Operations')}>
+                    {isSuperAdmin ? 'Super Administration' : `Sub-Admin • ${userData?.department || 'Operations'}`}
                   </div>
                 </div>
               </div>
@@ -248,7 +273,34 @@ export default function AdminLayout() {
 
         {/* Main Content Area */}
         <main className="flex-1 p-4 sm:p-8 overflow-y-auto max-w-7xl mx-auto w-full">
-          <Outlet />
+          {isUnauthorizedRoute ? (
+            <div className="min-h-[55vh] flex flex-col items-center justify-center text-center p-8 bg-white rounded-3xl border border-red-200 shadow-sm max-w-xl mx-auto space-y-4 my-8">
+              <div className="w-16 h-16 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center">
+                <ShieldAlert className="w-8 h-8" />
+              </div>
+              <div className="space-y-1">
+                <span className="text-[10px] font-black uppercase tracking-widest text-red-600 bg-red-50 px-3 py-1 rounded-full border border-red-200">
+                  Authority Level 2: Restricted Module
+                </span>
+                <h2 className="text-xl font-bold font-serif text-slate-900 mt-2">
+                  Access Restricted to Primary Administration
+                </h2>
+                <p className="text-xs text-slate-600 max-w-md mx-auto leading-relaxed pt-1">
+                  Your Sub-Admin account (<strong>{userData?.email}</strong> — {userData?.department || 'General Operations'}) has not been provisioned with authority to access this feature.
+                </p>
+              </div>
+              <div className="pt-2">
+                <button
+                  onClick={() => navigate('/admin')}
+                  className="px-5 py-2.5 bg-blue-950 hover:bg-blue-900 text-white text-xs font-bold rounded-xl transition shadow-sm cursor-pointer"
+                >
+                  Return to Authorized Dashboard
+                </button>
+              </div>
+            </div>
+          ) : (
+            <Outlet />
+          )}
         </main>
       </div>
     </div>
