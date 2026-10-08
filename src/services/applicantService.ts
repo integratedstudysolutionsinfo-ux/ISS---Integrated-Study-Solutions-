@@ -34,19 +34,73 @@ export function cleanCnicDigits(value: string): string {
 export interface ApplicantRegistrationPayload {
   name: string;
   fatherName: string;
+  motherName?: string;
   cnic: string;
   dob: string;
   phone: string;
+  landline?: string;
   email: string;
   password?: string;
+  gender?: string;
+  religion?: string;
+  nationality?: string;
+  domicile?: string;
+  permanentAddress?: string;
+  currentAddress?: string;
+
+  // Academic Information
+  previousSchool?: string;
+  lastClassPassed?: string;
+  lastPassingYear?: string;
+  academicRecords?: Array<{
+    exam: string;
+    boardUniversity: string;
+    rollNumber: string;
+    passingYear: string;
+    totalMarks: number | string;
+    obtainedMarks: number | string;
+    gradeDivision: string;
+  }>;
+
+  // Program Selection
+  campusDivision?: string;
+  degreeLevel?: string;
   course: string;
   programId?: string;
   shiftPreference?: 'Morning' | 'Evening' | 'Weekend';
-  message?: string;
+
+  // Guardian & Emergency Information
+  guardianName?: string;
+  guardianCnic?: string;
+  relationToStudent?: string;
+  guardianOccupation?: string;
+  guardianIncome?: string;
+  guardianPhone?: string;
+  emergencyContactName?: string;
+  emergencyContactRelation?: string;
+  emergencyContactPhone?: string;
+
+  // Additional Required Fields
+  declarationAgreed?: boolean;
+  applicantSignature?: string;
+  parentSignature?: string;
+  feeChallanNo?: string;
+  feeBankName?: string;
+  feeDepositDate?: string;
+  feeAmount?: number | string;
+  medicalHistory?: string;
+  siblingInfo?: string;
+
+  // Uploaded Documents
   photoBase64?: string;
   candidateCnicDoc?: string;
   parentCnicDoc?: string;
   lastExamDmcDoc?: string;
+  slcDoc?: string;
+  feeChallanDoc?: string;
+  nocEquivalenceDoc?: string;
+
+  message?: string;
   customFields?: Record<string, any>;
   dynamicDocuments?: Record<string, string>;
 }
@@ -129,19 +183,65 @@ export async function registerApplicantAndSubmitAdmission(
     fullName: payload.name.trim(),
     name: payload.name.trim(),
     fatherName: payload.fatherName.trim(),
+    motherName: payload.motherName?.trim() || '',
     cnic: cleanCnic,
     dob: payload.dob,
     phone: payload.phone.trim(),
+    landline: payload.landline?.trim() || '',
     email: cleanEmail,
+    gender: payload.gender || 'Male',
+    religion: payload.religion || 'Islam',
+    nationality: payload.nationality || 'Pakistani',
+    domicile: payload.domicile || '',
+    permanentAddress: payload.permanentAddress || '',
+    currentAddress: payload.currentAddress || '',
+
+    // Academic Information
+    previousSchool: payload.previousSchool || '',
+    lastClassPassed: payload.lastClassPassed || '',
+    lastPassingYear: payload.lastPassingYear || '',
+    academicRecords: payload.academicRecords || [],
+
+    // Program Selection
+    campusDivision: payload.campusDivision || 'Main Campus',
+    degreeLevel: payload.degreeLevel || 'Coaching Program',
     course: payload.course,
     enrolledProgram: payload.course,
     programId: payload.programId || '',
     shiftPreference: payload.shiftPreference || 'Morning',
-    message: payload.message?.trim() || '',
+
+    // Guardian & Emergency Information
+    guardianName: payload.guardianName || payload.fatherName.trim(),
+    guardianCnic: payload.guardianCnic ? formatCnic(payload.guardianCnic) : '',
+    relationToStudent: payload.relationToStudent || 'Father',
+    guardianOccupation: payload.guardianOccupation || '',
+    guardianIncome: payload.guardianIncome || '',
+    guardianPhone: payload.guardianPhone || '',
+    emergencyContactName: payload.emergencyContactName || '',
+    emergencyContactRelation: payload.emergencyContactRelation || '',
+    emergencyContactPhone: payload.emergencyContactPhone || '',
+
+    // Additional Required Fields
+    declarationAgreed: payload.declarationAgreed ?? true,
+    applicantSignature: payload.applicantSignature || payload.name.trim(),
+    parentSignature: payload.parentSignature || payload.fatherName.trim(),
+    feeChallanNo: payload.feeChallanNo || '',
+    feeBankName: payload.feeBankName || '',
+    feeDepositDate: payload.feeDepositDate || '',
+    feeAmount: payload.feeAmount || '',
+    medicalHistory: payload.medicalHistory || 'None',
+    siblingInfo: payload.siblingInfo || '',
+
+    // Uploaded Documents
     photoBase64: payload.photoBase64 || '',
     candidateCnicDoc: payload.candidateCnicDoc || '',
     parentCnicDoc: payload.parentCnicDoc || '',
     lastExamDmcDoc: payload.lastExamDmcDoc || '',
+    slcDoc: payload.slcDoc || '',
+    feeChallanDoc: payload.feeChallanDoc || '',
+    nocEquivalenceDoc: payload.nocEquivalenceDoc || '',
+
+    message: payload.message?.trim() || '',
     customFields: payload.customFields || {},
     dynamicDocuments: payload.dynamicDocuments || {},
     status: 'verification_pending',
@@ -574,4 +674,91 @@ export async function scheduleOfficeVisit(
     }
   }
 }
+
+/**
+ * 8. Admin edits any field in the admission application form
+ */
+export async function updateAdmissionApplication(
+  applicationId: string,
+  updatedData: Partial<AdmissionApplication>,
+  adminName: string = 'Admissions Admin'
+): Promise<void> {
+  const appRef = doc(db, 'admission_applications', applicationId);
+  await setDoc(appRef, {
+    ...updatedData,
+    lastEditedBy: adminName,
+    updatedAt: serverTimestamp()
+  }, { merge: true });
+}
+
+/**
+ * 9. Student or Admin re-uploads a specific document due to size/file issue
+ */
+export async function reuploadAdmissionDocument(
+  applicationId: string,
+  docKey: string,
+  base64Url: string,
+  applicantUid?: string
+): Promise<void> {
+  const appRef = doc(db, 'admission_applications', applicationId);
+  const snap = await getDoc(appRef);
+  if (!snap.exists()) {
+    throw new Error('Application document not found.');
+  }
+
+  const existingData = snap.data();
+  const updatePayload: Record<string, any> = {
+    updatedAt: serverTimestamp()
+  };
+
+  // Top-level standard docs
+  if (docKey === 'photo' || docKey === 'photoBase64') {
+    updatePayload.photoBase64 = base64Url;
+  } else if (docKey === 'candidateCnicDoc') {
+    updatePayload.candidateCnicDoc = base64Url;
+  } else if (docKey === 'parentCnicDoc') {
+    updatePayload.parentCnicDoc = base64Url;
+  } else if (docKey === 'lastExamDmcDoc') {
+    updatePayload.lastExamDmcDoc = base64Url;
+  } else if (docKey === 'slcDoc') {
+    updatePayload.slcDoc = base64Url;
+  } else if (docKey === 'feeChallanDoc') {
+    updatePayload.feeChallanDoc = base64Url;
+  } else if (docKey === 'nocEquivalenceDoc') {
+    updatePayload.nocEquivalenceDoc = base64Url;
+  } else {
+    // Dynamic or provision docs
+    updatePayload[`dynamicDocuments.${docKey}`] = base64Url;
+  }
+
+  // Also update in provisionRequestedDocs if applicable
+  if (Array.isArray(existingData.provisionRequestedDocs)) {
+    const updatedDocs = existingData.provisionRequestedDocs.map((pDoc: any) => {
+      if (pDoc.id === docKey) {
+        return {
+          ...pDoc,
+          status: 'uploaded',
+          fileUrl: base64Url,
+          uploadedAt: new Date().toISOString()
+        };
+      }
+      return pDoc;
+    });
+    updatePayload.provisionRequestedDocs = updatedDocs;
+  }
+
+  await setDoc(appRef, updatePayload, { merge: true });
+
+  if (applicantUid && (docKey === 'photo' || docKey === 'photoBase64')) {
+    try {
+      await setDoc(doc(db, 'users', applicantUid), {
+        photoBase64: base64Url,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch (e) {
+      console.warn("User photo sync warning:", e);
+    }
+  }
+}
+
 

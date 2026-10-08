@@ -4,8 +4,9 @@ import { db } from '../../firebase';
 import DataTable from '../../components/DataTable';
 import ReviewApplicationModal from '../../components/admin/ReviewApplicationModal';
 import CreateCredentialsModal from '../../components/admin/CreateCredentialsModal';
+import EditAdmissionApplicationModal from '../../components/admin/EditAdmissionApplicationModal';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
-import { UserPlus, Eye, CheckCircle, XCircle, Loader2, User, FileDown, ShieldCheck } from 'lucide-react';
+import { UserPlus, Eye, CheckCircle, XCircle, Loader2, User, FileDown, ShieldCheck, Edit3 } from 'lucide-react';
 import { generateStudentDossierPdf } from '../../utils/studentDossierPdfGenerator';
 
 export default function AdminAdmissions() {
@@ -16,6 +17,7 @@ export default function AdminAdmissions() {
   // Modals
   const [reviewApp, setReviewApp] = useState<any | null>(null);
   const [credentialApp, setCredentialApp] = useState<any | null>(null);
+  const [editingApp, setEditingApp] = useState<any | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   useEffect(() => {
@@ -185,6 +187,13 @@ export default function AdminAdmissions() {
           >
             <Eye className="w-3.5 h-3.5" /> Review
           </button>
+          <button 
+            onClick={() => setEditingApp(row)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-xs transition-colors cursor-pointer border border-slate-300"
+            title="Edit admission form fields and records"
+          >
+            <Edit3 className="w-3.5 h-3.5" /> Edit
+          </button>
           {row.status !== 'approved' && row.status !== 'admitted' && (
             <button 
               onClick={() => setCredentialApp(row)}
@@ -296,6 +305,20 @@ export default function AdminAdmissions() {
           onStatusUpdated={(updated) => {
             setApplications(prev => prev.map(a => a.id === updated.id ? { ...a, ...updated } : a));
             setReviewApp(updated);
+          }}
+        />
+      )}
+
+      {/* Edit Admission Form Modal */}
+      {editingApp && (
+        <EditAdmissionApplicationModal
+          isOpen={true}
+          onClose={() => setEditingApp(null)}
+          app={editingApp}
+          onSaved={(updated) => {
+            setEditingApp(null);
+            setApplications(prev => prev.map(a => a.id === updated.id ? { ...a, ...updated } : a));
+            setToast({ type: 'success', text: 'Application form details updated successfully.' });
           }}
         />
       )}

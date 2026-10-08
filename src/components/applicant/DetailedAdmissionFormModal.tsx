@@ -1,0 +1,1644 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  X, CheckCircle2, AlertCircle, Loader2, Upload, Camera, 
+  User, GraduationCap, Building2, ShieldCheck, FileText, 
+  CreditCard, Heart, Users, Check, RefreshCw, Eye, Trash2, 
+  Plus, ArrowRight, ArrowLeft, Calendar, Phone, Mail, Award, Info
+} from 'lucide-react';
+import { Course, AcademicRecordItem } from '../../types';
+import { 
+  registerApplicantAndSubmitAdmission, 
+  formatCnic, 
+  cleanCnicDigits 
+} from '../../services/applicantService';
+import imageCompression from 'browser-image-compression';
+import DocumentViewerModal from '../common/DocumentViewerModal';
+
+interface DetailedAdmissionFormModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  program: Course | null;
+  courses: Course[];
+  user: any;
+  userData: any;
+  onSuccess: (applicationId: string) => void;
+}
+
+export default function DetailedAdmissionFormModal({
+  isOpen,
+  onClose,
+  program,
+  courses,
+  user,
+  userData,
+  onSuccess
+}: DetailedAdmissionFormModalProps) {
+  // Active wizard step (1 to 6)
+  const [activeStep, setActiveStep] = useState<number>(1);
+
+  // Section 1: 🧑‍🎓 Personal Information
+  const [fullName, setFullName] = useState('');
+  const [fatherName, setFatherName] = useState('');
+  const [motherName, setMotherName] = useState('');
+  const [dob, setDob] = useState('');
+  const [cnic, setCnic] = useState('');
+  const [phone, setPhone] = useState('');
+  const [landline, setLandline] = useState('');
+  const [email, setEmail] = useState('');
+  const [gender, setGender] = useState<'Male' | 'Female' | 'Other'>('Male');
+  const [religion, setReligion] = useState('Islam');
+  const [nationality, setNationality] = useState('Pakistani');
+  const [domicile, setDomicile] = useState('Khyber Pakhtunkhwa');
+  const [permanentAddress, setPermanentAddress] = useState('');
+  const [currentAddress, setCurrentAddress] = useState('');
+  const [sameAddress, setSameAddress] = useState(true);
+
+  // Section 2: 🏫 Academic Information
+  const [previousSchool, setPreviousSchool] = useState('');
+  const [lastClassPassed, setLastClassPassed] = useState('Matric / SSC');
+  const [lastPassingYear, setLastPassingYear] = useState('2024');
+  const [academicRecords, setAcademicRecords] = useState<AcademicRecordItem[]>([
+    {
+      exam: 'Matric / SSC',
+      boardUniversity: 'BISE Peshawar',
+      rollNumber: '',
+      passingYear: '2024',
+      totalMarks: 1100,
+      obtainedMarks: '',
+      gradeDivision: 'A-1'
+    },
+    {
+      exam: 'F.Sc / HSSC (Part-I/II)',
+      boardUniversity: 'BISE Peshawar',
+      rollNumber: '',
+      passingYear: '2025',
+      totalMarks: 1100,
+      obtainedMarks: '',
+      gradeDivision: 'Grade A'
+    }
+  ]);
+
+  // Section 3: 🎯 Program Selection
+  const [campusDivision, setCampusDivision] = useState('Main Campus — Academic Coaching Wing');
+  const [degreeLevel, setDegreeLevel] = useState('F.Sc Pre-Medical Coaching');
+  const [selectedProgramId, setSelectedProgramId] = useState('');
+  const [shiftPreference, setShiftPreference] = useState<'Morning' | 'Evening' | 'Weekend'>('Morning');
+
+  // Section 4: 👨‍👩‍👧 Guardian & Emergency Information
+  const [guardianName, setGuardianName] = useState('');
+  const [guardianCnic, setGuardianCnic] = useState('');
+  const [relationToStudent, setRelationToStudent] = useState('Father');
+  const [guardianOccupation, setGuardianOccupation] = useState('');
+  const [guardianIncome, setGuardianIncome] = useState('PKR 50,000 - 100,000');
+  const [guardianPhone, setGuardianPhone] = useState('');
+  const [emergencyContactName, setEmergencyContactName] = useState('');
+  const [emergencyContactRelation, setEmergencyContactRelation] = useState('Father');
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
+
+  // Section 5: 📝 Additional Required Fields
+  const [feeChallanNo, setFeeChallanNo] = useState('');
+  const [feeBankName, setFeeBankName] = useState('Habib Bank Limited (HBL)');
+  const [feeDepositDate, setFeeDepositDate] = useState(new Date().toISOString().split('T')[0]);
+  const [feeAmount, setFeeAmount] = useState('5000');
+  const [medicalHistory, setMedicalHistory] = useState('None / Medically Fit');
+  const [siblingInfo, setSiblingInfo] = useState('');
+  const [applicantMessage, setApplicantMessage] = useState('');
+  const [declarationAgreed, setDeclarationAgreed] = useState(false);
+  const [applicantSignature, setApplicantSignature] = useState('');
+  const [parentSignature, setParentSignature] = useState('');
+
+  // Section 6: 📎 Required Documents
+  const [photoBase64, setPhotoBase64] = useState<string>('');
+  const [candidateCnicDoc, setCandidateCnicDoc] = useState<string>('');
+  const [parentCnicDoc, setParentCnicDoc] = useState<string>('');
+  const [lastExamDmcDoc, setLastExamDmcDoc] = useState<string>('');
+  const [slcDoc, setSlcDoc] = useState<string>('');
+  const [feeChallanDoc, setFeeChallanDoc] = useState<string>('');
+  const [nocEquivalenceDoc, setNocEquivalenceDoc] = useState<string>('');
+
+  // Document states & compression
+  const [compressingSlot, setCompressingSlot] = useState<string | null>(null);
+  const [previewModalDoc, setPreviewModalDoc] = useState<{ title: string; url: string } | null>(null);
+
+  // Form submission state
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Pre-fill user data when modal opens
+  useEffect(() => {
+    if (userData || user) {
+      const pName = userData?.displayName || userData?.fullName || user?.displayName || '';
+      const fName = userData?.fatherName || '';
+      setFullName(prev => prev || pName);
+      setFatherName(prev => prev || fName);
+      setCnic(prev => prev || userData?.cnic || '');
+      setDob(prev => prev || userData?.dob || '');
+      setPhone(prev => prev || userData?.phone || '');
+      setEmail(prev => prev || user?.email || userData?.email || '');
+      setApplicantSignature(prev => prev || pName);
+      setParentSignature(prev => prev || fName);
+      if (userData?.photoBase64 && !photoBase64) {
+        setPhotoBase64(userData.photoBase64);
+      }
+    }
+  }, [userData, user]);
+
+  // Set default selected program
+  useEffect(() => {
+    if (program?.id) {
+      setSelectedProgramId(program.id);
+    } else if (courses.length > 0 && !selectedProgramId) {
+      setSelectedProgramId(courses[0].id);
+    }
+  }, [program, courses]);
+
+  if (!isOpen) return null;
+
+  const currentProgram = courses.find(c => c.id === selectedProgramId) || program;
+
+  // Image upload with automated compression (<300KB)
+  const handleFileUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    setter: (val: string) => void,
+    slotTitle: string
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setFormError(null);
+    setCompressingSlot(slotTitle);
+
+    try {
+      const options = {
+        maxSizeMB: 0.28,
+        maxWidthOrHeight: 1200,
+        useWebWorker: true,
+      };
+      const compressedFile = await imageCompression(file, options);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setter(reader.result as string);
+        setCompressingSlot(null);
+      };
+      reader.readAsDataURL(compressedFile);
+    } catch (err: any) {
+      console.error(`Error processing ${slotTitle}:`, err);
+      setFormError(`Failed to compress ${slotTitle}. Please upload a clear photo under 10MB.`);
+      setCompressingSlot(null);
+    }
+  };
+
+  // Add exam record row
+  const addAcademicRecordRow = () => {
+    setAcademicRecords(prev => [
+      ...prev,
+      {
+        exam: 'Additional Qualification',
+        boardUniversity: 'BISE Peshawar',
+        rollNumber: '',
+        passingYear: '2023',
+        totalMarks: 1100,
+        obtainedMarks: '',
+        gradeDivision: 'First Div'
+      }
+    ]);
+  };
+
+  // Remove exam record row
+  const removeAcademicRecordRow = (index: number) => {
+    if (academicRecords.length <= 1) return;
+    setAcademicRecords(prev => prev.filter((_, i) => i !== index));
+  };
+
+  // Update exam record row
+  const updateAcademicRecordRow = (index: number, field: keyof AcademicRecordItem, value: any) => {
+    setAcademicRecords(prev => {
+      const updated = [...prev];
+      updated[index] = { ...updated[index], [field]: value };
+      return updated;
+    });
+  };
+
+  // Step Validation
+  const validateStep = (step: number): boolean => {
+    setFormError(null);
+    if (step === 1) {
+      if (!fullName.trim()) { setFormError("Applicant's Full Name is mandatory."); return false; }
+      if (!fatherName.trim()) { setFormError("Father's Name is mandatory."); return false; }
+      if (!dob) { setFormError("Date of Birth is mandatory."); return false; }
+      const digits = cleanCnicDigits(cnic);
+      if (digits.length !== 13) {
+        setFormError("Valid 13-digit CNIC or B-Form Number is mandatory (e.g. 17301-1234567-1).");
+        return false;
+      }
+      if (!phone.trim()) { setFormError("Contact mobile number is mandatory."); return false; }
+      if (!email.trim() || !email.includes('@')) { setFormError("Valid email address is mandatory."); return false; }
+      return true;
+    }
+
+    if (step === 2) {
+      if (!previousSchool.trim()) {
+        setFormError("Previous School / College institution name is mandatory.");
+        return false;
+      }
+      return true;
+    }
+
+    if (step === 3) {
+      if (!selectedProgramId && !program) {
+        setFormError("Please select a coaching program / course.");
+        return false;
+      }
+      return true;
+    }
+
+    if (step === 4) {
+      if (!guardianName.trim()) { setFormError("Guardian's Name is mandatory."); return false; }
+      if (!emergencyContactName.trim() || !emergencyContactPhone.trim()) {
+        setFormError("Emergency contact person name and telephone number are mandatory.");
+        return false;
+      }
+      return true;
+    }
+
+    if (step === 5) {
+      if (!declarationAgreed) {
+        setFormError("You must read and agree to the declaration statement.");
+        return false;
+      }
+      if (!applicantSignature.trim()) {
+        setFormError("Applicant digital signature is mandatory.");
+        return false;
+      }
+      return true;
+    }
+
+    if (step === 6) {
+      if (!photoBase64) {
+        setFormError("Recent passport photograph is mandatory.");
+        return false;
+      }
+      if (!candidateCnicDoc) {
+        setFormError("Candidate CNIC / B-Form document copy is mandatory.");
+        return false;
+      }
+      if (!parentCnicDoc) {
+        setFormError("Parent / Guardian CNIC document copy is mandatory.");
+        return false;
+      }
+      if (!lastExamDmcDoc) {
+        setFormError("Attested photocopy of Matric / F.Sc certificate or DMC is mandatory.");
+        return false;
+      }
+      return true;
+    }
+
+    return true;
+  };
+
+  const handleNextStep = () => {
+    if (validateStep(activeStep)) {
+      setActiveStep(prev => Math.min(prev + 1, 6));
+    }
+  };
+
+  const handlePrevStep = () => {
+    setFormError(null);
+    setActiveStep(prev => Math.max(prev - 1, 1));
+  };
+
+  // Final Form Submission
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    for (let s = 1; s <= 6; s++) {
+      if (!validateStep(s)) {
+        setActiveStep(s);
+        return;
+      }
+    }
+
+    setSubmitting(true);
+    setFormError(null);
+
+    try {
+      const progTitle = currentProgram?.title || currentProgram?.name || 'Academic Coaching';
+      const cleanAddress = sameAddress ? permanentAddress : currentAddress;
+
+      const payload = {
+        name: fullName.trim(),
+        fatherName: fatherName.trim(),
+        motherName: motherName.trim(),
+        cnic: formatCnic(cnic),
+        dob,
+        phone: phone.trim(),
+        landline: landline.trim(),
+        email: email.trim(),
+        gender,
+        religion,
+        nationality,
+        domicile,
+        permanentAddress: permanentAddress.trim(),
+        currentAddress: cleanAddress.trim(),
+
+        // Academic Information
+        previousSchool: previousSchool.trim(),
+        lastClassPassed: lastClassPassed.trim(),
+        lastPassingYear: lastPassingYear.trim(),
+        academicRecords,
+
+        // Program Selection
+        campusDivision,
+        degreeLevel,
+        course: progTitle,
+        programId: currentProgram?.id || selectedProgramId,
+        shiftPreference,
+
+        // Guardian & Emergency
+        guardianName: guardianName.trim(),
+        guardianCnic: guardianCnic ? formatCnic(guardianCnic) : '',
+        relationToStudent,
+        guardianOccupation: guardianOccupation.trim(),
+        guardianIncome,
+        guardianPhone: guardianPhone.trim(),
+        emergencyContactName: emergencyContactName.trim(),
+        emergencyContactRelation,
+        emergencyContactPhone: emergencyContactPhone.trim(),
+
+        // Additional Required Fields
+        feeChallanNo: feeChallanNo.trim(),
+        feeBankName,
+        feeDepositDate,
+        feeAmount,
+        medicalHistory: medicalHistory.trim(),
+        siblingInfo: siblingInfo.trim(),
+        declarationAgreed,
+        applicantSignature: applicantSignature.trim(),
+        parentSignature: parentSignature.trim(),
+        message: applicantMessage.trim(),
+
+        // Required Documents
+        photoBase64,
+        candidateCnicDoc,
+        parentCnicDoc,
+        lastExamDmcDoc,
+        slcDoc,
+        feeChallanDoc,
+        nocEquivalenceDoc
+      };
+
+      const result = await registerApplicantAndSubmitAdmission(payload, user?.uid);
+      onSuccess(result.applicationId);
+      onClose();
+    } catch (err: any) {
+      console.error("Admission submission error:", err);
+      setFormError(err.message || "Failed to submit admission application.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const stepsMeta = [
+    { num: 1, title: 'Personal Info', icon: User },
+    { num: 2, title: 'Academic History', icon: GraduationCap },
+    { num: 3, title: 'Program Selection', icon: Building2 },
+    { num: 4, title: 'Guardian & Emergency', icon: ShieldCheck },
+    { num: 5, title: 'Additional & Signatures', icon: FileText },
+    { num: 6, title: 'Required Documents', icon: Upload },
+  ];
+
+  return (
+    <>
+      <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto font-['Poppins',sans-serif]">
+        <div className="bg-white rounded-3xl max-w-4xl w-full p-5 sm:p-8 shadow-2xl border border-slate-100 max-h-[94vh] overflow-y-auto flex flex-col justify-between animate-in fade-in zoom-in-95 duration-200">
+          
+          {/* Top Header */}
+          <div>
+            <div className="flex items-start justify-between border-b border-slate-100 pb-4 mb-5">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] sm:text-xs font-bold text-blue-900 uppercase tracking-widest bg-blue-50 px-3 py-0.5 rounded-full border border-blue-200">
+                    Official Admission Form
+                  </span>
+                  <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
+                    Academic Year 2025–26
+                  </span>
+                </div>
+                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">
+                  Detailed Student Admission Dossier
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Please complete all sections accurately as per your Matriculation certificate and NADRA records.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-9 h-9 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 transition cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Wizard Navigation Tabs */}
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 mb-6">
+              {stepsMeta.map((s) => {
+                const Icon = s.icon;
+                const isActive = activeStep === s.num;
+                const isPassed = activeStep > s.num;
+                return (
+                  <button
+                    key={s.num}
+                    type="button"
+                    onClick={() => {
+                      if (isPassed || validateStep(activeStep)) {
+                        setActiveStep(s.num);
+                      }
+                    }}
+                    className={`p-2.5 rounded-2xl text-left border transition flex flex-col items-center sm:items-start gap-1 cursor-pointer ${
+                      isActive
+                        ? 'bg-blue-950 text-white border-blue-950 shadow-sm'
+                        : isPassed
+                        ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950 hover:bg-emerald-100/60'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 w-full">
+                      <div className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${
+                        isActive ? 'bg-amber-400 text-slate-950' : isPassed ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-700'
+                      }`}>
+                        {isPassed ? <Check className="w-3 h-3 stroke-[3]" /> : s.num}
+                      </div>
+                      <Icon className="w-3.5 h-3.5 hidden sm:inline shrink-0" />
+                    </div>
+                    <span className="text-[11px] font-bold truncate block w-full text-center sm:text-left">
+                      {s.title}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Error Banner */}
+            {formError && (
+              <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-800 rounded-2xl flex items-center gap-2 text-xs font-semibold animate-in fade-in">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
+                <span>{formError}</span>
+              </div>
+            )}
+          </div>
+
+          {/* Form Step Body */}
+          <div className="py-2">
+
+            {/* SECTION 1: PERSONAL INFORMATION */}
+            {activeStep === 1 && (
+              <div className="space-y-4 animate-in fade-in duration-150">
+                <div className="bg-blue-50/60 p-3.5 rounded-2xl border border-blue-200/80 flex items-center gap-2.5">
+                  <User className="w-5 h-5 text-blue-900 shrink-0" />
+                  <div>
+                    <h4 className="text-xs font-bold text-blue-950 uppercase tracking-wider">
+                      Section 1: Applicant Personal Particulars
+                    </h4>
+                    <p className="text-[11px] text-blue-800">
+                      Enter names in BLOCK LETTERS matching official Matriculation DMC and CNIC / B-Form records.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {/* Full Name */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Applicant's Full Name (in Block Letters) *
+                    </label>
+                    <input
+                      type="text"
+                      value={fullName}
+                      onChange={e => setFullName(e.target.value)}
+                      placeholder="e.g. MUHAMMAD HAMZA"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold uppercase focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
+                      required
+                    />
+                  </div>
+
+                  {/* Father's Name */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Father's Name (in Block Letters) *
+                    </label>
+                    <input
+                      type="text"
+                      value={fatherName}
+                      onChange={e => setFatherName(e.target.value)}
+                      placeholder="e.g. NIAZ MUHAMMAD"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold uppercase focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
+                      required
+                    />
+                  </div>
+
+                  {/* Mother's Name */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Mother's Name (Official School Record)
+                    </label>
+                    <input
+                      type="text"
+                      value={motherName}
+                      onChange={e => setMotherName(e.target.value)}
+                      placeholder="e.g. PERVEEN BEGUM"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold uppercase focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
+                    />
+                  </div>
+
+                  {/* Date of Birth */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Date of Birth (DD/MM/YYYY) *
+                    </label>
+                    <input
+                      type="date"
+                      value={dob}
+                      onChange={e => setDob(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
+                      required
+                    />
+                  </div>
+
+                  {/* CNIC or B-Form */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      CNIC or B-Form Number (13 Digits) *
+                    </label>
+                    <input
+                      type="text"
+                      value={cnic}
+                      onChange={e => setCnic(formatCnic(e.target.value))}
+                      placeholder="17301-1234567-1"
+                      maxLength={15}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
+                      required
+                    />
+                  </div>
+
+                  {/* Gender */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Gender *
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(['Male', 'Female', 'Other'] as const).map(g => (
+                        <button
+                          type="button"
+                          key={g}
+                          onClick={() => setGender(g)}
+                          className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
+                            gender === g
+                              ? 'bg-blue-950 text-white border-blue-950 shadow-xs'
+                              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          {g}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Mobile Phone */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Mobile Number (WhatsApp Active) *
+                    </label>
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={e => setPhone(e.target.value)}
+                      placeholder="0300-1234567"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
+                      required
+                    />
+                  </div>
+
+                  {/* Landline */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Landline Telephone (Optional)
+                    </label>
+                    <input
+                      type="tel"
+                      value={landline}
+                      onChange={e => setLandline(e.target.value)}
+                      placeholder="091-1234567"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
+                    />
+                  </div>
+
+                  {/* Email */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Email Address *
+                    </label>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={e => setEmail(e.target.value)}
+                      placeholder="student@example.com"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
+                      required
+                    />
+                  </div>
+
+                  {/* Religion & Nationality */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Religion *
+                      </label>
+                      <input
+                        type="text"
+                        value={religion}
+                        onChange={e => setReligion(e.target.value)}
+                        placeholder="Islam"
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Nationality *
+                      </label>
+                      <input
+                        type="text"
+                        value={nationality}
+                        onChange={e => setNationality(e.target.value)}
+                        placeholder="Pakistani"
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Domicile / Province */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Domicile / Province *
+                    </label>
+                    <select
+                      value={domicile}
+                      onChange={e => setDomicile(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50"
+                    >
+                      <option value="Khyber Pakhtunkhwa">Khyber Pakhtunkhwa (KP)</option>
+                      <option value="Punjab">Punjab</option>
+                      <option value="Sindh">Sindh</option>
+                      <option value="Balochistan">Balochistan</option>
+                      <option value="Islamabad (ICT)">Islamabad (ICT)</option>
+                      <option value="Gilgit-Baltistan">Gilgit-Baltistan</option>
+                      <option value="Azad Jammu & Kashmir">Azad Jammu & Kashmir</option>
+                      <option value="Overseas / Other">Overseas / Other</option>
+                    </select>
+                  </div>
+
+                  {/* Permanent Address */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Permanent Postal Address *
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={permanentAddress}
+                      onChange={e => setPermanentAddress(e.target.value)}
+                      placeholder="Village / Mohallah, Tehsil, District, Postal Code..."
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
+                      required
+                    />
+                  </div>
+
+                  {/* Same Address Checkbox */}
+                  <div className="sm:col-span-2 flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="sameAddrCheck"
+                      checked={sameAddress}
+                      onChange={e => setSameAddress(e.target.checked)}
+                      className="w-4 h-4 text-blue-900 rounded-sm cursor-pointer"
+                    />
+                    <label htmlFor="sameAddrCheck" className="text-xs font-medium text-slate-700 cursor-pointer">
+                      Current Present Address is the same as Permanent Address
+                    </label>
+                  </div>
+
+                  {!sameAddress && (
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                        Current Present / Mailing Address *
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={currentAddress}
+                        onChange={e => setCurrentAddress(e.target.value)}
+                        placeholder="House / Hostel, Street, City..."
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
+                        required
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 2: ACADEMIC INFORMATION */}
+            {activeStep === 2 && (
+              <div className="space-y-4 animate-in fade-in duration-150">
+                <div className="bg-emerald-50/60 p-3.5 rounded-2xl border border-emerald-200/80 flex items-center gap-2.5">
+                  <GraduationCap className="w-5 h-5 text-emerald-800 shrink-0" />
+                  <div>
+                    <h4 className="text-xs font-bold text-emerald-950 uppercase tracking-wider">
+                      Section 2: Academic Background & Examination History
+                    </h4>
+                    <p className="text-[11px] text-emerald-800">
+                      Detail your last institution attended and complete academic performance records.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Previous School / College Name *
+                    </label>
+                    <input
+                      type="text"
+                      value={previousSchool}
+                      onChange={e => setPreviousSchool(e.target.value)}
+                      placeholder="e.g. Islamia College Peshawar / Govt Model High School"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:ring-2 focus:ring-blue-900 outline-hidden"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Last Class Passed *
+                    </label>
+                    <input
+                      type="text"
+                      value={lastClassPassed}
+                      onChange={e => setLastClassPassed(e.target.value)}
+                      placeholder="e.g. 10th / Matric (Science)"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white focus:ring-2 focus:ring-blue-900 outline-hidden"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* Academic Record Table */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                      <Award className="w-4 h-4 text-amber-500" />
+                      Academic Record Examination Table
+                    </span>
+                    <button
+                      type="button"
+                      onClick={addAcademicRecordRow}
+                      className="px-3 py-1.5 bg-blue-50 text-blue-900 hover:bg-blue-100 rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer border border-blue-200"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Examination Row</span>
+                    </button>
+                  </div>
+
+                  <div className="overflow-x-auto border border-slate-200 rounded-2xl">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-slate-100 text-slate-700 uppercase tracking-wider text-[10px] font-bold">
+                        <tr>
+                          <th className="p-3">Examination</th>
+                          <th className="p-3">Board / University</th>
+                          <th className="p-3">Roll No</th>
+                          <th className="p-3">Passing Year</th>
+                          <th className="p-3">Total</th>
+                          <th className="p-3">Obtained</th>
+                          <th className="p-3">Grade / Div</th>
+                          <th className="p-3 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 bg-white">
+                        {academicRecords.map((row, idx) => (
+                          <tr key={idx} className="hover:bg-slate-50/70">
+                            <td className="p-2 min-w-[130px]">
+                              <input
+                                type="text"
+                                value={row.exam}
+                                onChange={e => updateAcademicRecordRow(idx, 'exam', e.target.value)}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-slate-50"
+                              />
+                            </td>
+                            <td className="p-2 min-w-[140px]">
+                              <input
+                                type="text"
+                                value={row.boardUniversity}
+                                onChange={e => updateAcademicRecordRow(idx, 'boardUniversity', e.target.value)}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-slate-50"
+                              />
+                            </td>
+                            <td className="p-2 min-w-[90px]">
+                              <input
+                                type="text"
+                                value={row.rollNumber}
+                                placeholder="Roll No"
+                                onChange={e => updateAcademicRecordRow(idx, 'rollNumber', e.target.value)}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-mono font-semibold bg-slate-50"
+                              />
+                            </td>
+                            <td className="p-2 min-w-[80px]">
+                              <input
+                                type="text"
+                                value={row.passingYear}
+                                onChange={e => updateAcademicRecordRow(idx, 'passingYear', e.target.value)}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-slate-50"
+                              />
+                            </td>
+                            <td className="p-2 min-w-[80px]">
+                              <input
+                                type="number"
+                                value={row.totalMarks}
+                                onChange={e => updateAcademicRecordRow(idx, 'totalMarks', e.target.value)}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-slate-50"
+                              />
+                            </td>
+                            <td className="p-2 min-w-[80px]">
+                              <input
+                                type="number"
+                                value={row.obtainedMarks}
+                                placeholder="Obt"
+                                onChange={e => updateAcademicRecordRow(idx, 'obtainedMarks', e.target.value)}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-slate-50"
+                              />
+                            </td>
+                            <td className="p-2 min-w-[90px]">
+                              <input
+                                type="text"
+                                value={row.gradeDivision}
+                                onChange={e => updateAcademicRecordRow(idx, 'gradeDivision', e.target.value)}
+                                className="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold bg-slate-50"
+                              />
+                            </td>
+                            <td className="p-2 text-right">
+                              {academicRecords.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => removeAcademicRecordRow(idx)}
+                                  className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
+                                  title="Delete exam row"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 3: PROGRAM SELECTION */}
+            {activeStep === 3 && (
+              <div className="space-y-4 animate-in fade-in duration-150">
+                <div className="bg-sky-50/60 p-3.5 rounded-2xl border border-sky-200/80 flex items-center gap-2.5">
+                  <Building2 className="w-5 h-5 text-sky-900 shrink-0" />
+                  <div>
+                    <h4 className="text-xs font-bold text-sky-950 uppercase tracking-wider">
+                      Section 3: Program & Study Preference Selection
+                    </h4>
+                    <p className="text-[11px] text-sky-800">
+                      Select your desired campus faculty wing, academic tier, program discipline, and class shift.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Campus / Faculty Division */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Campus / Division *
+                    </label>
+                    <select
+                      value={campusDivision}
+                      onChange={e => setCampusDivision(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-900 outline-hidden"
+                    >
+                      <option value="Main Campus — Academic Coaching Wing">Main Campus — Academic Coaching Wing</option>
+                      <option value="City Campus — Entry Test Academy">City Campus — Entry Test Academy</option>
+                      <option value="Cadet College Special Wing">Cadet College Special Wing</option>
+                      <option value="Evening Professional Studies Wing">Evening Professional Studies Wing</option>
+                    </select>
+                  </div>
+
+                  {/* Degree / Academic Level */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Academic Degree / Tier Level *
+                    </label>
+                    <select
+                      value={degreeLevel}
+                      onChange={e => setDegreeLevel(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-900 outline-hidden"
+                    >
+                      <option value="Matric / SSC Science Coaching">Matric / SSC Science Coaching</option>
+                      <option value="F.Sc Pre-Medical Coaching">F.Sc Pre-Medical Coaching</option>
+                      <option value="F.Sc Pre-Engineering Coaching">F.Sc Pre-Engineering Coaching</option>
+                      <option value="ICS / Computer Science Coaching">ICS / Computer Science Coaching</option>
+                      <option value="MDCAT Intensive Coaching">MDCAT Intensive Coaching</option>
+                      <option value="ECAT / NUMS Entry Test Prep">ECAT / NUMS Entry Test Prep</option>
+                      <option value="BS / Undergraduate Prep">BS / Undergraduate Prep</option>
+                    </select>
+                  </div>
+
+                  {/* Subject / Coaching Program */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Enrolled Coaching Program / Subject Course *
+                    </label>
+                    {courses.length > 0 ? (
+                      <select
+                        value={selectedProgramId}
+                        onChange={e => setSelectedProgramId(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-900 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-900 outline-hidden"
+                      >
+                        {courses.map(c => (
+                          <option key={c.id} value={c.id}>
+                            {c.title || c.name} — {c.category || 'Coaching'} (PKR {c.fee || 'Regular'})
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <input
+                        type="text"
+                        value={currentProgram?.title || 'Academic Coaching Program'}
+                        readOnly
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-bold bg-slate-100 text-slate-800"
+                      />
+                    )}
+                  </div>
+
+                  {/* Shift Preference */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Shift Preference *
+                    </label>
+                    <div className="grid grid-cols-3 gap-3">
+                      {(['Morning', 'Evening', 'Weekend'] as const).map(shift => (
+                        <button
+                          type="button"
+                          key={shift}
+                          onClick={() => setShiftPreference(shift)}
+                          className={`py-2.5 px-3 rounded-2xl border text-xs font-bold transition cursor-pointer flex flex-col items-center gap-1 ${
+                            shiftPreference === shift
+                              ? 'bg-blue-950 text-white border-blue-950 shadow-xs'
+                              : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span>{shift} Shift</span>
+                          <span className={`text-[10px] ${shiftPreference === shift ? 'text-amber-300' : 'text-slate-400'}`}>
+                            {shift === 'Morning' ? '08:00 AM – 01:30 PM' : shift === 'Evening' ? '02:00 PM – 07:00 PM' : 'Sat & Sun Classes'}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 4: GUARDIAN & EMERGENCY */}
+            {activeStep === 4 && (
+              <div className="space-y-4 animate-in fade-in duration-150">
+                <div className="bg-amber-50/60 p-3.5 rounded-2xl border border-amber-200/80 flex items-center gap-2.5">
+                  <ShieldCheck className="w-5 h-5 text-amber-900 shrink-0" />
+                  <div>
+                    <h4 className="text-xs font-bold text-amber-950 uppercase tracking-wider">
+                      Section 4: Guardian Particulars & Emergency Contact
+                    </h4>
+                    <p className="text-[11px] text-amber-800">
+                      Essential information for student safeguarding, parent communication, and emergencies.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  {/* Guardian Name */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Guardian's Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      value={guardianName}
+                      onChange={e => setGuardianName(e.target.value)}
+                      placeholder="e.g. Niaz Muhammad"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-900 outline-hidden"
+                      required
+                    />
+                  </div>
+
+                  {/* Guardian CNIC */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Guardian CNIC Number
+                    </label>
+                    <input
+                      type="text"
+                      value={guardianCnic}
+                      onChange={e => setGuardianCnic(formatCnic(e.target.value))}
+                      placeholder="17301-1234567-1"
+                      maxLength={15}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-900 outline-hidden"
+                    />
+                  </div>
+
+                  {/* Relationship */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Relationship to Student *
+                    </label>
+                    <select
+                      value={relationToStudent}
+                      onChange={e => setRelationToStudent(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50"
+                    >
+                      <option value="Father">Father</option>
+                      <option value="Mother">Mother</option>
+                      <option value="Brother">Brother</option>
+                      <option value="Uncle">Uncle</option>
+                      <option value="Legal Guardian">Legal Guardian</option>
+                    </select>
+                  </div>
+
+                  {/* Guardian Phone */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Guardian Contact Phone (WhatsApp) *
+                    </label>
+                    <input
+                      type="tel"
+                      value={guardianPhone}
+                      onChange={e => setGuardianPhone(e.target.value)}
+                      placeholder="0300-1234567"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-900 outline-hidden"
+                      required
+                    />
+                  </div>
+
+                  {/* Occupation */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Guardian Occupation / Profession
+                    </label>
+                    <input
+                      type="text"
+                      value={guardianOccupation}
+                      onChange={e => setGuardianOccupation(e.target.value)}
+                      placeholder="e.g. Government Officer / Business / Teacher"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white focus:ring-2 focus:ring-blue-900 outline-hidden"
+                    />
+                  </div>
+
+                  {/* Income Bracket */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Monthly Household Income Bracket
+                    </label>
+                    <select
+                      value={guardianIncome}
+                      onChange={e => setGuardianIncome(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50"
+                    >
+                      <option value="Under PKR 50,000 / month">Under PKR 50,000 / month</option>
+                      <option value="PKR 50,000 - 100,000">PKR 50,000 - 100,000</option>
+                      <option value="PKR 100,000 - 200,000">PKR 100,000 - 200,000</option>
+                      <option value="Above PKR 200,000 / month">Above PKR 200,000 / month</option>
+                    </select>
+                  </div>
+
+                  {/* Emergency Contact Header */}
+                  <div className="sm:col-span-2 pt-2 border-t border-slate-100">
+                    <span className="text-xs font-bold text-rose-900 uppercase tracking-wider block mb-2">
+                      24/7 Designated Emergency Contact
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Emergency Contact Person *</label>
+                        <input
+                          type="text"
+                          value={emergencyContactName}
+                          onChange={e => setEmergencyContactName(e.target.value)}
+                          placeholder="Contact person name"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Relationship *</label>
+                        <input
+                          type="text"
+                          value={emergencyContactRelation}
+                          onChange={e => setEmergencyContactRelation(e.target.value)}
+                          placeholder="e.g. Uncle / Elder Brother"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">Emergency Telephone *</label>
+                        <input
+                          type="tel"
+                          value={emergencyContactPhone}
+                          onChange={e => setEmergencyContactPhone(e.target.value)}
+                          placeholder="0300-1234567"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50"
+                          required
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 5: ADDITIONAL & SIGNATURES */}
+            {activeStep === 5 && (
+              <div className="space-y-4 animate-in fade-in duration-150">
+                <div className="bg-purple-50/60 p-3.5 rounded-2xl border border-purple-200/80 flex items-center gap-2.5">
+                  <FileText className="w-5 h-5 text-purple-900 shrink-0" />
+                  <div>
+                    <h4 className="text-xs font-bold text-purple-950 uppercase tracking-wider">
+                      Section 5: Fee Deposit Details, Medical Record & Solemn Declaration
+                    </h4>
+                    <p className="text-[11px] text-purple-800">
+                      Bank challan record, special health notes, sibling enrollment details, and signed declarations.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-slate-50 p-4 rounded-2xl border border-slate-200">
+                  {/* Fee Challan No */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Bank Challan / Receipt Number
+                    </label>
+                    <input
+                      type="text"
+                      value={feeChallanNo}
+                      onChange={e => setFeeChallanNo(e.target.value)}
+                      placeholder="e.g. CH-2025-9941"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono font-bold bg-white"
+                    />
+                  </div>
+
+                  {/* Bank Name */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Bank / Payment Gateway
+                    </label>
+                    <select
+                      value={feeBankName}
+                      onChange={e => setFeeBankName(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                    >
+                      <option value="Habib Bank Limited (HBL)">Habib Bank Limited (HBL)</option>
+                      <option value="National Bank of Pakistan (NBP)">National Bank of Pakistan (NBP)</option>
+                      <option value="Allied Bank (ABL)">Allied Bank (ABL)</option>
+                      <option value="Meezan Bank">Meezan Bank</option>
+                      <option value="JazzCash / EasyPaisa">JazzCash / EasyPaisa</option>
+                      <option value="Academy Accounts Office Desk">Academy Accounts Office Desk</option>
+                    </select>
+                  </div>
+
+                  {/* Challan Date & Amount */}
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Deposit Date</label>
+                      <input
+                        type="date"
+                        value={feeDepositDate}
+                        onChange={e => setFeeDepositDate(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">Amount (PKR)</label>
+                      <input
+                        type="number"
+                        value={feeAmount}
+                        onChange={e => setFeeAmount(e.target.value)}
+                        placeholder="5000"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Medical History */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Medical History / Allergies / Special Needs
+                    </label>
+                    <input
+                      type="text"
+                      value={medicalHistory}
+                      onChange={e => setMedicalHistory(e.target.value)}
+                      placeholder="e.g. None / Asthma / Dust allergy..."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                    />
+                  </div>
+
+                  {/* Sibling Information */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Sibling Information (If any siblings currently enrolled at the institution)
+                    </label>
+                    <input
+                      type="text"
+                      value={siblingInfo}
+                      onChange={e => setSiblingInfo(e.target.value)}
+                      placeholder="e.g. Sibling Name: Usman Khan, Roll No: 2024-FSC-102, Class: 1st Year (or None)"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                    />
+                  </div>
+
+                  {/* Special statement */}
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                      Statement of Purpose / Special Aspirations (Optional)
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={applicantMessage}
+                      onChange={e => setApplicantMessage(e.target.value)}
+                      placeholder="Any specific goals, target medical/engineering colleges, or remarks..."
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-white"
+                    />
+                  </div>
+                </div>
+
+                {/* Declaration Box */}
+                <div className="p-4 bg-amber-50/80 rounded-2xl border border-amber-300/80 space-y-3">
+                  <div className="flex items-start gap-2.5">
+                    <input
+                      type="checkbox"
+                      id="declarationBox"
+                      checked={declarationAgreed}
+                      onChange={e => setDeclarationAgreed(e.target.checked)}
+                      className="w-5 h-5 text-blue-900 rounded-sm mt-0.5 cursor-pointer shrink-0"
+                      required
+                    />
+                    <label htmlFor="declarationBox" className="text-xs text-amber-950 font-medium leading-relaxed cursor-pointer">
+                      <strong>Solemn Declaration:</strong> I hereby solemnly declare that all particulars entered in this application form and attached certificates are authentic and true to the best of my knowledge. I agree to abide by all the rules and discipline policies of the Institution. In case of any misrepresentation, my admission shall stand cancelled immediately.
+                    </label>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-amber-200">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Applicant Digital Signature *</label>
+                      <input
+                        type="text"
+                        value={applicantSignature}
+                        onChange={e => setApplicantSignature(e.target.value)}
+                        placeholder="Type full legal name as signature"
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Father / Guardian Signature *</label>
+                      <input
+                        type="text"
+                        value={parentSignature}
+                        onChange={e => setParentSignature(e.target.value)}
+                        placeholder="Type guardian full name as signature"
+                        className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold uppercase bg-white"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* SECTION 6: REQUIRED DOCUMENTS & INSTANT RE-UPLOAD */}
+            {activeStep === 6 && (
+              <div className="space-y-4 animate-in fade-in duration-150">
+                <div className="bg-slate-900 text-white p-3.5 rounded-2xl flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <Upload className="w-5 h-5 text-amber-400 shrink-0" />
+                    <div>
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-white">
+                        Section 6: Required Document Attachments
+                      </h4>
+                      <p className="text-[11px] text-slate-300">
+                        Upload scans or clear camera photos. Images are automatically compressed to ensure instant upload and compliance with size limits.
+                      </p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] bg-slate-800 text-amber-300 px-3 py-1 rounded-full font-bold">
+                    Auto-Compression Active
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+
+                  {/* Doc 1: Passport Photo */}
+                  <DocumentUploadCard
+                    title="1. Passport-Size Photograph *"
+                    description="Recent photo with sky blue or white background"
+                    docValue={photoBase64}
+                    isCompressing={compressingSlot === 'Passport Photo'}
+                    onFileSelected={(e) => handleFileUpload(e, setPhotoBase64, 'Passport Photo')}
+                    onRemove={() => setPhotoBase64('')}
+                    onPreview={() => setPreviewModalDoc({ title: 'Candidate Passport Photograph', url: photoBase64 })}
+                    isRequired
+                    isPhoto
+                  />
+
+                  {/* Doc 2: Candidate CNIC / B-Form */}
+                  <DocumentUploadCard
+                    title="2. Candidate CNIC / B-Form Scan *"
+                    description="Clear scan/photo of NADRA Smart Card or B-Form"
+                    docValue={candidateCnicDoc}
+                    isCompressing={compressingSlot === 'Candidate CNIC'}
+                    onFileSelected={(e) => handleFileUpload(e, setCandidateCnicDoc, 'Candidate CNIC')}
+                    onRemove={() => setCandidateCnicDoc('')}
+                    onPreview={() => setPreviewModalDoc({ title: 'Candidate CNIC / B-Form Document', url: candidateCnicDoc })}
+                    isRequired
+                  />
+
+                  {/* Doc 3: Parent / Guardian CNIC */}
+                  <DocumentUploadCard
+                    title="3. Father / Guardian CNIC Scan *"
+                    description="Clear copy of Father or Guardian CNIC card"
+                    docValue={parentCnicDoc}
+                    isCompressing={compressingSlot === 'Parent CNIC'}
+                    onFileSelected={(e) => handleFileUpload(e, setParentCnicDoc, 'Parent CNIC')}
+                    onRemove={() => setParentCnicDoc('')}
+                    onPreview={() => setPreviewModalDoc({ title: 'Father / Guardian CNIC', url: parentCnicDoc })}
+                    isRequired
+                  />
+
+                  {/* Doc 4: Last Exam DMC */}
+                  <DocumentUploadCard
+                    title="4. Attested Matric / F.Sc DMC / Transcript *"
+                    description="Attested marksheet, result card, or degree certificate"
+                    docValue={lastExamDmcDoc}
+                    isCompressing={compressingSlot === 'Last Exam DMC'}
+                    onFileSelected={(e) => handleFileUpload(e, setLastExamDmcDoc, 'Last Exam DMC')}
+                    onRemove={() => setLastExamDmcDoc('')}
+                    onPreview={() => setPreviewModalDoc({ title: 'Last Exam DMC / Marksheet', url: lastExamDmcDoc })}
+                    isRequired
+                  />
+
+                  {/* Doc 5: School Leaving Certificate */}
+                  <DocumentUploadCard
+                    title="5. School Leaving / Character Certificate"
+                    description="Character certificate from previous school/college"
+                    docValue={slcDoc}
+                    isCompressing={compressingSlot === 'SLC'}
+                    onFileSelected={(e) => handleFileUpload(e, setSlcDoc, 'SLC')}
+                    onRemove={() => setSlcDoc('')}
+                    onPreview={() => setPreviewModalDoc({ title: 'School Leaving Certificate', url: slcDoc })}
+                    isRequired={false}
+                  />
+
+                  {/* Doc 6: Fee Challan Deposit Receipt */}
+                  <DocumentUploadCard
+                    title="6. Bank Challan Deposit Receipt Scan"
+                    description="Stamped deposit slip or online transfer receipt"
+                    docValue={feeChallanDoc}
+                    isCompressing={compressingSlot === 'Fee Challan'}
+                    onFileSelected={(e) => handleFileUpload(e, setFeeChallanDoc, 'Fee Challan')}
+                    onRemove={() => setFeeChallanDoc('')}
+                    onPreview={() => setPreviewModalDoc({ title: 'Fee Challan Deposit Receipt', url: feeChallanDoc })}
+                    isRequired={false}
+                  />
+
+                  {/* Doc 7: NOC or Equivalence */}
+                  <DocumentUploadCard
+                    title="7. NOC / Equivalence Certificate (Optional)"
+                    description="IBCC Equivalence (for O/A Levels) or Employer NOC"
+                    docValue={nocEquivalenceDoc}
+                    isCompressing={compressingSlot === 'NOC Equivalence'}
+                    onFileSelected={(e) => handleFileUpload(e, setNocEquivalenceDoc, 'NOC Equivalence')}
+                    onRemove={() => setNocEquivalenceDoc('')}
+                    onPreview={() => setPreviewModalDoc({ title: 'NOC / Equivalence Certificate', url: nocEquivalenceDoc })}
+                    isRequired={false}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Bottom Actions Bar */}
+          <div className="pt-5 border-t border-slate-100 flex items-center justify-between mt-4">
+            <div>
+              {activeStep > 1 && (
+                <button
+                  type="button"
+                  onClick={handlePrevStep}
+                  disabled={submitting}
+                  className="px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs transition flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Previous</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={submitting}
+                className="px-4 py-2.5 rounded-xl text-slate-500 hover:bg-slate-100 font-bold text-xs transition cursor-pointer"
+              >
+                Cancel
+              </button>
+
+              {activeStep < 6 ? (
+                <button
+                  type="button"
+                  onClick={handleNextStep}
+                  className="px-6 py-2.5 bg-blue-950 hover:bg-blue-900 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-2 cursor-pointer"
+                >
+                  <span>Proceed to {stepsMeta[activeStep]?.title || 'Next Step'}</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleSubmit}
+                  disabled={submitting}
+                  className="px-7 py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Submitting Application...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Submit Official Admission Form</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Document Inspector Modal */}
+      {previewModalDoc && (
+        <DocumentViewerModal
+          isOpen={true}
+          onClose={() => setPreviewModalDoc(null)}
+          documentTitle={previewModalDoc.title}
+          documentUrl={previewModalDoc.url}
+        />
+      )}
+    </>
+  );
+}
+
+// Subcomponent: Reusable Document Upload Card with Instant Re-upload & Size Handling
+interface DocumentUploadCardProps {
+  title: string;
+  description: string;
+  docValue?: string;
+  isCompressing: boolean;
+  onFileSelected: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onRemove: () => void;
+  onPreview: () => void;
+  isRequired?: boolean;
+  isPhoto?: boolean;
+}
+
+function DocumentUploadCard({
+  title,
+  description,
+  docValue,
+  isCompressing,
+  onFileSelected,
+  onRemove,
+  onPreview,
+  isRequired,
+  isPhoto
+}: DocumentUploadCardProps) {
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  return (
+    <div className={`p-4 rounded-2xl border transition space-y-3 ${
+      docValue 
+        ? 'bg-emerald-50/40 border-emerald-300/80 shadow-xs' 
+        : 'bg-slate-50 border-slate-200'
+    }`}>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h5 className="font-bold text-xs text-slate-900 flex items-center gap-1.5">
+            <span>{title}</span>
+            {isRequired && <span className="text-red-500">*</span>}
+          </h5>
+          <p className="text-[11px] text-slate-500 mt-0.5">{description}</p>
+        </div>
+
+        {docValue && (
+          <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
+            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+            <span>Ready</span>
+          </span>
+        )}
+      </div>
+
+      {/* If document is already attached, show preview & Re-upload button */}
+      {docValue ? (
+        <div className="flex items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-emerald-200">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-12 h-14 rounded-lg bg-slate-100 overflow-hidden border border-slate-200 shrink-0">
+              <img src={docValue} alt="Preview" className="w-full h-full object-cover" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-xs font-bold text-slate-900 block truncate">
+                Document Attached
+              </span>
+              <span className="text-[10px] text-emerald-700 font-semibold block">
+                Compressed & Verified (&lt;300 KB)
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onPreview}
+              className="p-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold transition flex items-center gap-1 cursor-pointer"
+              title="Inspect Document"
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Instant Re-Upload button */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="px-2 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 rounded-lg text-[11px] font-bold transition flex items-center gap-1 cursor-pointer border border-blue-200"
+              title="Replace / Re-upload Document"
+            >
+              <RefreshCw className="w-3 h-3" />
+              <span>Replace</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onRemove}
+              className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg cursor-pointer"
+              title="Remove Document"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* Document upload drop button */
+        <div>
+          <button
+            type="button"
+            disabled={isCompressing}
+            onClick={() => fileInputRef.current?.click()}
+            className="w-full py-3 px-4 rounded-xl border border-dashed border-slate-300 hover:border-blue-600 bg-white hover:bg-blue-50/40 text-slate-700 transition flex items-center justify-center gap-2 cursor-pointer font-bold text-xs"
+          >
+            {isCompressing ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin text-blue-900" />
+                <span>Compressing Document...</span>
+              </>
+            ) : (
+              <>
+                {isPhoto ? <Camera className="w-4 h-4 text-blue-900" /> : <Upload className="w-4 h-4 text-blue-900" />}
+                <span>Upload {isPhoto ? 'Passport Photo' : 'Document Scan'}</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* Hidden file input */}
+      <input
+        type="file"
+        ref={fileInputRef}
+        accept="image/*"
+        onChange={onFileSelected}
+        className="hidden"
+      />
+    </div>
+  );
+}

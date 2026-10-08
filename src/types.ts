@@ -175,29 +175,103 @@ export interface OfficeVisitDetails {
   updatedAt?: string;
 }
 
+export interface AcademicRecordItem {
+  id?: string;
+  exam: string; // Matric / SSC, F.Sc / HSSC, Bachelor's, etc.
+  boardUniversity: string;
+  rollNumber: string;
+  passingYear: string;
+  totalMarks: number | string;
+  obtainedMarks: number | string;
+  gradeDivision: string;
+}
+
 export interface AdmissionApplication {
   id?: string;
   applicantUid?: string;
   fullName: string;
   name?: string;
   fatherName: string;
+  motherName?: string;
   cnic: string;
   dob: string;
   phone: string;
+  landline?: string;
   email: string;
+  gender?: string;
+  religion?: string;
+  nationality?: string;
+  domicile?: string;
+  bloodGroup?: string;
+  permanentAddress?: string;
+  currentAddress?: string;
+  sameAddress?: boolean;
+  address?: string;
+
+  // Academic Information
+  previousSchool?: string;
+  lastSchool?: string;
+  lastClassPassed?: string;
+  lastExamPassed?: string;
+  lastExam?: string;
+  lastPassingYear?: string;
+  passingYear?: string;
+  yearOfPassing?: string;
+  boardUniversity?: string;
+  obtainedMarks?: number | string;
+  marksObtained?: number | string;
+  totalMarks?: number | string;
+  academicRecords?: AcademicRecordItem[];
+
+  // Program Selection
+  campusDivision?: string;
+  degreeLevel?: string;
   course: string;
   enrolledProgram?: string;
   programId?: string;
   shiftPreference?: 'Morning' | 'Evening' | 'Weekend';
-  message?: string;
+  academicBatch?: string;
+  batchId?: string;
+
+  // Guardian & Emergency Information
+  guardianName?: string;
+  guardianCnic?: string;
+  relationToStudent?: string;
+  guardianOccupation?: string;
+  guardianIncome?: string;
+  guardianPhone?: string;
+  emergencyContactName?: string;
+  emergencyContactRelation?: string;
+  emergencyContactPhone?: string;
+
+  // Additional Required Fields
+  declarationAgreed?: boolean;
+  applicantSignature?: string;
+  parentSignature?: string;
+  feeChallanNo?: string;
+  feeBankName?: string;
+  feeDepositDate?: string;
+  feeAmount?: number | string;
+  medicalHistory?: string;
+  siblingInfo?: string;
+
+  // Uploaded Documents
   photoBase64?: string;
   candidateCnicDoc?: string;
   parentCnicDoc?: string;
   lastExamDmcDoc?: string;
+  slcDoc?: string;
+  feeChallanDoc?: string;
+  nocEquivalenceDoc?: string;
   customFields?: Record<string, any>;
   dynamicDocuments?: Record<string, string>;
+
+  // Status & Administration
+  message?: string;
   status: 'pending' | 'verification_pending' | 'provision' | 'documents_verified' | 'office_visit_scheduled' | 'admitted' | 'approved' | 'rejected';
   assignedRollNo?: string;
+  rollNo?: string;
+  studentId?: string;
   assignedBatch?: string;
   officeVisitDate?: string;
   officeVisitNotes?: string;
@@ -212,35 +286,6 @@ export interface AdmissionApplication {
   submittedAt?: any;
   createdAt?: any;
   updatedAt?: any;
-  // Extended student dossier records
-  gender?: string;
-  bloodGroup?: string;
-  nationality?: string;
-  domicile?: string;
-  permanentAddress?: string;
-  currentAddress?: string;
-  sameAddress?: boolean;
-  address?: string;
-  guardianName?: string;
-  relationToStudent?: string;
-  guardianPhone?: string;
-  guardianCnic?: string;
-  emergencyContactName?: string;
-  emergencyContactPhone?: string;
-  previousSchool?: string;
-  lastSchool?: string;
-  lastExamPassed?: string;
-  lastExam?: string;
-  obtainedMarks?: number;
-  marksObtained?: number;
-  totalMarks?: number;
-  passingYear?: string;
-  yearOfPassing?: string;
-  boardUniversity?: string;
-  rollNo?: string;
-  academicBatch?: string;
-  batchId?: string;
-  studentId?: string;
 }
 
 export type AdmissionEnquiry = AdmissionApplication;

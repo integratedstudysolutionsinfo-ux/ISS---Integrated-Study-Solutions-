@@ -4,9 +4,10 @@ import {
   Calendar, BookOpen, Award, ShieldCheck, Building2, 
   GraduationCap, AlertCircle, FileText, Download, Printer, 
   Eye, Plus, Trash2, Clock, Check, Send, AlertTriangle, 
-  ExternalLink, FileCheck, HelpCircle
+  ExternalLink, FileCheck, HelpCircle, Edit3, Heart, CreditCard, Users
 } from 'lucide-react';
 import DocumentViewerModal from '../common/DocumentViewerModal';
+import EditAdmissionApplicationModal from './EditAdmissionApplicationModal';
 import { applyAdmissionProvision, scheduleOfficeVisit } from '../../services/applicantService';
 
 interface ReviewApplicationModalProps {
@@ -41,6 +42,9 @@ export default function ReviewApplicationModal({
     url: string;
     date?: string;
   } | null>(null);
+
+  // Edit Application Form Modal state
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
 
   // Rejection Drawer
   const [rejecting, setRejecting] = useState(false);
@@ -124,10 +128,49 @@ export default function ReviewApplicationModal({
     statusText: dmcUrl ? 'Official DMC Attached' : 'Missing Marksheet'
   });
 
-  // 5. Dynamic / Form Builder Documents
+  // 5. School Leaving Certificate
+  const slcUrl = app.slcDoc || app.dynamicDocuments?.slcDoc;
+  if (slcUrl) {
+    documents.push({
+      id: 'slcDoc',
+      title: 'School Leaving / Character Certificate',
+      category: 'Prior Institution',
+      url: slcUrl,
+      isMissing: false,
+      statusText: 'Official Certificate Attached'
+    });
+  }
+
+  // 6. Fee Challan Receipt
+  const feeChallanUrl = app.feeChallanDoc || app.dynamicDocuments?.feeChallanDoc;
+  if (feeChallanUrl) {
+    documents.push({
+      id: 'feeChallanDoc',
+      title: 'Bank Challan Deposit Slip Scan',
+      category: 'Fee Payment',
+      url: feeChallanUrl,
+      isMissing: false,
+      statusText: 'Challan Slip Attached'
+    });
+  }
+
+  // 7. NOC / Equivalence
+  const nocUrl = app.nocEquivalenceDoc || app.dynamicDocuments?.nocEquivalenceDoc;
+  if (nocUrl) {
+    documents.push({
+      id: 'nocEquivalenceDoc',
+      title: 'NOC / Equivalence Certificate',
+      category: 'Special Credential',
+      url: nocUrl,
+      isMissing: false,
+      statusText: 'Certificate Attached'
+    });
+  }
+
+  // 8. Dynamic / Form Builder Documents
   if (app.dynamicDocuments) {
     Object.entries(app.dynamicDocuments).forEach(([docKey, docVal]) => {
-      if (['photo', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc'].includes(docKey)) return;
+      if (['photo', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc'].includes(docKey)) return;
       if (typeof docVal === 'string' && docVal.startsWith('data:')) {
         const readableTitle = docKey
           .replace(/^doc_|_doc$/gi, '')
@@ -345,13 +388,24 @@ export default function ReviewApplicationModal({
                 Application Tracking ID: <strong className="text-slate-700 font-mono">{app.id}</strong> · Submitted: {app.submittedAtStr || 'Recent'}
               </p>
             </div>
-            <button 
-              onClick={onClose} 
-              className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 font-bold cursor-pointer transition"
-              title="Close Review"
-            >
-              <X className="w-5 h-5" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsEditModalOpen(true)}
+                className="px-3.5 py-2 bg-blue-950 hover:bg-blue-900 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                title="Edit form details and records"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit Application Form</span>
+              </button>
+              <button 
+                onClick={onClose} 
+                className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 font-bold cursor-pointer transition"
+                title="Close Review"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
           </div>
 
           {/* Success banner if provision or office visit was just processed */}
@@ -491,15 +545,20 @@ export default function ReviewApplicationModal({
                   <span>Section A: Personal Particulars</span>
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
-                  <div><span className="text-slate-500 block text-xs">Full Name</span> <strong className="text-slate-900">{app.fullName || 'N/A'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Father / Guardian Name</span> <strong className="text-slate-900">{app.fatherName || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Full Name</span> <strong className="text-slate-900">{app.fullName || app.name || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Father's Name</span> <strong className="text-slate-900">{app.fatherName || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Mother's Name</span> <strong className="text-slate-900">{app.motherName || 'On Record'}</strong></div>
                   <div><span className="text-slate-500 block text-xs">Date of Birth</span> <strong className="text-slate-900">{app.dob || 'N/A'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Gender</span> <strong className="text-slate-900">{app.gender || 'Not specified'}</strong></div>
                   <div><span className="text-slate-500 block text-xs">CNIC / B-Form Number</span> <strong className="text-slate-900 font-mono">{app.cnic || 'N/A'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Blood Group</span> <strong className="text-slate-900">{app.bloodGroup || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Gender / Blood Group</span> <strong className="text-slate-900">{app.gender || 'Male'} · {app.bloodGroup || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Religion / Nationality</span> <strong className="text-slate-900">{app.religion || 'Islam'} · {app.nationality || 'Pakistani'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Domicile / Province</span> <strong className="text-slate-900">{app.domicile || 'Khyber Pakhtunkhwa'}</strong></div>
                   <div><span className="text-slate-500 block text-xs">Student Email</span> <strong className="text-slate-900">{app.email || 'N/A'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Phone (WhatsApp)</span> <strong className="text-slate-900">{app.phone || 'N/A'}</strong></div>
-                  <div className="sm:col-span-2"><span className="text-slate-500 block text-xs">Permanent Address</span> <strong className="text-slate-900">{app.permanentAddress || app.address || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Phone (WhatsApp)</span> <strong className="text-slate-900">{app.phone || 'N/A'} {app.landline ? `· Landline: ${app.landline}` : ''}</strong></div>
+                  <div className="sm:col-span-2"><span className="text-slate-500 block text-xs">Permanent Postal Address</span> <strong className="text-slate-900">{app.permanentAddress || app.address || 'N/A'}</strong></div>
+                  {app.currentAddress && app.currentAddress !== app.permanentAddress && (
+                    <div className="sm:col-span-2"><span className="text-slate-500 block text-xs">Present / Mailing Address</span> <strong className="text-slate-900">{app.currentAddress}</strong></div>
+                  )}
                 </div>
               </div>
 
@@ -507,31 +566,106 @@ export default function ReviewApplicationModal({
               <div className="space-y-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
                   <GraduationCap className="w-3.5 h-3.5" />
-                  <span>Section B: Academic Record</span>
+                  <span>Section B: Academic Record &amp; Examination History</span>
+                </h4>
+                <div className="space-y-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div><span className="text-slate-500 block text-xs">Previous School / College</span> <strong className="text-slate-900">{app.previousSchool || app.lastSchool || 'N/A'}</strong></div>
+                    <div><span className="text-slate-500 block text-xs">Last Class Passed</span> <strong className="text-slate-900">{app.lastClassPassed || app.lastExamPassed || app.lastExam || 'N/A'}</strong></div>
+                    <div><span className="text-slate-500 block text-xs">Passing Year</span> <strong className="text-slate-900">{app.lastPassingYear || app.passingYear || app.yearOfPassing || 'N/A'}</strong></div>
+                  </div>
+
+                  {/* Academic Records Table */}
+                  {Array.isArray(app.academicRecords) && app.academicRecords.length > 0 && (
+                    <div className="pt-2 border-t border-slate-200/80">
+                      <span className="text-[11px] font-bold text-slate-700 uppercase block mb-1.5">Previous Examinations Table:</span>
+                      <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+                        <table className="w-full text-xs text-left">
+                          <thead className="bg-slate-100 text-slate-600 font-bold uppercase text-[10px]">
+                            <tr>
+                              <th className="p-2">Exam</th>
+                              <th className="p-2">Board / Univ</th>
+                              <th className="p-2">Roll No</th>
+                              <th className="p-2">Year</th>
+                              <th className="p-2">Total</th>
+                              <th className="p-2">Obt</th>
+                              <th className="p-2">Grade</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {app.academicRecords.map((rec: any, idx: number) => (
+                              <tr key={idx} className="hover:bg-slate-50">
+                                <td className="p-2 font-bold text-slate-900">{rec.exam}</td>
+                                <td className="p-2 text-slate-700">{rec.boardUniversity}</td>
+                                <td className="p-2 font-mono text-slate-700">{rec.rollNumber || '—'}</td>
+                                <td className="p-2 text-slate-700">{rec.passingYear}</td>
+                                <td className="p-2 text-slate-700">{rec.totalMarks}</td>
+                                <td className="p-2 font-bold text-emerald-800">{rec.obtainedMarks}</td>
+                                <td className="p-2 text-slate-800 font-semibold">{rec.gradeDivision}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Section C: Program & Study Preference */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>Section C: Program Discipline &amp; Campus Wing</span>
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
-                  <div><span className="text-slate-500 block text-xs">Previous School / College</span> <strong className="text-slate-900">{app.previousSchool || app.lastSchool || 'N/A'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Last Exam Passed</span> <strong className="text-slate-900">{app.lastExamPassed || app.lastExam || 'N/A'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Marks Obtained / Total</span> <strong className="text-slate-900">{obtained} / {total} ({percentage}%)</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Year of Passing</span> <strong className="text-slate-900">{app.passingYear || app.yearOfPassing || 'N/A'}</strong></div>
-                  <div className="sm:col-span-2">
-                    <span className="text-slate-500 block text-xs">Board / University</span> 
-                    <strong className="text-slate-900">{app.boardUniversity || 'BISE Peshawar'}</strong>
+                  <div><span className="text-slate-500 block text-xs">Campus / Faculty Division</span> <strong className="text-slate-900">{app.campusDivision || 'Main Campus'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Degree / Tier Level</span> <strong className="text-slate-900">{app.degreeLevel || 'Coaching Program'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Enrolled Program</span> <strong className="text-blue-950 font-bold">{app.course || app.enrolledProgram || 'Academic Coaching'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Shift Preference</span> <strong className="text-slate-900">{app.shiftPreference || 'Morning'} Shift</strong></div>
+                </div>
+              </div>
+
+              {/* Section D: Guardian & Emergency Contact */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Section D: Guardian Particulars &amp; Emergency Contact</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                  <div><span className="text-slate-500 block text-xs">Guardian Name</span> <strong className="text-slate-900">{app.guardianName || app.fatherName || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Relationship to Student</span> <strong className="text-slate-900">{app.relationToStudent || 'Father'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Guardian CNIC</span> <strong className="text-slate-900 font-mono">{app.guardianCnic || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Guardian Contact Phone</span> <strong className="text-slate-900">{app.guardianPhone || app.phone || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Guardian Occupation</span> <strong className="text-slate-900">{app.guardianOccupation || 'Not Specified'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Monthly Income Bracket</span> <strong className="text-slate-900">{app.guardianIncome || 'PKR 50,000 - 100,000'}</strong></div>
+                  <div className="sm:col-span-2 pt-1 border-t border-slate-200/60">
+                    <span className="text-slate-500 block text-xs">24/7 Designated Emergency Contact</span>
+                    <strong className="text-rose-900 font-semibold">
+                      {app.emergencyContactName ? `${app.emergencyContactName} (${app.emergencyContactRelation || 'Contact'}) — ${app.emergencyContactPhone}` : 'Parent Contact on Record'}
+                    </strong>
                   </div>
                 </div>
               </div>
 
-              {/* Section C: Guardian & Emergency Contact */}
+              {/* Section E: Additional Required Records & Fees */}
               <div className="space-y-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  <span>Section C: Guardian &amp; Emergency Contact</span>
+                  <CreditCard className="w-3.5 h-3.5" />
+                  <span>Section E: Fee Information, Medical Record &amp; Declarations</span>
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
-                  <div><span className="text-slate-500 block text-xs">Guardian Name</span> <strong className="text-slate-900">{app.guardianName || app.fatherName || 'N/A'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Relation to Student</span> <strong className="text-slate-900">{app.relationToStudent || 'Father'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Guardian Phone (WhatsApp)</span> <strong className="text-slate-900">{app.guardianPhone || app.phone || 'N/A'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Guardian CNIC</span> <strong className="text-slate-900 font-mono">{app.guardianCnic || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Bank Challan / Receipt No</span> <strong className="text-slate-900 font-mono">{app.feeChallanNo || 'Pending Submission'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Bank / Channel</span> <strong className="text-slate-900">{app.feeBankName || 'HBL / Official Desk'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Challan Deposit Date &amp; Amount</span> <strong className="text-slate-900">{app.feeDepositDate || 'N/A'} (PKR {app.feeAmount || '5,000'})</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Medical History / Allergies</span> <strong className="text-slate-900">{app.medicalHistory || 'None / Fit'}</strong></div>
+                  <div className="sm:col-span-2"><span className="text-slate-500 block text-xs">Sibling Enrolled Information</span> <strong className="text-slate-900">{app.siblingInfo || 'None'}</strong></div>
+                  <div className="sm:col-span-2 pt-1 border-t border-slate-200/60">
+                    <span className="text-slate-500 block text-xs">Digital Signatures on File</span>
+                    <strong className="text-slate-900">
+                      Applicant: {app.applicantSignature || app.fullName || 'Signed'} · Guardian: {app.parentSignature || app.fatherName || 'Signed'}
+                    </strong>
+                  </div>
                 </div>
               </div>
 
@@ -1013,6 +1147,20 @@ export default function ReviewApplicationModal({
           applicantName={app.fullName}
           applicantCnic={app.cnic}
           documentDate={activeViewerDoc.date}
+        />
+      )}
+
+      {/* Admin Form Editor Modal */}
+      {isEditModalOpen && (
+        <EditAdmissionApplicationModal
+          isOpen={isEditModalOpen}
+          onClose={() => setIsEditModalOpen(false)}
+          app={app}
+          onSaved={(updated) => {
+            setIsEditModalOpen(false);
+            setActionSuccessMsg('Admission application form details successfully updated by administrator!');
+            if (onStatusUpdated) onStatusUpdated(updated);
+          }}
         />
       )}
     </>

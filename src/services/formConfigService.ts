@@ -29,22 +29,33 @@ export interface FormConfig {
 }
 
 export const DEFAULT_ADMISSION_FIELDS: FormFieldConfig[] = [
-  { id: 'name', label: 'Full Name', type: 'text', required: true, placeholder: 'e.g. Muhammad Hamza' },
-  { id: 'fatherName', label: "Father's Name", type: 'text', required: true, placeholder: 'e.g. Niaz Muhammad' },
-  { id: 'cnic', label: 'CNIC / B-Form Number', type: 'text', required: true, placeholder: '17301-1234567-1' },
-  { id: 'dob', label: 'Date of Birth', type: 'date', required: true },
-  { id: 'phone', label: 'Phone / WhatsApp Number', type: 'text', required: true, placeholder: '0300-1234567' },
+  { id: 'name', label: "Applicant's Full Name (in Block Letters)", type: 'text', required: true, placeholder: 'e.g. MUHAMMAD HAMZA' },
+  { id: 'fatherName', label: "Father's Name (in Block Letters)", type: 'text', required: true, placeholder: 'e.g. NIAZ MUHAMMAD' },
+  { id: 'motherName', label: "Mother's Name (Official School Record)", type: 'text', required: false, placeholder: 'e.g. PERVEEN BEGUM' },
+  { id: 'cnic', label: 'CNIC / B-Form Number (13 Digits)', type: 'text', required: true, placeholder: '17301-1234567-1' },
+  { id: 'dob', label: 'Date of Birth (DD/MM/YYYY)', type: 'date', required: true },
+  { id: 'gender', label: 'Gender', type: 'select', required: true, options: ['Male', 'Female', 'Other'] },
+  { id: 'phone', label: 'Mobile / WhatsApp Number', type: 'text', required: true, placeholder: '0300-1234567' },
   { id: 'email', label: 'Email Address', type: 'text', required: true, placeholder: 'student@example.com' },
+  { id: 'religion', label: 'Religion', type: 'text', required: false, placeholder: 'Islam' },
+  { id: 'nationality', label: 'Nationality', type: 'text', required: true, placeholder: 'Pakistani' },
+  { id: 'domicile', label: 'Domicile / Province', type: 'select', required: true, options: ['Khyber Pakhtunkhwa', 'Punjab', 'Sindh', 'Balochistan', 'Islamabad (ICT)', 'Gilgit-Baltistan', 'AJK'] },
+  { id: 'previousSchool', label: 'Previous School / College Details', type: 'text', required: true, placeholder: 'Last institution name & class passed' },
   { id: 'program', label: 'Select Coaching Program', type: 'select', required: true },
   { id: 'shiftPreference', label: 'Shift Preference', type: 'select', required: true, options: ['Morning', 'Evening', 'Weekend'] },
-  { id: 'message', label: 'Additional Notes / Statement of Purpose', type: 'textarea', required: false, placeholder: 'Any special information...' }
+  { id: 'guardianName', label: "Guardian's Name & Occupation", type: 'text', required: true, placeholder: "Guardian's full name and profession" },
+  { id: 'emergencyContact', label: 'Emergency Contact Person & Phone', type: 'text', required: true, placeholder: 'Name, relationship & 24/7 phone' },
+  { id: 'feeInfo', label: 'Bank Challan / Fee Deposit Receipt Details', type: 'text', required: false, placeholder: 'Challan / receipt number, bank & date' },
+  { id: 'message', label: 'Additional Remarks / Statement of Purpose', type: 'textarea', required: false, placeholder: 'Any special information or aspirations...' }
 ];
 
 export const DEFAULT_ADMISSION_DOCS: DocumentRequirement[] = [
-  { id: 'photo', title: 'Passport Size Photograph', description: 'Recent passport size photo with blue or white background', required: true },
+  { id: 'photo', title: 'Passport Size Photograph', description: 'Recent passport size photo with sky blue or white background', required: true },
   { id: 'candidateCnicDoc', title: 'Candidate CNIC / B-Form Scan', description: 'Clear scan or photo of Student CNIC or Form-B', required: true },
   { id: 'parentCnicDoc', title: "Father / Guardian CNIC Scan", description: 'Clear scan of Father or Guardian CNIC card', required: true },
-  { id: 'lastExamDmcDoc', title: 'Last Exam DMC / Transcript', description: 'Previous grade card, DMC, or degree certificate', required: true }
+  { id: 'lastExamDmcDoc', title: 'Attested Matric / F.Sc DMC / Transcript', description: 'Attested previous grade card, DMC, or degree certificate', required: true },
+  { id: 'slcDoc', title: 'School Leaving / Character Certificate', description: 'School leaving or character certificate from previous institution', required: false },
+  { id: 'feeChallanDoc', title: 'Bank Challan Fee Deposit Receipt Scan', description: 'Bank challan receipt or online payment confirmation scan', required: false }
 ];
 
 export const DEFAULT_SCHOLARSHIP_FIELDS: FormFieldConfig[] = [

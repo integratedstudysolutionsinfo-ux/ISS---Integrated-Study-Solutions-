@@ -7,7 +7,8 @@ import {
   subscribeToApplicantAdmissions, 
   subscribeToApplicantScholarships,
   registerApplicantAndSubmitAdmission,
-  submitProvisionDocuments
+  submitProvisionDocuments,
+  reuploadAdmissionDocument
 } from '../../services/applicantService';
 import { 
   fetchPublicScholarshipTests, 
@@ -17,6 +18,7 @@ import { CbtTest } from '../../services/testService';
 import { AdmissionApplication, Course } from '../../types';
 import ScholarshipApplicationModal from '../../components/scholarship/ScholarshipApplicationModal';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
+import DetailedAdmissionFormModal from '../../components/applicant/DetailedAdmissionFormModal';
 import imageCompression from 'browser-image-compression';
 import { 
   ShieldCheck, 
@@ -51,7 +53,8 @@ import {
   DollarSign,
   AlertTriangle,
   FileCheck,
-  Check
+  Check,
+  RefreshCw
 } from 'lucide-react';
 
 export default function ApplicantDashboard() {
@@ -93,6 +96,11 @@ export default function ApplicantDashboard() {
   const [submittingProvisionReply, setSubmittingProvisionReply] = useState(false);
   const [provisionSuccessMsg, setProvisionSuccessMsg] = useState<string | null>(null);
   const [provisionErrorMsg, setProvisionErrorMsg] = useState<string | null>(null);
+
+  // Instant Document Re-upload State
+  const [reuploadingAppId, setReuploadingAppId] = useState<string | null>(null);
+  const [reuploadingSlotKey, setReuploadingSlotKey] = useState<string | null>(null);
+  const [reuploadSuccessMsg, setReuploadSuccessMsg] = useState<string | null>(null);
 
   // Interactive Document Viewer State
   const [activeViewerDoc, setActiveViewerDoc] = useState<{
@@ -224,6 +232,45 @@ export default function ApplicantDashboard() {
     setAdmissionError(null);
     setAdmissionSuccess(null);
     setIsAdmissionModalOpen(true);
+  };
+
+  // Instant Document Re-upload Handler (allows students to replace/re-upload any document if size issue or wrong file)
+  const handleInstantDocReupload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    applicationId: string,
+    docKey: string,
+    docTitle: string
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setReuploadingAppId(applicationId);
+    setReuploadingSlotKey(docKey);
+    setAdmissionError(null);
+
+    try {
+      const options = {
+        maxSizeMB: 0.28,
+        maxWidthOrHeight: 1200,
+        useWebWorker: true,
+      };
+      const compressedFile = await imageCompression(file, options);
+      const reader = new FileReader();
+      reader.onloadend = async () => {
+        const base64Url = reader.result as string;
+        await reuploadAdmissionDocument(applicationId, docKey, base64Url, currentUser?.uid);
+        setReuploadSuccessMsg(`"${docTitle}" successfully updated and re-uploaded!`);
+        setTimeout(() => setReuploadSuccessMsg(null), 5000);
+        setReuploadingAppId(null);
+        setReuploadingSlotKey(null);
+      };
+      reader.readAsDataURL(compressedFile);
+    } catch (err: any) {
+      console.error('Error re-uploading document:', err);
+      setAdmissionError(err.message || `Failed to re-upload ${docTitle}. Please try a smaller photo.`);
+      setReuploadingAppId(null);
+      setReuploadingSlotKey(null);
+    }
   };
 
   // Submit Admission Application from candidate portal
@@ -1288,58 +1335,88 @@ export default function ApplicantDashboard() {
                       </div>
                     </div>
 
-                    {/* Uploaded Documents Quick Access Strip */}
-                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                      <span className="text-[11px] font-semibold text-slate-500 mr-1">Attached Files:</span>
-                      {app.photoBase64 && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveViewerDoc({ title: 'Passport Photograph', url: app.photoBase64! })}
-                          className="px-2 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shadow-2xs"
-                        >
-                          <Eye className="w-3 h-3 text-blue-600" />
-                          <span>Photo</span>
-                        </button>
+                    {/* Uploaded Documents Quick Access & Instant Re-Upload Strip */}
+                    <div className="space-y-2 pt-2 border-t border-slate-200/70">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
+                          Application Documents &amp; Verification Scans:
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-medium">
+                          Click &quot;Replace&quot; to re-upload if wrong document or size issue
+                        </span>
+                      </div>
+
+                      {reuploadSuccessMsg && reuploadingAppId === app.id && (
+                        <div className="p-2.5 bg-emerald-50 border border-emerald-300 text-emerald-900 rounded-xl text-xs font-bold flex items-center gap-1.5 animate-in fade-in">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <span>{reuploadSuccessMsg}</span>
+                        </div>
                       )}
-                      {(app.candidateCnicDoc || app.dynamicDocuments?.candidateCnicDoc) && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveViewerDoc({ 
-                            title: 'Candidate CNIC / B-Form', 
-                            url: app.candidateCnicDoc || app.dynamicDocuments?.candidateCnicDoc! 
-                          })}
-                          className="px-2 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shadow-2xs"
-                        >
-                          <Eye className="w-3 h-3 text-blue-600" />
-                          <span>Candidate CNIC</span>
-                        </button>
-                      )}
-                      {(app.parentCnicDoc || app.dynamicDocuments?.parentCnicDoc) && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveViewerDoc({ 
-                            title: 'Father / Guardian CNIC', 
-                            url: app.parentCnicDoc || app.dynamicDocuments?.parentCnicDoc! 
-                          })}
-                          className="px-2 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shadow-2xs"
-                        >
-                          <Eye className="w-3 h-3 text-blue-600" />
-                          <span>Guardian CNIC</span>
-                        </button>
-                      )}
-                      {(app.lastExamDmcDoc || app.dynamicDocuments?.lastExamDmcDoc) && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveViewerDoc({ 
-                            title: 'Last Exam DMC / Transcript', 
-                            url: app.lastExamDmcDoc || app.dynamicDocuments?.lastExamDmcDoc! 
-                          })}
-                          className="px-2 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shadow-2xs"
-                        >
-                          <Eye className="w-3 h-3 text-blue-600" />
-                          <span>Marksheet / DMC</span>
-                        </button>
-                      )}
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                        {[
+                          { key: 'photo', label: 'Passport Photo', url: app.photoBase64 },
+                          { key: 'candidateCnicDoc', label: 'Candidate CNIC', url: app.candidateCnicDoc || app.dynamicDocuments?.candidateCnicDoc },
+                          { key: 'parentCnicDoc', label: 'Guardian CNIC', url: app.parentCnicDoc || app.dynamicDocuments?.parentCnicDoc },
+                          { key: 'lastExamDmcDoc', label: 'Marksheet / DMC', url: app.lastExamDmcDoc || app.dynamicDocuments?.lastExamDmcDoc },
+                          { key: 'slcDoc', label: 'School Leaving (SLC)', url: app.slcDoc || app.dynamicDocuments?.slcDoc },
+                          { key: 'feeChallanDoc', label: 'Bank Challan Receipt', url: app.feeChallanDoc || app.dynamicDocuments?.feeChallanDoc },
+                        ].map((docSlot) => {
+                          const isCurrentlyUploading = reuploadingAppId === app.id && reuploadingSlotKey === docSlot.key;
+                          return (
+                            <div 
+                              key={docSlot.key}
+                              className={`p-2.5 rounded-xl border flex flex-col justify-between gap-1.5 transition ${
+                                docSlot.url 
+                                  ? 'bg-white border-slate-200 hover:border-blue-300 shadow-2xs' 
+                                  : 'bg-slate-100/60 border-dashed border-slate-300'
+                              }`}
+                            >
+                              <div>
+                                <span className="text-[10px] font-bold text-slate-800 block truncate" title={docSlot.label}>
+                                  {docSlot.label}
+                                </span>
+                                <span className={`text-[9px] font-semibold block ${docSlot.url ? 'text-emerald-700' : 'text-slate-400'}`}>
+                                  {docSlot.url ? 'Attached' : 'Optional / Missing'}
+                                </span>
+                              </div>
+
+                              <div className="flex items-center gap-1 pt-1 border-t border-slate-100">
+                                {docSlot.url && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setActiveViewerDoc({ title: docSlot.label, url: docSlot.url! })}
+                                    className="p-1 text-slate-600 hover:text-blue-900 hover:bg-blue-50 rounded-md cursor-pointer transition"
+                                    title={`View ${docSlot.label}`}
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+
+                                <label className={`flex-1 py-1 px-1.5 rounded-md text-[10px] font-bold text-center cursor-pointer transition flex items-center justify-center gap-1 ${
+                                  docSlot.url
+                                    ? 'bg-blue-50 hover:bg-blue-100 text-blue-950 border border-blue-200'
+                                    : 'bg-slate-200/80 hover:bg-slate-300 text-slate-700'
+                                }`}>
+                                  {isCurrentlyUploading ? (
+                                    <Loader2 className="w-3 h-3 animate-spin text-blue-900" />
+                                  ) : (
+                                    <RefreshCw className="w-2.5 h-2.5" />
+                                  )}
+                                  <span>{isCurrentlyUploading ? 'Saving...' : docSlot.url ? 'Replace' : '+ Upload'}</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*,.pdf"
+                                    disabled={isCurrentlyUploading}
+                                    onChange={(e) => handleInstantDocReupload(e, app.id || '', docSlot.key, docSlot.label)}
+                                    className="hidden"
+                                  />
+                                </label>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
 
                     {/* Status context callouts */}
@@ -1435,228 +1512,20 @@ export default function ApplicantDashboard() {
 
       </main>
 
-      {/* MODAL 1: PRE-FILLED ADMISSION APPLICATION MODAL */}
-      {isAdmissionModalOpen && selectedAdmissionProgram && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/70 backdrop-blur-sm overflow-y-auto">
-          <div className="relative bg-white rounded-3xl max-w-2xl w-full shadow-2xl border border-slate-200 overflow-hidden my-6 animate-in zoom-in-95 duration-200 max-h-[92vh] flex flex-col">
-            
-            {/* Header */}
-            <div className="bg-slate-900 text-white p-5 sm:p-6 flex items-center justify-between border-b border-slate-800 shrink-0">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 font-bold flex items-center justify-center">
-                  <GraduationCap className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base sm:text-lg">Submit Admission Application</h3>
-                  <p className="text-xs text-slate-400">{selectedAdmissionProgram.title || selectedAdmissionProgram.name}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsAdmissionModalOpen(false)}
-                className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Form Body */}
-            <div className="p-5 sm:p-6 overflow-y-auto space-y-5 text-xs">
-              
-              {admissionError && (
-                <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{admissionError}</span>
-                </div>
-              )}
-
-              {admissionSuccess && (
-                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl flex items-center gap-2 font-bold">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>{admissionSuccess}</span>
-                </div>
-              )}
-
-              {/* Verified Candidate Summary Box */}
-              <div className="p-3.5 bg-blue-50/70 border border-blue-200 rounded-2xl space-y-1.5">
-                <span className="text-[10px] font-bold uppercase text-blue-900 tracking-wider block">
-                  Applicant Identity (Pre-filled from Account)
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-700">
-                  <div>Name: <strong className="text-slate-900 block">{userData?.displayName || 'Candidate'}</strong></div>
-                  <div>Father: <strong className="text-slate-900 block">{userData?.fatherName || 'On Record'}</strong></div>
-                  <div>CNIC: <strong className="text-slate-900 block font-mono">{userData?.cnic || 'Verified'}</strong></div>
-                  <div>Phone: <strong className="text-slate-900 block">{userData?.phone || 'On Record'}</strong></div>
-                </div>
-              </div>
-
-              <form onSubmit={handleSubmitAdmissionForm} className="space-y-4">
-                
-                {/* Shift Preference */}
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
-                    Shift Preference *
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {(['Morning', 'Evening', 'Weekend'] as const).map(shift => (
-                      <button
-                        type="button"
-                        key={shift}
-                        onClick={() => setShiftPreference(shift)}
-                        className={`py-2 px-3 rounded-xl border text-xs font-bold transition cursor-pointer ${
-                          shiftPreference === shift
-                            ? 'bg-blue-950 text-white border-blue-950 shadow-xs'
-                            : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                        }`}
-                      >
-                        {shift} Shift
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Candidate Photo */}
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
-                    Candidate Passport Photograph *
-                  </label>
-                  <div className="flex items-center gap-4">
-                    <div className="w-16 h-20 rounded-xl bg-slate-100 border border-slate-300 overflow-hidden flex items-center justify-center shrink-0">
-                      {photoPreview || userData?.photoBase64 ? (
-                        <img src={photoPreview || userData?.photoBase64} alt="Candidate" className="w-full h-full object-cover" />
-                      ) : (
-                        <Camera className="w-6 h-6 text-slate-400" />
-                      )}
-                    </div>
-                    <label className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-xl border border-slate-300 font-bold cursor-pointer transition flex items-center gap-1.5">
-                      <Upload className="w-3.5 h-3.5" />
-                      <span>{photoPreview ? 'Change Photo' : 'Upload Passport Photo'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => handleDocUpload(e, setPhotoPreview, 'Passport Photo')}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                {/* 3 Mandatory Documents */}
-                <div className="space-y-3 pt-2 border-t border-slate-100">
-                  <span className="font-bold text-slate-900 text-xs block">
-                    Upload Verification Documents (Mandatory for Admission)
-                  </span>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {/* Doc 1: Candidate CNIC */}
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                      <span className="text-[10px] font-bold text-slate-700 block">1. Candidate CNIC / B-Form</span>
-                      {candidateCnicDoc ? (
-                        <span className="text-emerald-700 font-bold text-[11px] flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Attached
-                        </span>
-                      ) : (
-                        <label className="block text-center py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[10px] font-bold text-slate-700 cursor-pointer">
-                          {compressing === 'Candidate CNIC' ? 'Compressing...' : 'Upload Image'}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => handleDocUpload(e, setCandidateCnicDoc, 'Candidate CNIC')}
-                            className="hidden"
-                          />
-                        </label>
-                      )}
-                    </div>
-
-                    {/* Doc 2: Parent CNIC */}
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                      <span className="text-[10px] font-bold text-slate-700 block">2. Parent / Guardian CNIC</span>
-                      {parentCnicDoc ? (
-                        <span className="text-emerald-700 font-bold text-[11px] flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Attached
-                        </span>
-                      ) : (
-                        <label className="block text-center py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[10px] font-bold text-slate-700 cursor-pointer">
-                          {compressing === 'Parent CNIC' ? 'Compressing...' : 'Upload Image'}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => handleDocUpload(e, setParentCnicDoc, 'Parent CNIC')}
-                            className="hidden"
-                          />
-                        </label>
-                      )}
-                    </div>
-
-                    {/* Doc 3: Last Exam DMC */}
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
-                      <span className="text-[10px] font-bold text-slate-700 block">3. Last Exam DMC / Marksheet</span>
-                      {lastExamDmcDoc ? (
-                        <span className="text-emerald-700 font-bold text-[11px] flex items-center gap-1">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Attached
-                        </span>
-                      ) : (
-                        <label className="block text-center py-1.5 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg text-[10px] font-bold text-slate-700 cursor-pointer">
-                          {compressing === 'Last Exam DMC' ? 'Compressing...' : 'Upload Image'}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => handleDocUpload(e, setLastExamDmcDoc, 'Last Exam DMC')}
-                            className="hidden"
-                          />
-                        </label>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Additional Note */}
-                <div>
-                  <label className="block font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
-                    Special Academic Background / Remarks (Optional)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={applicantMessage}
-                    onChange={e => setApplicantMessage(e.target.value)}
-                    placeholder="Provide any additional academic remarks, previous marks, or career objectives..."
-                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-blue-950"
-                  />
-                </div>
-
-                {/* Submit Action */}
-                <div className="pt-2 flex items-center justify-end gap-3 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => setIsAdmissionModalOpen(false)}
-                    className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submittingAdmission}
-                    className="px-6 py-2.5 bg-blue-950 hover:bg-blue-900 text-white font-bold rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer disabled:opacity-50"
-                  >
-                    {submittingAdmission ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Submitting Application...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-4 h-4" />
-                        <span>Submit Admission Application</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-
-              </form>
-            </div>
-
-          </div>
-        </div>
-      )}
+      {/* DETAILED MULTI-SECTION ADMISSION FORM MODAL */}
+      <DetailedAdmissionFormModal
+        isOpen={isAdmissionModalOpen}
+        onClose={() => setIsAdmissionModalOpen(false)}
+        program={selectedAdmissionProgram}
+        courses={programs}
+        user={currentUser}
+        userData={userData}
+        onSuccess={(appId) => {
+          setIsAdmissionModalOpen(false);
+          setAdmissionSuccess(`Admission application submitted successfully! Tracking ID: ${appId}`);
+          setActiveTab('submissions');
+        }}
+      />
 
       {/* MODAL 2: SCHOLARSHIP APPLICATION MODAL */}
       <ScholarshipApplicationModal
