@@ -8,6 +8,7 @@ import {
 import { Course, AcademicRecordItem } from '../../types';
 import { 
   registerApplicantAndSubmitAdmission, 
+  saveAdmissionDraft,
   formatCnic, 
   cleanCnicDigits 
 } from '../../services/applicantService';
@@ -15,6 +16,7 @@ import imageCompression from 'browser-image-compression';
 import { validateImageFileSize } from '../../utils/imageValidation';
 import DocumentViewerModal from '../common/DocumentViewerModal';
 import { UploadProgressIndicator } from '../common/UploadProgressIndicator';
+import { AdmissionApplication } from '../../types';
 
 interface DetailedAdmissionFormModalProps {
   isOpen: boolean;
@@ -24,6 +26,7 @@ interface DetailedAdmissionFormModalProps {
   user: any;
   userData: any;
   onSuccess: (applicationId: string) => void;
+  initialDraft?: AdmissionApplication | null;
 }
 
 export default function DetailedAdmissionFormModal({
@@ -33,7 +36,8 @@ export default function DetailedAdmissionFormModal({
   courses,
   user,
   userData,
-  onSuccess
+  onSuccess,
+  initialDraft
 }: DetailedAdmissionFormModalProps) {
   // Active wizard step (1 to 6)
   const [activeStep, setActiveStep] = useState<number>(1);
@@ -125,10 +129,68 @@ export default function DetailedAdmissionFormModal({
   // Form submission state
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(initialDraft?.id || null);
+  const [isSavingDraft, setIsSavingDraft] = useState(false);
+  const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
 
-  // Pre-fill user data when modal opens
+  // Pre-fill user data or initial draft when modal opens
   useEffect(() => {
-    if (userData || user) {
+    if (initialDraft) {
+      setDraftId(initialDraft.id || null);
+      if (initialDraft.currentStep) setActiveStep(initialDraft.currentStep);
+      if (initialDraft.fullName || initialDraft.name) setFullName(initialDraft.fullName || initialDraft.name || '');
+      if (initialDraft.fatherName) setFatherName(initialDraft.fatherName);
+      if (initialDraft.motherName) setMotherName(initialDraft.motherName);
+      if (initialDraft.dob) setDob(initialDraft.dob);
+      if (initialDraft.cnic) setCnic(initialDraft.cnic);
+      if (initialDraft.phone) setPhone(initialDraft.phone);
+      if (initialDraft.landline) setLandline(initialDraft.landline);
+      if (initialDraft.email) setEmail(initialDraft.email);
+      if (initialDraft.gender) setGender(initialDraft.gender as any);
+      if (initialDraft.religion) setReligion(initialDraft.religion);
+      if (initialDraft.nationality) setNationality(initialDraft.nationality);
+      if (initialDraft.domicile) setDomicile(initialDraft.domicile);
+      if (initialDraft.permanentAddress) setPermanentAddress(initialDraft.permanentAddress);
+      if (initialDraft.currentAddress) setCurrentAddress(initialDraft.currentAddress);
+      if (initialDraft.previousSchool) setPreviousSchool(initialDraft.previousSchool);
+      if (initialDraft.lastClassPassed) setLastClassPassed(initialDraft.lastClassPassed);
+      if (initialDraft.lastPassingYear) setLastPassingYear(initialDraft.lastPassingYear);
+      if (initialDraft.academicRecords) setAcademicRecords(initialDraft.academicRecords);
+      if (initialDraft.campusDivision) setCampusDivision(initialDraft.campusDivision);
+      if (initialDraft.degreeLevel) setDegreeLevel(initialDraft.degreeLevel);
+      if (initialDraft.programId) setSelectedProgramId(initialDraft.programId);
+      if (initialDraft.course) {
+        const matchedCourse = courses.find(c => c.title === initialDraft.course || c.id === initialDraft.programId);
+        if (matchedCourse) setSelectedProgramId(matchedCourse.id);
+      }
+      if (initialDraft.shiftPreference) setShiftPreference(initialDraft.shiftPreference);
+      if (initialDraft.guardianName) setGuardianName(initialDraft.guardianName);
+      if (initialDraft.guardianCnic) setGuardianCnic(initialDraft.guardianCnic);
+      if (initialDraft.relationToStudent) setRelationToStudent(initialDraft.relationToStudent);
+      if (initialDraft.guardianOccupation) setGuardianOccupation(initialDraft.guardianOccupation);
+      if (initialDraft.guardianIncome) setGuardianIncome(initialDraft.guardianIncome);
+      if (initialDraft.guardianPhone) setGuardianPhone(initialDraft.guardianPhone);
+      if (initialDraft.emergencyContactName) setEmergencyContactName(initialDraft.emergencyContactName);
+      if (initialDraft.emergencyContactRelation) setEmergencyContactRelation(initialDraft.emergencyContactRelation);
+      if (initialDraft.emergencyContactPhone) setEmergencyContactPhone(initialDraft.emergencyContactPhone);
+      if (initialDraft.feeChallanNo) setFeeChallanNo(initialDraft.feeChallanNo);
+      if (initialDraft.feeBankName) setFeeBankName(initialDraft.feeBankName);
+      if (initialDraft.feeDepositDate) setFeeDepositDate(initialDraft.feeDepositDate);
+      if (initialDraft.feeAmount) setFeeAmount(String(initialDraft.feeAmount));
+      if (initialDraft.medicalHistory) setMedicalHistory(initialDraft.medicalHistory);
+      if (initialDraft.siblingInfo) setSiblingInfo(initialDraft.siblingInfo);
+      if (initialDraft.message) setApplicantMessage(initialDraft.message);
+      if (initialDraft.declarationAgreed !== undefined) setDeclarationAgreed(initialDraft.declarationAgreed);
+      if (initialDraft.applicantSignature) setApplicantSignature(initialDraft.applicantSignature);
+      if (initialDraft.parentSignature) setParentSignature(initialDraft.parentSignature);
+      if (initialDraft.photoBase64) setPhotoBase64(initialDraft.photoBase64);
+      if (initialDraft.candidateCnicDoc) setCandidateCnicDoc(initialDraft.candidateCnicDoc);
+      if (initialDraft.parentCnicDoc) setParentCnicDoc(initialDraft.parentCnicDoc);
+      if (initialDraft.lastExamDmcDoc) setLastExamDmcDoc(initialDraft.lastExamDmcDoc);
+      if (initialDraft.slcDoc) setSlcDoc(initialDraft.slcDoc);
+      if (initialDraft.feeChallanDoc) setFeeChallanDoc(initialDraft.feeChallanDoc);
+      if (initialDraft.nocEquivalenceDoc) setNocEquivalenceDoc(initialDraft.nocEquivalenceDoc);
+    } else if (userData || user) {
       const pName = userData?.displayName || userData?.fullName || user?.displayName || '';
       const fName = userData?.fatherName || '';
       setFullName(prev => prev || pName);
@@ -143,16 +205,101 @@ export default function DetailedAdmissionFormModal({
         setPhotoBase64(userData.photoBase64);
       }
     }
-  }, [userData, user]);
+  }, [userData, user, initialDraft]);
+
+  // Auto-save draft effect
+  useEffect(() => {
+    if (!isOpen) return;
+    const handler = setTimeout(async () => {
+      setIsSavingDraft(true);
+      try {
+        const currentCourse = courses.find(c => c.id === selectedProgramId) || program;
+        const draftPayload = {
+          name: fullName,
+          fatherName,
+          motherName,
+          cnic,
+          dob,
+          phone,
+          landline,
+          email: email || user?.email || '',
+          gender,
+          religion,
+          nationality,
+          domicile,
+          permanentAddress,
+          currentAddress,
+          previousSchool,
+          lastClassPassed,
+          lastPassingYear,
+          academicRecords,
+          campusDivision,
+          degreeLevel,
+          course: currentCourse?.title || program?.title || '',
+          programId: selectedProgramId,
+          shiftPreference,
+          guardianName,
+          guardianCnic,
+          relationToStudent,
+          guardianOccupation,
+          guardianIncome,
+          guardianPhone,
+          emergencyContactName,
+          emergencyContactRelation,
+          emergencyContactPhone,
+          feeChallanNo,
+          feeBankName,
+          feeDepositDate,
+          feeAmount,
+          medicalHistory,
+          siblingInfo,
+          message: applicantMessage,
+          declarationAgreed,
+          applicantSignature,
+          parentSignature,
+          photoBase64,
+          candidateCnicDoc,
+          parentCnicDoc,
+          lastExamDmcDoc,
+          slcDoc,
+          feeChallanDoc,
+          nocEquivalenceDoc
+        };
+
+        const newId = await saveAdmissionDraft(draftPayload, activeStep, draftId || undefined, user?.uid);
+        if (newId && !draftId) {
+          setDraftId(newId);
+        }
+        setLastSavedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      } catch (e) {
+        console.warn("Auto-save draft error:", e);
+      } finally {
+        setIsSavingDraft(false);
+      }
+    }, 1200);
+
+    return () => clearTimeout(handler);
+  }, [
+    isOpen, activeStep, fullName, fatherName, motherName, dob, cnic, phone, landline, email,
+    gender, religion, nationality, domicile, permanentAddress, currentAddress, previousSchool,
+    lastClassPassed, lastPassingYear, academicRecords, campusDivision, degreeLevel, selectedProgramId,
+    shiftPreference, guardianName, guardianCnic, relationToStudent, guardianOccupation, guardianIncome,
+    guardianPhone, emergencyContactName, emergencyContactRelation, emergencyContactPhone, feeChallanNo,
+    feeBankName, feeDepositDate, feeAmount, medicalHistory, siblingInfo, applicantMessage, declarationAgreed,
+    applicantSignature, parentSignature, photoBase64, candidateCnicDoc, parentCnicDoc, lastExamDmcDoc,
+    slcDoc, feeChallanDoc, nocEquivalenceDoc
+  ]);
 
   // Set default selected program
   useEffect(() => {
-    if (program?.id) {
-      setSelectedProgramId(program.id);
-    } else if (courses.length > 0 && !selectedProgramId) {
-      setSelectedProgramId(courses[0].id);
+    if (!initialDraft) {
+      if (program?.id) {
+        setSelectedProgramId(program.id);
+      } else if (courses.length > 0 && !selectedProgramId) {
+        setSelectedProgramId(courses[0].id);
+      }
     }
-  }, [program, courses]);
+  }, [program, courses, initialDraft]);
 
   if (!isOpen) return null;
 
@@ -423,12 +570,16 @@ export default function DetailedAdmissionFormModal({
           <div>
             <div className="flex items-start justify-between border-b border-slate-100 pb-4 mb-5">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="text-[10px] sm:text-xs font-bold text-blue-900 uppercase tracking-widest bg-blue-50 px-3 py-0.5 rounded-full border border-blue-200">
                     Official Admission Form
                   </span>
                   <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-2.5 py-0.5 rounded-full border border-amber-200">
                     Academic Year 2025–26
+                  </span>
+                  <span className="text-[10px] font-medium text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 flex items-center gap-1">
+                    {isSavingDraft ? <Loader2 className="w-3 h-3 animate-spin text-emerald-600" /> : <Check className="w-3 h-3 text-emerald-600" />}
+                    {isSavingDraft ? "Saving..." : lastSavedTime ? `Draft saved (${lastSavedTime})` : "Draft auto-saved"}
                   </span>
                 </div>
                 <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1">

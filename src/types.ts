@@ -268,7 +268,8 @@ export interface AdmissionApplication {
 
   // Status & Administration
   message?: string;
-  status: 'pending' | 'verification_pending' | 'provision' | 'documents_verified' | 'office_visit_scheduled' | 'admitted' | 'approved' | 'rejected';
+  status: 'draft' | 'pending' | 'verification_pending' | 'provision' | 'documents_verified' | 'office_visit_scheduled' | 'admitted' | 'approved' | 'rejected';
+  currentStep?: number;
   assignedRollNo?: string;
   rollNo?: string;
   studentId?: string;

@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { 
   subscribeToApplicantAdmissions, 
   subscribeToApplicantScholarships,
+  subscribeToApplicantDrafts,
   registerApplicantAndSubmitAdmission,
   submitProvisionDocuments,
   reuploadAdmissionDocument
@@ -71,6 +72,8 @@ export default function ApplicantDashboard() {
 
   // Active View Tab
   const [activeTab, setActiveTab] = useState<'all' | 'programs' | 'scholarships' | 'submissions'>('all');
+  const [draftApplications, setDraftApplications] = useState<AdmissionApplication[]>([]);
+  const [resumingDraft, setResumingDraft] = useState<AdmissionApplication | null>(null);
 
   // Modals
   const [selectedScholarshipTest, setSelectedScholarshipTest] = useState<CbtTest | null>(null);
@@ -114,7 +117,7 @@ export default function ApplicantDashboard() {
   const applicantEmail = currentUser?.email || userData?.email || '';
   const applicantCnic = userData?.cnic || '';
 
-  // 1. Subscribe to Candidate's Submitted Records
+  // 1. Subscribe to Candidate's Submitted Records & Drafts
   useEffect(() => {
     if (!applicantUid && !applicantEmail) {
       setLoading(false);
@@ -141,9 +144,18 @@ export default function ApplicantDashboard() {
       }
     );
 
+    const unsubDrafts = subscribeToApplicantDrafts(
+      applicantUid,
+      applicantEmail,
+      (drafts) => {
+        setDraftApplications(drafts);
+      }
+    );
+
     return () => {
       unsubAdmissions();
       unsubScholarships();
+      unsubDrafts();
     };
   }, [applicantUid, applicantEmail, applicantCnic]);
 
@@ -668,6 +680,40 @@ export default function ApplicantDashboard() {
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
         
+        {/* Banner: Resume Incomplete Draft Application */}
+        {draftApplications.length > 0 && (
+          <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 border border-amber-400">
+            <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+            <div className="flex items-start gap-4 z-10">
+              <div className="p-3 bg-white/20 rounded-2xl backdrop-blur-md">
+                <Clock className="w-8 h-8 text-white animate-pulse" />
+              </div>
+              <div>
+                <div className="inline-block px-3 py-1 bg-white/20 backdrop-blur-md rounded-full text-xs font-bold uppercase tracking-wider mb-2">
+                  Incomplete Draft Application Saved
+                </div>
+                <h3 className="text-xl sm:text-2xl font-black">Resume Your Admission Application</h3>
+                <p className="text-amber-100 text-sm mt-1 max-w-xl">
+                  You left off at Step {draftApplications[0].currentStep || 1} ({draftApplications[0].course || 'Admission Program'}). Pick up right where you left off with all your previously entered data and documents saved!
+                </p>
+              </div>
+            </div>
+            <div className="z-10 flex items-center gap-3 w-full md:w-auto justify-end">
+              <button
+                onClick={() => {
+                  setResumingDraft(draftApplications[0]);
+                  setSelectedAdmissionProgram(null);
+                  setIsAdmissionModalOpen(true);
+                }}
+                className="w-full md:w-auto px-6 py-3 bg-white text-orange-600 font-extrabold rounded-2xl shadow-lg hover:bg-orange-50 transition-all flex items-center justify-center gap-2 cursor-pointer group"
+              >
+                <span>Resume Application</span>
+                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Banner: Verified Identity Strip */}
         <div className="bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 rounded-3xl p-7 text-white shadow-xl relative overflow-hidden border border-blue-800/40">
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -1528,13 +1574,18 @@ export default function ApplicantDashboard() {
       {/* DETAILED MULTI-SECTION ADMISSION FORM MODAL */}
       <DetailedAdmissionFormModal
         isOpen={isAdmissionModalOpen}
-        onClose={() => setIsAdmissionModalOpen(false)}
+        onClose={() => {
+          setIsAdmissionModalOpen(false);
+          setResumingDraft(null);
+        }}
         program={selectedAdmissionProgram}
         courses={programs}
         user={currentUser}
         userData={userData}
+        initialDraft={resumingDraft}
         onSuccess={(appId) => {
           setIsAdmissionModalOpen(false);
+          setResumingDraft(null);
           setAdmissionSuccess(`Admission application submitted successfully! Tracking ID: ${appId}`);
           setActiveTab('submissions');
         }}

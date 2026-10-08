@@ -761,4 +761,134 @@ export async function reuploadAdmissionDocument(
   }
 }
 
+/**
+ * Save or update an admission application draft
+ */
+export async function saveAdmissionDraft(
+  payload: Partial<ApplicantRegistrationPayload>,
+  currentStep: number,
+  existingDraftId?: string,
+  applicantUid?: string
+): Promise<string> {
+  const cleanEmail = (payload.email || '').toLowerCase().trim();
+  const cleanCnic = payload.cnic ? formatCnic(payload.cnic) : '';
+  
+  let draftId = existingDraftId;
+  let appRef;
+
+  if (draftId) {
+    appRef = doc(db, 'admission_applications', draftId);
+  } else {
+    // Check if a draft already exists for this user
+    if (applicantUid) {
+      const q = query(
+        collection(db, 'admission_applications'),
+        where('applicantUid', '==', applicantUid),
+        where('status', '==', 'draft')
+      );
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        draftId = snap.docs[0].id;
+        appRef = doc(db, 'admission_applications', draftId);
+      }
+    }
+    
+    if (!draftId) {
+      appRef = doc(collection(db, 'admission_applications'));
+      draftId = appRef.id;
+    }
+  }
+
+  const draftData: Record<string, any> = {
+    id: draftId,
+    status: 'draft',
+    currentStep,
+    updatedAt: serverTimestamp(),
+    ...(applicantUid ? { applicantUid } : {}),
+    ...(payload.name ? { fullName: payload.name.trim(), name: payload.name.trim() } : {}),
+    ...(payload.fatherName ? { fatherName: payload.fatherName.trim() } : {}),
+    ...(payload.motherName ? { motherName: payload.motherName.trim() } : {}),
+    ...(cleanCnic ? { cnic: cleanCnic } : {}),
+    ...(payload.dob ? { dob: payload.dob } : {}),
+    ...(payload.phone ? { phone: payload.phone.trim() } : {}),
+    ...(cleanEmail ? { email: cleanEmail } : {}),
+    ...(payload.gender ? { gender: payload.gender } : {}),
+    ...(payload.religion ? { religion: payload.religion } : {}),
+    ...(payload.nationality ? { nationality: payload.nationality } : {}),
+    ...(payload.domicile ? { domicile: payload.domicile } : {}),
+    ...(payload.permanentAddress ? { permanentAddress: payload.permanentAddress } : {}),
+    ...(payload.currentAddress ? { currentAddress: payload.currentAddress } : {}),
+    ...(payload.previousSchool ? { previousSchool: payload.previousSchool } : {}),
+    ...(payload.lastClassPassed ? { lastClassPassed: payload.lastClassPassed } : {}),
+    ...(payload.lastPassingYear ? { lastPassingYear: payload.lastPassingYear } : {}),
+    ...(payload.academicRecords ? { academicRecords: payload.academicRecords } : {}),
+    ...(payload.campusDivision ? { campusDivision: payload.campusDivision } : {}),
+    ...(payload.degreeLevel ? { degreeLevel: payload.degreeLevel } : {}),
+    ...(payload.course ? { course: payload.course, enrolledProgram: payload.course } : {}),
+    ...(payload.programId ? { programId: payload.programId } : {}),
+    ...(payload.shiftPreference ? { shiftPreference: payload.shiftPreference } : {}),
+    ...(payload.guardianName ? { guardianName: payload.guardianName } : {}),
+    ...(payload.guardianCnic ? { guardianCnic: formatCnic(payload.guardianCnic) } : {}),
+    ...(payload.relationToStudent ? { relationToStudent: payload.relationToStudent } : {}),
+    ...(payload.guardianOccupation ? { guardianOccupation: payload.guardianOccupation } : {}),
+    ...(payload.guardianIncome ? { guardianIncome: payload.guardianIncome } : {}),
+    ...(payload.guardianPhone ? { guardianPhone: payload.guardianPhone } : {}),
+    ...(payload.emergencyContactName ? { emergencyContactName: payload.emergencyContactName } : {}),
+    ...(payload.emergencyContactRelation ? { emergencyContactRelation: payload.emergencyContactRelation } : {}),
+    ...(payload.emergencyContactPhone ? { emergencyContactPhone: payload.emergencyContactPhone } : {}),
+    ...(payload.feeChallanNo ? { feeChallanNo: payload.feeChallanNo } : {}),
+    ...(payload.feeBankName ? { feeBankName: payload.feeBankName } : {}),
+    ...(payload.feeDepositDate ? { feeDepositDate: payload.feeDepositDate } : {}),
+    ...(payload.feeAmount ? { feeAmount: payload.feeAmount } : {}),
+    ...(payload.medicalHistory ? { medicalHistory: payload.medicalHistory } : {}),
+    ...(payload.siblingInfo ? { siblingInfo: payload.siblingInfo } : {}),
+    ...(payload.photoBase64 ? { photoBase64: payload.photoBase64 } : {}),
+    ...(payload.candidateCnicDoc ? { candidateCnicDoc: payload.candidateCnicDoc } : {}),
+    ...(payload.parentCnicDoc ? { parentCnicDoc: payload.parentCnicDoc } : {}),
+    ...(payload.lastExamDmcDoc ? { lastExamDmcDoc: payload.lastExamDmcDoc } : {}),
+    ...(payload.slcDoc ? { slcDoc: payload.slcDoc } : {}),
+    ...(payload.feeChallanDoc ? { feeChallanDoc: payload.feeChallanDoc } : {}),
+    ...(payload.nocEquivalenceDoc ? { nocEquivalenceDoc: payload.nocEquivalenceDoc } : {}),
+    ...(payload.message ? { message: payload.message } : {}),
+  };
+
+  try {
+    await setDoc(appRef, draftData, { merge: true });
+  } catch (err: any) {
+    console.warn("Save draft warning:", err);
+  }
+
+  return draftId;
+}
+
+/**
+ * Subscribe to candidate draft applications
+ */
+export function subscribeToApplicantDrafts(
+  applicantUid: string,
+  applicantEmail: string,
+  callback: (drafts: AdmissionApplication[]) => void
+): () => void {
+  const colRef = collection(db, 'admission_applications');
+  const cleanEmail = (applicantEmail || '').toLowerCase().trim();
+
+  // Query drafts by UID
+  const qUid = query(colRef, where('applicantUid', '==', applicantUid), where('status', '==', 'draft'));
+  
+  let draftsMap = new Map<string, AdmissionApplication>();
+
+  const unsubUid = onSnapshot(qUid, (snap) => {
+    snap.docs.forEach(d => {
+      draftsMap.set(d.id, { id: d.id, ...d.data() } as AdmissionApplication);
+    });
+    callback(Array.from(draftsMap.values()));
+  }, (err) => {
+    console.warn("Drafts subscription warning:", err);
+  });
+
+  return () => {
+    unsubUid();
+  };
+}
+
 
