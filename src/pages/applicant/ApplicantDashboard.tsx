@@ -20,6 +20,7 @@ import ScholarshipApplicationModal from '../../components/scholarship/Scholarshi
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import DetailedAdmissionFormModal from '../../components/applicant/DetailedAdmissionFormModal';
 import imageCompression from 'browser-image-compression';
+import { validateImageFileSize } from '../../utils/imageValidation';
 import { 
   ShieldCheck, 
   User, 
@@ -204,6 +205,12 @@ export default function ApplicantDashboard() {
     if (!file) return;
 
     setAdmissionError(null);
+    const validation = validateImageFileSize(file, 2);
+    if (!validation.valid) {
+      setAdmissionError(validation.errorMessage || 'File exceeds the Firestore 2MB limit. Please choose a smaller file.');
+      return;
+    }
+
     setCompressing(slotName);
 
     try {
@@ -243,6 +250,12 @@ export default function ApplicantDashboard() {
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const validation = validateImageFileSize(file, 2);
+    if (!validation.valid) {
+      setAdmissionError(validation.errorMessage || 'File exceeds the Firestore 2MB limit.');
+      return;
+    }
 
     setReuploadingAppId(applicationId);
     setReuploadingSlotKey(docKey);

@@ -17,6 +17,7 @@ import {
   subscribeFormConfig
 } from '../services/formConfigService';
 import imageCompression from 'browser-image-compression';
+import { UploadProgressIndicator } from './common/UploadProgressIndicator';
 import { 
   CheckCircle2, 
   Loader2, 
@@ -879,10 +880,7 @@ export default function AdmissionForm() {
             </div>
 
             {compressingSlot && (
-              <p className="text-xs text-blue-900 font-semibold flex items-center gap-2 pt-1 animate-pulse">
-                <Loader2 className="w-4 h-4 animate-spin text-blue-900" /> 
-                Optimizing &amp; compressing {compressingSlot}...
-              </p>
+              <UploadProgressIndicator label={`Optimizing & Compressing ${compressingSlot}...`} subtext="Automatically resizing and compressing image for instant upload (<300KB)" />
             )}
           </div>
 

@@ -12,7 +12,9 @@ import {
   cleanCnicDigits 
 } from '../../services/applicantService';
 import imageCompression from 'browser-image-compression';
+import { validateImageFileSize } from '../../utils/imageValidation';
 import DocumentViewerModal from '../common/DocumentViewerModal';
+import { UploadProgressIndicator } from '../common/UploadProgressIndicator';
 
 interface DetailedAdmissionFormModalProps {
   isOpen: boolean;
@@ -166,6 +168,12 @@ export default function DetailedAdmissionFormModal({
     if (!file) return;
 
     setFormError(null);
+    const validation = validateImageFileSize(file, 2);
+    if (!validation.valid) {
+      setFormError(validation.errorMessage || 'File exceeds the Firestore 2MB limit. Please choose a smaller file.');
+      return;
+    }
+
     setCompressingSlot(slotTitle);
 
     try {
@@ -1607,6 +1615,8 @@ function DocumentUploadCard({
             </button>
           </div>
         </div>
+      ) : isCompressing ? (
+        <UploadProgressIndicator label={`Optimizing & Compressing ${title}...`} subtext="Automatically resizing and compressing image for instant upload (<300KB)" />
       ) : (
         /* Document upload drop button */
         <div>
@@ -1616,17 +1626,8 @@ function DocumentUploadCard({
             onClick={() => fileInputRef.current?.click()}
             className="w-full py-3 px-4 rounded-xl border border-dashed border-slate-300 hover:border-blue-600 bg-white hover:bg-blue-50/40 text-slate-700 transition flex items-center justify-center gap-2 cursor-pointer font-bold text-xs"
           >
-            {isCompressing ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin text-blue-900" />
-                <span>Compressing Document...</span>
-              </>
-            ) : (
-              <>
-                {isPhoto ? <Camera className="w-4 h-4 text-blue-900" /> : <Upload className="w-4 h-4 text-blue-900" />}
-                <span>Upload {isPhoto ? 'Passport Photo' : 'Document Scan'}</span>
-              </>
-            )}
+            {isPhoto ? <Camera className="w-4 h-4 text-blue-900" /> : <Upload className="w-4 h-4 text-blue-900" />}
+            <span>Upload {isPhoto ? 'Passport Photo' : 'Document Scan'}</span>
           </button>
         </div>
       )}

@@ -367,7 +367,7 @@ export default function ScholarshipPage() {
     } catch (err: any) {
       console.error('Error submitting scholarship application:', err);
       if (err?.code === 'invalid-argument' || err?.message?.includes('exceeds') || err?.message?.includes('maximum size')) {
-        setErrorMsg('Uploaded documents exceed Firestore document size limit (1MB). Please upload smaller or compressed photos.');
+        setErrorMsg('Uploaded documents exceed Firestore document size limit (2MB). Please upload smaller or compressed photos.');
       } else {
         setErrorMsg(err?.message || 'Failed to submit application. Please check your connection and try again.');
       }
