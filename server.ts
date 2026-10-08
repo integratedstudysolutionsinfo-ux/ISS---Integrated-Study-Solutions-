@@ -19,6 +19,16 @@ async function startServer() {
   // Mount API endpoints
   app.use('/api/newsletter', newsletterRouter);
 
+  app.all('/api/admin/cleanup-stale-drafts', async (req, res) => {
+    try {
+      const { processStaleDrafts } = await import('./src/services/staleDraftCleanupService.js');
+      const result = await processStaleDrafts();
+      res.json({ success: true, ...result });
+    } catch (error: any) {
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
   // Mount Vite middleware in development
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

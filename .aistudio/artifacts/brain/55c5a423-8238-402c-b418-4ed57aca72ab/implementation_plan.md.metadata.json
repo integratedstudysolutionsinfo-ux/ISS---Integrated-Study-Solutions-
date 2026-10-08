@@ -1,6 +1,6 @@
 {
-  "summary":  "Implementation plan for resuming application status, draft auto-saving, and dashboard banner prompt for returning candidates.",
-  "updatedAt":  "2026-10-08T13:59:54.071220835Z",
+  "summary":  "Implementation plan for a scheduled Firebase Cloud Function (weekly cron) to identify stale draft applications inactive for 30+ days, send warning emails at 27 days, and clean up expired drafts.",
+  "updatedAt":  "2026-10-08T14:04:57.098444082Z",
   "requestFeedback":  true,
   "userFacing":  true
 }
