@@ -16,9 +16,26 @@ import {
   signInWithEmailAndPassword,
   updateProfile
 } from 'firebase/auth';
-import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { ref, uploadString, getDownloadURL } from 'firebase/storage';
+import { auth, db, storage, handleFirestoreError, OperationType } from '../firebase';
 import { AdmissionApplication } from '../types';
 import { ScholarshipRegistration } from './scholarshipTestService';
+
+export async function uploadBase64IfNeeded(base64Str: string | undefined, pathPrefix: string, docName: string): Promise<string> {
+  if (!base64Str || !base64Str.startsWith('data:')) {
+    return base64Str || '';
+  }
+  try {
+    const storagePath = `admission_docs/${pathPrefix}/${docName}_${Date.now()}`;
+    const storageRef = ref(storage, storagePath);
+    await uploadString(storageRef, base64Str, 'data_url');
+    const downloadUrl = await getDownloadURL(storageRef);
+    return downloadUrl;
+  } catch (err) {
+    console.error(`Failed to upload ${docName} to storage:`, err);
+    throw new Error(`Failed to upload document (${docName}) to Firebase Storage. Please ensure Firebase Storage is enabled or files are smaller.`);
+  }
+}
 
 export function formatCnic(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 13);
@@ -147,6 +164,37 @@ export async function registerApplicantAndSubmitAdmission(
     throw new Error('Failed to resolve applicant authentication.');
   }
 
+  // 1.5. Upload base64 documents and images to Firebase Storage in parallel
+  const storageFolder = uid || cleanCnic || 'applicant_' + Date.now();
+  const [
+    photoUrl,
+    candidateCnicUrl,
+    parentCnicUrl,
+    lastExamDmcUrl,
+    slcUrl,
+    feeChallanUrl,
+    nocEquivalenceUrl
+  ] = await Promise.all([
+    uploadBase64IfNeeded(payload.photoBase64, storageFolder, 'photo'),
+    uploadBase64IfNeeded(payload.candidateCnicDoc, storageFolder, 'candidateCnic'),
+    uploadBase64IfNeeded(payload.parentCnicDoc, storageFolder, 'parentCnic'),
+    uploadBase64IfNeeded(payload.lastExamDmcDoc, storageFolder, 'lastExamDmc'),
+    uploadBase64IfNeeded(payload.slcDoc, storageFolder, 'slc'),
+    uploadBase64IfNeeded(payload.feeChallanDoc, storageFolder, 'feeChallan'),
+    uploadBase64IfNeeded(payload.nocEquivalenceDoc, storageFolder, 'nocEquivalence')
+  ]);
+
+  const processedDynamicDocs: Record<string, string> = {};
+  if (payload.dynamicDocuments && Object.keys(payload.dynamicDocuments).length > 0) {
+    const dynamicKeys = Object.keys(payload.dynamicDocuments);
+    const dynamicUrls = await Promise.all(
+      dynamicKeys.map(key => uploadBase64IfNeeded(payload.dynamicDocuments![key], storageFolder, `dynamic_${key}`))
+    );
+    dynamicKeys.forEach((key, idx) => {
+      processedDynamicDocs[key] = dynamicUrls[idx];
+    });
+  }
+
   // 2. Set/Update user profile in users/{uid} as applicant
   const userRef = doc(db, 'users', uid);
   const existingUserDoc = await getDoc(userRef);
@@ -169,7 +217,7 @@ export async function registerApplicantAndSubmitAdmission(
     cnic: cleanCnic,
     dob: payload.dob,
     phone: payload.phone.trim(),
-    photoBase64: payload.photoBase64 || '',
+    photoBase64: photoUrl,
     programApplied: payload.course,
     updatedAt: serverTimestamp(),
     ...(existingUserDoc.exists() ? {} : { createdAt: serverTimestamp() })
@@ -232,18 +280,18 @@ export async function registerApplicantAndSubmitAdmission(
     medicalHistory: payload.medicalHistory || 'None',
     siblingInfo: payload.siblingInfo || '',
 
-    // Uploaded Documents
-    photoBase64: payload.photoBase64 || '',
-    candidateCnicDoc: payload.candidateCnicDoc || '',
-    parentCnicDoc: payload.parentCnicDoc || '',
-    lastExamDmcDoc: payload.lastExamDmcDoc || '',
-    slcDoc: payload.slcDoc || '',
-    feeChallanDoc: payload.feeChallanDoc || '',
-    nocEquivalenceDoc: payload.nocEquivalenceDoc || '',
+    // Uploaded Documents (Storage URLs)
+    photoBase64: photoUrl,
+    candidateCnicDoc: candidateCnicUrl,
+    parentCnicDoc: parentCnicUrl,
+    lastExamDmcDoc: lastExamDmcUrl,
+    slcDoc: slcUrl,
+    feeChallanDoc: feeChallanUrl,
+    nocEquivalenceDoc: nocEquivalenceUrl,
 
     message: payload.message?.trim() || '',
     customFields: payload.customFields || {},
-    dynamicDocuments: payload.dynamicDocuments || {},
+    dynamicDocuments: processedDynamicDocs,
     status: 'verification_pending',
     submittedAt: serverTimestamp(),
     createdAt: serverTimestamp(),
@@ -700,6 +748,7 @@ export async function reuploadAdmissionDocument(
   base64Url: string,
   applicantUid?: string
 ): Promise<void> {
+  const finalUrl = await uploadBase64IfNeeded(base64Url, applicationId, docKey);
   const appRef = doc(db, 'admission_applications', applicationId);
   const snap = await getDoc(appRef);
   if (!snap.exists()) {
@@ -713,22 +762,22 @@ export async function reuploadAdmissionDocument(
 
   // Top-level standard docs
   if (docKey === 'photo' || docKey === 'photoBase64') {
-    updatePayload.photoBase64 = base64Url;
+    updatePayload.photoBase64 = finalUrl;
   } else if (docKey === 'candidateCnicDoc') {
-    updatePayload.candidateCnicDoc = base64Url;
+    updatePayload.candidateCnicDoc = finalUrl;
   } else if (docKey === 'parentCnicDoc') {
-    updatePayload.parentCnicDoc = base64Url;
+    updatePayload.parentCnicDoc = finalUrl;
   } else if (docKey === 'lastExamDmcDoc') {
-    updatePayload.lastExamDmcDoc = base64Url;
+    updatePayload.lastExamDmcDoc = finalUrl;
   } else if (docKey === 'slcDoc') {
-    updatePayload.slcDoc = base64Url;
+    updatePayload.slcDoc = finalUrl;
   } else if (docKey === 'feeChallanDoc') {
-    updatePayload.feeChallanDoc = base64Url;
+    updatePayload.feeChallanDoc = finalUrl;
   } else if (docKey === 'nocEquivalenceDoc') {
-    updatePayload.nocEquivalenceDoc = base64Url;
+    updatePayload.nocEquivalenceDoc = finalUrl;
   } else {
     // Dynamic or provision docs
-    updatePayload[`dynamicDocuments.${docKey}`] = base64Url;
+    updatePayload[`dynamicDocuments.${docKey}`] = finalUrl;
   }
 
   // Also update in provisionRequestedDocs if applicable
@@ -738,7 +787,7 @@ export async function reuploadAdmissionDocument(
         return {
           ...pDoc,
           status: 'uploaded',
-          fileUrl: base64Url,
+          fileUrl: finalUrl,
           uploadedAt: new Date().toISOString()
         };
       }
@@ -752,7 +801,7 @@ export async function reuploadAdmissionDocument(
   if (applicantUid && (docKey === 'photo' || docKey === 'photoBase64')) {
     try {
       await setDoc(doc(db, 'users', applicantUid), {
-        photoBase64: base64Url,
+        photoBase64: finalUrl,
         updatedAt: serverTimestamp()
       }, { merge: true });
     } catch (e) {
@@ -774,7 +823,7 @@ export async function saveAdmissionDraft(
   const cleanCnic = payload.cnic ? formatCnic(payload.cnic) : '';
   
   let draftId = existingDraftId;
-  let appRef;
+  let appRef: any;
 
   if (draftId) {
     appRef = doc(db, 'admission_applications', draftId);
@@ -858,7 +907,7 @@ export async function saveAdmissionDraft(
     console.warn("Save draft warning:", err);
   }
 
-  return draftId;
+  return draftId || '';
 }
 
 /**

@@ -1,6 +1,6 @@
 {
-  "summary":  "Implementation plan for a scheduled Firebase Cloud Function (weekly cron) to identify stale draft applications inactive for 30+ days, send warning emails at 27 days, and clean up expired drafts.",
-  "updatedAt":  "2026-10-08T14:04:57.098444082Z",
+  "summary":  "Implementation plan for client-side image compression and resizing before uploading to Firebase Storage to optimize platform speed and ensure application submissions complete well within 10 seconds.",
+  "updatedAt":  "2026-10-08T16:04:12.062639094Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

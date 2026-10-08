@@ -1,21 +1,15 @@
-# Implementation Plan - Scheduled Firebase Cloud Function for Stale Draft Cleanup
+# Implementation Plan - Client-Side Image Compression & Performance Optimization
 
-## Overview
-Implement a Firebase Cloud Function using Firebase Functions v2 (`onSchedule` / PubSub) that runs weekly to identify draft admission applications that have not been updated or accessed in more than 30 days (or send warning emails at 27 days of inactivity).
+To make the platform lightning fast and ensure application submission completes well within 10 seconds, we will implement client-side image compression and resizing before uploading files to Firebase Storage. Large base64 images/scans uploaded by candidates can be several megabytes; compressing them into optimized JPEGs (e.g., max width 1200px, 80% quality) reduces payload sizes by 80-90%, drastically accelerating storage upload speeds and network transfer.
 
 ## Proposed Changes
 
-### 1. Cloud Functions Setup (`functions/`)
-- Create a Firebase Functions project structure if not already present (`functions/package.json`, `functions/src/index.ts`).
-- Install `firebase-functions` and `firebase-admin`.
+### 1. Image Compression Utility (`src/utils/imageCompressor.ts`)
+- Create a helper utility that takes a base64 data URL or File object, draws it onto an HTML Canvas scaled down to a maximum dimension (e.g., 1200px width/height), and exports it as a compressed JPEG data URL (quality `0.8`).
+- Skip compression for non-image files (like PDFs).
 
-### 2. Stale Draft Cleanup Scheduled Function
-- **Schedule**: Weekly cron (`0 2 * * 0` - every Sunday at 2 AM).
-- **Logic**:
-  1. Query `admission_applications` where `status == 'draft'`.
-  2. Check `updatedAt` or `createdAt` timestamp.
-  3. If inactive for `>= 27 days` and `< 30 days` (and warning email not yet sent), send a reminder/warning email to the candidate.
-  4. If inactive for `>= 30 days`, delete the stale draft application document from Firestore to free up storage.
+### 2. Update `applicantService.ts`
+- Integrate `compressImageBase64` into `uploadBase64IfNeeded` so any photo or document uploaded is automatically compressed and optimized before hitting Firebase Storage.
 
-### 3. Documentation & Deployment Script
-- Provide instructions and deployment configuration (`firebase.json` functions entry).
+### 3. Verification
+- Test compile and lint to ensure zero TypeScript errors.
