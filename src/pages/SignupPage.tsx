@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { 
   createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword,
+  signInWithEmailAndPassword, 
   updateProfile 
 } from 'firebase/auth';
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
@@ -25,13 +25,23 @@ import {
   ShieldCheck,
   GraduationCap,
   Sparkles,
-  Building2,
-  FileCheck
+  Award,
+  Send,
+  FileCheck,
+  Check,
+  Info,
+  HelpCircle
 } from 'lucide-react';
 
 export default function SignupPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { currentUser, userData, refreshUserData } = useAuth();
+
+  const intent = searchParams.get('intent') || ''; // 'admission' | 'scholarship' | 'scholarship-test'
+  const redirectParam = searchParams.get('redirect') || '';
+  const programId = searchParams.get('programId') || '';
+  const testId = searchParams.get('testId') || '';
 
   const [formData, setFormData] = useState({
     name: '',
@@ -48,10 +58,18 @@ export default function SignupPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // If already logged in, redirect based on role
+  // If already logged in, redirect directly to form or portal
   React.useEffect(() => {
     if (currentUser) {
-      if (userData?.role === 'applicant') {
+      if (intent === 'scholarship' || redirectParam === '/scholarships' || redirectParam === '/scholarship') {
+        navigate('/scholarships', { replace: true });
+      } else if (intent === 'admission' || redirectParam === '/apply' || redirectParam === '/admission-form') {
+        navigate('/apply', { replace: true });
+      } else if (intent === 'scholarship-test') {
+        navigate(testId ? `/scholarship-test-runner/${testId}` : '/scholarship-tests', { replace: true });
+      } else if (redirectParam) {
+        navigate(redirectParam, { replace: true });
+      } else if (userData?.role === 'applicant') {
         navigate('/applicant', { replace: true });
       } else if (userData?.role === 'student') {
         navigate('/student', { replace: true });
@@ -61,7 +79,7 @@ export default function SignupPage() {
         navigate('/teacher', { replace: true });
       }
     }
-  }, [currentUser, userData, navigate]);
+  }, [currentUser, userData, intent, redirectParam, testId, navigate]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -70,6 +88,22 @@ export default function SignupPage() {
     } else {
       setFormData(prev => ({ ...prev, [name]: value }));
     }
+  };
+
+  const getTargetUrlAfterSignup = () => {
+    if (intent === 'scholarship' || redirectParam === '/scholarships' || redirectParam === '/scholarship') {
+      return '/scholarships';
+    }
+    if (intent === 'admission' || redirectParam === '/apply' || redirectParam === '/admission-form') {
+      return '/apply';
+    }
+    if (intent === 'scholarship-test') {
+      return testId ? `/scholarship-test-runner/${testId}` : '/scholarship-tests';
+    }
+    if (redirectParam) {
+      return redirectParam;
+    }
+    return '/applicant';
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -85,7 +119,7 @@ export default function SignupPage() {
     const pass = formData.password.trim();
     const confirmPass = formData.confirmPassword.trim();
 
-    // Validations
+    // Strict Validations
     if (!cleanName) {
       setErrorMsg('Please enter your complete legal name.');
       return;
@@ -135,7 +169,7 @@ export default function SignupPage() {
             const signCred = await signInWithEmailAndPassword(auth, cleanEmail, pass);
             uid = signCred.user.uid;
           } catch {
-            throw new Error('An account with this email already exists. Please log in with your existing password or use another email.');
+            throw new Error('An account with this email already exists. Please log in using your existing password, or click "Log In to Portal" below.');
           }
         } else {
           throw authErr;
@@ -151,7 +185,7 @@ export default function SignupPage() {
       const existingDoc = await getDoc(userRef);
       const existingRole = existingDoc.data()?.role;
 
-      // Preserve role if already a registered student, otherwise set applicant
+      // Preserve role if already an elevated user, otherwise applicant
       const roleToSet = (existingRole === 'student' || existingRole === 'admin' || existingRole === 'teacher')
         ? existingRole
         : 'applicant';
@@ -173,7 +207,8 @@ export default function SignupPage() {
       }, { merge: true });
 
       await refreshUserData();
-      navigate('/applicant', { replace: true });
+      const targetUrl = getTargetUrlAfterSignup();
+      navigate(targetUrl, { replace: true });
     } catch (err: any) {
       console.error('Candidate signup error:', err);
       setErrorMsg(err.message || 'Failed to create candidate account. Please verify your details.');
@@ -182,14 +217,16 @@ export default function SignupPage() {
     }
   };
 
+  const loginUrl = `/login${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+
   return (
-    <div className="min-h-screen bg-slate-900 font-['Poppins',sans-serif] py-12 px-4 sm:px-6 lg:px-8 flex flex-col justify-center relative overflow-hidden">
+    <div className="min-h-screen bg-slate-900 font-['Poppins',sans-serif] py-10 px-4 sm:px-6 lg:px-8 flex flex-col justify-center relative overflow-hidden">
       
       {/* Background Decorative Blur Orbs */}
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
-      <div className="max-w-xl w-full mx-auto relative z-10 space-y-6">
+      <div className="max-w-2xl w-full mx-auto relative z-10 space-y-6">
         
         {/* Top Header & Crest */}
         <div className="text-center space-y-2">
@@ -199,34 +236,129 @@ export default function SignupPage() {
             </div>
           </Link>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-serif tracking-tight mt-3">
-            Create Candidate Account
+            Candidate Account Registration
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
-            Stage 1 of Admissions: Register your verified institutional identity to browse programs, submit admission forms, and apply for scholarship exams.
+          <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
+            {intent === 'scholarship'
+              ? 'Candidate registration is required prior to applying for Academy Scholarships & Diagnostic Tests.'
+              : intent === 'admission'
+              ? 'Candidate registration is required prior to submitting your formal Admission Application.'
+              : 'Register your verified institutional candidate identity to browse coaching programs, apply for admissions, and take scholarship screening exams.'}
           </p>
         </div>
 
-        {/* Process Stepper Indicator */}
-        <div className="grid grid-cols-2 gap-3 p-2 bg-slate-800/80 rounded-2xl border border-slate-700/80 text-xs">
-          <div className="p-3 bg-blue-900/60 border border-blue-500/40 rounded-xl flex items-center gap-2.5 text-white">
-            <div className="w-6 h-6 rounded-full bg-blue-500 text-white font-bold text-xs flex items-center justify-center shrink-0">
-              1
+        {/* PROMINENT INSTRUCTION BANNER & STEP GUIDE */}
+        <div className="bg-gradient-to-br from-blue-950/90 via-slate-900 to-indigo-950/90 rounded-3xl border border-amber-500/30 p-5 sm:p-6 shadow-2xl space-y-5 text-white">
+          
+          {/* Banner Header with Intent Badge */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-700/80">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-black shrink-0">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-amber-300">
+                  Signup Prior to Application is Required
+                </h2>
+                <p className="text-[11px] text-slate-300">
+                  Follow this 3-stage process to complete and track your application
+                </p>
+              </div>
             </div>
-            <div>
-              <strong className="block text-xs font-bold text-sky-200">Stage 1: Signup</strong>
-              <span className="text-[10px] text-slate-300">Bio &amp; Credentials</span>
+
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-sky-300 text-xs font-bold">
+              {intent === 'scholarship' ? (
+                <>
+                  <Award className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Scholarship Flow</span>
+                </>
+              ) : intent === 'admission' ? (
+                <>
+                  <Send className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Admission Flow</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Admissions 2026-27</span>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="p-3 bg-slate-800/50 rounded-xl flex items-center gap-2.5 text-slate-400">
-            <div className="w-6 h-6 rounded-full bg-slate-700 text-slate-300 font-bold text-xs flex items-center justify-center shrink-0">
-              2
+          {/* 3-Step Visual Process Guide */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+            
+            {/* Step 1 */}
+            <div className="p-3 bg-blue-900/40 border border-blue-500/40 rounded-2xl space-y-1 relative">
+              <div className="flex items-center justify-between">
+                <span className="w-5 h-5 rounded-full bg-blue-500 text-white font-bold text-[11px] flex items-center justify-center shrink-0">
+                  1
+                </span>
+                <span className="text-[10px] font-bold text-sky-300 uppercase tracking-wider">Active Stage</span>
+              </div>
+              <strong className="block text-xs font-bold text-white pt-1">1. Create Identity</strong>
+              <p className="text-[11px] text-slate-300 leading-snug">
+                Register with your CNIC/B-Form and contact credentials.
+              </p>
             </div>
-            <div>
-              <strong className="block text-xs font-bold text-slate-300">Stage 2: Application Hub</strong>
-              <span className="text-[10px] text-slate-400">Programs &amp; Scholarships</span>
+
+            {/* Step 2 */}
+            <div className="p-3 bg-slate-800/40 border border-slate-700/60 rounded-2xl space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="w-5 h-5 rounded-full bg-slate-700 text-slate-300 font-bold text-[11px] flex items-center justify-center shrink-0">
+                  2
+                </span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Next Step</span>
+              </div>
+              <strong className="block text-xs font-bold text-slate-200 pt-1">2. Complete Forms</strong>
+              <p className="text-[11px] text-slate-400 leading-snug">
+                Fill official Admission or Scholarship dossier with documents.
+              </p>
+            </div>
+
+            {/* Step 3 */}
+            <div className="p-3 bg-slate-800/40 border border-slate-700/60 rounded-2xl space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="w-5 h-5 rounded-full bg-slate-700 text-slate-300 font-bold text-[11px] flex items-center justify-center shrink-0">
+                  3
+                </span>
+                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Approval</span>
+              </div>
+              <strong className="block text-xs font-bold text-slate-200 pt-1">3. Status &amp; LMS</strong>
+              <p className="text-[11px] text-slate-400 leading-snug">
+                Track verification, print test slips, and access student dashboard.
+              </p>
+            </div>
+
+          </div>
+
+          {/* Requirements Checklist Bar */}
+          <div className="bg-slate-950/60 rounded-2xl p-3.5 border border-slate-800 space-y-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>What You Need To Complete Signup:</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-300">
+              <div className="flex items-center gap-2">
+                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>13-Digit CNIC or B-Form Number</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>Active WhatsApp / Mobile Number</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>Accurate Date of Birth &amp; Father Name</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>Valid Email for Portal Login &amp; Notifications</span>
+              </div>
             </div>
           </div>
+
         </div>
 
         {/* Signup Form Card */}
@@ -246,7 +378,7 @@ export default function SignupPage() {
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                   <User className="w-3.5 h-3.5 text-blue-950" />
-                  <span>Full Name *</span>
+                  <span>Full Legal Name *</span>
                 </label>
                 <input
                   type="text"
@@ -262,7 +394,7 @@ export default function SignupPage() {
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                   <User className="w-3.5 h-3.5 text-blue-950" />
-                  <span>Father's Name *</span>
+                  <span>Father's / Guardian's Name *</span>
                 </label>
                 <input
                   type="text"
@@ -406,7 +538,13 @@ export default function SignupPage() {
                   </>
                 ) : (
                   <>
-                    <span>Create Account &amp; View Programs</span>
+                    <span>
+                      {intent === 'scholarship'
+                        ? 'Create Account & Open Scholarship Form'
+                        : intent === 'admission'
+                        ? 'Create Account & Open Admission Form'
+                        : 'Create Account & View Available Programs'}
+                    </span>
                     <ArrowRight className="w-4 h-4" />
                   </>
                 )}
@@ -417,7 +555,7 @@ export default function SignupPage() {
           {/* Login Redirection Footer */}
           <div className="text-center pt-2 border-t border-slate-100 text-xs text-slate-500">
             Already have an account?{' '}
-            <Link to="/login" className="font-bold text-blue-950 hover:underline">
+            <Link to={loginUrl} className="font-bold text-blue-950 hover:underline">
               Log In to Portal
             </Link>
           </div>
@@ -428,7 +566,7 @@ export default function SignupPage() {
         <div className="p-4 bg-slate-800/60 border border-slate-700 rounded-2xl text-[11px] text-slate-300 flex items-start gap-2.5">
           <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            Candidate accounts allow prospective students to submit admission forms and scholarship petitions. Full student dashboard capabilities (enrolled courses, grades, ID cards) unlock automatically once administrative office registration is completed.
+            Candidate accounts allow prospective students to submit official admission applications and scholarship petitions. Full enrolled student features (courses, LMS tests, roll number slips) activate upon administrative approval.
           </p>
         </div>
 

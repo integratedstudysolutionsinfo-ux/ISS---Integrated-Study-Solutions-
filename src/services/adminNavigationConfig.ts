@@ -73,6 +73,7 @@ export const ADMIN_SIDEBAR_CATEGORIES: AccordionCategory[] = [
       { to: '/admin/student-of-the-month', icon: Star, label: 'Student of the Month', permKey: 'manageStudentOfMonth' },
       { to: '/admin/certificates', icon: Award, label: 'Certificates', permKey: 'manageCertificates' },
       { to: '/admin/id-cards', icon: CreditCard, label: 'ID Cards', permKey: 'manageIdCards' },
+      { to: '/admin/forms', icon: FileText, label: 'Form Builder & Fields', permKey: 'manageAdmissions' },
     ]
   },
   {

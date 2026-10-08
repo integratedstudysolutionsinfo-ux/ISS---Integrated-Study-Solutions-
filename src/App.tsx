@@ -114,6 +114,7 @@ const ManageAdminAccounts = lazy(() => import('./pages/admin/ManageAdminAccounts
 const ChangePasswordPage = lazy(() => import('./pages/admin/ChangePasswordPage'));
 const AdminVerifyPage = lazy(() => import('./pages/admin/AdminVerifyPage'));
 const ManageCommunicationDockets = lazy(() => import('./pages/admin/ManageCommunicationDockets'));
+const ManageFormBuilder = lazy(() => import('./pages/admin/ManageFormBuilder'));
 const StudentDockets = lazy(() => import('./pages/student/StudentDockets'));
 const TeacherDockets = lazy(() => import('./pages/teacher/TeacherDockets'));
 
@@ -199,6 +200,7 @@ export default function App() {
               <Route path="prospectus" element={<ManageProspectus />} />
               <Route path="id-cards" element={<ManageIdCards />} />
               <Route path="certificates" element={<ManageCertificates />} />
+              <Route path="forms" element={<ManageFormBuilder />} />
               <Route path="newsletter" element={<ManageNewsletter />} />
               <Route path="scholarship-results" element={<ManageScholarshipResults />} />
               <Route path="scholarship-registrations" element={<ManageScholarshipRegistrations />} />

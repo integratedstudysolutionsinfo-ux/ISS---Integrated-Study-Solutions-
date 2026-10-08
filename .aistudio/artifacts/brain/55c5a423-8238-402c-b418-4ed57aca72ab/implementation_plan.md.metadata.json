@@ -1,6 +1,6 @@
 {
-  "summary":  "Architectural and UX implementation plan for the two-stage upfront candidate account creation, program & scholarship discovery hub, and verification pipeline.",
-  "updatedAt":  "2026-10-07T15:22:12.567097498Z",
+  "summary":  "Implementation plan for upfront candidate signup enforcement on Admission Form and Scholarship Form clicks with pre-apply instructions banner, authentication checks, and seamless intent-based redirection.",
+  "updatedAt":  "2026-10-07T16:27:46.231221744Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

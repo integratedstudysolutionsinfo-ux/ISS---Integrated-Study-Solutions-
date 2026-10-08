@@ -282,5 +282,10 @@ service cloud.firestore {
     match /communication_dockets/{docketId}/{document=**} {
       allow read, write: if true;
     }
+
+    // 28. Form Configurations (Admission & Scholarship Form Builder)
+    match /form_configs/{configId} {
+      allow read, write: if true;
+    }
   }
 }

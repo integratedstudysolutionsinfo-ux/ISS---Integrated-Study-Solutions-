@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { 
   Lock, 
@@ -12,7 +12,11 @@ import {
   BookOpen, 
   ShieldCheck, 
   Info,
-  ArrowLeft 
+  ArrowLeft,
+  UserPlus,
+  Sparkles,
+  Award,
+  Send
 } from 'lucide-react';
 
 type RoleType = 'student' | 'teacher' | 'admin';
@@ -58,6 +62,11 @@ const ROLES: RoleConfig[] = [
 ];
 
 export default function LoginPage() {
+  const [searchParams] = useSearchParams();
+  const intent = searchParams.get('intent') || '';
+  const redirectParam = searchParams.get('redirect') || '';
+  const testId = searchParams.get('testId') || '';
+
   const [selectedRole, setSelectedRole] = useState<RoleType>('student');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -67,22 +76,32 @@ export default function LoginPage() {
   const { currentUser, userData, signIn } = useAuth();
   const navigate = useNavigate();
 
-  // If already authenticated and the selected portal tab matches their account role, redirect
+  const getRedirectForUser = (role: string) => {
+    if (intent === 'scholarship' || redirectParam === '/scholarships' || redirectParam === '/scholarship') {
+      return '/scholarships';
+    }
+    if (intent === 'admission' || redirectParam === '/apply' || redirectParam === '/admission-form') {
+      return '/apply';
+    }
+    if (intent === 'scholarship-test') {
+      return testId ? `/scholarship-test-runner/${testId}` : '/scholarship-tests';
+    }
+    if (redirectParam) {
+      return redirectParam;
+    }
+    if (role === 'admin') return '/admin';
+    if (role === 'teacher') return '/teacher';
+    if (role === 'applicant') return '/applicant';
+    return '/student';
+  };
+
+  // If already authenticated, redirect
   React.useEffect(() => {
     if (currentUser && userData?.role) {
-      if (userData.role === 'applicant') {
-        navigate('/applicant', { replace: true });
-      } else if (userData.role === selectedRole) {
-        if (userData.role === 'admin') {
-          navigate('/admin', { replace: true });
-        } else if (userData.role === 'teacher') {
-          navigate('/teacher', { replace: true });
-        } else if (userData.role === 'student') {
-          navigate('/student', { replace: true });
-        }
-      }
+      const target = getRedirectForUser(userData.role);
+      navigate(target, { replace: true });
     }
-  }, [currentUser, userData, selectedRole, navigate]);
+  }, [currentUser, userData, intent, redirectParam, testId, navigate]);
 
   const handleRoleSelect = (roleId: RoleType) => {
     setSelectedRole(roleId);
@@ -103,17 +122,8 @@ export default function LoginPage() {
       // Authenticate & resolve user role from Firestore users/{uid}
       const uData = await signIn(cleanEmail, password, selectedRole);
       const actualRole = uData?.role || selectedRole;
-
-      // Redirect directly to the appropriate dashboard
-      if (actualRole === 'admin') {
-        navigate('/admin', { replace: true });
-      } else if (actualRole === 'teacher') {
-        navigate('/teacher', { replace: true });
-      } else if (actualRole === 'applicant') {
-        navigate('/applicant', { replace: true });
-      } else {
-        navigate('/student', { replace: true });
-      }
+      const target = getRedirectForUser(actualRole);
+      navigate(target, { replace: true });
     } catch (err: any) {
       console.error('Login error:', err);
       if (
@@ -412,6 +422,20 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          {/* Candidate Registration Callout */}
+          <div className="mt-5 pt-4 border-t border-slate-100 text-center">
+            <p className="text-xs text-slate-500 mb-2 font-medium">
+              Applying for admission or scholarship? Create your candidate account first.
+            </p>
+            <Link
+              to={`/signup${searchParams.toString() ? `?${searchParams.toString()}` : ''}`}
+              className="inline-flex items-center justify-center gap-1.5 w-full py-2.5 px-4 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300/80 rounded-xl text-xs font-bold transition-colors shadow-2xs"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>New Candidate? Register / Sign Up Prior to Apply</span>
+            </Link>
+          </div>
 
         </div>
 

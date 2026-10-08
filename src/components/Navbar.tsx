@@ -41,6 +41,9 @@ export default function Navbar() {
 
   const currentPath = location.pathname;
 
+  const applyUrl = currentUser ? '/apply' : '/signup?intent=admission&redirect=/apply';
+  const scholarshipUrl = currentUser ? '/scholarships' : '/signup?intent=scholarship&redirect=/scholarships';
+
   const getUserPortalPath = () => {
     if (userData?.role === 'admin') return '/admin';
     if (userData?.role === 'teacher') return '/teacher';
@@ -270,14 +273,14 @@ export default function Navbar() {
                   <span>Admissions Overview</span>
                 </Link>
                 <Link 
-                  to="/apply" 
+                  to={applyUrl} 
                   className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/apply' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
                 >
                   <Send className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                   <span>Apply Online</span>
                 </Link>
                 <Link 
-                  to="/scholarships" 
+                  to={scholarshipUrl} 
                   className={`flex items-center gap-2 px-4 py-2 hover:bg-sky-50 hover:text-sky-600 transition-colors ${currentPath === '/scholarships' ? 'text-sky-600 font-bold bg-sky-50/60' : ''}`}
                 >
                   <Award className="w-3.5 h-3.5 text-amber-500 shrink-0" />
@@ -510,7 +513,7 @@ export default function Navbar() {
               </Link>
               <Link
                 onClick={closeMobileMenu}
-                to="/apply"
+                to={applyUrl}
                 className={`text-xs py-1 transition-colors flex items-center gap-2 ${
                   currentPath === '/apply' ? 'text-amber-300 font-extrabold' : 'text-white hover:text-amber-300 font-semibold'
                 }`}
@@ -520,7 +523,7 @@ export default function Navbar() {
               </Link>
               <Link
                 onClick={closeMobileMenu}
-                to="/scholarships"
+                to={scholarshipUrl}
                 className={`text-xs py-1 transition-colors flex items-center gap-2 ${
                   currentPath === '/scholarships' ? 'text-amber-300 font-extrabold' : 'text-white hover:text-amber-300 font-semibold'
                 }`}

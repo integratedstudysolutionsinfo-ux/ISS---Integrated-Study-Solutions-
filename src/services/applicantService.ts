@@ -146,7 +146,14 @@ export async function registerApplicantAndSubmitAdmission(
     updatedAt: serverTimestamp()
   };
 
-  await setDoc(appRef, applicationData);
+  try {
+    await setDoc(appRef, applicationData);
+  } catch (err: any) {
+    if (err?.code === 'invalid-argument' || err?.message?.includes('exceeds') || err?.message?.includes('maximum size')) {
+      throw new Error('Uploaded documents exceed Firestore document size limit (1MB). Please upload smaller or compressed photos.');
+    }
+    handleFirestoreError(err, OperationType.CREATE, `admission_applications/${appRef.id}`);
+  }
 
   // 4. Also store in admission_enquiries for backward compatibility
   try {

@@ -141,8 +141,8 @@ export default function AdmissionForm() {
 
     try {
       const options = {
-        maxSizeMB: 0.35, // under 350KB
-        maxWidthOrHeight: 1200,
+        maxSizeMB: 0.15, // under 150KB
+        maxWidthOrHeight: 800,
         useWebWorker: true
       };
 

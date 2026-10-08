@@ -1,31 +1,22 @@
-# Upfront Candidate Account Creation & Application Discovery System
+# Upfront Candidate Signup & Pre-Apply Gate for Admission & Scholarship Forms
 
-An end-to-end two-stage admissions and scholarship onboarding workflow where visitors and prospective students first register an institutional candidate account with their verified identity (Name, Father's Name, CNIC, DOB, Phone, Email, Password). Upon account creation, candidates are directed into an applicant discovery hub showing all available coaching programs, scholarship assessment exams, pre-filled application forms, and live multi-stage review trackers.
-
----
+Enforces candidate account creation prior to application submission across all admission and scholarship entry points, paired with a prominent instruction banner and intent-preserving redirection.
 
 ## User Review & Critical Decisions
 
 > [!IMPORTANT]
-> The workflow operates in two distinct, sequential stages to prevent incomplete submissions and enforce candidate identity integrity:
->
-> 1. **Stage 1 — Candidate Account Creation**: Prospective students create their account upfront via `/signup` (or dedicated applicant register links on `/apply` and `/admissions`).
-> 2. **Stage 2 — Application Hub & Submission**: Logged-in candidates access the `/applicant` portal where all available academic programs, scholarship diagnostic tests, and application forms are displayed with pre-filled personal records.
-> 3. **Approval & 1-Click Registration**:
->    - **Scholarship Form**: When approved by admin/sub-admin, the test roll number is published; candidate can view and print their official Test Roll Number Slip (no access to full student portal yet).
->    - **Admission Form**: Candidate is guided to complete physical office formalities; admins can then click **1-Click Register Student** to elevate the role to `student` with an auto-generated roll number, preserving existing credentials and unlocking the Student Dashboard (`/student`).
-
-- **Confirmed Decision 1**: Candidate signup is accessed upfront via a dedicated page (`/signup`) and direct banners on `/apply` and `/admissions`.
-- **Confirmed Decision 2**: Immediately upon account creation or login, candidates are routed to the **Candidate Discovery & Application Hub (`/applicant`)** which displays active programs, scholarship exams, and live application progress trackers.
-- **Confirmed Decision 3**: Candidate credentials (email & password) remain 100% identical when promoted to enrolled students.
+> The following architectural decisions have been aligned based on user clarification:
+> - **Authenticated Candidates**: Logged-in users (`applicant` or `student` role) are routed directly to the respective application form without re-prompting.
+> - **Unauthenticated Visitors**: Clicking any Admission or Scholarship action redirects visitors to `/signup` with clear contextual guidance ("Candidate Registration Required Prior to Application Submission") and preserves form intent.
+> - **Signup Instructions**: A prominent step-by-step banner with a checklist of required identity documents (CNIC, DOB, Contact) is displayed at the top of the signup page.
 
 ---
 
 ## 1. Overview & Core Concept
 
-- **What It Does**: Establishes a transparent, secure applicant onboarding architecture where visitors create an account with verifiable national identity particulars before submitting applications. Post-signup, candidates gain access to a dedicated Applicant Hub containing catalog of available programs, scholarship exams, pre-filled one-click application forms, and real-time application status tracking.
-- **Target Audience**: Prospective students, cadets, and visitors applying for academic coaching cohorts, entry test prep, or merit/need-based scholarships at Integrated Study Solutions (ISS).
-- **Key Value**: Eliminates duplicate identity entries, prevents unauthenticated application spam, provides clear visibility into document verification stages, and allows academy admins to seamlessly transition approved applicants into registered students with 1 click.
+- **What It Does**: Intercepts guest clicks on **Admission Forms** and **Scholarship Admission Forms** across the website (Navbar, Hero, Admissions page, Scholarship Catalog, Test Listings, and Course Detail pages). If the user is unauthenticated, it routes them to `/signup` accompanied by clear instructions stating that account creation is mandatory before applying. Once registered or logged in, the candidate is automatically directed to their chosen application form with their biographical details prefilled.
+- **Target Audience**: Prospective students and parents seeking admission or merit-based scholarship tests.
+- **Key Value**: Guarantees zero orphaned application records, ensures every candidate has verified login credentials, and establishes immediate access to their live application tracking hub.
 
 ---
 
@@ -34,111 +25,88 @@ An end-to-end two-stage admissions and scholarship onboarding workflow where vis
 ### Key User Flows
 
 ```
-[ Visitor on Website ]
-         │
-         ▼
-[ Upfront Signup Page: /signup ] ───► Collects: Name, F/Name, CNIC (13-digit format),
-         │                             DOB, Phone, Email, Password, Confirm Password
-         ▼
-[ Account Provisioned (role: 'applicant') ]
-         │
-         ▼
-[ Candidate Portal Hub: /applicant ]
-   ├── ① Active Programs Catalog ────► Click "Apply Now" ──► Pre-filled Admission Form (Documents Upload)
-   ├── ② Scholarship Tests Catalog ──► Click "Apply" ──────► Pre-filled Scholarship Assessment Form
-   └── ③ Live Application Trackers ──► Status milestones, Office Call letter & Print Roll Slip
-         │
-         ▼
-[ Admin / Sub-Admin Verification ]
-   ├── If Scholarship ──► Approve & Assign Roll No ──► Candidate prints Test Roll Number Slip
-   └── If Admission ───► Review Docs & Physical Call ─► 1-Click Register Student ──► Unlocks /student
+┌─────────────────────────────────────────────────────────────┐
+│ 1. Visitor clicks "Apply Now" / "Scholarship Form"         │
+└──────────────────────────────┬──────────────────────────────┘
+                               │
+                Is user already logged in?
+               ┌───────────────┴───────────────┐
+              YES                              NO
+               │                               │
+┌──────────────▼──────────────┐ ┌──────────────▼──────────────────────────────┐
+│ Direct Application Access   │ │ Guided Signup (/signup?intent=...)          │
+│ • /apply (Admission Form)   │ │ • Prominent "Signup Required" Banner        │
+│ • Modal (Scholarship Form)  │ │ • Step Guide & Document Checklist           │
+│ • Details auto-prefilled    │ │ • Fast 8-Field Identity Form                │
+└─────────────────────────────┘ └──────────────┬──────────────────────────────┘
+                                               │
+                                 Upon successful signup / login
+                                               │
+                                ┌──────────────▼──────────────┐
+                                │ Enters /applicant Hub       │
+                                │ • Opens requested form      │
+                                │ • Live application tracker  │
+                                └─────────────────────────────┘
 ```
 
-### Visual Identity & Layout
-
-- **Color Palette**: Deep ISS Navy (`#0F172A`, `#1E3A8A`), Warm Amber/Gold accents (`#D97706`, `#F59E0B`), Clean Off-White canvas (`#F8FAFC`), Emerald for verified milestones (`#059669`).
-- **Typography**: Display serif headings (`Cinzel` / `Fraunces` inspired academic serif) paired with crisp geometric body typography (`Poppins` / `Plus Jakarta Sans`) and tabular mono figures for CNIC and roll numbers (`tabular-nums font-mono`).
-- **Zero-Pill Discipline**: Metadata, shift timings, and dates use unboxed inline typography with `·` separators instead of noisy decorative chips.
+### Visual Identity & Theme
+- **Pre-Apply Instructions Banner**:
+  - Deep institutional slate background (`bg-slate-900`) with warm amber accents (`border-amber-400/30`, `text-amber-300`).
+  - Clear numbered process indicator: `1. Create Identity` $\to$ `2. Submit Form` $\to$ `3. Track Status`.
+  - Required credentials checklist: Full Name, Father's Name, CNIC / B-Form, DOB, Phone, Gmail, Password.
+- **Contextual Intent Badge**: Displays dynamic context based on entry route (e.g., *"Applying for: Regular Degree / FSC Admission"* or *"Applying for: Merit Scholarship Exam"*).
+- **Zero-Pill & Anti-Slop Discipline**: Clean unboxed typographic layout, high-contrast readable inputs, clear validation feedback, and full accessibility compliance.
 
 ---
 
 ## 3. Key Product Decisions & Trade-Offs
 
-- **Decision 1: Upfront Signup Page (`/signup`) vs Inline Embedded Forms**
-  - *Chosen Approach*: Dedicated, distraction-free Candidate Signup page (`/signup`) with full bio validation, plus smart redirection on public pages (`/apply`, `/admission-form`) that checks authentication state.
-  - *Why*: Ensures candidate accounts are created once, securely stored in Firebase Auth & `users/{uid}`, and enables prospective students to apply for multiple programs or scholarship exams without re-entering their credentials.
-
-- **Decision 2: Dedicated Candidate Discovery Hub (`/applicant`)**
-  - *Chosen Approach*: Candidate portal provides three dynamic sections: (1) Live Progress & Status Tracker, (2) Available Programs & Admission Forms, (3) Available Scholarship Exams & Registration Forms.
-  - *Why*: Provides candidates with a unified command center where they can explore all educational offerings, submit forms with pre-filled personal records, and follow real-time review progress.
-
-- **Decision 3: Seamless Role Promotion (`role: 'applicant'` -> `role: 'student'`)**
-  - *Chosen Approach*: In `AdminAdmissions`, when the admin clicks **Register Student**, the system updates the Firestore user doc `role: 'student'` and syncs records to `students/{uid}` with an auto-generated roll number.
-  - *Why*: The candidate does not need to create a new password or verify another email; logging in with their existing credentials immediately routes them to `/student`.
+- **Decision 1: URL Intent Preservation (`?intent=admission` & `?intent=scholarship&testId=...`)**:
+  - *Chosen Approach*: Pass application intent in URL query parameters during redirect so the candidate does not have to re-select their program or scholarship test after creating an account.
+  - *Why*: Frictionless conversion; ensures the applicant lands directly on their desired form post-signup.
+- **Decision 2: Controller-Level Route Guarding**:
+  - *Chosen Approach*: Apply authentication checks in `ApplyPage.tsx`, `Admissions.tsx`, `ScholarshipPage.tsx`, `ScholarshipTestsPage.tsx`, and `Navbar.tsx`.
+  - *Why*: Prevents unauthenticated users from bypassing the signup step via direct URL access or deep links.
 
 ---
 
 ## 4. Technical Architecture & Data Strategy
 
-### System Component Architecture
-
 ```
-┌────────────────────────────────────────────────────────────────────────┐
-│                          Client Application                            │
-│                                                                        │
-│   ┌───────────────────┐    ┌────────────────────┐    ┌─────────────┐   │
-│   │   /signup Page    │    │  /applicant Portal │    │ /login Page │   │
-│   │ (Upfront Register)│    │ (Discovery Hub)    │    │ (Multi-role)│   │
-│   └─────────┬─────────┘    └─────────┬──────────┘    └──────┬──────┘   │
-│             │                        │                      │          │
-│             ▼                        ▼                      ▼          │
-│   ┌────────────────────────────────────────────────────────────────┐   │
-│   │           AuthContext & ProtectedRoute Security Engine         │   │
-│   │    - Role 'applicant': restricted to /applicant hub & forms    │   │
-│   │    - Role 'student': unlocked full student portal (/student)   │   │
-│   │    - Role 'admin' / 'teacher': administrative portals          │   │
-│   └────────────────────────────────┬───────────────────────────────┘   │
-└────────────────────────────────────┼───────────────────────────────────┘
-                                     │
-                                     ▼
-┌────────────────────────────────────────────────────────────────────────┐
-│                        Firebase Services                               │
-│                                                                        │
-│  ┌─────────────────────────┐         ┌──────────────────────────────┐  │
-│  │      Firebase Auth      │         │      Cloud Firestore         │  │
-│  │  - Email/Password auth  │         │  - users/{uid}               │  │
-│  │  - UID management       │         │  - admission_applications    │  │
-│  └─────────────────────────┘         │  - scholarship_registrations │  │
-│                                      │  - students/{uid}            │  │
-│                                      │  - programs / tests          │  │
-│                                      └──────────────────────────────┘  │
-└────────────────────────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                            Public Frontend Pages                             │
+│  Navbar  ·  Home CTA  ·  Admissions (/admissions)  ·  Scholarships Catalog   │
+└──────────────────────────────────────┬───────────────────────────────────────┘
+                                       │ Clicks "Admission / Scholarship Form"
+                                       ▼
+┌──────────────────────────────────────────────────────────────────────────────┐
+│                        Auth State Check & Router Guard                       │
+│      useAuth() Hook -> Checks currentUser & userData?.role                   │
+└──────────────────────┬───────────────────────────────────────┬───────────────┘
+                       │ Authenticated                         │ Unauthenticated
+                       ▼                                       ▼
+┌──────────────────────────────────────┐     ┌─────────────────────────────────┐
+│     Application Form Controller      │     │      Signup Page (/signup)      │
+│  • Pre-fills Name, CNIC, Phone, DOB  │     │  • Pre-Apply Instruction Banner │
+│  • Submits to Firestore under UID    │     │  • Preserves ?intent parameter  │
+└──────────────────────────────────────┘     └────────────────┬────────────────┘
+                                                              │ Signup Success
+                                                              ▼
+                                             ┌─────────────────────────────────┐
+                                             │      Applicant Hub / Form       │
+                                             │  • Navigates to targeted form   │
+                                             │  • Status: "Pending Review"     │
+                                             └─────────────────────────────────┘
 ```
 
-### Key Data Models & State Mutations
-
-1. **`users/{uid}` Document**:
-   ```typescript
-   {
-     uid: string;
-     email: string;
-     role: 'applicant' | 'student' | 'teacher' | 'admin';
-     displayName: string;
-     fullName: string;
-     fatherName: string;
-     cnic: string; // XXXXX-XXXXXXX-X
-     dob: string;
-     phone: string;
-     applicantStatus: 'pending' | 'documents_verified' | 'office_visit_scheduled' | 'admitted' | 'rejected';
-     enrollmentStatus: 'applicant' | 'admitted';
-     photoBase64?: string;
-     rollNo?: string; // Populated when promoted to student
-   }
-   ```
-
-2. **`admission_applications/{id}` & `scholarship_registrations/{id}`**:
-   - Stores candidate application records with `applicantUid: uid`.
-   - Admin review updates status to `'approved'` or assigns test roll numbers.
-
-3. **`students/{uid}` Profile**:
-   - Created upon 1-Click Registration by Admin, copying all personal, guardian, and academic fields with assigned student roll number.
+### Key Components to Update
+1. `src/pages/SignupPage.tsx`:
+   - Add prominent "Signup Required Prior to Apply" banner with step guide and requirements checklist.
+   - Read URL search parameters (`intent`, `testId`, `programId`) and automatically redirect to the designated form/hub upon account creation.
+2. `src/pages/ApplyPage.tsx`:
+   - Check authentication state on mount; if guest, immediately redirect to `/signup?intent=admission`.
+   - If authenticated as applicant/student, render the admission form with pre-filled profile data.
+3. `src/pages/ScholarshipPage.tsx` & `src/pages/public/ScholarshipTestsPage.tsx`:
+   - When "Apply for Scholarship" or "Register for Test" is clicked: if authenticated, open test application modal; if guest, navigate to `/signup?intent=scholarship&testId={id}`.
+4. `src/components/Navbar.tsx` & `src/pages/Home.tsx` / `src/pages/Admissions.tsx`:
+   - Align CTA buttons to respect authentication state and route guests to `/signup?intent=...` with seamless feedback.

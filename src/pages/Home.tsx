@@ -40,6 +40,8 @@ const MANTRAS = [
 
 export default function Home() {
   const { currentUser } = useAuth();
+  const applyUrl = currentUser ? '/apply' : '/signup?intent=admission&redirect=/apply';
+  const scholarshipUrl = currentUser ? '/scholarships' : '/signup?intent=scholarship&redirect=/scholarships';
   const [courses, setCourses] = useState<Course[]>([]);
   const [faculty, setFaculty] = useState<FacultyMember[]>([]);
   const [results, setResults] = useState<TopperResult[]>([]);
@@ -423,10 +425,10 @@ export default function Home() {
 
                 <div className="space-y-3 pt-2">
                   <Link 
-                    to="/apply"
+                    to={applyUrl}
                     className="block w-full py-3.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-xl text-center shadow-md hover:shadow-lg transition-all text-sm cursor-pointer"
                   >
-                    Online Admission Form
+                    {currentUser ? 'Online Admission Form' : 'Online Admission Form (Sign Up)'}
                   </Link>
                   
                   <Link 

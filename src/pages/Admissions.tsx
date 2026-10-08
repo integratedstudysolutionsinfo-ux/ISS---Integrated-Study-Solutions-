@@ -1,14 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import AdmissionForm from '../components/AdmissionForm';
 import SectionHeading from '../components/SectionHeading';
 import { getCoachingPrograms } from '../services/programService';
 import { CoachingProgram, getPaymentFrequencyMeta } from '../types';
-import { CheckCircle2, FileText, Award, PhoneCall, ShieldCheck, ArrowRight, Clock, CreditCard, ChevronRight } from 'lucide-react';
+import { CheckCircle2, FileText, Award, PhoneCall, ShieldCheck, ArrowRight, Clock, CreditCard, ChevronRight, UserPlus } from 'lucide-react';
 
 export default function Admissions() {
+  const { currentUser } = useAuth();
   const [programs, setPrograms] = useState<CoachingProgram[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const applyUrl = currentUser ? '/apply' : '/signup?intent=admission&redirect=/apply';
+  const scholarshipUrl = currentUser ? '/scholarships' : '/signup?intent=scholarship&redirect=/scholarships';
 
   useEffect(() => {
     async function loadPrograms() {
@@ -40,13 +45,13 @@ export default function Admissions() {
             Admissions open for Cadet College preparation, Public Service Commission coaching, MDCAT, School &amp; College tuition, and IELTS.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <a 
-              href="/apply" 
+            <Link 
+              to={applyUrl} 
               className="inline-flex items-center gap-2 px-6 py-3 bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm rounded-xl shadow-lg transition-colors cursor-pointer"
             >
-              <span>Submit Online Admission Application</span>
+              <span>{currentUser ? 'Submit Online Admission Application' : 'Apply For Admission (Sign Up)'}</span>
               <span>&rarr;</span>
-            </a>
+            </Link>
             <Link 
               to="/prospectus" 
               className="inline-flex items-center gap-2 px-6 py-3 bg-white/10 hover:bg-white/20 text-white font-bold text-sm rounded-xl border border-white/20 transition-colors backdrop-blur-xs cursor-pointer"
@@ -55,11 +60,11 @@ export default function Admissions() {
               <span>Download Prospectus</span>
             </Link>
             <Link 
-              to="/scholarship" 
+              to={scholarshipUrl} 
               className="inline-flex items-center gap-2 px-6 py-3 bg-sky-500/20 hover:bg-sky-500/30 text-sky-200 font-bold text-sm rounded-xl border border-sky-400/30 transition-colors backdrop-blur-xs cursor-pointer"
             >
               <Award className="w-4 h-4 text-sky-400" />
-              <span>Apply for Scholarship</span>
+              <span>{currentUser ? 'Apply for Scholarship' : 'Scholarship Form (Sign Up)'}</span>
             </Link>
           </div>
         </div>

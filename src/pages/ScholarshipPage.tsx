@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import imageCompression from 'browser-image-compression';
+import { useAuth } from '../context/AuthContext';
 import { 
   GraduationCap, 
   Award, 
@@ -17,7 +18,9 @@ import {
   Copy,
   Check,
   Eye,
-  Trash2
+  Trash2,
+  Lock,
+  UserPlus
 } from 'lucide-react';
 import { submitScholarshipApplication } from '../services/scholarshipService';
 import { 
@@ -28,6 +31,10 @@ import {
 import { ScholarshipApplication } from '../types';
 
 export default function ScholarshipPage() {
+  const { currentUser, userData, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
   const [step, setStep] = useState(1);
   const [submitting, setSubmitting] = useState(false);
   const [successTrackingId, setSuccessTrackingId] = useState<string | null>(null);
@@ -35,12 +42,12 @@ export default function ScholarshipPage() {
 
   // Form State
   const [formData, setFormData] = useState({
-    applicantName: '',
-    fatherName: '',
-    cnic: '',
-    dob: '',
-    phone: '',
-    email: '',
+    applicantName: userData?.displayName || userData?.fullName || '',
+    fatherName: userData?.fatherName || '',
+    cnic: userData?.cnic || '',
+    dob: userData?.dob || '',
+    phone: userData?.phone || '',
+    email: currentUser?.email || userData?.email || '',
     address: '',
     currentSchool: '',
     lastExam: 'Matric / O-Levels',
@@ -51,7 +58,7 @@ export default function ScholarshipPage() {
     reason: '',
     achievements: '',
     householdIncome: 'Under PKR 50,000 / month',
-    applicantPhotoBase64: '',
+    applicantPhotoBase64: userData?.photoBase64 || '',
     // Specific 3/4 Verification Documents (Slots 1-3 Mandatory, Slot 4 Non-Mandatory)
     candidateCnicDoc: '', // 1) CNIC (Front/Back) or B-Form or Passport (Mandatory)
     parentCnicDoc: '',    // 2) Parents CNIC (Mother/Father Front & Back) (Mandatory)
@@ -59,6 +66,30 @@ export default function ScholarshipPage() {
     incomeProofDoc: '',   // 4) Home Income Proof (Non-mandatory)
     supportingDocumentsBase64: [] as string[]
   });
+
+  // Pre-populate form data once user auth resolves
+  useEffect(() => {
+    if (userData || currentUser) {
+      setFormData(prev => ({
+        ...prev,
+        applicantName: prev.applicantName || userData?.displayName || userData?.fullName || currentUser?.displayName || '',
+        fatherName: prev.fatherName || userData?.fatherName || '',
+        cnic: prev.cnic || userData?.cnic || '',
+        dob: prev.dob || userData?.dob || '',
+        phone: prev.phone || userData?.phone || '',
+        email: prev.email || currentUser?.email || userData?.email || '',
+        applicantPhotoBase64: prev.applicantPhotoBase64 || userData?.photoBase64 || ''
+      }));
+    }
+  }, [userData, currentUser]);
+
+  // If not logged in once auth loading finishes, redirect to signup with intent=scholarship
+  useEffect(() => {
+    if (!authLoading && !currentUser) {
+      const redirectUrl = `/signup?intent=scholarship&redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+      navigate(redirectUrl, { replace: true });
+    }
+  }, [currentUser, authLoading, navigate]);
 
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -112,8 +143,8 @@ export default function ScholarshipPage() {
       setUploadingSlot(slotKey);
       setErrorMsg('');
       const options = {
-        maxSizeMB: 0.35,
-        maxWidthOrHeight: 1400,
+        maxSizeMB: 0.15,
+        maxWidthOrHeight: 800,
         useWebWorker: true,
       };
       const compressed = await imageCompression(file, options);
@@ -290,7 +321,11 @@ export default function ScholarshipPage() {
       window.scrollTo({ top: 100, behavior: 'smooth' });
     } catch (err: any) {
       console.error('Error submitting scholarship application:', err);
-      setErrorMsg('Failed to submit application. Please check your connection and try again.');
+      if (err?.code === 'invalid-argument' || err?.message?.includes('exceeds') || err?.message?.includes('maximum size')) {
+        setErrorMsg('Uploaded documents exceed Firestore document size limit (1MB). Please upload smaller or compressed photos.');
+      } else {
+        setErrorMsg(err?.message || 'Failed to submit application. Please check your connection and try again.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -415,9 +450,87 @@ export default function ScholarshipPage() {
               </button>
             </div>
           </div>
+        ) : !currentUser ? (
+          /* Unauthenticated Candidate Gate */
+          <div className="bg-white rounded-3xl p-8 sm:p-12 border border-slate-200 shadow-xl text-center space-y-6">
+            <div className="w-16 h-16 rounded-2xl bg-amber-100 text-amber-700 mx-auto flex items-center justify-center">
+              <Lock className="w-8 h-8 text-amber-600" />
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-xs font-bold uppercase tracking-widest bg-amber-50 text-amber-800 px-3 py-1 rounded-full border border-amber-200">
+                Candidate Account Required
+              </span>
+              <h2 className="text-2xl sm:text-3xl font-bold font-serif text-slate-900">
+                Sign Up Prior to Scholarship Application
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+                To apply for merit and need-based financial scholarships, please create your verified candidate profile first.
+              </p>
+            </div>
+
+            {/* Instruction Checklist */}
+            <div className="max-w-md mx-auto p-4 bg-slate-50 rounded-2xl border border-slate-200 text-left space-y-2 text-xs text-slate-700">
+              <div className="font-bold text-slate-900 uppercase text-[11px] tracking-wider text-amber-700 flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <span>Quick 3-Step Process:</span>
+              </div>
+              <ol className="list-decimal list-inside space-y-1 pl-1 text-slate-600">
+                <li>Register candidate identity with CNIC/B-Form</li>
+                <li>Unlock &amp; complete official multi-step scholarship form</li>
+                <li>Download test roll number slip &amp; view merit results</li>
+              </ol>
+            </div>
+
+            <div className="pt-2 max-w-md mx-auto space-y-3">
+              <Link
+                to={`/signup?intent=scholarship&redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+                className="w-full py-3.5 px-6 bg-blue-950 hover:bg-blue-900 text-white font-bold rounded-2xl shadow-lg transition flex items-center justify-center gap-2 text-sm"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>Create Candidate Account (Sign Up)</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+
+              <Link
+                to={`/login?intent=scholarship&redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+                className="w-full py-3 px-6 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-2xl transition flex items-center justify-center gap-2 text-xs"
+              >
+                <span>Already registered? Log in to your candidate account</span>
+              </Link>
+            </div>
+          </div>
         ) : (
           /* Multi-step Application Container */
-          <div className="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+          <div className="space-y-4">
+            
+            {/* Candidate Identity Header */}
+            <div className="p-4 bg-blue-950 text-white rounded-2xl border border-blue-900 flex flex-wrap items-center justify-between gap-3 shadow-md">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-950 font-bold flex items-center justify-center shrink-0 font-serif">
+                  ISS
+                </div>
+                <div>
+                  <div className="text-xs text-sky-300 font-bold uppercase tracking-wider">
+                    Verified Candidate Profile
+                  </div>
+                  <div className="text-sm font-extrabold text-white">
+                    {userData?.displayName || userData?.fullName || currentUser?.displayName || 'Candidate'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Link
+                  to="/applicant"
+                  className="px-3 py-1.5 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold border border-white/20 transition-colors"
+                >
+                  Candidate Hub
+                </Link>
+              </div>
+            </div>
+
+            <div className="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
             
             {/* Steps Progress Header */}
             <div className="bg-slate-900 text-white p-6 sm:p-8">
@@ -1290,7 +1403,8 @@ export default function ScholarshipPage() {
 
             </form>
           </div>
-        )}
+        </div>
+      )}
 
       </section>
 
