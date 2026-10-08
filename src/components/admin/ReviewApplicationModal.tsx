@@ -1,250 +1,1020 @@
 import React, { useState } from 'react';
 import { 
   X, CheckCircle2, XCircle, User, Phone, Mail, MapPin, 
-  Calendar, BookOpen, Award, ShieldCheck, Heart, Home, 
-  Building2, GraduationCap, AlertCircle, FileText 
+  Calendar, BookOpen, Award, ShieldCheck, Building2, 
+  GraduationCap, AlertCircle, FileText, Download, Printer, 
+  Eye, Plus, Trash2, Clock, Check, Send, AlertTriangle, 
+  ExternalLink, FileCheck, HelpCircle
 } from 'lucide-react';
+import DocumentViewerModal from '../common/DocumentViewerModal';
+import { applyAdmissionProvision, scheduleOfficeVisit } from '../../services/applicantService';
 
 interface ReviewApplicationModalProps {
   app: any;
   onClose: () => void;
   onApprove: (app: any) => void;
   onReject: (appId: string, reason: string) => void;
+  onStatusUpdated?: (updatedApp: any) => void;
+}
+
+interface DocItem {
+  id: string;
+  title: string;
+  category: string;
+  url?: string;
+  uploadedAt?: string;
+  isMissing: boolean;
+  statusText?: string;
+  isProvisionDoc?: boolean;
 }
 
 export default function ReviewApplicationModal({
   app,
   onClose,
   onApprove,
-  onReject
+  onReject,
+  onStatusUpdated
 }: ReviewApplicationModalProps) {
+  // Viewer state
+  const [activeViewerDoc, setActiveViewerDoc] = useState<{
+    title: string;
+    url: string;
+    date?: string;
+  } | null>(null);
+
+  // Rejection Drawer
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
 
+  // Provision Drawer
+  const [isProvisionOpen, setIsProvisionOpen] = useState(false);
+  const [provisionRemarks, setProvisionRemarks] = useState(app.provisionRemarks || '');
+  const [reuploadDocIds, setReuploadDocIds] = useState<string[]>([]);
+  const [customDocRequirements, setCustomDocRequirements] = useState<Array<{ id: string; label: string; description: string }>>([]);
+  const [newDocTitle, setNewDocTitle] = useState('');
+  const [newDocDesc, setNewDocDesc] = useState('');
+  const [provisionLoading, setProvisionLoading] = useState(false);
+  const [actionSuccessMsg, setActionSuccessMsg] = useState<string | null>(null);
+
+  // Office Visit Drawer
+  const [isOfficeVisitOpen, setIsOfficeVisitOpen] = useState(false);
+  const [visitDate, setVisitDate] = useState(
+    app.officeVisitDate || app.officeVisitDetails?.scheduledDate || new Date(Date.now() + 86400000 * 2).toISOString().split('T')[0]
+  );
+  const [visitTime, setVisitTime] = useState(app.officeVisitDetails?.scheduledTime || '10:00 AM');
+  const [visitVenue, setVisitVenue] = useState(
+    app.officeVisitDetails?.venue || 'ISS Admissions Office, Main Campus, Charsadda'
+  );
+  const [visitInstructions, setVisitInstructions] = useState(
+    app.officeVisitDetails?.instructions || 'Please bring original CNIC / B-Form, Matric/F.Sc DMCs, and 4 passport size photographs.'
+  );
+  const [contactPerson, setContactPerson] = useState(app.officeVisitDetails?.contactPerson || 'Admissions Counselor Desk');
+  const [visitLoading, setVisitLoading] = useState(false);
+
+  // Marks & percentage calculations
+  const obtained = Number(app.obtainedMarks) || Number(app.marksObtained) || 0;
+  const total = Number(app.totalMarks) || 1100;
+  const percentage = total > 0 ? ((obtained / total) * 100).toFixed(1) : '0';
+
+  // Gather all uploaded & requested documents
+  const documents: DocItem[] = [];
+
+  // 1. Photo
+  if (app.photoBase64) {
+    documents.push({
+      id: 'photo',
+      title: 'Passport Photograph',
+      category: 'Identity Bio',
+      url: app.photoBase64,
+      isMissing: false,
+      statusText: 'Verified Quality'
+    });
+  }
+
+  // 2. Candidate CNIC
+  const candCnicUrl = app.candidateCnicDoc || app.dynamicDocuments?.candidateCnicDoc;
+  documents.push({
+    id: 'candidateCnicDoc',
+    title: 'Candidate CNIC / B-Form',
+    category: 'Government ID',
+    url: candCnicUrl,
+    isMissing: !candCnicUrl,
+    statusText: candCnicUrl ? 'Document Attached' : 'Missing Scan'
+  });
+
+  // 3. Parent CNIC
+  const parentCnicUrl = app.parentCnicDoc || app.dynamicDocuments?.parentCnicDoc;
+  documents.push({
+    id: 'parentCnicDoc',
+    title: 'Father / Guardian CNIC',
+    category: 'Guardian ID',
+    url: parentCnicUrl,
+    isMissing: !parentCnicUrl,
+    statusText: parentCnicUrl ? 'Document Attached' : 'Missing Scan'
+  });
+
+  // 4. Last Exam DMC
+  const dmcUrl = app.lastExamDmcDoc || app.dynamicDocuments?.lastExamDmcDoc;
+  documents.push({
+    id: 'lastExamDmcDoc',
+    title: 'Last Exam DMC / Transcript',
+    category: 'Academic Record',
+    url: dmcUrl,
+    isMissing: !dmcUrl,
+    statusText: dmcUrl ? 'Official DMC Attached' : 'Missing Marksheet'
+  });
+
+  // 5. Dynamic / Form Builder Documents
+  if (app.dynamicDocuments) {
+    Object.entries(app.dynamicDocuments).forEach(([docKey, docVal]) => {
+      if (['photo', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc'].includes(docKey)) return;
+      if (typeof docVal === 'string' && docVal.startsWith('data:')) {
+        const readableTitle = docKey
+          .replace(/^doc_|_doc$/gi, '')
+          .replace(/([A-Z])/g, ' $1')
+          .replace(/_/g, ' ')
+          .trim();
+        documents.push({
+          id: docKey,
+          title: readableTitle.charAt(0).toUpperCase() + readableTitle.slice(1),
+          category: 'Custom Upload',
+          url: docVal,
+          isMissing: false,
+          statusText: 'Candidate Uploaded'
+        });
+      }
+    });
+  }
+
+  // 6. Provision requested documents
+  if (Array.isArray(app.provisionRequestedDocs)) {
+    app.provisionRequestedDocs.forEach((pDoc: any) => {
+      // Check if already in documents list
+      const existing = documents.find(d => d.id === pDoc.id);
+      if (existing) {
+        if (pDoc.fileUrl) {
+          existing.url = pDoc.fileUrl;
+          existing.isMissing = false;
+          existing.statusText = 'Re-uploaded via Provision';
+        } else if (pDoc.status === 'pending') {
+          existing.statusText = 'Re-upload Requested';
+        }
+      } else {
+        documents.push({
+          id: pDoc.id,
+          title: pDoc.label || 'Provision Document',
+          category: 'Provision Attachment',
+          url: pDoc.fileUrl,
+          isMissing: !pDoc.fileUrl,
+          statusText: pDoc.status === 'uploaded' ? 'Submitted by Candidate' : 'Pending Candidate Submission',
+          isProvisionDoc: true
+        });
+      }
+    });
+  }
+
+  // Handle Reject
   const handleRejectSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!reason.trim()) return;
     onReject(app.id, reason);
   };
 
-  const obtained = Number(app.obtainedMarks) || Number(app.marksObtained) || 0;
-  const total = Number(app.totalMarks) || 1100;
-  const percentage = total > 0 ? ((obtained / total) * 100).toFixed(1) : '0';
+  // Add new document requirement to the provision draft
+  const handleAddCustomDoc = () => {
+    if (!newDocTitle.trim()) return;
+    const docId = `prov_doc_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
+    setCustomDocRequirements(prev => [
+      ...prev,
+      {
+        id: docId,
+        label: newDocTitle.trim(),
+        description: newDocDesc.trim() || 'Required for admission file clearance'
+      }
+    ]);
+    setNewDocTitle('');
+    setNewDocDesc('');
+  };
+
+  const handleRemoveCustomDoc = (id: string) => {
+    setCustomDocRequirements(prev => prev.filter(d => d.id !== id));
+  };
+
+  // Toggle existing doc for re-upload request
+  const toggleReuploadDoc = (docId: string) => {
+    setReuploadDocIds(prev => 
+      prev.includes(docId) ? prev.filter(id => id !== docId) : [...prev, docId]
+    );
+  };
+
+  // Submit Administrative Provision
+  const handleSubmitProvision = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!provisionRemarks.trim()) return;
+    setProvisionLoading(true);
+
+    try {
+      // Build full requested documents list
+      const requestedList: Array<{ id: string; label: string; description?: string; required?: boolean }> = [];
+
+      // 1. Add selected re-upload docs
+      reuploadDocIds.forEach(id => {
+        const docObj = documents.find(d => d.id === id);
+        requestedList.push({
+          id,
+          label: docObj ? docObj.title : id,
+          description: `Clear re-upload requested by Admissions Board: ${docObj?.title || id}`,
+          required: true
+        });
+      });
+
+      // 2. Add custom newly required attachments
+      customDocRequirements.forEach(item => {
+        requestedList.push({
+          id: item.id,
+          label: item.label,
+          description: item.description,
+          required: true
+        });
+      });
+
+      await applyAdmissionProvision(app.id, provisionRemarks, requestedList, 'Admissions Desk');
+
+      setActionSuccessMsg('Administrative Provision passed successfully. Application is placed in provision status.');
+      setIsProvisionOpen(false);
+
+      if (onStatusUpdated) {
+        onStatusUpdated({
+          ...app,
+          status: 'provision',
+          provisionRemarks,
+          provisionRequestedDocs: requestedList.map(r => ({ ...r, status: 'pending' }))
+        });
+      }
+    } catch (err: any) {
+      console.error('Provision submission error:', err);
+      alert(err.message || 'Failed to submit provision.');
+    } finally {
+      setProvisionLoading(false);
+    }
+  };
+
+  // Submit Office Visit Call
+  const handleSubmitOfficeVisit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!visitDate) return;
+    setVisitLoading(true);
+
+    try {
+      const details = {
+        scheduledDate: visitDate,
+        scheduledTime: visitTime,
+        venue: visitVenue,
+        instructions: visitInstructions,
+        contactPerson
+      };
+
+      await scheduleOfficeVisit(app.id, details, 'Admissions Desk');
+
+      setActionSuccessMsg('Office visit call successfully issued to student. Portal status updated.');
+      setIsOfficeVisitOpen(false);
+
+      if (onStatusUpdated) {
+        onStatusUpdated({
+          ...app,
+          status: 'office_visit_scheduled',
+          officeVisitDetails: details,
+          officeVisitDate: visitDate,
+          officeVisitNotes: visitInstructions
+        });
+      }
+    } catch (err: any) {
+      console.error('Schedule office visit error:', err);
+      alert(err.message || 'Failed to schedule office visit.');
+    } finally {
+      setVisitLoading(false);
+    }
+  };
+
+  // Download document helper
+  const handleQuickDownload = (docItem: DocItem) => {
+    if (!docItem.url) return;
+    const sanitizedName = (app.fullName || 'Applicant').replace(/[^a-zA-Z0-9_-]/g, '_');
+    const sanitizedTitle = docItem.title.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const ext = docItem.url.startsWith('data:image/png') ? 'png' : 'jpg';
+    const link = document.createElement('a');
+    link.href = docItem.url;
+    link.download = `${sanitizedName}_${sanitizedTitle}.${ext}`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto font-['Poppins',sans-serif]">
-      <div className="bg-white rounded-3xl max-w-4xl w-full p-6 sm:p-10 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto space-y-8 animate-in fade-in zoom-in-95 duration-200">
-        
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-blue-900 uppercase tracking-widest bg-blue-50 px-3 py-1 rounded-full">
-                Admission Application Dossier
-              </span>
-              <span className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${
-                app.status === 'approved' ? 'bg-emerald-100 text-emerald-800' :
-                app.status === 'rejected' ? 'bg-red-100 text-red-800' :
-                'bg-amber-100 text-amber-800'
-              }`}>
-                {app.status || 'Pending'}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center gap-3 mt-2">
-              <h2 className="text-2xl font-extrabold text-slate-900">{app.fullName}</h2>
-              <div className="flex items-center gap-1.5 font-mono text-sm font-bold text-sky-700 bg-sky-50 border border-sky-300 px-3.5 py-1 rounded-xl shadow-xs">
-                <span className="text-[10px] text-sky-600 uppercase font-sans font-bold tracking-wider">Candidate Roll No:</span>
-                <span>{app.rollNo || 'Pending Assignment'}</span>
-              </div>
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Application Tracking ID: <strong className="text-slate-700">{app.id}</strong> 
-            </p>
-          </div>
-          <button 
-            onClick={onClose} 
-            className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 font-bold cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+    <>
+      <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto font-['Poppins',sans-serif]">
+        <div className="bg-white rounded-3xl max-w-5xl w-full p-6 sm:p-9 shadow-2xl border border-slate-100 max-h-[94vh] overflow-y-auto space-y-7 animate-in fade-in zoom-in-95 duration-200">
           
-          {/* Left Column: Photo & Key Status (4 cols) */}
-          <div className="lg:col-span-4 space-y-5 text-center">
-            <div className="w-40 h-48 rounded-2xl overflow-hidden border-4 border-slate-200 shadow-md mx-auto bg-slate-100 relative">
-              {app.photoBase64 ? (
-                <img src={app.photoBase64} alt={app.fullName} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 p-4">
-                  <User className="w-16 h-16 mb-2" />
-                  <span className="text-[11px] font-medium">No photo provided</span>
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-blue-900 uppercase tracking-widest bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
+                  Admission Application Dossier &amp; Review
+                </span>
+                <span className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider ${
+                  app.status === 'approved' || app.status === 'admitted' ? 'bg-emerald-100 text-emerald-800' :
+                  app.status === 'provision' ? 'bg-amber-100 text-amber-800 border border-amber-300' :
+                  app.status === 'office_visit_scheduled' ? 'bg-sky-100 text-sky-800 border border-sky-300' :
+                  app.status === 'rejected' ? 'bg-red-100 text-red-800' :
+                  'bg-amber-50 text-amber-900 border border-amber-200'
+                }`}>
+                  {app.status === 'verification_pending' ? 'Verification Pending' :
+                   app.status === 'office_visit_scheduled' ? 'Office Visit Scheduled' :
+                   app.status || 'Pending'}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-3 mt-2">
+                <h2 className="text-2xl font-extrabold text-slate-900">{app.fullName}</h2>
+                <div className="flex items-center gap-1.5 font-mono text-sm font-bold text-sky-700 bg-sky-50 border border-sky-300 px-3 py-0.5 rounded-xl">
+                  <span className="text-[10px] text-sky-600 uppercase font-sans font-bold tracking-wider">Candidate Roll No:</span>
+                  <span>{app.rollNo || 'Pending Registration'}</span>
+                </div>
+              </div>
+              <p className="text-xs text-slate-500 mt-1">
+                Application Tracking ID: <strong className="text-slate-700 font-mono">{app.id}</strong> · Submitted: {app.submittedAtStr || 'Recent'}
+              </p>
+            </div>
+            <button 
+              onClick={onClose} 
+              className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 font-bold cursor-pointer transition"
+              title="Close Review"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Success banner if provision or office visit was just processed */}
+          {actionSuccessMsg && (
+            <div className="p-4 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl text-xs font-semibold flex items-center justify-between animate-in fade-in">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <span>{actionSuccessMsg}</span>
+              </div>
+              <button 
+                onClick={() => setActionSuccessMsg(null)}
+                className="text-emerald-700 hover:text-emerald-900 text-xs cursor-pointer font-bold"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          {/* Existing Provision Notification banner if application is currently in provision */}
+          {app.status === 'provision' && (
+            <div className="p-4 bg-amber-50/90 border border-amber-300 rounded-2xl text-xs text-amber-950 space-y-2">
+              <div className="flex items-center gap-2 font-bold text-amber-900">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <span>Active Administrative Provision: Application Pending Resolution</span>
+              </div>
+              <p className="text-slate-700 bg-white/70 p-3 rounded-xl border border-amber-200">
+                <strong>Admin Remarks:</strong> {app.provisionRemarks || 'Pending additional documents from student.'}
+              </p>
+              {Array.isArray(app.provisionRequestedDocs) && app.provisionRequestedDocs.length > 0 && (
+                <div className="pt-1">
+                  <span className="font-bold text-amber-900 block text-[11px] mb-1">Requested Document Items:</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {app.provisionRequestedDocs.map((req: any, idx: number) => (
+                      <div key={idx} className="bg-white p-2 rounded-xl border border-amber-200 flex items-center justify-between">
+                        <span className="font-medium text-slate-800">{req.label}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase ${
+                          req.status === 'uploaded' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                        }`}>
+                          {req.status === 'uploaded' ? 'Candidate Submitted' : 'Pending Upload'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Existing Office Visit Notification Banner */}
+          {app.status === 'office_visit_scheduled' && app.officeVisitDetails && (
+            <div className="p-4 bg-sky-50 border border-sky-300 rounded-2xl text-xs text-sky-950 space-y-2">
+              <div className="flex items-center gap-2 font-bold text-sky-900">
+                <Building2 className="w-4 h-4 text-sky-600" />
+                <span>Campus Office Visit Scheduled</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-white/70 p-3 rounded-xl border border-sky-200">
+                <div>
+                  <span className="text-slate-500 block text-[10px]">Reporting Date &amp; Time</span>
+                  <strong className="text-slate-900">{app.officeVisitDetails.scheduledDate} at {app.officeVisitDetails.scheduledTime || '10:00 AM'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[10px]">Designated Venue</span>
+                  <strong className="text-slate-900">{app.officeVisitDetails.venue || 'Admissions Office'}</strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[10px]">Contact Desk</span>
+                  <strong className="text-slate-900">{app.officeVisitDetails.contactPerson || 'Admissions Counselor'}</strong>
+                </div>
+              </div>
+              <p className="text-slate-600 text-[11px]">
+                <strong>Student Instructions:</strong> {app.officeVisitDetails.instructions}
+              </p>
+            </div>
+          )}
+
+          {/* Main Content Grid */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            {/* Left Column: Photo & Key Status (4 cols) */}
+            <div className="lg:col-span-4 space-y-5 text-center">
+              <div className="w-40 h-48 rounded-2xl overflow-hidden border-4 border-slate-200 shadow-md mx-auto bg-slate-100 relative group">
+                {app.photoBase64 ? (
+                  <>
+                    <img src={app.photoBase64} alt={app.fullName} className="w-full h-full object-cover" />
+                    <button
+                      onClick={() => setActiveViewerDoc({
+                        title: 'Candidate Passport Photograph',
+                        url: app.photoBase64,
+                        date: app.submittedAtStr
+                      })}
+                      className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer"
+                    >
+                      <Eye className="w-4 h-4" /> Inspect Photo
+                    </button>
+                  </>
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 p-4">
+                    <User className="w-16 h-16 mb-2" />
+                    <span className="text-[11px] font-medium">No photo provided</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 text-left space-y-2.5 text-xs">
+                <div className="bg-sky-50/80 p-2.5 rounded-xl border border-sky-200">
+                  <span className="text-sky-800 font-bold block uppercase tracking-wider text-[10px]">Pre-Assigned Roll Number</span>
+                  <span className="font-mono font-extrabold text-sky-700 text-sm">{app.rollNo || 'Pending Final 1-Click'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-semibold block uppercase tracking-wider text-[10px]">Applied Program</span>
+                  <span className="font-bold text-blue-950 text-sm">{app.enrolledProgram || app.course || app.programId || 'Academic Coaching'}</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-semibold block uppercase tracking-wider text-[10px]">Shift Preference</span>
+                  <span className="font-semibold text-slate-700">{app.shiftPreference || 'Morning'} Shift</span>
+                </div>
+                <div>
+                  <span className="text-slate-400 font-semibold block uppercase tracking-wider text-[10px]">Documents Status</span>
+                  <span className="font-bold text-slate-900">{documents.filter(d => !d.isMissing).length} of {documents.length} Uploaded</span>
+                </div>
+              </div>
+
+              {app.status === 'rejected' && app.rejectionReason && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-left text-xs text-red-700">
+                  <strong>Rejection Reason:</strong> {app.rejectionReason}
                 </div>
               )}
             </div>
 
-            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200/80 text-left space-y-2.5 text-xs">
-              <div className="bg-sky-50/80 p-2.5 rounded-xl border border-sky-200">
-                <span className="text-sky-800 font-bold block uppercase tracking-wider text-[10px]">Pre-Assigned Roll Number</span>
-                <span className="font-mono font-extrabold text-sky-700 text-sm">{app.rollNo || 'Not Assigned'}</span>
+            {/* Right Column: Comprehensive Application Records (8 cols) */}
+            <div className="lg:col-span-8 space-y-6 text-sm">
+              
+              {/* Section A: Personal Information */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5" />
+                  <span>Section A: Personal Particulars</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                  <div><span className="text-slate-500 block text-xs">Full Name</span> <strong className="text-slate-900">{app.fullName || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Father / Guardian Name</span> <strong className="text-slate-900">{app.fatherName || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Date of Birth</span> <strong className="text-slate-900">{app.dob || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Gender</span> <strong className="text-slate-900">{app.gender || 'Not specified'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">CNIC / B-Form Number</span> <strong className="text-slate-900 font-mono">{app.cnic || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Blood Group</span> <strong className="text-slate-900">{app.bloodGroup || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Student Email</span> <strong className="text-slate-900">{app.email || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Phone (WhatsApp)</span> <strong className="text-slate-900">{app.phone || 'N/A'}</strong></div>
+                  <div className="sm:col-span-2"><span className="text-slate-500 block text-xs">Permanent Address</span> <strong className="text-slate-900">{app.permanentAddress || app.address || 'N/A'}</strong></div>
+                </div>
               </div>
-              <div>
-                <span className="text-slate-400 font-semibold block uppercase tracking-wider text-[10px]">Applied Program</span>
-                <span className="font-bold text-blue-950 text-sm">{app.enrolledProgram || app.programId || 'Academic Coaching'}</span>
+
+              {/* Section B: Academic History */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  <span>Section B: Academic Record</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                  <div><span className="text-slate-500 block text-xs">Previous School / College</span> <strong className="text-slate-900">{app.previousSchool || app.lastSchool || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Last Exam Passed</span> <strong className="text-slate-900">{app.lastExamPassed || app.lastExam || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Marks Obtained / Total</span> <strong className="text-slate-900">{obtained} / {total} ({percentage}%)</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Year of Passing</span> <strong className="text-slate-900">{app.passingYear || app.yearOfPassing || 'N/A'}</strong></div>
+                  <div className="sm:col-span-2">
+                    <span className="text-slate-500 block text-xs">Board / University</span> 
+                    <strong className="text-slate-900">{app.boardUniversity || 'BISE Peshawar'}</strong>
+                  </div>
+                </div>
               </div>
-              <div>
-                <span className="text-slate-400 font-semibold block uppercase tracking-wider text-[10px]">Designated Batch</span>
-                <span className="font-semibold text-slate-700">{app.academicBatch || app.batchId || 'General Batch'}</span>
+
+              {/* Section C: Guardian & Emergency Contact */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Section C: Guardian &amp; Emergency Contact</span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                  <div><span className="text-slate-500 block text-xs">Guardian Name</span> <strong className="text-slate-900">{app.guardianName || app.fatherName || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Relation to Student</span> <strong className="text-slate-900">{app.relationToStudent || 'Father'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Guardian Phone (WhatsApp)</span> <strong className="text-slate-900">{app.guardianPhone || app.phone || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Guardian CNIC</span> <strong className="text-slate-900 font-mono">{app.guardianCnic || 'N/A'}</strong></div>
+                </div>
               </div>
-              <div>
-                <span className="text-slate-400 font-semibold block uppercase tracking-wider text-[10px]">Submission Date</span>
-                <span className="text-slate-600">{app.submittedAtStr || 'Recent'}</span>
+
+              {/* Section D: Form Builder Custom Fields */}
+              {app.customFields && Object.keys(app.customFields).length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Section D: Dynamic Questionnaire &amp; Form Responses</span>
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
+                    {Object.entries(app.customFields).map(([key, val]) => (
+                      <div key={key}>
+                        <span className="text-slate-500 block text-xs capitalize">
+                          {key.replace(/^custom_|_/g, ' ').trim()}
+                        </span>
+                        <strong className="text-slate-900">
+                          {val === 'Yes' ? (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 text-xs font-bold">
+                              Yes
+                            </span>
+                          ) : val === 'No' ? (
+                            <span className="inline-flex items-center gap-1 text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 text-xs font-bold">
+                              No
+                            </span>
+                          ) : (
+                            String(val)
+                          )}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION E: UPLOADED DOCUMENTS & REVIEWS (CORE REQUIREMENT) */}
+              <div className="space-y-3 pt-2">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
+                    <FileCheck className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Section E: Uploaded Documentation &amp; Verification Vault</span>
+                  </h4>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    {documents.filter(d => !d.isMissing).length} Verified Files
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {documents.map((docItem) => (
+                    <div 
+                      key={docItem.id}
+                      className={`p-3.5 rounded-2xl border transition flex flex-col justify-between space-y-3 ${
+                        docItem.isMissing 
+                          ? 'bg-rose-50/50 border-rose-200 text-rose-950'
+                          : 'bg-white border-slate-200 hover:border-blue-400 shadow-xs'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-bold uppercase text-slate-400 tracking-wider block">
+                            {docItem.category}
+                          </span>
+                          <h5 className="font-bold text-xs text-slate-900 truncate" title={docItem.title}>
+                            {docItem.title}
+                          </h5>
+                          <span className={`inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                            docItem.isMissing 
+                              ? 'bg-rose-100 text-rose-800'
+                              : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          }`}>
+                            {docItem.statusText || (docItem.isMissing ? 'Not Uploaded' : 'Uploaded')}
+                          </span>
+                        </div>
+
+                        {/* Thumbnail preview */}
+                        {docItem.url && (
+                          <div 
+                            onClick={() => setActiveViewerDoc({
+                              title: docItem.title,
+                              url: docItem.url!,
+                              date: docItem.uploadedAt || app.submittedAtStr
+                            })}
+                            className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 cursor-pointer hover:ring-2 hover:ring-blue-600 transition"
+                            title="Click to zoom in"
+                          >
+                            <img src={docItem.url} alt="" className="w-full h-full object-cover" />
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Action buttons on card */}
+                      <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                        {docItem.url ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setActiveViewerDoc({
+                                title: docItem.title,
+                                url: docItem.url!,
+                                date: docItem.uploadedAt || app.submittedAtStr
+                              })}
+                              className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold rounded-lg text-xs flex items-center gap-1 transition cursor-pointer"
+                              title="Inspect document (Zoom, Print, Download)"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Inspect</span>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleQuickDownload(docItem)}
+                              className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                              title="Download document"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-[11px] text-rose-600 font-semibold italic">
+                            Document required
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
+
             </div>
 
-            {app.status === 'rejected' && app.rejectionReason && (
-              <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-left text-xs text-red-700">
-                <strong>Rejection Reason:</strong> {app.rejectionReason}
+          </div>
+
+          {/* DRAWER 1: PROVISION ACTION DRAWER */}
+          {isProvisionOpen && (
+            <form onSubmit={handleSubmitProvision} className="bg-amber-50/90 border border-amber-300 rounded-3xl p-6 space-y-5 animate-in slide-in-from-top-4 duration-200">
+              <div className="flex items-center justify-between border-b border-amber-200 pb-3">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-5 h-5 text-amber-700" />
+                  <div>
+                    <h4 className="text-sm font-bold text-amber-950">Pass Administrative Provision on Application</h4>
+                    <p className="text-xs text-amber-800">
+                      Application will stay in Provision &amp; Pending Verification until the candidate uploads requested documents or clarifies remarks.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsProvisionOpen(false)}
+                  className="w-7 h-7 rounded-full bg-amber-200/80 text-amber-900 flex items-center justify-center font-bold cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Remarks */}
+              <div>
+                <label className="block font-bold text-amber-950 text-xs mb-1">
+                  Administrative Remarks &amp; Clarification Details *
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={provisionRemarks}
+                  onChange={e => setProvisionRemarks(e.target.value)}
+                  placeholder="Detail the specific deficiency (e.g. Candidate CNIC scan is blurry. Please re-upload clear photo of front & back. Also provide Father's Income Certificate)..."
+                  className="w-full p-3 bg-white border border-amber-300 rounded-xl text-xs text-slate-900 focus:ring-2 focus:ring-amber-600 focus:outline-hidden"
+                />
+              </div>
+
+              {/* Select Existing Documents to Re-Upload */}
+              <div className="space-y-2">
+                <label className="block font-bold text-amber-950 text-xs">
+                  Request Re-upload of Existing Documents:
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  {documents.map((docItem) => (
+                    <label 
+                      key={docItem.id} 
+                      className={`p-2.5 rounded-xl border flex items-center gap-2 cursor-pointer text-xs font-semibold transition ${
+                        reuploadDocIds.includes(docItem.id)
+                          ? 'bg-amber-200/60 border-amber-400 text-amber-950'
+                          : 'bg-white border-amber-200 text-slate-700 hover:bg-amber-100/40'
+                      }`}
+                    >
+                      <input 
+                        type="checkbox"
+                        checked={reuploadDocIds.includes(docItem.id)}
+                        onChange={() => toggleReuploadDoc(docItem.id)}
+                        className="rounded text-amber-600 focus:ring-amber-500 w-4 h-4"
+                      />
+                      <span className="truncate">{docItem.title}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Add Additional New Document Requirements */}
+              <div className="space-y-3 pt-2 border-t border-amber-200">
+                <label className="block font-bold text-amber-950 text-xs">
+                  Request Additional New Document Attachments:
+                </label>
+
+                {/* List of custom additions */}
+                {customDocRequirements.length > 0 && (
+                  <div className="space-y-1.5">
+                    {customDocRequirements.map(item => (
+                      <div key={item.id} className="bg-white p-2.5 rounded-xl border border-amber-300 flex items-center justify-between text-xs">
+                        <div>
+                          <strong className="text-slate-900">{item.label}</strong>
+                          {item.description && <span className="text-slate-500 block text-[11px]">{item.description}</span>}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCustomDoc(item.id)}
+                          className="p-1 text-red-600 hover:text-red-800 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-col sm:flex-row items-center gap-2">
+                  <input
+                    type="text"
+                    value={newDocTitle}
+                    onChange={e => setNewDocTitle(e.target.value)}
+                    placeholder="e.g. Father Income Certificate, Equivalence Certificate, Domicile..."
+                    className="flex-1 p-2.5 bg-white border border-amber-300 rounded-xl text-xs text-slate-900 focus:ring-2 focus:ring-amber-600 focus:outline-hidden"
+                  />
+                  <input
+                    type="text"
+                    value={newDocDesc}
+                    onChange={e => setNewDocDesc(e.target.value)}
+                    placeholder="Optional instruction / description"
+                    className="flex-1 p-2.5 bg-white border border-amber-300 rounded-xl text-xs text-slate-900 focus:ring-2 focus:ring-amber-600 focus:outline-hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomDoc}
+                    disabled={!newDocTitle.trim()}
+                    className="w-full sm:w-auto px-4 py-2.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold text-xs rounded-xl transition cursor-pointer flex items-center justify-center gap-1 shrink-0"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Add Field</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Action buttons */}
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsProvisionOpen(false)}
+                  className="px-4 py-2 bg-slate-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={provisionLoading}
+                  className="px-6 py-2.5 bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs rounded-xl shadow-md transition cursor-pointer flex items-center gap-2"
+                >
+                  {provisionLoading ? (
+                    <span>Applying Provision...</span>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>Issue Provision to Student</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* DRAWER 2: CALL FOR CAMPUS OFFICE VISIT */}
+          {isOfficeVisitOpen && (
+            <form onSubmit={handleSubmitOfficeVisit} className="bg-sky-50 border border-sky-300 rounded-3xl p-6 space-y-4 animate-in slide-in-from-top-4 duration-200">
+              <div className="flex items-center justify-between border-b border-sky-200 pb-3">
+                <div className="flex items-center gap-2">
+                  <Building2 className="w-5 h-5 text-sky-800" />
+                  <div>
+                    <h4 className="text-sm font-bold text-sky-950">Approve Application &amp; Call for Campus Office Visit</h4>
+                    <p className="text-xs text-sky-800">
+                      Notifies student to visit campus for physical transcript verification prior to 1-Click final registration.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsOfficeVisitOpen(false)}
+                  className="w-7 h-7 rounded-full bg-sky-200/80 text-sky-900 flex items-center justify-center font-bold cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-bold text-sky-950 text-xs mb-1">Office Visit Scheduled Date *</label>
+                  <input
+                    type="date"
+                    required
+                    value={visitDate}
+                    onChange={e => setVisitDate(e.target.value)}
+                    className="w-full p-2.5 bg-white border border-sky-300 rounded-xl text-xs text-slate-900 focus:ring-2 focus:ring-sky-600 focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-sky-950 text-xs mb-1">Reporting Time *</label>
+                  <input
+                    type="text"
+                    required
+                    value={visitTime}
+                    onChange={e => setVisitTime(e.target.value)}
+                    placeholder="e.g. 10:00 AM (Monday)"
+                    className="w-full p-2.5 bg-white border border-sky-300 rounded-xl text-xs text-slate-900 focus:ring-2 focus:ring-sky-600 focus:outline-hidden"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-sky-950 text-xs mb-1">Campus Venue / Office Desk *</label>
+                  <input
+                    type="text"
+                    required
+                    value={visitVenue}
+                    onChange={e => setVisitVenue(e.target.value)}
+                    placeholder="ISS Admissions Office, Main Campus, Charsadda"
+                    className="w-full p-2.5 bg-white border border-sky-300 rounded-xl text-xs text-slate-900 focus:ring-2 focus:ring-sky-600 focus:outline-hidden"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-sky-950 text-xs mb-1">Instructions &amp; Documents to Bring</label>
+                  <textarea
+                    rows={2}
+                    value={visitInstructions}
+                    onChange={e => setVisitInstructions(e.target.value)}
+                    placeholder="Bring original CNIC, original Matric/F.Sc DMCs, and 4 passport size photos..."
+                    className="w-full p-2.5 bg-white border border-sky-300 rounded-xl text-xs text-slate-900 focus:ring-2 focus:ring-sky-600 focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsOfficeVisitOpen(false)}
+                  className="px-4 py-2 bg-slate-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={visitLoading}
+                  className="px-6 py-2.5 bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs rounded-xl shadow-md transition cursor-pointer flex items-center gap-2"
+                >
+                  {visitLoading ? (
+                    <span>Scheduling...</span>
+                  ) : (
+                    <>
+                      <Building2 className="w-4 h-4" />
+                      <span>Issue Office Visit Call Pass</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* DRAWER 3: REJECTION FORM */}
+          {rejecting && (
+            <form onSubmit={handleRejectSubmit} className="bg-red-50 border border-red-200 rounded-2xl p-6 space-y-4">
+              <h4 className="text-sm font-bold text-red-900">Specify Grounds for Application Rejection</h4>
+              <textarea 
+                rows={3} 
+                required 
+                value={reason} 
+                onChange={e => setReason(e.target.value)} 
+                placeholder="Specify reason for rejection (e.g. Incomplete eligibility criteria, invalid documentation, failed minimum threshold)..." 
+                className="w-full p-3 bg-white border border-red-300 rounded-xl text-xs focus:ring-2 focus:ring-red-600 focus:outline-hidden"
+              />
+              <div className="flex items-center gap-3">
+                <button 
+                  type="button" 
+                  onClick={() => setRejecting(false)} 
+                  className="px-4 py-2 bg-slate-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button 
+                  type="submit" 
+                  className="px-5 py-2 bg-red-600 hover:bg-red-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer"
+                >
+                  Confirm Rejection
+                </button>
+              </div>
+            </form>
+          )}
+
+          {/* MODAL FOOTER ACTIONS */}
+          <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <button 
+              type="button" 
+              onClick={onClose} 
+              className="px-5 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer"
+            >
+              Close Dossier
+            </button>
+
+            {app.status !== 'approved' && app.status !== 'admitted' && !rejecting && (
+              <div className="flex flex-wrap items-center gap-2.5">
+                
+                {/* 1. Reject */}
+                <button 
+                  type="button" 
+                  onClick={() => {
+                    setIsProvisionOpen(false);
+                    setIsOfficeVisitOpen(false);
+                    setRejecting(true);
+                  }} 
+                  className="px-4 py-2.5 bg-red-50 text-red-700 hover:bg-red-100 font-bold text-xs rounded-xl cursor-pointer transition"
+                >
+                  Reject
+                </button>
+
+                {/* 2. Provision */}
+                <button 
+                  type="button" 
+                  onClick={() => {
+                    setRejecting(false);
+                    setIsOfficeVisitOpen(false);
+                    setIsProvisionOpen(prev => !prev);
+                  }} 
+                  className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs rounded-xl cursor-pointer transition shadow-xs flex items-center gap-1.5"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Pass Provision</span>
+                </button>
+
+                {/* 3. Call for Office Visit */}
+                <button 
+                  type="button" 
+                  onClick={() => {
+                    setRejecting(false);
+                    setIsProvisionOpen(false);
+                    setIsOfficeVisitOpen(prev => !prev);
+                  }} 
+                  className="px-4 py-2.5 bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs rounded-xl cursor-pointer transition shadow-xs flex items-center gap-1.5"
+                >
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>Call for Office Visit</span>
+                </button>
+
+                {/* 4. 1-Click Register Student */}
+                <button 
+                  type="button" 
+                  onClick={() => onApprove(app)} 
+                  className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md cursor-pointer inline-flex items-center gap-2 transition"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>1-Click Register Student</span>
+                </button>
+
               </div>
             )}
           </div>
 
-          {/* Right Column: Comprehensive Application Records (8 cols) */}
-          <div className="lg:col-span-8 space-y-6 text-sm">
-            
-            {/* Section A: Personal Information */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5" />
-                <span>Section A: Personal Particulars</span>
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
-                <div><span className="text-slate-500 block text-xs">Full Name</span> <strong className="text-slate-900">{app.fullName || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Father / Guardian Name</span> <strong className="text-slate-900">{app.fatherName || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Date of Birth</span> <strong className="text-slate-900">{app.dob || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Gender</span> <strong className="text-slate-900">{app.gender || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">CNIC / B-Form Number</span> <strong className="text-slate-900">{app.cnic || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Blood Group</span> <strong className="text-slate-900">{app.bloodGroup || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Nationality</span> <strong className="text-slate-900">{app.nationality || 'Pakistani'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Domicile (District)</span> <strong className="text-slate-900">{app.domicile || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Student Email</span> <strong className="text-slate-900">{app.email || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Student Phone (WhatsApp)</span> <strong className="text-slate-900">{app.phone || 'N/A'}</strong></div>
-                <div className="sm:col-span-2"><span className="text-slate-500 block text-xs">Permanent Address</span> <strong className="text-slate-900">{app.permanentAddress || app.address || 'N/A'}</strong></div>
-                <div className="sm:col-span-2">
-                  <span className="text-slate-500 block text-xs">Current / Postal Address</span> 
-                  <strong className="text-slate-900">{app.sameAddress ? (app.permanentAddress || app.address || 'Same as Permanent') : (app.currentAddress || app.permanentAddress || app.address || 'N/A')}</strong>
-                </div>
-              </div>
-            </div>
-
-            {/* Section B: Academic History */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
-                <GraduationCap className="w-3.5 h-3.5" />
-                <span>Section B: Academic Record</span>
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
-                <div><span className="text-slate-500 block text-xs">Previous School / College</span> <strong className="text-slate-900">{app.previousSchool || app.lastSchool || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Last Exam Passed</span> <strong className="text-slate-900">{app.lastExamPassed || app.lastExam || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Marks Obtained / Total</span> <strong className="text-slate-900">{obtained} / {total} ({percentage}%)</strong></div>
-                <div><span className="text-slate-500 block text-xs">Year of Passing</span> <strong className="text-slate-900">{app.passingYear || app.yearOfPassing || 'N/A'}</strong></div>
-                <div className="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-slate-200/60">
-                  <div>
-                    <span className="text-slate-500 block text-xs">Board / University</span> 
-                    <strong className="text-slate-900">{app.boardUniversity || 'N/A'}</strong>
-                  </div>
-                  <div className="text-left sm:text-right">
-                    <span className="text-slate-500 block text-xs">Application Roll Number</span>
-                    <span className="font-mono font-bold text-sky-700 text-xs bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">{app.rollNo || 'Pending'}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Section C: Guardian & Emergency Contact */}
-            <div className="space-y-2">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Section C: Guardian &amp; Emergency Contact</span>
-              </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
-                <div><span className="text-slate-500 block text-xs">Guardian Name</span> <strong className="text-slate-900">{app.guardianName || app.fatherName || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Relation to Student</span> <strong className="text-slate-900">{app.relationToStudent || 'Father'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Guardian Phone (WhatsApp)</span> <strong className="text-slate-900">{app.guardianPhone || app.phone || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Guardian CNIC</span> <strong className="text-slate-900">{app.guardianCnic || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Emergency Contact Person</span> <strong className="text-slate-900">{app.emergencyContactName || app.guardianName || 'N/A'}</strong></div>
-                <div><span className="text-slate-500 block text-xs">Emergency Contact Phone</span> <strong className="text-slate-900">{app.emergencyContactPhone || app.guardianPhone || 'N/A'}</strong></div>
-              </div>
-            </div>
-
-          </div>
-
         </div>
-
-        {/* Rejection Form Drawer if rejecting */}
-        {rejecting && (
-          <form onSubmit={handleRejectSubmit} className="bg-red-50 border border-red-200 rounded-2xl p-6 space-y-4">
-            <h4 className="text-sm font-bold text-red-900">Provide Reason for Rejection</h4>
-            <textarea 
-              rows={3} 
-              required 
-              value={reason} 
-              onChange={e => setReason(e.target.value)} 
-              placeholder="Specify reason for rejection (e.g. Incomplete documents, eligibility criteria not met)..." 
-              className="w-full p-3 bg-white border border-red-300 rounded-xl text-xs focus:ring-2 focus:ring-red-600 focus:outline-hidden"
-            />
-            <div className="flex items-center gap-3">
-              <button 
-                type="button" 
-                onClick={() => setRejecting(false)} 
-                className="px-4 py-2 bg-slate-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button 
-                type="submit" 
-                className="px-5 py-2 bg-red-600 hover:bg-red-500 text-white font-bold text-xs rounded-xl shadow-xs cursor-pointer"
-              >
-                Confirm Rejection
-              </button>
-            </div>
-          </form>
-        )}
-
-        {/* Modal Footer Actions */}
-        <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
-          <button 
-            type="button" 
-            onClick={onClose} 
-            className="px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl cursor-pointer"
-          >
-            Close
-          </button>
-
-          {app.status !== 'approved' && !rejecting && (
-            <div className="flex items-center gap-3">
-              <button 
-                type="button" 
-                onClick={() => setRejecting(true)} 
-                className="px-5 py-2.5 bg-red-50 text-red-700 hover:bg-red-100 font-bold text-xs rounded-xl cursor-pointer"
-              >
-                Reject Application
-              </button>
-              <button 
-                type="button" 
-                onClick={() => onApprove(app)} 
-                className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl shadow-md cursor-pointer inline-flex items-center gap-2"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                <span>1-Click Register Student</span>
-              </button>
-            </div>
-          )}
-        </div>
-
       </div>
-    </div>
+
+      {/* Interactive Modal Viewer for Documents */}
+      {activeViewerDoc && (
+        <DocumentViewerModal
+          isOpen={true}
+          onClose={() => setActiveViewerDoc(null)}
+          documentTitle={activeViewerDoc.title}
+          documentUrl={activeViewerDoc.url}
+          applicantName={app.fullName}
+          applicantCnic={app.cnic}
+          documentDate={activeViewerDoc.date}
+        />
+      )}
+    </>
   );
 }

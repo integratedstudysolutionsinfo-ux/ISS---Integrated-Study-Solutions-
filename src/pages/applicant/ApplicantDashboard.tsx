@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext';
 import { 
   subscribeToApplicantAdmissions, 
   subscribeToApplicantScholarships,
-  registerApplicantAndSubmitAdmission 
+  registerApplicantAndSubmitAdmission,
+  submitProvisionDocuments
 } from '../../services/applicantService';
 import { 
   fetchPublicScholarshipTests, 
@@ -15,6 +16,7 @@ import {
 import { CbtTest } from '../../services/testService';
 import { AdmissionApplication, Course } from '../../types';
 import ScholarshipApplicationModal from '../../components/scholarship/ScholarshipApplicationModal';
+import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import imageCompression from 'browser-image-compression';
 import { 
   ShieldCheck, 
@@ -46,7 +48,10 @@ import {
   Send,
   Loader2,
   X,
-  DollarSign
+  DollarSign,
+  AlertTriangle,
+  FileCheck,
+  Check
 } from 'lucide-react';
 
 export default function ApplicantDashboard() {
@@ -80,6 +85,21 @@ export default function ApplicantDashboard() {
   const [admissionError, setAdmissionError] = useState<string | null>(null);
   const [admissionSuccess, setAdmissionSuccess] = useState<string | null>(null);
   const [compressing, setCompressing] = useState<string | null>(null);
+
+  // Administrative Provision Action Panel State
+  const [stagedProvisionDocs, setStagedProvisionDocs] = useState<Record<string, string>>({});
+  const [compressingProvisionSlot, setCompressingProvisionSlot] = useState<string | null>(null);
+  const [provisionReplyNote, setProvisionReplyNote] = useState('');
+  const [submittingProvisionReply, setSubmittingProvisionReply] = useState(false);
+  const [provisionSuccessMsg, setProvisionSuccessMsg] = useState<string | null>(null);
+  const [provisionErrorMsg, setProvisionErrorMsg] = useState<string | null>(null);
+
+  // Interactive Document Viewer State
+  const [activeViewerDoc, setActiveViewerDoc] = useState<{
+    title: string;
+    url: string;
+    date?: string;
+  } | null>(null);
 
   const applicantUid = currentUser?.uid || '';
   const applicantEmail = currentUser?.email || userData?.email || '';
@@ -162,6 +182,9 @@ export default function ApplicantDashboard() {
 
   const latestAdmission = admissions[0] || null;
   const latestScholarship = scholarships[0] || null;
+  const provisionApp = admissions.find(a => a.status === 'provision') || (latestAdmission?.status === 'provision' ? latestAdmission : null);
+  const officeVisitApp = admissions.find(a => a.status === 'office_visit_scheduled') || (latestAdmission?.status === 'office_visit_scheduled' ? latestAdmission : null);
+  const verificationPendingApp = admissions.find(a => a.status === 'verification_pending' || a.status === 'pending');
 
   // Document Compression Handler
   const handleDocUpload = async (
@@ -370,6 +393,185 @@ export default function ApplicantDashboard() {
     printWindow.document.close();
   };
 
+  // Handle uploading requested document for provision item
+  const handleProvisionDocUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    slotId: string,
+    slotTitle: string
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setProvisionErrorMsg(null);
+    setCompressingProvisionSlot(slotTitle);
+
+    try {
+      const options = {
+        maxSizeMB: 0.18,
+        maxWidthOrHeight: 900,
+        useWebWorker: true,
+      };
+
+      const compressedFile = await imageCompression(file, options);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64 = reader.result as string;
+        setStagedProvisionDocs(prev => ({ ...prev, [slotId]: base64 }));
+        setCompressingProvisionSlot(null);
+      };
+      reader.readAsDataURL(compressedFile);
+    } catch (err) {
+      console.error("Provision doc compression error:", err);
+      setProvisionErrorMsg(`Failed to compress ${slotTitle}. Please upload a smaller photo or scan.`);
+      setCompressingProvisionSlot(null);
+    }
+  };
+
+  const handleRemoveStagedProvisionDoc = (slotId: string) => {
+    setStagedProvisionDocs(prev => {
+      const next = { ...prev };
+      delete next[slotId];
+      return next;
+    });
+  };
+
+  // Submit staged provision documents to admissions board
+  const handleSubmitProvisionResponse = async (appId: string) => {
+    if (Object.keys(stagedProvisionDocs).length === 0) {
+      setProvisionErrorMsg('Please select and upload at least one requested document before submitting.');
+      return;
+    }
+
+    setSubmittingProvisionReply(true);
+    setProvisionErrorMsg(null);
+    setProvisionSuccessMsg(null);
+
+    try {
+      await submitProvisionDocuments(appId, stagedProvisionDocs, provisionReplyNote);
+      setProvisionSuccessMsg('All requested documents have been submitted to the Admissions Committee! Application status is updated to Verification Pending.');
+      setStagedProvisionDocs({});
+      setProvisionReplyNote('');
+    } catch (err: any) {
+      console.error("Submit provision documents error:", err);
+      setProvisionErrorMsg(err.message || 'Failed to submit documents. Please try again.');
+    } finally {
+      setSubmittingProvisionReply(false);
+    }
+  };
+
+  // Print official Office Visit Call Pass
+  const handlePrintOfficeVisitPass = (app: AdmissionApplication) => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      window.print();
+      return;
+    }
+    const dateStr = app.officeVisitDetails?.scheduledDate || app.officeVisitDate || 'As Scheduled';
+    const timeStr = app.officeVisitDetails?.scheduledTime || '10:00 AM';
+    const venueStr = app.officeVisitDetails?.venue || 'ISS Admissions Office, Main Campus, Charsadda';
+    const contactStr = app.officeVisitDetails?.contactPerson || 'Admissions Desk';
+    const instructions = app.officeVisitDetails?.instructions || 'Please bring original CNIC / B-Form, Matric/F.Sc DMCs, and 4 passport size photographs.';
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Campus Office Visit Call Pass — ${app.id}</title>
+        <style>
+          @page { size: A4 portrait; margin: 15mm; }
+          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #0f172a; margin: 0; padding: 15px; }
+          .header { border-bottom: 3px double #0f172a; padding-bottom: 12px; margin-bottom: 20px; text-align: center; }
+          .inst-name { font-size: 22px; font-weight: 800; text-transform: uppercase; color: #0f172a; }
+          .inst-tag { font-size: 11px; color: #475569; margin-top: 3px; }
+          .pass-badge { display: inline-block; margin-top: 10px; font-size: 12px; font-weight: 800; text-transform: uppercase; padding: 5px 14px; background: #0369a1; color: #ffffff; border-radius: 4px; }
+          .info-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; }
+          .info-table td { padding: 8px 12px; border: 1px solid #cbd5e1; }
+          .info-table td.label { font-weight: bold; background: #f8fafc; width: 32%; color: #334155; }
+          .highlight { font-size: 15px; font-weight: bold; color: #0369a1; }
+          .box { padding: 14px; border: 1px solid #0284c7; background: #f0f9ff; border-radius: 6px; font-size: 12px; line-height: 1.6; margin-bottom: 20px; }
+          .checklist { padding: 14px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 6px; font-size: 12px; line-height: 1.6; }
+          .checklist h5 { margin: 0 0 8px 0; font-size: 13px; text-transform: uppercase; color: #0f172a; }
+          .footer { margin-top: 40px; display: flex; justify-content: space-between; font-size: 11px; color: #475569; padding-top: 10px; border-top: 1px solid #cbd5e1; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div class="inst-name">Integrated Study Solutions (ISS)</div>
+          <div class="inst-tag">Admissions &amp; Academic Board • Charsadda Campus</div>
+          <div class="pass-badge">Official Campus Office Visit Call Pass</div>
+        </div>
+
+        <div class="box">
+          <strong>VERIFICATION STATUS: PRE-APPROVED FOR IN-PERSON FORMALITIES</strong><br />
+          This pass confirms that your academic application and uploaded documentation have cleared initial committee review. You are requested to attend in-person verification as scheduled below.
+        </div>
+
+        <table class="info-table">
+          <tr>
+            <td class="label">Docket Tracking ID:</td>
+            <td><strong style="font-family: monospace;">${app.id}</strong></td>
+          </tr>
+          <tr>
+            <td class="label">Candidate Name:</td>
+            <td><strong>${app.fullName}</strong></td>
+          </tr>
+          <tr>
+            <td class="label">Father's Name:</td>
+            <td>${app.fatherName}</td>
+          </tr>
+          <tr>
+            <td class="label">CNIC / B-Form:</td>
+            <td><strong style="font-family: monospace;">${app.cnic}</strong></td>
+          </tr>
+          <tr>
+            <td class="label">Applied Program:</td>
+            <td><strong>${app.enrolledProgram || app.course}</strong></td>
+          </tr>
+          <tr>
+            <td class="label">Scheduled Date &amp; Time:</td>
+            <td><span class="highlight">${dateStr} · Reporting at ${timeStr}</span></td>
+          </tr>
+          <tr>
+            <td class="label">Designated Campus Venue:</td>
+            <td><strong>${venueStr}</strong></td>
+          </tr>
+          <tr>
+            <td class="label">Admissions Officer / Desk:</td>
+            <td>${contactStr}</td>
+          </tr>
+        </table>
+
+        <div class="checklist">
+          <h5>Mandatory Original Documents Required at Office Visit:</h5>
+          <ol style="margin: 0; padding-left: 18px;">
+            <li>Original Candidate CNIC or NADRA B-Form.</li>
+            <li>Original Matriculation / F.Sc / O-Level Detail Marks Certificates (DMCs).</li>
+            <li>Copy of Father or Guardian CNIC card.</li>
+            <li>Four (4) recent passport-sized photographs with blue/white background.</li>
+            <li>This printed Office Visit Call Pass.</li>
+          </ol>
+          <div style="margin-top: 10px; font-size: 11px; color: #475569;">
+            <strong>Special Instructions:</strong> ${instructions}
+          </div>
+        </div>
+
+        <div class="footer">
+          <div>Authorized by: <strong>Admissions Clearance Committee</strong></div>
+          <div>Printed on: ${new Date().toLocaleString()}</div>
+          <div>ISS Admissions Directorate</div>
+        </div>
+
+        <script>
+          window.onload = function() {
+            setTimeout(function() { window.print(); }, 400);
+          };
+        </script>
+      </body>
+      </html>
+    `);
+    printWindow.document.close();
+  };
+
   return (
     <div className="min-h-screen bg-slate-50 font-['Poppins',sans-serif] pb-16">
       
@@ -448,12 +650,299 @@ export default function ApplicantDashboard() {
           </div>
         </div>
 
+        {/* DEDICATED PROVISION BANNER & ACTION PANEL (Core User Requirement) */}
+        {provisionApp && (
+          <div className="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-orange-500/10 border-2 border-amber-400 rounded-3xl p-6 sm:p-8 space-y-6 shadow-lg animate-in fade-in duration-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-amber-200 pb-4">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500 text-slate-950 font-black text-[11px] uppercase tracking-wider">
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  <span>Administrative Provision Notice — Action Required</span>
+                </div>
+                <h3 className="text-xl sm:text-2xl font-bold font-serif text-slate-900">
+                  Required Document Clarification: {provisionApp.enrolledProgram || provisionApp.course}
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Application Tracking ID: <strong className="font-mono text-slate-800">{provisionApp.id}</strong>. Status stays in <span className="font-bold text-amber-800">Provision &amp; Pending Verification</span> until resolved.
+                </p>
+              </div>
+
+              <div className="text-left sm:text-right">
+                <span className="text-[11px] text-slate-500 block">Current Pipeline Stage</span>
+                <span className="font-bold text-amber-800 text-xs bg-amber-100 px-3 py-1 rounded-full border border-amber-300 inline-block mt-0.5">
+                  Action Required by Student
+                </span>
+              </div>
+            </div>
+
+            {/* Admin remarks callout */}
+            <div className="p-4 bg-white rounded-2xl border border-amber-300/80 shadow-xs space-y-1.5">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-amber-900 uppercase tracking-wider">
+                <AlertCircle className="w-4 h-4 text-amber-600" />
+                <span>Admissions Board Remarks &amp; Deficiencies</span>
+              </div>
+              <p className="text-xs text-slate-800 leading-relaxed font-medium bg-amber-50/60 p-3 rounded-xl border border-amber-200">
+                {provisionApp.provisionRemarks || 'Please re-upload clear copies of requested academic documents.'}
+              </p>
+            </div>
+
+            {/* Feedback messages */}
+            {provisionSuccessMsg && (
+              <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-2xl text-xs text-emerald-900 font-bold flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <span>{provisionSuccessMsg}</span>
+              </div>
+            )}
+
+            {provisionErrorMsg && (
+              <div className="p-4 bg-rose-50 border border-rose-300 rounded-2xl text-xs text-rose-900 font-bold flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+                <span>{provisionErrorMsg}</span>
+              </div>
+            )}
+
+            {/* Interactive Document Attachment Panel */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-900 flex items-center gap-1.5">
+                  <Upload className="w-4 h-4 text-amber-600" />
+                  <span>Upload Requested Document Attachments</span>
+                </h4>
+                <span className="text-[11px] text-slate-500">
+                  JPG, PNG, or PDF format supported
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {(provisionApp.provisionRequestedDocs && provisionApp.provisionRequestedDocs.length > 0 
+                  ? provisionApp.provisionRequestedDocs 
+                  : [
+                      { id: 'candidateCnicDoc', label: 'Candidate CNIC / B-Form (Clear Scan)', required: true },
+                      { id: 'lastExamDmcDoc', label: 'Last Exam DMC / Marksheet', required: true }
+                    ]
+                ).map((docItem: any) => {
+                  const isStaged = Boolean(stagedProvisionDocs[docItem.id]);
+                  const isPreviouslyUploaded = docItem.status === 'uploaded' || Boolean(docItem.fileUrl);
+
+                  return (
+                    <div 
+                      key={docItem.id}
+                      className={`p-4 rounded-2xl border transition flex flex-col justify-between space-y-3 ${
+                        isStaged
+                          ? 'bg-emerald-50/70 border-emerald-300 text-emerald-950'
+                          : isPreviouslyUploaded
+                          ? 'bg-blue-50/60 border-blue-200 text-blue-950'
+                          : 'bg-white border-amber-300/80 hover:border-amber-400'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h5 className="font-bold text-xs text-slate-900 truncate">
+                              {docItem.label}
+                            </h5>
+                            {docItem.required && (
+                              <span className="text-[10px] text-rose-600 font-bold">*Required</span>
+                            )}
+                          </div>
+                          {docItem.description && (
+                            <p className="text-[11px] text-slate-500 mt-0.5 line-clamp-2">
+                              {docItem.description}
+                            </p>
+                          )}
+                        </div>
+
+                        <div>
+                          {isStaged ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full border border-emerald-300">
+                              <Check className="w-3 h-3" /> Ready
+                            </span>
+                          ) : isPreviouslyUploaded ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full border border-blue-300">
+                              <FileCheck className="w-3 h-3" /> Uploaded
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full border border-amber-300">
+                              Action Required
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                        {isStaged ? (
+                          <div className="flex items-center justify-between w-full">
+                            <div className="flex items-center gap-2">
+                              <img 
+                                src={stagedProvisionDocs[docItem.id]} 
+                                alt="" 
+                                className="w-10 h-10 rounded-lg object-cover border border-emerald-300"
+                              />
+                              <span className="text-xs font-semibold text-emerald-800">
+                                Document Attached
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveStagedProvisionDoc(docItem.id)}
+                              className="text-xs text-rose-600 hover:text-rose-800 font-bold cursor-pointer"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        ) : (
+                          <label className="w-full py-2.5 px-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 border-dashed rounded-xl cursor-pointer text-xs font-semibold text-slate-700 flex items-center justify-center gap-2 transition hover:border-amber-400">
+                            <Upload className="w-3.5 h-3.5 text-amber-600" />
+                            <span>
+                              {compressingProvisionSlot === docItem.label 
+                                ? 'Compressing file...' 
+                                : (isPreviouslyUploaded ? 'Re-upload / Replace File' : 'Select File to Upload')}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/*,.pdf"
+                              disabled={compressingProvisionSlot === docItem.label}
+                              onChange={e => handleProvisionDocUpload(e, docItem.id, docItem.label)}
+                              className="hidden"
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Student Reply Note */}
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-slate-700">
+                  Optional Clarification Note to Admissions Board:
+                </label>
+                <textarea
+                  rows={2}
+                  value={provisionReplyNote}
+                  onChange={e => setProvisionReplyNote(e.target.value)}
+                  placeholder="e.g. I have re-uploaded my clear CNIC scan and attached the requested certificate..."
+                  className="w-full p-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 focus:ring-2 focus:ring-amber-500 focus:outline-hidden"
+                />
+              </div>
+
+              {/* Submit Button */}
+              <div className="flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => handleSubmitProvisionResponse(provisionApp.id!)}
+                  disabled={submittingProvisionReply || Object.keys(stagedProvisionDocs).length === 0}
+                  className="px-6 py-3 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs sm:text-sm rounded-xl shadow-md transition cursor-pointer flex items-center gap-2"
+                >
+                  {submittingProvisionReply ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Submitting Documents...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="w-4 h-4" />
+                      <span>Submit Provision Documents for Verification</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* OFFICE VISIT SCHEDULED CALLOUT */}
+        {officeVisitApp && (
+          <div className="bg-gradient-to-r from-sky-500/10 via-sky-500/5 to-blue-500/10 border-2 border-sky-400 rounded-3xl p-6 sm:p-8 space-y-5 shadow-lg animate-in fade-in duration-200">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-sky-200 pb-4">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-600 text-white font-extrabold text-[11px] uppercase tracking-wider">
+                  <Building2 className="w-3.5 h-3.5" />
+                  <span>Stage 3 Milestone: Campus Office Visit Scheduled</span>
+                </div>
+                <h3 className="text-xl sm:text-2xl font-bold font-serif text-slate-900">
+                  Verification Approved — Attend In-Person Campus Verification
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Application Docket: <strong className="font-mono text-slate-800">{officeVisitApp.id}</strong> · Program: <strong className="text-sky-900">{officeVisitApp.enrolledProgram || officeVisitApp.course}</strong>
+                </p>
+              </div>
+
+              <button
+                onClick={() => handlePrintOfficeVisitPass(officeVisitApp)}
+                className="px-5 py-2.5 bg-sky-700 hover:bg-sky-600 text-white font-bold text-xs rounded-xl shadow-sm transition flex items-center gap-2 cursor-pointer shrink-0"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print Office Visit Call Pass</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-white p-4 rounded-2xl border border-sky-200 shadow-xs text-xs">
+              <div>
+                <span className="text-slate-500 block text-[11px]">Reporting Date &amp; Time</span>
+                <strong className="text-slate-900 text-sm">
+                  {officeVisitApp.officeVisitDetails?.scheduledDate || officeVisitApp.officeVisitDate || 'As Announced'}
+                  {' '}at{' '}
+                  {officeVisitApp.officeVisitDetails?.scheduledTime || '10:00 AM'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">Designated Venue</span>
+                <strong className="text-slate-900 text-sm">
+                  {officeVisitApp.officeVisitDetails?.venue || 'ISS Admissions Office, Main Campus, Charsadda'}
+                </strong>
+              </div>
+              <div>
+                <span className="text-slate-500 block text-[11px]">Contact Desk</span>
+                <strong className="text-slate-900 text-sm">
+                  {officeVisitApp.officeVisitDetails?.contactPerson || 'Admissions Counselor Desk'}
+                </strong>
+              </div>
+            </div>
+
+            <div className="p-4 bg-sky-50/70 border border-sky-200 rounded-2xl text-xs space-y-2 text-sky-950">
+              <div className="font-bold flex items-center gap-1.5 uppercase text-[11px] text-sky-900">
+                <CheckCircle2 className="w-4 h-4 text-sky-700" />
+                <span>Mandatory Original Physical Documents Required at Desk:</span>
+              </div>
+              <ul className="list-disc pl-5 space-y-1 text-slate-700 text-[11px]">
+                <li>Original Candidate CNIC or NADRA B-Form.</li>
+                <li>Original Matric / F.Sc / O-Level Detail Marks Certificates (DMCs) with 1 set of photocopies.</li>
+                <li>Copy of Father or Guardian CNIC card.</li>
+                <li>Four (4) recent passport-sized photographs (blue/white background).</li>
+                <li>Printed copy of this Campus Office Visit Call Pass.</li>
+              </ul>
+              {officeVisitApp.officeVisitDetails?.instructions && (
+                <p className="pt-1 text-slate-600 text-[11px] border-t border-sky-200/80">
+                  <strong>Admissions Desk Guidance:</strong> {officeVisitApp.officeVisitDetails.instructions}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* VERIFICATION PENDING STATUS NOTICE */}
+        {!provisionApp && !officeVisitApp && (latestAdmission?.status === 'verification_pending' || latestAdmission?.status === 'pending') && (
+          <div className="p-4 bg-amber-50/80 border border-amber-200 rounded-2xl text-xs text-amber-950 flex items-start gap-3">
+            <Clock className="w-5 h-5 text-amber-600 shrink-0 mt-0.5 animate-pulse" />
+            <div className="space-y-0.5">
+              <strong className="block text-amber-950 font-bold text-xs uppercase">
+                Application Submitted — Document Verification Pending
+              </strong>
+              <p className="text-slate-700 leading-relaxed">
+                Your admission application for <strong>{latestAdmission.enrolledProgram || latestAdmission.course}</strong> (Docket #{latestAdmission.id}) is actively under review by the ISS Admissions Board. If any additional documents or re-uploads are required, a provision notice will appear directly on this dashboard.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Notice of Stage Progression */}
-        <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex items-start gap-3">
-          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+        <div className="p-4 bg-slate-100/90 border border-slate-200 rounded-2xl text-xs text-slate-700 flex items-start gap-3">
+          <AlertCircle className="w-5 h-5 text-slate-500 shrink-0 mt-0.5" />
           <div>
-            <strong className="block text-amber-950 font-bold text-xs uppercase mb-0.5">
-              Candidate Portal Notice &amp; Isolation
+            <strong className="block text-slate-900 font-bold text-xs uppercase mb-0.5">
+              Candidate Portal Status &amp; Roadmap
             </strong>
             <p className="leading-relaxed">
               You are currently logged into the <strong>Candidate Portal (Stage 2)</strong>. You have full access to submit admission forms and scholarship exam registrations. Full student portal modules (enrolled courses, class routines, fee vouchers, and exam gradebook) will unlock automatically when administrative office registration is completed. Your login credentials will remain unchanged.
@@ -528,50 +1017,70 @@ export default function ApplicantDashboard() {
               </div>
 
               {/* Stage 2 */}
-              <div className={`p-4 rounded-2xl space-y-2 border ${
-                (latestAdmission?.status === 'approved' || latestAdmission?.status === 'documents_verified' || latestAdmission?.status === 'office_visit_scheduled' || latestScholarship?.status === 'approved')
-                  ? 'bg-emerald-50 border-emerald-200'
+              <div className={`p-4 rounded-2xl space-y-2 border transition ${
+                (latestAdmission?.status === 'approved' || latestAdmission?.status === 'admitted' || latestAdmission?.status === 'office_visit_scheduled' || latestAdmission?.status === 'documents_verified')
+                  ? 'bg-emerald-50 border-emerald-300'
+                  : latestAdmission?.status === 'provision'
+                  ? 'bg-amber-100 border-amber-400 ring-2 ring-amber-300'
                   : 'bg-blue-50 border-blue-200'
               }`}>
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-blue-800 uppercase tracking-wider">Stage 2</span>
-                  {(latestAdmission?.status === 'approved' || latestAdmission?.status === 'documents_verified' || latestScholarship?.status === 'approved') ? (
+                  <span className="text-[10px] font-bold text-blue-900 uppercase tracking-wider">Stage 2</span>
+                  {(latestAdmission?.status === 'approved' || latestAdmission?.status === 'admitted' || latestAdmission?.status === 'office_visit_scheduled' || latestAdmission?.status === 'documents_verified') ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  ) : latestAdmission?.status === 'provision' ? (
+                    <AlertTriangle className="w-4 h-4 text-amber-700 animate-bounce" />
                   ) : (
                     <Clock className="w-4 h-4 text-blue-600 animate-pulse" />
                   )}
                 </div>
-                <h4 className="font-bold text-xs text-slate-900">Document Review</h4>
+                <h4 className="font-bold text-xs text-slate-900">
+                  {latestAdmission?.status === 'provision'
+                    ? 'Administrative Provision'
+                    : latestAdmission?.status === 'office_visit_scheduled' || latestAdmission?.status === 'documents_verified' || latestAdmission?.status === 'approved'
+                    ? 'Documents Cleared'
+                    : 'Verification Pending'}
+                </h4>
                 <p className="text-[11px] text-slate-600 leading-relaxed">
-                  {(latestAdmission?.status === 'approved' || latestAdmission?.status === 'documents_verified' || latestScholarship?.status === 'approved')
-                    ? 'CNIC, Parent CNIC, and DMCs verified by Admissions Board.'
+                  {latestAdmission?.status === 'provision'
+                    ? 'Board requested additional documents. Resolve via Action Panel above.'
+                    : (latestAdmission?.status === 'approved' || latestAdmission?.status === 'documents_verified' || latestAdmission?.status === 'office_visit_scheduled')
+                    ? 'CNIC, Guardian CNIC, and DMCs cleared by Admissions Committee.'
                     : 'Admissions committee reviews submitted transcripts & documents.'}
                 </p>
               </div>
 
               {/* Stage 3 */}
-              <div className={`p-4 rounded-2xl space-y-2 border ${
-                (latestScholarship?.rollNumber || latestAdmission?.status === 'office_visit_scheduled' || latestAdmission?.status === 'approved')
-                  ? 'bg-emerald-50 border-emerald-200'
+              <div className={`p-4 rounded-2xl space-y-2 border transition ${
+                (latestAdmission?.status === 'office_visit_scheduled' || latestAdmission?.status === 'approved' || latestAdmission?.status === 'admitted' || latestScholarship?.rollNumber)
+                  ? 'bg-sky-50 border-sky-300'
                   : 'bg-slate-50 border-slate-200 opacity-80'
               }`}>
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Stage 3</span>
-                  {(latestScholarship?.rollNumber || latestAdmission?.status === 'office_visit_scheduled' || latestAdmission?.status === 'approved') ? (
+                  {(latestAdmission?.status === 'approved' || latestAdmission?.status === 'admitted') ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                  ) : latestAdmission?.status === 'office_visit_scheduled' ? (
+                    <Building2 className="w-4 h-4 text-sky-700 animate-pulse" />
+                  ) : latestScholarship?.rollNumber ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                   ) : (
                     <Clock className="w-4 h-4 text-slate-400" />
                   )}
                 </div>
                 <h4 className="font-bold text-xs text-slate-900">
-                  {latestScholarship ? 'Test Roll Number Issued' : 'Physical Office Call'}
+                  {latestAdmission?.status === 'office_visit_scheduled'
+                    ? 'Campus Office Call Scheduled'
+                    : latestScholarship
+                    ? 'Test Roll Number Issued'
+                    : 'Physical Office Call'}
                 </h4>
                 <p className="text-[11px] text-slate-600 leading-relaxed">
-                  {latestScholarship?.rollNumber
+                  {latestAdmission?.status === 'office_visit_scheduled'
+                    ? `Visit scheduled for ${latestAdmission.officeVisitDetails?.scheduledDate || latestAdmission.officeVisitDate || 'upcoming date'}. Print call pass above.`
+                    : latestScholarship?.rollNumber
                     ? `Roll Number assigned: ${latestScholarship.rollNumber}. Slip ready to print.`
-                    : latestAdmission?.status === 'office_visit_scheduled'
-                    ? 'Official office visit call pass generated. Visit campus for physical formalities.'
-                    : 'Issued upon verification approval.'}
+                    : 'Issued upon committee verification clearance.'}
                 </p>
               </div>
 
@@ -749,7 +1258,7 @@ export default function ApplicantDashboard() {
               <div className="space-y-4">
                 {/* Admission Applications */}
                 {admissions.map(app => (
-                  <div key={app.id} className="p-5 bg-slate-50 hover:bg-slate-100/80 rounded-2xl border border-slate-200 space-y-3 text-xs transition">
+                  <div key={app.id} className="p-5 bg-slate-50 hover:bg-slate-100/80 rounded-2xl border border-slate-200 space-y-3.5 text-xs transition">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
@@ -763,23 +1272,125 @@ export default function ApplicantDashboard() {
                         </p>
                       </div>
                       <div>
-                        <span className={`px-3 py-1 rounded-full text-[10px] font-extrabold uppercase ${
-                          app.status === 'approved' || app.status === 'admitted' ? 'bg-emerald-100 text-emerald-800' :
-                          app.status === 'rejected' ? 'bg-rose-100 text-rose-800' :
-                          'bg-amber-100 text-amber-800'
+                        <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${
+                          app.status === 'approved' || app.status === 'admitted' ? 'bg-emerald-100 text-emerald-800 border border-emerald-300' :
+                          app.status === 'provision' ? 'bg-amber-100 text-amber-900 border border-amber-300' :
+                          app.status === 'office_visit_scheduled' ? 'bg-sky-100 text-sky-800 border border-sky-300' :
+                          app.status === 'rejected' ? 'bg-rose-100 text-rose-800 border border-rose-300' :
+                          'bg-amber-50 text-amber-800 border border-amber-200'
                         }`}>
-                          {app.status === 'approved' ? 'Admission Approved (Admitted)' : app.status}
+                          {app.status === 'approved' || app.status === 'admitted' ? 'Admission Approved (Admitted)' :
+                           app.status === 'provision' ? 'Administrative Provision' :
+                           app.status === 'office_visit_scheduled' ? 'Office Visit Scheduled' :
+                           app.status === 'rejected' ? 'Rejected' :
+                           'Verification Pending'}
                         </span>
                       </div>
                     </div>
 
-                    {/* Office Call letter callout */}
-                    <div className="p-3 bg-blue-50/70 rounded-xl border border-blue-100 text-[11px] text-blue-950 flex items-start gap-2">
-                      <Building2 className="w-4 h-4 text-blue-900 shrink-0 mt-0.5" />
-                      <div>
-                        <strong>Physical Campus Formalities:</strong> Visit ISS Admissions Desk (08:30 AM - 05:00 PM) with original CNIC/B-Form, Matric/FSc DMC, and 2 passport photos to finalize enrollment.
-                      </div>
+                    {/* Uploaded Documents Quick Access Strip */}
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      <span className="text-[11px] font-semibold text-slate-500 mr-1">Attached Files:</span>
+                      {app.photoBase64 && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveViewerDoc({ title: 'Passport Photograph', url: app.photoBase64! })}
+                          className="px-2 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shadow-2xs"
+                        >
+                          <Eye className="w-3 h-3 text-blue-600" />
+                          <span>Photo</span>
+                        </button>
+                      )}
+                      {(app.candidateCnicDoc || app.dynamicDocuments?.candidateCnicDoc) && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveViewerDoc({ 
+                            title: 'Candidate CNIC / B-Form', 
+                            url: app.candidateCnicDoc || app.dynamicDocuments?.candidateCnicDoc! 
+                          })}
+                          className="px-2 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shadow-2xs"
+                        >
+                          <Eye className="w-3 h-3 text-blue-600" />
+                          <span>Candidate CNIC</span>
+                        </button>
+                      )}
+                      {(app.parentCnicDoc || app.dynamicDocuments?.parentCnicDoc) && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveViewerDoc({ 
+                            title: 'Father / Guardian CNIC', 
+                            url: app.parentCnicDoc || app.dynamicDocuments?.parentCnicDoc! 
+                          })}
+                          className="px-2 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shadow-2xs"
+                        >
+                          <Eye className="w-3 h-3 text-blue-600" />
+                          <span>Guardian CNIC</span>
+                        </button>
+                      )}
+                      {(app.lastExamDmcDoc || app.dynamicDocuments?.lastExamDmcDoc) && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveViewerDoc({ 
+                            title: 'Last Exam DMC / Transcript', 
+                            url: app.lastExamDmcDoc || app.dynamicDocuments?.lastExamDmcDoc! 
+                          })}
+                          className="px-2 py-1 bg-white hover:bg-blue-50 text-slate-700 hover:text-blue-900 border border-slate-200 rounded-lg text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition shadow-2xs"
+                        >
+                          <Eye className="w-3 h-3 text-blue-600" />
+                          <span>Marksheet / DMC</span>
+                        </button>
+                      )}
                     </div>
+
+                    {/* Status context callouts */}
+                    {app.status === 'provision' && (
+                      <div className="p-3 bg-amber-100/70 border border-amber-300 rounded-xl text-amber-950 space-y-1">
+                        <strong className="block text-[11px] text-amber-900">Provision Guidance:</strong>
+                        <p className="text-[11px]">{app.provisionRemarks || 'Action required: Please upload the missing or re-requested documents via the Action Panel.'}</p>
+                      </div>
+                    )}
+
+                    {app.status === 'office_visit_scheduled' && (
+                      <div className="p-3 bg-sky-50 border border-sky-200 rounded-xl text-[11px] text-sky-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                          <strong>Campus Office Visit Scheduled:</strong>
+                          <span className="ml-1 text-slate-700">
+                            {app.officeVisitDetails?.scheduledDate || app.officeVisitDate} at {app.officeVisitDetails?.scheduledTime || '10:00 AM'} ({app.officeVisitDetails?.venue || 'ISS Admissions Office'})
+                          </span>
+                        </div>
+                        <button
+                          onClick={() => handlePrintOfficeVisitPass(app)}
+                          className="px-3 py-1.5 bg-sky-700 hover:bg-sky-600 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>Print Call Pass</span>
+                        </button>
+                      </div>
+                    )}
+
+                    {(app.status === 'approved' || app.status === 'admitted') && (
+                      <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] text-emerald-950 flex items-center justify-between">
+                        <div>
+                          <strong>Enrollment Confirmed:</strong> Registered with Roll No: <span className="font-mono font-bold text-emerald-800">{app.rollNo || 'Issued'}</span>.
+                        </div>
+                        <Link
+                          to="/student"
+                          className="px-3 py-1 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-lg text-xs flex items-center gap-1 transition"
+                        >
+                          <span>Open Student Portal</span>
+                          <ArrowRight className="w-3 h-3" />
+                        </Link>
+                      </div>
+                    )}
+
+                    {(!app.status || app.status === 'pending' || app.status === 'verification_pending') && (
+                      <div className="p-2.5 bg-blue-50/70 rounded-xl border border-blue-100 text-[11px] text-blue-950 flex items-start gap-2">
+                        <Clock className="w-4 h-4 text-blue-800 shrink-0 mt-0.5" />
+                        <div>
+                          <strong>Verification in Progress:</strong> Applications are verified in order of submission. Please check this portal regularly for administrative updates.
+                        </div>
+                      </div>
+                    )}
                   </div>
                 ))}
 
@@ -1057,6 +1668,19 @@ export default function ApplicantDashboard() {
           setActiveTab('submissions');
         }}
       />
+
+      {/* MODAL 3: INTERACTIVE DOCUMENT VIEWER */}
+      {activeViewerDoc && (
+        <DocumentViewerModal
+          isOpen={true}
+          onClose={() => setActiveViewerDoc(null)}
+          documentTitle={activeViewerDoc.title}
+          documentUrl={activeViewerDoc.url}
+          applicantName={userData?.displayName || 'Candidate'}
+          applicantCnic={userData?.cnic}
+          documentDate={activeViewerDoc.date}
+        />
+      )}
 
     </div>
   );

@@ -133,15 +133,46 @@ export default function AdminAdmissions() {
     { header: 'Submitted Date', accessor: 'submittedAtStr' },
     {
       header: 'Status',
-      accessor: (row: any) => (
-        <span className={`inline-block px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider ${
-          row.status === 'approved' ? 'bg-emerald-100 text-emerald-800' :
-          row.status === 'rejected' ? 'bg-red-100 text-red-800' :
-          'bg-amber-100 text-amber-800'
-        }`}>
-          {row.status}
-        </span>
-      )
+      accessor: (row: any) => {
+        const s = row.status || 'pending';
+        if (s === 'approved' || s === 'admitted') {
+          return (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200">
+              <CheckCircle className="w-3 h-3" />
+              <span>Admitted</span>
+            </span>
+          );
+        }
+        if (s === 'provision') {
+          return (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+              <span>Provision</span>
+            </span>
+          );
+        }
+        if (s === 'office_visit_scheduled') {
+          return (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-sky-100 text-sky-900 border border-sky-300">
+              <span>Office Visit</span>
+            </span>
+          );
+        }
+        if (s === 'rejected') {
+          return (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-red-100 text-red-800 border border-red-200">
+              <XCircle className="w-3 h-3" />
+              <span>Rejected</span>
+            </span>
+          );
+        }
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-amber-50 text-amber-800 border border-amber-200">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
+            <span>Verification Pending</span>
+          </span>
+        );
+      }
     },
     {
       header: 'Actions',
@@ -149,12 +180,12 @@ export default function AdminAdmissions() {
         <div className="flex items-center justify-end gap-2">
           <button 
             onClick={() => setReviewApp(row)}
-            className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 text-blue-900 hover:bg-blue-100 font-semibold rounded-xl text-xs transition-colors cursor-pointer"
-            title="Review full application records"
+            className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-50 text-blue-900 hover:bg-blue-100 font-semibold rounded-xl text-xs transition-colors cursor-pointer border border-blue-200/60"
+            title="Review full application records, inspect documents, pass provision, or schedule office visit"
           >
             <Eye className="w-3.5 h-3.5" /> Review
           </button>
-          {row.status !== 'approved' && (
+          {row.status !== 'approved' && row.status !== 'admitted' && (
             <button 
               onClick={() => setCredentialApp(row)}
               className="inline-flex items-center gap-1 px-3 py-1.5 bg-emerald-600 text-white hover:bg-emerald-500 font-semibold rounded-xl text-xs transition-colors cursor-pointer shadow-xs"
@@ -163,7 +194,7 @@ export default function AdminAdmissions() {
               <CheckCircle className="w-3.5 h-3.5" /> Register Student
             </button>
           )}
-          {row.status === 'approved' && (
+          {(row.status === 'approved' || row.status === 'admitted') && (
             <button 
               onClick={() => handleDownloadDossier(row)}
               className="inline-flex items-center gap-1 px-3 py-1.5 bg-amber-50 text-amber-800 hover:bg-amber-100 font-semibold rounded-xl text-xs transition-colors cursor-pointer border border-amber-200/60"
@@ -186,36 +217,66 @@ export default function AdminAdmissions() {
     );
   }
 
+  const filterTabs = [
+    { id: 'all', label: 'All Applications' },
+    { id: 'verification_pending', label: 'Verification Pending' },
+    { id: 'provision', label: 'Provision' },
+    { id: 'office_visit_scheduled', label: 'Office Visit' },
+    { id: 'approved', label: 'Admitted' },
+    { id: 'rejected', label: 'Rejected' },
+  ];
+
   return (
     <div className="space-y-8 pb-12 font-['Poppins',sans-serif]">
       
       {/* Header & Status Filter Tabs */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-serif font-bold text-slate-900 flex items-center gap-2">
             <UserPlus className="w-7 h-7 text-blue-950" />
             <span>Admission Applications</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">Review student applications, verify credentials, and approve student dossiers.</p>
+          <p className="text-sm text-slate-500 mt-1">
+            Review student applications, inspect uploaded documents (zoom/print/download), manage provisions, call for office visits, and 1-click register.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2 bg-white p-1 rounded-xl border border-slate-200 shadow-xs">
-          {['all', 'pending', 'approved', 'rejected'].map(tab => (
-            <button
-              key={tab}
-              onClick={() => setStatusFilter(tab)}
-              className={`px-4 py-2 rounded-lg text-xs font-bold capitalize transition-colors cursor-pointer ${
-                statusFilter === tab ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              {tab} ({tab === 'all' ? applications.length : applications.filter(a => a.status === tab).length})
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-xs">
+          {filterTabs.map(tab => {
+            const count = tab.id === 'all' 
+              ? applications.length 
+              : tab.id === 'verification_pending'
+              ? applications.filter(a => a.status === 'verification_pending' || a.status === 'pending' || !a.status).length
+              : tab.id === 'approved'
+              ? applications.filter(a => a.status === 'approved' || a.status === 'admitted').length
+              : applications.filter(a => a.status === tab.id).length;
+
+            return (
+              <button
+                key={tab.id}
+                onClick={() => setStatusFilter(tab.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                  statusFilter === tab.id ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`}
+              >
+                {tab.label} ({count})
+              </button>
+            );
+          })}
         </div>
       </div>
 
       <DataTable
-        data={filteredApps}
+        data={filteredApps.filter(app => {
+          if (statusFilter === 'all') return true;
+          if (statusFilter === 'verification_pending') {
+            return app.status === 'verification_pending' || app.status === 'pending' || !app.status;
+          }
+          if (statusFilter === 'approved') {
+            return app.status === 'approved' || app.status === 'admitted';
+          }
+          return app.status === statusFilter;
+        })}
         columns={columns}
         searchKey="fullName"
         searchPlaceholder="Search applicant name..."
@@ -232,6 +293,10 @@ export default function AdminAdmissions() {
             setCredentialApp(app);
           }}
           onReject={handleReject}
+          onStatusUpdated={(updated) => {
+            setApplications(prev => prev.map(a => a.id === updated.id ? { ...a, ...updated } : a));
+            setReviewApp(updated);
+          }}
         />
       )}
 

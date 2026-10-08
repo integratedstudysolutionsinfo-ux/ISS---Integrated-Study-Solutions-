@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import DataTable from '../../components/DataTable';
 import { generateResultCardPdf } from '../../utils/resultCardPdfGenerator';
+import StudentPerformanceOverview from '../../components/student/StudentPerformanceOverview';
 
 export default function StudentResults() {
   const { userData } = useAuth();
@@ -185,41 +186,12 @@ export default function StudentResults() {
         </div>
       ) : (
         <>
-          {/* Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-            <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Cumulative Average</p>
-                <h3 className="text-3xl font-extrabold text-blue-900 mt-1">{overallPercentage}%</h3>
-                <p className="text-xs text-slate-500 mt-1">Across all evaluated mock tests</p>
-              </div>
-              <div className="w-12 h-12 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center font-bold">
-                <TrendingUp className="w-6 h-6" />
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Completed Tests</p>
-                <h3 className="text-3xl font-extrabold text-slate-900 mt-1">{submissions.length}</h3>
-                <p className="text-xs text-slate-500 mt-1">CBT Exams Attempted</p>
-              </div>
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                <CheckCircle className="w-6 h-6" />
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Marks Secured</p>
-                <h3 className="text-3xl font-extrabold text-amber-500 mt-1">{totalObtained} / {totalPossible}</h3>
-                <p className="text-xs text-slate-500 mt-1">Overall aggregate score</p>
-              </div>
-              <div className="w-12 h-12 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center font-bold">
-                <Award className="w-6 h-6" />
-              </div>
-            </div>
-          </div>
+          {/* Interactive Recharts Performance Overview Dashboard */}
+          <StudentPerformanceOverview 
+            submissions={submissions} 
+            variant="full" 
+            loading={loading} 
+          />
 
           {/* Results Table */}
           <div className="space-y-4">

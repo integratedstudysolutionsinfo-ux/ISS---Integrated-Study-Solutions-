@@ -19,13 +19,18 @@ import {
   ArrowRight, 
   Loader2, 
   CheckCircle2, 
-  ShieldAlert 
+  ShieldAlert,
+  AlertTriangle,
+  Building2,
+  Clock
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase';
 
 import AcademicCalendarAlertBanner from '../../components/common/AcademicCalendarAlertBanner';
+import StudentPerformanceOverview from '../../components/student/StudentPerformanceOverview';
+import { fetchStudentSubmissions, CbtSubmission } from '../../services/testService';
 
 export default function StudentDashboard() {
   const { userData } = useAuth();
@@ -33,6 +38,7 @@ export default function StudentDashboard() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [tests, setTests] = useState<TestItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
+  const [submissions, setSubmissions] = useState<CbtSubmission[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Synchronized Financial & Eligibility State
@@ -40,10 +46,12 @@ export default function StudentDashboard() {
   const [dueDate, setDueDate] = useState<string>('2026-10-15');
   const [isEligible, setIsEligible] = useState<boolean>(true);
   const [blockReason, setBlockReason] = useState<string>('');
+  const [admissionNotice, setAdmissionNotice] = useState<any | null>(null);
 
   useEffect(() => {
     let unsubscribeInvoices: (() => void) | undefined;
     let unsubscribeElig: (() => void) | undefined;
+    let unsubscribeAdmissions: (() => void) | undefined;
 
     async function loadData() {
       if (!userData) return;
@@ -62,15 +70,17 @@ export default function StudentDashboard() {
           return false;
         };
 
-        // Fetch courses, tests, announcements
-        const [c, t, a] = await Promise.all([
+        // Fetch courses, tests, announcements, and mock test submissions
+        const [c, t, a, subs] = await Promise.all([
           fetchStudentCourses(p?.courseIds || []),
           fetchStudentTests(targetStudentId),
-          fetchAnnouncements()
+          fetchAnnouncements(),
+          fetchStudentSubmissions(targetStudentId)
         ]);
         setCourses(c);
         setTests(t);
         setAnnouncements(a);
+        setSubmissions(subs);
 
         // Real-time listener for invoices collection
         unsubscribeInvoices = onSnapshot(collection(db, 'invoices'), (snapshot) => {
@@ -106,6 +116,22 @@ export default function StudentDashboard() {
           }
         });
 
+        // Real-time listener for admission_applications to keep student portal synchronized with provision/verification
+        unsubscribeAdmissions = onSnapshot(collection(db, 'admission_applications'), (snapshot) => {
+          const allApps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
+          const myApp = allApps.find(a => 
+            (userData?.uid && a.applicantUid === userData.uid) ||
+            (userData?.email && a.email?.toLowerCase().trim() === userData.email.toLowerCase().trim()) ||
+            (p?.email && a.email?.toLowerCase().trim() === p.email.toLowerCase().trim())
+          );
+
+          if (myApp && (myApp.status === 'provision' || myApp.status === 'office_visit_scheduled' || myApp.status === 'verification_pending')) {
+            setAdmissionNotice(myApp);
+          } else {
+            setAdmissionNotice(null);
+          }
+        });
+
       } catch (err) {
         console.error('Error loading student dashboard data:', err);
       } finally {
@@ -118,6 +144,7 @@ export default function StudentDashboard() {
     return () => {
       if (unsubscribeInvoices) unsubscribeInvoices();
       if (unsubscribeElig) unsubscribeElig();
+      if (unsubscribeAdmissions) unsubscribeAdmissions();
     };
   }, [userData]);
 
@@ -235,6 +262,62 @@ export default function StudentDashboard() {
         </div>
       </div>
 
+      {/* Synchronized Admission Verification / Provision Alert */}
+      {admissionNotice && (
+        <div className={`p-5 rounded-2xl border-2 shadow-sm space-y-2 ${
+          admissionNotice.status === 'provision' 
+            ? 'bg-amber-50 border-amber-400 text-amber-950'
+            : admissionNotice.status === 'office_visit_scheduled'
+            ? 'bg-sky-50 border-sky-400 text-sky-950'
+            : 'bg-blue-50 border-blue-300 text-blue-950'
+        }`}>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              {admissionNotice.status === 'provision' ? (
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+              ) : admissionNotice.status === 'office_visit_scheduled' ? (
+                <Building2 className="w-5 h-5 text-sky-600 shrink-0" />
+              ) : (
+                <Clock className="w-5 h-5 text-blue-600 shrink-0 animate-pulse" />
+              )}
+              <h4 className="font-bold text-sm">
+                {admissionNotice.status === 'provision'
+                  ? 'Administrative Provision Alert — Document Clarification Required'
+                  : admissionNotice.status === 'office_visit_scheduled'
+                  ? 'Campus Office Visit Scheduled'
+                  : 'Admission Application Verification in Progress'}
+              </h4>
+            </div>
+
+            {admissionNotice.status === 'provision' && (
+              <Link
+                to="/applicant"
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 self-start sm:self-center"
+              >
+                <span>Upload Provision Documents</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            )}
+          </div>
+
+          <p className="text-xs text-slate-700 leading-relaxed">
+            {admissionNotice.status === 'provision' ? (
+              <>
+                <strong>Remarks from Admissions Board:</strong> {admissionNotice.provisionRemarks || 'Please upload the requested documents to complete your verification file.'}
+              </>
+            ) : admissionNotice.status === 'office_visit_scheduled' ? (
+              <>
+                <strong>Reporting Details:</strong> {admissionNotice.officeVisitDetails?.scheduledDate || admissionNotice.officeVisitDate} at {admissionNotice.officeVisitDetails?.scheduledTime || '10:00 AM'} ({admissionNotice.officeVisitDetails?.venue || 'ISS Admissions Office, Main Campus'}). Bring original CNIC and Matric/FSc marksheets.
+              </>
+            ) : (
+              <>
+                Your application for <strong>{admissionNotice.enrolledProgram || admissionNotice.course}</strong> is under formal review by the Admissions Office.
+              </>
+            )}
+          </p>
+        </div>
+      )}
+
       {/* Exam Eligibility Status Banner */}
       {!effectiveIsEligible ? (
         <div className="bg-red-50 border-2 border-red-500 rounded-2xl p-5 shadow-sm flex items-start gap-4">
@@ -350,6 +433,14 @@ export default function StudentDashboard() {
           </div>
         </div>
       </div>
+
+      {/* Recharts Performance Momentum Overview */}
+      <StudentPerformanceOverview 
+        submissions={submissions} 
+        variant="compact" 
+        loading={loading} 
+        studentName={studentName}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Upcoming Tests Schedule */}

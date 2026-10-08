@@ -360,6 +360,37 @@ export default function ManageScholarships() {
               </div>
             </div>
 
+            {/* Custom Dynamic Form Responses & Yes/No Questions */}
+            {selectedApp.customFields && Object.keys(selectedApp.customFields).length > 0 && (
+              <div className="space-y-2">
+                <span className="text-xs font-bold text-slate-700 block">
+                  Additional Questionnaire &amp; Custom Field Responses:
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                  {Object.entries(selectedApp.customFields).map(([key, val]) => (
+                    <div key={key}>
+                      <span className="text-slate-500 block text-[11px] capitalize">
+                        {key.replace(/^custom_|_/g, ' ').trim()}
+                      </span>
+                      <strong className="text-slate-900 text-xs">
+                        {val === 'Yes' ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 text-[11px] font-bold">
+                            Yes
+                          </span>
+                        ) : val === 'No' ? (
+                          <span className="inline-flex items-center gap-1 text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 text-[11px] font-bold">
+                            No
+                          </span>
+                        ) : (
+                          String(val)
+                        )}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {/* Uploaded Verification Documents (3 Mandatory + 1 Optional) */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">

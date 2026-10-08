@@ -142,6 +142,39 @@ export interface Announcement {
   category?: string;
 }
 
+export interface ProvisionRequestedDoc {
+  id: string;
+  label: string;
+  description?: string;
+  required?: boolean;
+  status: 'pending' | 'uploaded';
+  fileUrl?: string;
+  fileName?: string;
+  uploadedAt?: string;
+  remarks?: string;
+}
+
+export interface ProvisionRecord {
+  id: string;
+  createdAt: string;
+  remarks: string;
+  adminName?: string;
+  adminEmail?: string;
+  requestedDocs: ProvisionRequestedDoc[];
+  resolved?: boolean;
+  resolvedAt?: string;
+}
+
+export interface OfficeVisitDetails {
+  scheduledDate: string;
+  scheduledTime?: string;
+  venue?: string;
+  instructions?: string;
+  contactPerson?: string;
+  contactPhone?: string;
+  updatedAt?: string;
+}
+
 export interface AdmissionApplication {
   id?: string;
   applicantUid?: string;
@@ -161,11 +194,17 @@ export interface AdmissionApplication {
   candidateCnicDoc?: string;
   parentCnicDoc?: string;
   lastExamDmcDoc?: string;
-  status: 'pending' | 'documents_verified' | 'office_visit_scheduled' | 'admitted' | 'approved' | 'rejected';
+  customFields?: Record<string, any>;
+  dynamicDocuments?: Record<string, string>;
+  status: 'pending' | 'verification_pending' | 'provision' | 'documents_verified' | 'office_visit_scheduled' | 'admitted' | 'approved' | 'rejected';
   assignedRollNo?: string;
   assignedBatch?: string;
   officeVisitDate?: string;
   officeVisitNotes?: string;
+  officeVisitDetails?: OfficeVisitDetails;
+  provisionRemarks?: string;
+  provisionRequestedDocs?: ProvisionRequestedDoc[];
+  provisionHistory?: ProvisionRecord[];
   rejectionReason?: string;
   adminNotes?: string;
   reviewedBy?: string;
@@ -173,6 +212,35 @@ export interface AdmissionApplication {
   submittedAt?: any;
   createdAt?: any;
   updatedAt?: any;
+  // Extended student dossier records
+  gender?: string;
+  bloodGroup?: string;
+  nationality?: string;
+  domicile?: string;
+  permanentAddress?: string;
+  currentAddress?: string;
+  sameAddress?: boolean;
+  address?: string;
+  guardianName?: string;
+  relationToStudent?: string;
+  guardianPhone?: string;
+  guardianCnic?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  previousSchool?: string;
+  lastSchool?: string;
+  lastExamPassed?: string;
+  lastExam?: string;
+  obtainedMarks?: number;
+  marksObtained?: number;
+  totalMarks?: number;
+  passingYear?: string;
+  yearOfPassing?: string;
+  boardUniversity?: string;
+  rollNo?: string;
+  academicBatch?: string;
+  batchId?: string;
+  studentId?: string;
 }
 
 export type AdmissionEnquiry = AdmissionApplication;
@@ -265,6 +333,8 @@ export interface ScholarshipApplication {
   incomeProofDoc?: string;
   supportingDocumentsBase64?: string[];
   applicantPhotoBase64?: string;
+  customFields?: Record<string, any>;
+  dynamicDocuments?: Record<string, string>;
   status: 'pending' | 'under_review' | 'approved' | 'rejected';
   reviewerNotes?: string;
   reviewedBy?: string;

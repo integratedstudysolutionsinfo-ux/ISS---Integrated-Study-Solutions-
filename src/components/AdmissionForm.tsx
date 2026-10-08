@@ -9,11 +9,17 @@ import {
   formatCnic, 
   cleanCnicDigits 
 } from '../services/applicantService';
+import {
+  FormFieldConfig,
+  DocumentRequirement,
+  DEFAULT_ADMISSION_FIELDS,
+  DEFAULT_ADMISSION_DOCS,
+  subscribeFormConfig
+} from '../services/formConfigService';
 import imageCompression from 'browser-image-compression';
 import { 
   CheckCircle2, 
   Loader2, 
-  Send, 
   Camera, 
   Upload, 
   ShieldCheck, 
@@ -28,7 +34,12 @@ import {
   Eye,
   EyeOff,
   AlertCircle,
-  Sparkles
+  Sparkles,
+  Check,
+  X,
+  FileCheck,
+  Layers,
+  ChevronRight
 } from 'lucide-react';
 
 export default function AdmissionForm() {
@@ -36,13 +47,19 @@ export default function AdmissionForm() {
   const { currentUser, userData } = useAuth();
   const [courses, setCourses] = useState<Course[]>([]);
 
+  // Dynamic Form Config State (Realtime subscription)
+  const [formFields, setFormFields] = useState<FormFieldConfig[]>(DEFAULT_ADMISSION_FIELDS);
+  const [docRequirements, setDocRequirements] = useState<DocumentRequirement[]>(DEFAULT_ADMISSION_DOCS);
+  const [configLoading, setConfigLoading] = useState(true);
+
+  // Standard Form Data
   const [formData, setFormData] = useState({
-    name: userData?.displayName || '',
+    name: userData?.displayName || userData?.fullName || '',
     fatherName: userData?.fatherName || '',
     cnic: userData?.cnic || '',
     dob: userData?.dob || '',
     phone: userData?.phone || '',
-    email: currentUser?.email || '',
+    email: currentUser?.email || userData?.email || '',
     password: '',
     confirmPassword: '',
     course: '',
@@ -51,20 +68,49 @@ export default function AdmissionForm() {
     message: ''
   });
 
+  // Dynamic / Custom Field Responses (including Yes/No choices)
+  const [customValues, setCustomValues] = useState<Record<string, any>>({});
+
+  // Dynamic Uploaded Documents (keyed by DocumentRequirement ID)
+  const [uploadedDocs, setUploadedDocs] = useState<Record<string, string>>({});
+  const [compressingSlot, setCompressingSlot] = useState<string | null>(null);
+
   const [showPassword, setShowPassword] = useState(false);
-
-  // Documents State
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
-  const [candidateCnicDoc, setCandidateCnicDoc] = useState<string | null>(null);
-  const [parentCnicDoc, setParentCnicDoc] = useState<string | null>(null);
-  const [lastExamDmcDoc, setLastExamDmcDoc] = useState<string | null>(null);
-  const [compressing, setCompressing] = useState<string | null>(null);
-
-  // Submission State
   const [submitting, setSubmitting] = useState(false);
   const [successId, setSuccessId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // 1. Subscribe to Dynamic Form Schema from Firestore
+  useEffect(() => {
+    const unsubscribeConfig = subscribeFormConfig('admission', (config) => {
+      if (config.fields && config.fields.length > 0) {
+        setFormFields(config.fields);
+      }
+      if (config.documentRequirements && config.documentRequirements.length > 0) {
+        setDocRequirements(config.documentRequirements);
+      }
+      setConfigLoading(false);
+    });
+
+    return () => unsubscribeConfig();
+  }, []);
+
+  // 2. Pre-fill Auth User Data
+  useEffect(() => {
+    if (userData || currentUser) {
+      setFormData(prev => ({
+        ...prev,
+        name: prev.name || userData?.displayName || userData?.fullName || currentUser?.displayName || '',
+        fatherName: prev.fatherName || userData?.fatherName || '',
+        cnic: prev.cnic || userData?.cnic || '',
+        dob: prev.dob || userData?.dob || '',
+        phone: prev.phone || userData?.phone || '',
+        email: prev.email || currentUser?.email || userData?.email || ''
+      }));
+    }
+  }, [userData, currentUser]);
+
+  // 3. Load Courses / Programs
   useEffect(() => {
     let unsubCourses = () => {};
 
@@ -127,41 +173,46 @@ export default function AdmissionForm() {
     };
   }, []);
 
-  // Generic Image Compression & Uploader
+  // Generic Image Compression & Uploader for dynamic slots
   const handleDocUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    setter: (b64: string) => void,
-    slotName: string
+    slotId: string,
+    slotTitle: string
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setErrorMsg(null);
-    setCompressing(slotName);
+    setCompressingSlot(slotTitle);
 
     try {
       const options = {
-        maxSizeMB: 0.15, // under 150KB
-        maxWidthOrHeight: 800,
-        useWebWorker: true
+        maxSizeMB: 0.18,
+        maxWidthOrHeight: 900,
+        useWebWorker: true,
       };
 
       const compressedFile = await imageCompression(file, options);
       const reader = new FileReader();
       reader.onloadend = () => {
-        setter(reader.result as string);
-        setCompressing(null);
-      };
-      reader.onerror = () => {
-        setErrorMsg(`Failed to process ${slotName}.`);
-        setCompressing(null);
+        const base64 = reader.result as string;
+        setUploadedDocs(prev => ({ ...prev, [slotId]: base64 }));
+        setCompressingSlot(null);
       };
       reader.readAsDataURL(compressedFile);
     } catch (err) {
       console.error("Image compression error:", err);
-      setErrorMsg(`Failed to compress document. Please try a smaller photo.`);
-      setCompressing(null);
+      setErrorMsg(`Failed to compress ${slotTitle}. Please choose a smaller photo.`);
+      setCompressingSlot(null);
     }
+  };
+
+  const handleRemoveDoc = (slotId: string) => {
+    setUploadedDocs(prev => {
+      const next = { ...prev };
+      delete next[slotId];
+      return next;
+    });
   };
 
   const handleCnicChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -173,11 +224,14 @@ export default function AdmissionForm() {
     e.preventDefault();
     setErrorMsg(null);
 
-    // Validate CNIC
-    const cnicDigits = cleanCnicDigits(formData.cnic);
-    if (cnicDigits.length !== 13) {
-      setErrorMsg('Please enter a valid 13-digit CNIC or B-Form Number (e.g. 17301-1234567-1).');
-      return;
+    // Validate standard CNIC if present in fields
+    const cnicConfig = formFields.find(f => f.id === 'cnic');
+    if (cnicConfig && cnicConfig.required) {
+      const cnicDigits = cleanCnicDigits(formData.cnic);
+      if (cnicDigits.length !== 13) {
+        setErrorMsg('Please enter a valid 13-digit CNIC or B-Form Number (e.g. 17301-1234567-1).');
+        return;
+      }
     }
 
     // Validate Password if unauthenticated
@@ -188,6 +242,57 @@ export default function AdmissionForm() {
       }
       if (formData.password !== formData.confirmPassword) {
         setErrorMsg('Passwords do not match. Please verify your password.');
+        return;
+      }
+    }
+
+    // Validate all required fields in the dynamically configured order
+    for (const field of formFields) {
+      if (field.required) {
+        if (field.id === 'name' && !formData.name.trim()) {
+          setErrorMsg(`"${field.label}" is required.`);
+          return;
+        }
+        if (field.id === 'fatherName' && !formData.fatherName.trim()) {
+          setErrorMsg(`"${field.label}" is required.`);
+          return;
+        }
+        if (field.id === 'dob' && !formData.dob) {
+          setErrorMsg(`"${field.label}" is required.`);
+          return;
+        }
+        if (field.id === 'phone' && !formData.phone.trim()) {
+          setErrorMsg(`"${field.label}" is required.`);
+          return;
+        }
+        if (field.id === 'email' && !formData.email.trim()) {
+          setErrorMsg(`"${field.label}" is required.`);
+          return;
+        }
+        if (field.id === 'program' && !formData.course) {
+          setErrorMsg(`"${field.label}" is required.`);
+          return;
+        }
+        if (field.type === 'yes_no') {
+          const val = customValues[field.id];
+          if (!val || (val !== 'Yes' && val !== 'No')) {
+            setErrorMsg(`Please select Yes or No for "${field.label}".`);
+            return;
+          }
+        } else if (field.isCustom) {
+          const val = customValues[field.id];
+          if (!val || (typeof val === 'string' && !val.trim())) {
+            setErrorMsg(`"${field.label}" is required.`);
+            return;
+          }
+        }
+      }
+    }
+
+    // Validate mandatory documentation slots configured by Admin
+    for (const docReq of docRequirements) {
+      if (docReq.required && !uploadedDocs[docReq.id]) {
+        setErrorMsg(`Mandatory Document Missing: Please upload "${docReq.title}" before submitting.`);
         return;
       }
     }
@@ -207,10 +312,14 @@ export default function AdmissionForm() {
         programId: formData.programId,
         shiftPreference: formData.shiftPreference,
         message: formData.message,
-        photoBase64: photoPreview || undefined,
-        candidateCnicDoc: candidateCnicDoc || undefined,
-        parentCnicDoc: parentCnicDoc || undefined,
-        lastExamDmcDoc: lastExamDmcDoc || undefined
+        // Map legacy slots for backward compatibility
+        photoBase64: uploadedDocs['photo'] || Object.values(uploadedDocs)[0] || undefined,
+        candidateCnicDoc: uploadedDocs['candidateCnicDoc'] || undefined,
+        parentCnicDoc: uploadedDocs['parentCnicDoc'] || undefined,
+        lastExamDmcDoc: uploadedDocs['lastExamDmcDoc'] || undefined,
+        // Full dynamic payload
+        customFields: customValues,
+        dynamicDocuments: uploadedDocs
       }, currentUser?.uid);
 
       setSuccessId(result.applicationId);
@@ -222,446 +331,586 @@ export default function AdmissionForm() {
     }
   };
 
+  // Render an individual dynamic field in arranged order
+  const renderField = (field: FormFieldConfig) => {
+    const isRequired = field.required;
+
+    // 1. Full Name
+    if (field.id === 'name') {
+      return (
+        <div key={field.id} className="space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <input 
+            type="text" 
+            required={isRequired}
+            value={formData.name}
+            onChange={e => setFormData({ ...formData, name: e.target.value })}
+            placeholder={field.placeholder || 'e.g. Muhammad Hamza'}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+          />
+        </div>
+      );
+    }
+
+    // 2. Father Name
+    if (field.id === 'fatherName') {
+      return (
+        <div key={field.id} className="space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <input 
+            type="text" 
+            required={isRequired}
+            value={formData.fatherName}
+            onChange={e => setFormData({ ...formData, fatherName: e.target.value })}
+            placeholder={field.placeholder || 'e.g. Niaz Muhammad'}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+          />
+        </div>
+      );
+    }
+
+    // 3. CNIC
+    if (field.id === 'cnic') {
+      return (
+        <div key={field.id} className="space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <input 
+            type="text" 
+            required={isRequired}
+            maxLength={15}
+            value={formData.cnic}
+            onChange={handleCnicChange}
+            placeholder={field.placeholder || '17301-1234567-1'}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-mono font-bold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+          />
+        </div>
+      );
+    }
+
+    // 4. Date of Birth
+    if (field.id === 'dob') {
+      return (
+        <div key={field.id} className="space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <input 
+            type="date" 
+            required={isRequired}
+            value={formData.dob}
+            onChange={e => setFormData({ ...formData, dob: e.target.value })}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+          />
+        </div>
+      );
+    }
+
+    // 5. Phone
+    if (field.id === 'phone') {
+      return (
+        <div key={field.id} className="space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <input 
+            type="tel" 
+            required={isRequired}
+            value={formData.phone}
+            onChange={e => setFormData({ ...formData, phone: e.target.value })}
+            placeholder={field.placeholder || '0300-1234567'}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+          />
+        </div>
+      );
+    }
+
+    // 6. Email
+    if (field.id === 'email') {
+      return (
+        <div key={field.id} className="space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <input 
+            type="email" 
+            required={isRequired}
+            disabled={Boolean(currentUser)}
+            value={formData.email}
+            onChange={e => setFormData({ ...formData, email: e.target.value })}
+            placeholder={field.placeholder || 'student@example.com'}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition disabled:opacity-75"
+          />
+        </div>
+      );
+    }
+
+    // 7. Coaching Program
+    if (field.id === 'program') {
+      return (
+        <div key={field.id} className="space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <select 
+            required={isRequired}
+            value={formData.course}
+            onChange={e => {
+              const selCourse = courses.find(c => (c.title || c.name) === e.target.value);
+              setFormData({ 
+                ...formData, 
+                course: e.target.value,
+                programId: selCourse?.id || ''
+              });
+            }}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+          >
+            {courses.map(c => {
+              const freqMeta = getPaymentFrequencyMeta(c.paymentFrequency);
+              const feeStr = c.fee ? ` · PKR ${Number(c.fee).toLocaleString()} ${freqMeta.key !== 'total-course' ? freqMeta.suffix : '(Full Course)'}` : '';
+              return (
+                <option key={c.id} value={c.title || c.name}>
+                  {c.title || c.name} ({c.category || 'Coaching'}{feeStr})
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      );
+    }
+
+    // 8. Shift Preference
+    if (field.id === 'shiftPreference') {
+      return (
+        <div key={field.id} className="space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <select 
+            required={isRequired}
+            value={formData.shiftPreference}
+            onChange={e => setFormData({ ...formData, shiftPreference: e.target.value as any })}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+          >
+            <option value="Morning">Morning Cohort (08:30 AM - 01:30 PM)</option>
+            <option value="Evening">Evening Cohort (03:30 PM - 07:30 PM)</option>
+            <option value="Weekend">Weekend Modular Track (Sat &amp; Sun)</option>
+          </select>
+        </div>
+      );
+    }
+
+    // 9. Additional Notes / Message
+    if (field.id === 'message') {
+      return (
+        <div key={field.id} className="sm:col-span-2 space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <textarea 
+            rows={2}
+            required={isRequired}
+            value={formData.message}
+            onChange={e => setFormData({ ...formData, message: e.target.value })}
+            placeholder={field.placeholder || 'Any special notes, transportation needs, or queries...'}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+          />
+        </div>
+      );
+    }
+
+    // 10. Yes / No (Boolean Choice Buttons) - First-Class implementation
+    if (field.type === 'yes_no') {
+      const currentChoice = customValues[field.id];
+      return (
+        <div key={field.id} className="sm:col-span-2 p-3.5 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="block text-xs font-bold text-slate-900 uppercase tracking-wider">
+              {field.label} {isRequired && <span className="text-rose-500">*</span>}
+            </label>
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+              Choice Selection
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 max-w-md">
+            <button
+              type="button"
+              onClick={() => setCustomValues(prev => ({ ...prev, [field.id]: 'Yes' }))}
+              className={`py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 border cursor-pointer ${
+                currentChoice === 'Yes'
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-md ring-2 ring-emerald-200'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100 hover:border-slate-400'
+              }`}
+            >
+              <Check className="w-4 h-4" />
+              <span>Yes</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCustomValues(prev => ({ ...prev, [field.id]: 'No' }))}
+              className={`py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 border cursor-pointer ${
+                currentChoice === 'No'
+                  ? 'bg-rose-600 text-white border-rose-600 shadow-md ring-2 ring-rose-200'
+                  : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100 hover:border-slate-400'
+              }`}
+            >
+              <X className="w-4 h-4" />
+              <span>No</span>
+            </button>
+          </div>
+
+          {isRequired && !currentChoice && (
+            <p className="text-[10px] text-amber-700 font-semibold italic">
+              * Please click either Yes or No to proceed.
+            </p>
+          )}
+        </div>
+      );
+    }
+
+    // 11. Custom Textarea
+    if (field.type === 'textarea') {
+      return (
+        <div key={field.id} className="sm:col-span-2 space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <textarea 
+            rows={2}
+            required={isRequired}
+            value={customValues[field.id] || ''}
+            onChange={e => setCustomValues(prev => ({ ...prev, [field.id]: e.target.value }))}
+            placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}...`}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+          />
+        </div>
+      );
+    }
+
+    // 12. Custom Select
+    if (field.type === 'select' && field.options && field.options.length > 0) {
+      return (
+        <div key={field.id} className="space-y-1">
+          <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+            {field.label} {isRequired && <span className="text-rose-500">*</span>}
+          </label>
+          <select 
+            required={isRequired}
+            value={customValues[field.id] || ''}
+            onChange={e => setCustomValues(prev => ({ ...prev, [field.id]: e.target.value }))}
+            className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+          >
+            <option value="">Select option...</option>
+            {field.options.map((opt, i) => (
+              <option key={i} value={opt}>{opt}</option>
+            ))}
+          </select>
+        </div>
+      );
+    }
+
+    // 13. Custom Text / Number / Date inputs
+    return (
+      <div key={field.id} className="space-y-1">
+        <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+          {field.label} {isRequired && <span className="text-rose-500">*</span>}
+        </label>
+        <input 
+          type={field.type === 'number' ? 'number' : field.type === 'date' ? 'date' : 'text'}
+          required={isRequired}
+          value={customValues[field.id] || ''}
+          onChange={e => setCustomValues(prev => ({ ...prev, [field.id]: e.target.value }))}
+          placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}...`}
+          className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+        />
+      </div>
+    );
+  };
+
   return (
     <div className="bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-10 relative overflow-hidden font-['Poppins',sans-serif]">
       <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-bl from-blue-100 to-transparent rounded-bl-full pointer-events-none opacity-60"></div>
       
       {/* Header */}
       <div className="mb-8 space-y-2">
-        <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-900 bg-blue-50 px-3 py-1 rounded-full border border-blue-200/60">
+        <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-900 bg-blue-50 px-3 py-1 rounded-full border border-blue-200">
           <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
-          <span>Institutional Candidate Onboarding</span>
+          <span>Official Candidate Enrolment Docket</span>
         </div>
-        <h3 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-serif">
-          Online Admission &amp; Candidate Registration
-        </h3>
+        <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 font-serif">
+          Academy Admission Application
+        </h2>
         <p className="text-xs sm:text-sm text-slate-600 max-w-2xl leading-relaxed">
-          Create your verified candidate account and submit your admission application. You can track your live document verification status and office interview schedule directly in your <strong>Applicant Portal</strong>.
+          Please fill out the form accurately according to your academic records. All documentation is reviewed by the admissions committee.
         </p>
       </div>
 
       {successId ? (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-3xl p-8 text-center space-y-5 animate-in fade-in duration-300">
-          <div className="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-2xl flex items-center justify-center mx-auto shadow-xs">
-            <CheckCircle2 className="w-10 h-10" />
+        <div className="p-8 text-center space-y-6 bg-emerald-50/60 rounded-3xl border border-emerald-200 animate-in fade-in">
+          <div className="w-16 h-16 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto shadow-inner">
+            <CheckCircle2 className="w-8 h-8" />
           </div>
           <div className="space-y-2">
-            <h4 className="text-2xl font-bold font-serif text-emerald-950">
-              Candidate Account &amp; Application Registered!
-            </h4>
-            <p className="text-xs sm:text-sm text-emerald-800 max-w-lg mx-auto leading-relaxed">
-              Your application has been registered with Reference ID: <strong className="font-mono text-emerald-950 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">{successId}</strong>.
+            <h3 className="text-xl sm:text-2xl font-bold font-serif text-slate-900">
+              Admission Application Submitted!
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+              Your admission application and uploaded documentation have been successfully recorded with the academy registrar. Your file is now under formal verification.
             </p>
-            <div className="p-4 bg-white rounded-2xl border border-emerald-200 text-xs text-slate-700 text-left max-w-lg mx-auto space-y-2">
-              <strong className="text-slate-900 block font-bold">What happens next:</strong>
-              <ul className="list-disc pl-5 space-y-1 text-slate-600">
-                <li>Your uploaded identity and academic documents will be verified by the Admissions Board.</li>
-                <li>Upon verification, you will receive your official <strong>Physical Office Call Pass</strong> to complete final enrollment and fee deposit.</li>
-                <li>You can log in anytime using your registered email and password to track progress.</li>
-              </ul>
+          </div>
+
+          <div className="bg-white p-4 rounded-2xl border border-emerald-200 max-w-md mx-auto text-left space-y-2 shadow-xs">
+            <div className="flex justify-between items-center text-xs">
+              <span className="text-slate-500 font-semibold">Application Docket ID:</span>
+              <span className="font-mono font-bold text-blue-900">{successId}</span>
+            </div>
+            <div className="flex justify-between items-center text-xs">
+              <span className="text-slate-500 font-semibold">Selected Program:</span>
+              <span className="font-bold text-slate-800">{formData.course}</span>
+            </div>
+            <div className="flex justify-between items-center text-xs">
+              <span className="text-slate-500 font-semibold">Review Status:</span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 font-extrabold text-[11px] uppercase tracking-wide">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
+                <span>Verification Pending</span>
+              </span>
             </div>
           </div>
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-            <button 
-              onClick={() => navigate('/applicant')}
-              className="w-full sm:w-auto px-6 py-3 bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm rounded-xl transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+            <Link 
+              to="/applicant"
+              className="w-full sm:w-auto px-6 py-3 bg-blue-950 hover:bg-blue-900 text-white font-bold rounded-xl text-xs sm:text-sm transition shadow-md flex items-center justify-center gap-2"
             >
-              <span>Go to My Applicant Portal</span>
+              <span>Go to Candidate Portal</span>
               <ArrowRight className="w-4 h-4" />
-            </button>
+            </Link>
             <button 
-              onClick={() => { setSuccessId(null); setPhotoPreview(null); }}
-              className="w-full sm:w-auto px-5 py-3 text-slate-600 hover:text-slate-900 font-bold text-xs rounded-xl hover:bg-emerald-100/50 transition cursor-pointer"
+              type="button"
+              onClick={() => {
+                setSuccessId(null);
+                setCustomValues({});
+                setUploadedDocs({});
+              }}
+              className="w-full sm:w-auto px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-xs sm:text-sm transition"
             >
               Submit Another Application
             </button>
           </div>
         </div>
       ) : (
-        <div className="space-y-6">
-          {!currentUser && (
-            <div className="p-4 bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 text-white rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-md border border-blue-800/50">
-              <div className="space-y-0.5">
-                <div className="font-bold flex items-center gap-1.5 text-amber-300">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Prefer to create your candidate account first?</span>
-                </div>
-                <p className="text-blue-200 text-[11px]">
-                  Sign up upfront to browse all coaching programs and scholarship exams in your Candidate Discovery Hub.
-                </p>
-              </div>
-              <Link
-                to="/signup"
-                className="px-4 py-2 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold rounded-xl text-xs shrink-0 text-center transition shadow-xs"
-              >
-                Sign Up Upfront
-              </Link>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-8">
           {errorMsg && (
             <div className="bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-2xl text-xs font-semibold flex items-center gap-2.5 animate-in fade-in">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          {/* Section 1: Personal & Identity Details */}
-          <div className="space-y-4">
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
-              <User className="w-4 h-4 text-blue-900" />
-              <span>1. Candidate Identity &amp; Bio Information</span>
-            </h4>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Full Name *
-                </label>
-                <input 
-                  type="text" 
-                  required
-                  value={formData.name}
-                  onChange={e => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g. Muhammad Hamza"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Father's Name (F/Name) *
-                </label>
-                <input 
-                  type="text" 
-                  required
-                  value={formData.fatherName}
-                  onChange={e => setFormData({ ...formData, fatherName: e.target.value })}
-                  placeholder="e.g. Niaz Muhammad"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
-                />
-              </div>
+          {/* Section: Dynamic Form Fields (Rendered in configured sequence) */}
+          <div className="space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                <User className="w-4 h-4 text-blue-900" />
+                <span>1. Candidate Profile &amp; Form Particulars</span>
+              </h4>
+              <span className="text-[11px] font-bold text-slate-400">
+                {formFields.length} Form Fields
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  CNIC / B-Form Number *
-                </label>
-                <input 
-                  type="text" 
-                  required
-                  maxLength={15}
-                  value={formData.cnic}
-                  onChange={handleCnicChange}
-                  placeholder="17301-1234567-1"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-mono font-bold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Date of Birth (DOB) *
-                </label>
-                <input 
-                  type="date" 
-                  required
-                  value={formData.dob}
-                  onChange={e => setFormData({ ...formData, dob: e.target.value })}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Phone / WhatsApp Number *
-                </label>
-                <input 
-                  type="tel" 
-                  required
-                  value={formData.phone}
-                  onChange={e => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="0300-1234567"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
-                />
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {formFields.map(field => renderField(field))}
             </div>
           </div>
 
-          {/* Section 2: Account Login Credentials */}
-          <div className="space-y-4 pt-2">
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
-              <Lock className="w-4 h-4 text-blue-900" />
-              <span>2. Candidate Account Login Credentials</span>
-            </h4>
+          {/* Section: Candidate Account Credentials (Only shown if unauthenticated) */}
+          {!currentUser && (
+            <div className="space-y-4 pt-2 border-t border-slate-100">
+              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
+                <Lock className="w-4 h-4 text-blue-900" />
+                <span>2. Create Candidate Portal Login</span>
+              </h4>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Gmail / Email Address *
-                </label>
-                <input 
-                  type="email" 
-                  required
-                  disabled={Boolean(currentUser)}
-                  value={formData.email}
-                  onChange={e => setFormData({ ...formData, email: e.target.value })}
-                  placeholder="e.g. hamza@gmail.com"
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition disabled:opacity-75"
-                />
-              </div>
-
-              {!currentUser && (
-                <>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Create Portal Password *
-                    </label>
-                    <div className="relative">
-                      <input 
-                        type={showPassword ? 'text' : 'password'}
-                        required
-                        minLength={6}
-                        value={formData.password}
-                        onChange={e => setFormData({ ...formData, password: e.target.value })}
-                        placeholder="At least 6 characters"
-                        className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
-                      >
-                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Confirm Password *
-                    </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Create Password *
+                  </label>
+                  <div className="relative">
                     <input 
                       type={showPassword ? 'text' : 'password'}
                       required
                       minLength={6}
-                      value={formData.confirmPassword}
-                      onChange={e => setFormData({ ...formData, confirmPassword: e.target.value })}
-                      placeholder="Re-enter password"
-                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+                      value={formData.password}
+                      onChange={e => setFormData({ ...formData, password: e.target.value })}
+                      placeholder="At least 6 characters"
+                      className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition pr-10"
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-700 cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
                   </div>
-                </>
-              )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+                    Confirm Password *
+                  </label>
+                  <input 
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={formData.confirmPassword}
+                    onChange={e => setFormData({ ...formData, confirmPassword: e.target.value })}
+                    placeholder="Re-enter password"
+                    className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Section: Dynamic Document Upload Requirements */}
+          <div className="space-y-4 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                <Upload className="w-4 h-4 text-blue-900" />
+                <span>{currentUser ? '2' : '3'}. Supporting Verification Documents</span>
+              </h4>
+              <span className="text-[11px] font-bold text-slate-400">
+                {docRequirements.length} Document Slots
+              </span>
             </div>
 
-            {!currentUser && (
-              <p className="text-[11px] text-slate-500 italic">
-                * These credentials will be used to log in to your Applicant Portal and later unlock your full Student Dashboard once admitted.
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {docRequirements.map((slot, index) => {
+                const isUploaded = Boolean(uploadedDocs[slot.id]);
+                return (
+                  <div 
+                    key={slot.id} 
+                    className={`p-4 rounded-2xl border transition-all flex flex-col justify-between space-y-3 ${
+                      isUploaded 
+                        ? 'bg-emerald-50/40 border-emerald-300 shadow-xs' 
+                        : 'bg-slate-50 border-slate-200'
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-black text-slate-900 block truncate">
+                          {index + 1}. {slot.title}
+                        </span>
+                        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
+                          slot.required 
+                            ? 'bg-rose-100 text-rose-800' 
+                            : 'bg-slate-200 text-slate-600'
+                        }`}>
+                          {slot.required ? 'Mandatory' : 'Optional'}
+                        </span>
+                      </div>
+                      {slot.description && (
+                        <p className="text-[11px] text-slate-500 line-clamp-2">
+                          {slot.description}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Preview / Upload Box */}
+                    <div className="space-y-2">
+                      <div className="h-28 rounded-xl border border-slate-300 bg-white flex items-center justify-center overflow-hidden relative">
+                        {isUploaded ? (
+                          <img 
+                            src={uploadedDocs[slot.id]} 
+                            alt={slot.title} 
+                            className="w-full h-full object-cover" 
+                          />
+                        ) : (
+                          <div className="flex flex-col items-center justify-center text-slate-400 text-center p-2">
+                            <Camera className="w-7 h-7 mb-1 text-slate-300" />
+                            <span className="text-[10px] font-semibold text-slate-400">Not Uploaded</span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <label className="flex-1 block cursor-pointer">
+                          <input 
+                            type="file" 
+                            accept="image/*"
+                            onChange={e => handleDocUpload(e, slot.id, slot.title)}
+                            className="hidden"
+                          />
+                          <span className={`w-full py-2 px-3 text-center rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs ${
+                            isUploaded 
+                              ? 'bg-slate-800 hover:bg-slate-700 text-white' 
+                              : 'bg-blue-900 hover:bg-blue-800 text-white'
+                          }`}>
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>{isUploaded ? 'Change Photo' : 'Upload Doc'}</span>
+                          </span>
+                        </label>
+
+                        {isUploaded && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveDoc(slot.id)}
+                            className="p-2 text-rose-600 hover:bg-rose-50 rounded-xl border border-rose-200 transition cursor-pointer"
+                            title="Remove Document"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {compressingSlot && (
+              <p className="text-xs text-blue-900 font-semibold flex items-center gap-2 pt-1 animate-pulse">
+                <Loader2 className="w-4 h-4 animate-spin text-blue-900" /> 
+                Optimizing &amp; compressing {compressingSlot}...
               </p>
             )}
           </div>
 
-          {/* Section 3: Program & Shift Selection */}
-          <div className="space-y-4 pt-2">
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
-              <FileText className="w-4 h-4 text-blue-900" />
-              <span>3. Program &amp; Shift Choice</span>
-            </h4>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Select Program / Course *
-                </label>
-                <select 
-                  required
-                  value={formData.course}
-                  onChange={e => {
-                    const selCourse = courses.find(c => (c.title || c.name) === e.target.value);
-                    setFormData({ 
-                      ...formData, 
-                      course: e.target.value,
-                      programId: selCourse?.id || ''
-                    });
-                  }}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
-                >
-                  {courses.map(c => {
-                    const freqMeta = getPaymentFrequencyMeta(c.paymentFrequency);
-                    const feeStr = c.fee ? ` · PKR ${Number(c.fee).toLocaleString()} ${freqMeta.key !== 'total-course' ? freqMeta.suffix : '(Full Course)'}` : '';
-                    return (
-                      <option key={c.id} value={c.title || c.name}>
-                        {c.title || c.name} ({c.category || 'Coaching'}{feeStr})
-                      </option>
-                    );
-                  })}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                  Preferred Class Shift *
-                </label>
-                <select 
-                  required
-                  value={formData.shiftPreference}
-                  onChange={e => setFormData({ ...formData, shiftPreference: e.target.value as any })}
-                  className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
-                >
-                  <option value="Morning">Morning Cohort (08:30 AM - 01:30 PM)</option>
-                  <option value="Evening">Evening Cohort (03:30 PM - 07:30 PM)</option>
-                  <option value="Weekend">Weekend Modular Track (Sat &amp; Sun)</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 4: Photo & Verification Documents */}
-          <div className="space-y-4 pt-2">
-            <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
-              <Upload className="w-4 h-4 text-blue-900" />
-              <span>4. Supporting Verification Documents</span>
-            </h4>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {/* Passport Photo */}
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-center space-y-2 flex flex-col justify-between">
-                <span className="text-[11px] font-bold text-slate-700 block">1. Passport Photo</span>
-                <div className="w-20 h-24 mx-auto rounded-xl border border-slate-300 bg-white flex items-center justify-center overflow-hidden">
-                  {photoPreview ? (
-                    <img src={photoPreview} alt="Passport Preview" className="w-full h-full object-cover" />
-                  ) : (
-                    <Camera className="w-6 h-6 text-slate-400" />
-                  )}
-                </div>
-                <label className="block cursor-pointer">
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    onChange={e => handleDocUpload(e, setPhotoPreview, 'Passport Photo')}
-                    className="hidden"
-                  />
-                  <span className="px-3 py-1.5 bg-blue-900 text-white rounded-lg text-[10px] font-bold inline-block hover:bg-blue-800 transition">
-                    {photoPreview ? 'Change Photo' : 'Upload Photo'}
-                  </span>
-                </label>
-              </div>
-
-              {/* Candidate CNIC / B-Form Doc */}
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-center space-y-2 flex flex-col justify-between">
-                <span className="text-[11px] font-bold text-slate-700 block">2. Candidate CNIC / B-Form</span>
-                <div className="w-20 h-24 mx-auto rounded-xl border border-slate-300 bg-white flex items-center justify-center overflow-hidden">
-                  {candidateCnicDoc ? (
-                    <img src={candidateCnicDoc} alt="CNIC Preview" className="w-full h-full object-cover" />
-                  ) : (
-                    <CreditCard className="w-6 h-6 text-slate-400" />
-                  )}
-                </div>
-                <label className="block cursor-pointer">
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    onChange={e => handleDocUpload(e, setCandidateCnicDoc, 'Candidate CNIC')}
-                    className="hidden"
-                  />
-                  <span className="px-3 py-1.5 bg-slate-800 text-white rounded-lg text-[10px] font-bold inline-block hover:bg-slate-700 transition">
-                    {candidateCnicDoc ? 'Change Doc' : 'Upload CNIC'}
-                  </span>
-                </label>
-              </div>
-
-              {/* Parent CNIC Doc */}
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-center space-y-2 flex flex-col justify-between">
-                <span className="text-[11px] font-bold text-slate-700 block">3. Father / Guardian CNIC</span>
-                <div className="w-20 h-24 mx-auto rounded-xl border border-slate-300 bg-white flex items-center justify-center overflow-hidden">
-                  {parentCnicDoc ? (
-                    <img src={parentCnicDoc} alt="Parent CNIC Preview" className="w-full h-full object-cover" />
-                  ) : (
-                    <CreditCard className="w-6 h-6 text-slate-400" />
-                  )}
-                </div>
-                <label className="block cursor-pointer">
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    onChange={e => handleDocUpload(e, setParentCnicDoc, 'Parent CNIC')}
-                    className="hidden"
-                  />
-                  <span className="px-3 py-1.5 bg-slate-800 text-white rounded-lg text-[10px] font-bold inline-block hover:bg-slate-700 transition">
-                    {parentCnicDoc ? 'Change Doc' : 'Upload Parent CNIC'}
-                  </span>
-                </label>
-              </div>
-
-              {/* DMC / Marksheet */}
-              <div className="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 text-center space-y-2 flex flex-col justify-between">
-                <span className="text-[11px] font-bold text-slate-700 block">4. Last Exam DMC Marksheet</span>
-                <div className="w-20 h-24 mx-auto rounded-xl border border-slate-300 bg-white flex items-center justify-center overflow-hidden">
-                  {lastExamDmcDoc ? (
-                    <img src={lastExamDmcDoc} alt="DMC Preview" className="w-full h-full object-cover" />
-                  ) : (
-                    <FileText className="w-6 h-6 text-slate-400" />
-                  )}
-                </div>
-                <label className="block cursor-pointer">
-                  <input 
-                    type="file" 
-                    accept="image/*"
-                    onChange={e => handleDocUpload(e, setLastExamDmcDoc, 'Last Exam DMC')}
-                    className="hidden"
-                  />
-                  <span className="px-3 py-1.5 bg-slate-800 text-white rounded-lg text-[10px] font-bold inline-block hover:bg-slate-700 transition">
-                    {lastExamDmcDoc ? 'Change Doc' : 'Upload Marksheet'}
-                  </span>
-                </label>
-              </div>
-            </div>
-
-            {compressing && (
-              <p className="text-[11px] text-blue-900 font-semibold flex items-center gap-1.5">
-                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Optimizing {compressing}...
-              </p>
-            )}
-          </div>
-
-          {/* Section 5: Additional Questions / Remarks */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-              Special Circumstances or Questions (Optional)
-            </label>
-            <textarea 
-              rows={2}
-              value={formData.message}
-              onChange={e => setFormData({ ...formData, message: e.target.value })}
-              placeholder="State any previous coaching background, transport requirements, or questions..."
-              className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
-            />
-          </div>
-
-          {/* Submit Action */}
-          <div className="pt-2">
+          {/* Submit Button */}
+          <div className="pt-4 border-t border-slate-100">
             <button 
               type="submit" 
-              disabled={submitting || Boolean(compressing)}
+              disabled={submitting || Boolean(compressingSlot)}
               className="w-full py-4 bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 hover:from-blue-900 hover:to-slate-800 text-white font-bold rounded-2xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 text-sm sm:text-base disabled:opacity-50 cursor-pointer"
             >
               {submitting ? (
                 <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <span>Registering Candidate &amp; Submitting Application...</span>
+                  <Loader2 className="w-5 h-5 animate-spin text-amber-400" />
+                  <span>Submitting Application &amp; Documents...</span>
                 </>
               ) : (
                 <>
-                  <Send className="w-5 h-5 text-amber-400" />
-                  <span>Register Account &amp; Submit Admission Application</span>
+                  <FileCheck className="w-5 h-5 text-amber-400" />
+                  <span>Submit Verified Admission Application</span>
+                  <ArrowRight className="w-5 h-5" />
                 </>
               )}
             </button>
+            <p className="text-center text-[11px] text-slate-400 mt-2 font-medium">
+              By submitting, you certify that all entered particulars and attached credentials are authentic.
+            </p>
           </div>
         </form>
-        </div>
       )}
     </div>
   );

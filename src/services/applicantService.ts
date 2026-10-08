@@ -47,6 +47,8 @@ export interface ApplicantRegistrationPayload {
   candidateCnicDoc?: string;
   parentCnicDoc?: string;
   lastExamDmcDoc?: string;
+  customFields?: Record<string, any>;
+  dynamicDocuments?: Record<string, string>;
 }
 
 /**
@@ -105,7 +107,7 @@ export async function registerApplicantAndSubmitAdmission(
     uid,
     email: cleanEmail,
     role: roleToSet,
-    applicantStatus: 'pending',
+    applicantStatus: 'verification_pending',
     enrollmentStatus: roleToSet === 'student' ? 'admitted' : 'applicant',
     displayName: payload.name.trim(),
     fullName: payload.name.trim(),
@@ -140,7 +142,9 @@ export async function registerApplicantAndSubmitAdmission(
     candidateCnicDoc: payload.candidateCnicDoc || '',
     parentCnicDoc: payload.parentCnicDoc || '',
     lastExamDmcDoc: payload.lastExamDmcDoc || '',
-    status: 'pending',
+    customFields: payload.customFields || {},
+    dynamicDocuments: payload.dynamicDocuments || {},
+    status: 'verification_pending',
     submittedAt: serverTimestamp(),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp()
@@ -171,7 +175,7 @@ export async function registerApplicantAndSubmitAdmission(
       course: payload.course,
       message: payload.message?.trim() || '',
       photoBase64: payload.photoBase64 || '',
-      status: 'pending',
+      status: 'verification_pending',
       createdAt: new Date().toISOString(),
       timestamp: serverTimestamp()
     });
@@ -375,5 +379,199 @@ export async function registerApplicantAndSubmitScholarship(
   await setDoc(regRef, regData);
 
   return { uid, registrationId: regRef.id };
+}
+
+/**
+ * 5. Admin passes provision on admission application
+ * Updates status to 'provision' and records remarks & requested documents
+ */
+export async function applyAdmissionProvision(
+  applicationId: string,
+  remarks: string,
+  requestedDocs: Array<{
+    id: string;
+    label: string;
+    description?: string;
+    required?: boolean;
+    remarks?: string;
+  }>,
+  adminName: string = 'Admissions Officer'
+): Promise<void> {
+  const appRef = doc(db, 'admission_applications', applicationId);
+  const snap = await getDoc(appRef);
+  if (!snap.exists()) {
+    throw new Error('Application document not found.');
+  }
+
+  const existingData = snap.data();
+  const provisionDocs = requestedDocs.map(d => ({
+    id: d.id,
+    label: d.label,
+    description: d.description || '',
+    required: d.required !== false,
+    remarks: d.remarks || '',
+    status: 'pending' as const
+  }));
+
+  const provisionRecord = {
+    id: `prov-${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    remarks: remarks.trim(),
+    adminName,
+    requestedDocs: provisionDocs,
+    resolved: false
+  };
+
+  const history = Array.isArray(existingData.provisionHistory)
+    ? [...existingData.provisionHistory, provisionRecord]
+    : [provisionRecord];
+
+  await setDoc(appRef, {
+    status: 'provision',
+    provisionRemarks: remarks.trim(),
+    provisionRequestedDocs: provisionDocs,
+    provisionHistory: history,
+    updatedAt: serverTimestamp()
+  }, { merge: true });
+
+  // Synchronize candidate user profile status
+  const applicantUid = existingData.applicantUid;
+  if (applicantUid) {
+    try {
+      await setDoc(doc(db, 'users', applicantUid), {
+        applicantStatus: 'provision',
+        provisionNotice: remarks.trim(),
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch (e) {
+      console.warn("User profile sync error:", e);
+    }
+  }
+}
+
+/**
+ * 6. Student/Applicant submits requested provision documents
+ * Resolves pending items, updates documents, and resets status to verification_pending
+ */
+export async function submitProvisionDocuments(
+  applicationId: string,
+  uploadedDocs: Record<string, string>,
+  studentNote?: string
+): Promise<void> {
+  const appRef = doc(db, 'admission_applications', applicationId);
+  const snap = await getDoc(appRef);
+  if (!snap.exists()) {
+    throw new Error('Application document not found.');
+  }
+
+  const existingData = snap.data();
+  const currentRequested = Array.isArray(existingData.provisionRequestedDocs) 
+    ? [...existingData.provisionRequestedDocs] 
+    : [];
+
+  const existingDynamic = existingData.dynamicDocuments || {};
+  const mergedDynamic = { ...existingDynamic, ...uploadedDocs };
+
+  // Update requested docs statuses
+  const nowIso = new Date().toISOString();
+  const updatedRequested = currentRequested.map(req => {
+    if (uploadedDocs[req.id]) {
+      return {
+        ...req,
+        status: 'uploaded' as const,
+        fileUrl: uploadedDocs[req.id],
+        uploadedAt: nowIso
+      };
+    }
+    return req;
+  });
+
+  const updates: Record<string, any> = {
+    dynamicDocuments: mergedDynamic,
+    provisionRequestedDocs: updatedRequested,
+    status: 'verification_pending',
+    updatedAt: serverTimestamp()
+  };
+
+  if (studentNote) {
+    updates.studentProvisionReply = studentNote.trim();
+  }
+
+  // Also update standard top-level doc slots if applicable
+  if (uploadedDocs['photo']) updates.photoBase64 = uploadedDocs['photo'];
+  if (uploadedDocs['candidateCnicDoc']) updates.candidateCnicDoc = uploadedDocs['candidateCnicDoc'];
+  if (uploadedDocs['parentCnicDoc']) updates.parentCnicDoc = uploadedDocs['parentCnicDoc'];
+  if (uploadedDocs['lastExamDmcDoc']) updates.lastExamDmcDoc = uploadedDocs['lastExamDmcDoc'];
+
+  await setDoc(appRef, updates, { merge: true });
+
+  // Synchronize user profile
+  const applicantUid = existingData.applicantUid;
+  if (applicantUid) {
+    try {
+      await setDoc(doc(db, 'users', applicantUid), {
+        applicantStatus: 'verification_pending',
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch (e) {
+      console.warn("User profile sync error:", e);
+    }
+  }
+}
+
+/**
+ * 7. Admin calls student for campus Office Visit
+ */
+export async function scheduleOfficeVisit(
+  applicationId: string,
+  details: {
+    scheduledDate: string;
+    scheduledTime?: string;
+    venue?: string;
+    instructions?: string;
+    contactPerson?: string;
+    contactPhone?: string;
+  },
+  adminName: string = 'Admissions Desk'
+): Promise<void> {
+  const appRef = doc(db, 'admission_applications', applicationId);
+  const snap = await getDoc(appRef);
+  if (!snap.exists()) {
+    throw new Error('Application document not found.');
+  }
+
+  const existingData = snap.data();
+  const nowIso = new Date().toISOString();
+
+  const visitDetails = {
+    ...details,
+    venue: details.venue || 'ISS Admissions Office, Main Campus, Charsadda',
+    instructions: details.instructions || 'Bring original CNIC / B-Form, Matric/F.Sc DMCs, and 4 passport size photographs.',
+    updatedAt: nowIso
+  };
+
+  await setDoc(appRef, {
+    status: 'office_visit_scheduled',
+    officeVisitDetails: visitDetails,
+    officeVisitDate: details.scheduledDate,
+    officeVisitNotes: details.instructions || '',
+    reviewedBy: adminName,
+    reviewedAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  }, { merge: true });
+
+  // Synchronize user profile
+  const applicantUid = existingData.applicantUid;
+  if (applicantUid) {
+    try {
+      await setDoc(doc(db, 'users', applicantUid), {
+        applicantStatus: 'office_visit_scheduled',
+        officeVisitScheduled: visitDetails,
+        updatedAt: serverTimestamp()
+      }, { merge: true });
+    } catch (e) {
+      console.warn("User profile sync error:", e);
+    }
+  }
 }
 
