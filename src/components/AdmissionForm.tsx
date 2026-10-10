@@ -323,13 +323,8 @@ export default function AdmissionForm() {
       }
     }
 
-    // Validate mandatory documentation slots configured by Admin
-    for (const docReq of docRequirements) {
-      if (docReq.required && !uploadedDocs[docReq.id]) {
-        setErrorMsg(`Mandatory Document Missing: Please upload "${docReq.title}" before submitting.`);
-        return;
-      }
-    }
+    // All document uploads are non-mandatory: applications can be submitted without them
+    // Uploaded documents are saved if provided, but omitted documents will not block submission.
 
     setSubmitting(true);
 
@@ -824,13 +819,18 @@ export default function AdmissionForm() {
 
           {/* Section: Dynamic Document Upload Requirements */}
           <div className="space-y-4 pt-2 border-t border-slate-100">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
-                <Upload className="w-4 h-4 text-blue-900" />
-                <span>{currentUser ? '2' : '3'}. Supporting Verification Documents</span>
-              </h4>
-              <span className="text-[11px] font-bold text-slate-400">
-                {docRequirements.length} Document Slots
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-2 gap-1">
+              <div>
+                <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
+                  <Upload className="w-4 h-4 text-blue-900" />
+                  <span>{currentUser ? '2' : '3'}. Supporting Verification Documents (Optional)</span>
+                </h4>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  All document uploads are optional. Your admission application can be submitted without them, and physical copies may be presented during campus verification.
+                </p>
+              </div>
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 shrink-0 self-start sm:self-auto">
+                {docRequirements.length} Optional Slots
               </span>
             </div>
 
@@ -851,12 +851,8 @@ export default function AdmissionForm() {
                         <span className="text-xs font-black text-slate-900 block truncate">
                           {index + 1}. {slot.title}
                         </span>
-                        <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 ${
-                          slot.required 
-                            ? 'bg-rose-100 text-rose-800' 
-                            : 'bg-slate-200 text-slate-600'
-                        }`}>
-                          {slot.required ? 'Mandatory' : 'Optional'}
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full shrink-0 bg-slate-200 text-slate-600">
+                          Optional
                         </span>
                       </div>
                       {slot.description && (

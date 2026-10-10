@@ -50,12 +50,12 @@ export const DEFAULT_ADMISSION_FIELDS: FormFieldConfig[] = [
 ];
 
 export const DEFAULT_ADMISSION_DOCS: DocumentRequirement[] = [
-  { id: 'photo', title: 'Passport Size Photograph', description: 'Recent passport size photo with sky blue or white background', required: true },
-  { id: 'candidateCnicDoc', title: 'Candidate CNIC / B-Form Scan', description: 'Clear scan or photo of Student CNIC or Form-B', required: true },
-  { id: 'parentCnicDoc', title: "Father / Guardian CNIC Scan", description: 'Clear scan of Father or Guardian CNIC card', required: true },
-  { id: 'lastExamDmcDoc', title: 'Attested Matric / F.Sc DMC / Transcript', description: 'Attested previous grade card, DMC, or degree certificate', required: true },
-  { id: 'slcDoc', title: 'School Leaving / Character Certificate', description: 'School leaving or character certificate from previous institution', required: false },
-  { id: 'feeChallanDoc', title: 'Bank Challan Fee Deposit Receipt Scan', description: 'Bank challan receipt or online payment confirmation scan', required: false }
+  { id: 'photo', title: 'Passport Size Photograph', description: 'Recent passport size photo with sky blue or white background (Optional)', required: false },
+  { id: 'candidateCnicDoc', title: 'Candidate CNIC / B-Form Scan', description: 'Clear scan or photo of Student CNIC or Form-B (Optional)', required: false },
+  { id: 'parentCnicDoc', title: "Father / Guardian CNIC Scan", description: 'Clear scan of Father or Guardian CNIC card (Optional)', required: false },
+  { id: 'lastExamDmcDoc', title: 'Attested Matric / F.Sc DMC / Transcript', description: 'Attested previous grade card, DMC, or degree certificate (Optional)', required: false },
+  { id: 'slcDoc', title: 'School Leaving / Character Certificate', description: 'School leaving or character certificate from previous institution (Optional)', required: false },
+  { id: 'feeChallanDoc', title: 'Bank Challan Fee Deposit Receipt Scan', description: 'Bank challan receipt or online payment confirmation scan (Optional)', required: false }
 ];
 
 export const DEFAULT_SCHOLARSHIP_FIELDS: FormFieldConfig[] = [
@@ -100,19 +100,27 @@ export function subscribeFormConfig(
 
       if (snap.exists()) {
         const data = snap.data();
+        const rawDocs = Array.isArray(data.documentRequirements) && data.documentRequirements.length > 0 
+          ? data.documentRequirements 
+          : defaultDocs;
+        const normalizedDocs = formType === 'admission'
+          ? rawDocs.map((d: any) => ({ ...d, required: false }))
+          : rawDocs;
+
         callback({
           id: formType,
           fields: Array.isArray(data.fields) && data.fields.length > 0 ? data.fields : defaultFields,
-          documentRequirements: Array.isArray(data.documentRequirements) && data.documentRequirements.length > 0 
-            ? data.documentRequirements 
-            : defaultDocs,
+          documentRequirements: normalizedDocs,
           updatedAt: data.updatedAt
         });
       } else {
+        const normalizedDocs = formType === 'admission'
+          ? defaultDocs.map(d => ({ ...d, required: false }))
+          : defaultDocs;
         callback({
           id: formType,
           fields: defaultFields,
-          documentRequirements: defaultDocs
+          documentRequirements: normalizedDocs
         });
       }
     },
@@ -120,10 +128,13 @@ export function subscribeFormConfig(
       console.warn(`Error subscribing to form_configs/${formType}:`, err);
       const defaultFields = formType === 'admission' ? DEFAULT_ADMISSION_FIELDS : DEFAULT_SCHOLARSHIP_FIELDS;
       const defaultDocs = formType === 'admission' ? DEFAULT_ADMISSION_DOCS : DEFAULT_SCHOLARSHIP_DOCS;
+      const normalizedDocs = formType === 'admission'
+        ? defaultDocs.map(d => ({ ...d, required: false }))
+        : defaultDocs;
       callback({
         id: formType,
         fields: defaultFields,
-        documentRequirements: defaultDocs
+        documentRequirements: normalizedDocs
       });
     }
   );
@@ -140,12 +151,17 @@ export async function getFormConfig(formType: 'admission' | 'scholarship'): Prom
     const snap = await getDoc(doc(db, 'form_configs', formType));
     if (snap.exists()) {
       const data = snap.data();
+      const rawDocs = Array.isArray(data.documentRequirements) && data.documentRequirements.length > 0 
+        ? data.documentRequirements 
+        : defaultDocs;
+      const normalizedDocs = formType === 'admission'
+        ? rawDocs.map((d: any) => ({ ...d, required: false }))
+        : rawDocs;
+
       return {
         id: formType,
         fields: Array.isArray(data.fields) && data.fields.length > 0 ? data.fields : defaultFields,
-        documentRequirements: Array.isArray(data.documentRequirements) && data.documentRequirements.length > 0 
-          ? data.documentRequirements 
-          : defaultDocs,
+        documentRequirements: normalizedDocs,
         updatedAt: data.updatedAt
       };
     }
@@ -153,10 +169,14 @@ export async function getFormConfig(formType: 'admission' | 'scholarship'): Prom
     console.error(`Error loading form_configs/${formType}:`, err);
   }
 
+  const normalizedDocs = formType === 'admission'
+    ? defaultDocs.map(d => ({ ...d, required: false }))
+    : defaultDocs;
+
   return {
     id: formType,
     fields: defaultFields,
-    documentRequirements: defaultDocs
+    documentRequirements: normalizedDocs
   };
 }
 

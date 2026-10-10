@@ -7,6 +7,7 @@ import {
   subscribeToApplicantAdmissions, 
   subscribeToApplicantScholarships,
   subscribeToApplicantDrafts,
+  deleteAdmissionDraft,
   registerApplicantAndSubmitAdmission,
   submitProvisionDocuments,
   reuploadAdmissionDocument
@@ -686,14 +687,28 @@ export default function ApplicantDashboard() {
                 </p>
               </div>
             </div>
-            <div className="z-10 flex items-center gap-3 w-full md:w-auto justify-end">
+            <div className="z-10 flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto justify-end">
+              <button
+                type="button"
+                onClick={async () => {
+                  const draftId = draftApplications[0]?.id;
+                  if (draftId) {
+                    setDraftApplications(prev => prev.filter(d => d.id !== draftId));
+                    await deleteAdmissionDraft(draftId);
+                  }
+                }}
+                className="w-full sm:w-auto px-4 py-3 bg-black/20 hover:bg-black/35 text-white font-bold text-xs rounded-2xl transition border border-white/20 cursor-pointer text-center"
+                title="Discard this saved draft"
+              >
+                Discard Draft
+              </button>
               <button
                 onClick={() => {
                   setResumingDraft(draftApplications[0]);
                   setSelectedAdmissionProgram(null);
                   setIsAdmissionModalOpen(true);
                 }}
-                className="w-full md:w-auto px-6 py-3 bg-white text-orange-600 font-extrabold rounded-2xl shadow-lg hover:bg-orange-50 transition-all flex items-center justify-center gap-2 cursor-pointer group"
+                className="w-full sm:w-auto px-6 py-3 bg-white text-orange-600 font-extrabold rounded-2xl shadow-lg hover:bg-orange-50 transition-all flex items-center justify-center gap-2 cursor-pointer group"
               >
                 <span>Resume Application</span>
                 <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
@@ -1574,6 +1589,7 @@ export default function ApplicantDashboard() {
         onSuccess={(appId) => {
           setIsAdmissionModalOpen(false);
           setResumingDraft(null);
+          setDraftApplications([]);
           setAdmissionSuccess(`Admission application submitted successfully! Tracking ID: ${appId}`);
           setActiveTab('submissions');
         }}

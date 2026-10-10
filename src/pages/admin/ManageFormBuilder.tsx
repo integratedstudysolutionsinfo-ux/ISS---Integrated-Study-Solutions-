@@ -60,7 +60,7 @@ export default function ManageFormBuilder() {
   const [newDoc, setNewDoc] = useState<Partial<DocumentRequirement>>({
     title: '',
     description: '',
-    required: true
+    required: false
   });
 
   useEffect(() => {

@@ -9,7 +9,8 @@ import {
   where, 
   orderBy, 
   onSnapshot, 
-  serverTimestamp 
+  serverTimestamp,
+  deleteDoc 
 } from 'firebase/firestore';
 import { 
   createUserWithEmailAndPassword, 
@@ -119,6 +120,7 @@ export interface ApplicantRegistrationPayload {
   nocEquivalenceDoc?: string;
 
   message?: string;
+  draftId?: string;
   customFields?: Record<string, any>;
   dynamicDocuments?: Record<string, string>;
 }
@@ -224,8 +226,10 @@ export async function registerApplicantAndSubmitAdmission(
     ...(existingUserDoc.exists() ? {} : { createdAt: serverTimestamp() })
   }, { merge: true });
 
-  // 3. Save official admission application
-  const appRef = doc(collection(db, 'admission_applications'));
+  // 3. Save official admission application (update existing draft doc or create new doc)
+  const appRef = payload.draftId 
+    ? doc(db, 'admission_applications', payload.draftId)
+    : doc(collection(db, 'admission_applications'));
   const applicationData: AdmissionApplication = {
     id: appRef.id,
     applicantUid: uid,
@@ -345,6 +349,38 @@ export async function registerApplicantAndSubmitAdmission(
     });
   } catch (e) {
     console.warn("admission_enquiries sync warning:", e);
+  }
+
+  // 5. Clean up any remaining draft applications for this applicant so the "Resume Application" status is immediately removed
+  try {
+    if (uid) {
+      const qDraftsUid = query(
+        collection(db, 'admission_applications'),
+        where('applicantUid', '==', uid),
+        where('status', '==', 'draft')
+      );
+      const snapDraftsUid = await getDocs(qDraftsUid);
+      for (const d of snapDraftsUid.docs) {
+        if (d.id !== appRef.id) {
+          await deleteDoc(d.ref);
+        }
+      }
+    }
+    if (cleanEmail) {
+      const qDraftsEmail = query(
+        collection(db, 'admission_applications'),
+        where('email', '==', cleanEmail),
+        where('status', '==', 'draft')
+      );
+      const snapDraftsEmail = await getDocs(qDraftsEmail);
+      for (const d of snapDraftsEmail.docs) {
+        if (d.id !== appRef.id) {
+          await deleteDoc(d.ref);
+        }
+      }
+    }
+  } catch (cleanErr) {
+    console.warn("Draft cleanup warning:", cleanErr);
   }
 
   return { uid, applicationId: appRef.id };
@@ -968,6 +1004,18 @@ export async function saveAdmissionDraft(
 }
 
 /**
+ * Delete a specific draft application
+ */
+export async function deleteAdmissionDraft(draftId: string): Promise<void> {
+  if (!draftId) return;
+  try {
+    await deleteDoc(doc(db, 'admission_applications', draftId));
+  } catch (err) {
+    console.warn(`Failed to delete admission draft ${draftId}:`, err);
+  }
+}
+
+/**
  * Subscribe to candidate draft applications
  */
 export function subscribeToApplicantDrafts(
@@ -981,13 +1029,12 @@ export function subscribeToApplicantDrafts(
   // Query drafts by UID
   const qUid = query(colRef, where('applicantUid', '==', applicantUid), where('status', '==', 'draft'));
   
-  let draftsMap = new Map<string, AdmissionApplication>();
-
   const unsubUid = onSnapshot(qUid, (snap) => {
-    snap.docs.forEach(d => {
-      draftsMap.set(d.id, { id: d.id, ...d.data() } as AdmissionApplication);
-    });
-    callback(Array.from(draftsMap.values()));
+    const list: AdmissionApplication[] = snap.docs.map(d => ({
+      id: d.id,
+      ...d.data()
+    } as AdmissionApplication));
+    callback(list);
   }, (err) => {
     console.warn("Drafts subscription warning:", err);
   });

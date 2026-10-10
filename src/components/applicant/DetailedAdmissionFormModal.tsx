@@ -477,22 +477,7 @@ export default function DetailedAdmissionFormModal({
     }
 
     if (step === 6) {
-      if (!photoBase64) {
-        setFormError("Recent passport photograph is mandatory.");
-        return false;
-      }
-      if (!candidateCnicDoc) {
-        setFormError("Candidate CNIC / B-Form document copy is mandatory.");
-        return false;
-      }
-      if (!parentCnicDoc) {
-        setFormError("Parent / Guardian CNIC document copy is mandatory.");
-        return false;
-      }
-      if (!lastExamDmcDoc) {
-        setFormError("Attested photocopy of Matric / F.Sc certificate or DMC is mandatory.");
-        return false;
-      }
+      // All document uploads are non-mandatory: admission application can be submitted without them
       return true;
     }
 
@@ -603,7 +588,12 @@ export default function DetailedAdmissionFormModal({
       // Sanitize payload to recursively remove any undefined fields before writing
       const sanitizedPayload = sanitizeFirestorePayload(payload);
 
-      const result = await registerApplicantAndSubmitAdmission(sanitizedPayload, user?.uid);
+      const result = await registerApplicantAndSubmitAdmission({
+        ...sanitizedPayload,
+        draftId: draftId || undefined
+      }, user?.uid);
+
+      setDraftId(null);
       onSuccess(result.applicationId);
       onClose();
     } catch (err: any) {
@@ -1547,7 +1537,7 @@ export default function DetailedAdmissionFormModal({
               </div>
             )}
 
-            {/* SECTION 6: REQUIRED DOCUMENTS & INSTANT RE-UPLOAD */}
+            {/* SECTION 6: DOCUMENT ATTACHMENTS (OPTIONAL) */}
             {activeStep === 6 && (
               <div className="space-y-4 animate-in fade-in duration-150">
                 <div className="bg-slate-900 text-white p-3.5 rounded-2xl flex items-center justify-between">
@@ -1555,15 +1545,15 @@ export default function DetailedAdmissionFormModal({
                     <Upload className="w-5 h-5 text-amber-400 shrink-0" />
                     <div>
                       <h4 className="text-xs font-bold uppercase tracking-wider text-white">
-                        Section 6: Required Document Attachments
+                        Section 6: Document Attachments (Optional)
                       </h4>
                       <p className="text-[11px] text-slate-300">
-                        Upload scans or clear camera photos. Images are automatically compressed to ensure instant upload and compliance with size limits.
+                        All document uploads are optional. You can attach scans/photos now or submit your application without them and provide physical copies later at the campus office.
                       </p>
                     </div>
                   </div>
                   <span className="text-[10px] bg-slate-800 text-amber-300 px-3 py-1 rounded-full font-bold">
-                    Auto-Compression Active
+                    All Documents Optional
                   </span>
                 </div>
 
@@ -1571,7 +1561,7 @@ export default function DetailedAdmissionFormModal({
 
                   {/* Doc 1: Passport Photo */}
                   <DocumentUploadCard
-                    title="1. Passport-Size Photograph *"
+                    title="1. Passport-Size Photograph (Optional)"
                     description="Recent photo with sky blue or white background"
                     docValue={photoBase64}
                     isCompressing={compressingSlot === 'Passport Photo'}
@@ -1580,13 +1570,13 @@ export default function DetailedAdmissionFormModal({
                     onFileSelected={(e) => handleFileUpload(e, setPhotoBase64, 'photo', 'Passport Photo')}
                     onRemove={() => setPhotoBase64('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Candidate Passport Photograph', url: photoBase64 })}
-                    isRequired
+                    isRequired={false}
                     isPhoto
                   />
 
                   {/* Doc 2: Candidate CNIC / B-Form */}
                   <DocumentUploadCard
-                    title="2. Candidate CNIC / B-Form Scan *"
+                    title="2. Candidate CNIC / B-Form Scan (Optional)"
                     description="Clear scan/photo of NADRA Smart Card or B-Form"
                     docValue={candidateCnicDoc}
                     isCompressing={compressingSlot === 'Candidate CNIC'}
@@ -1595,12 +1585,12 @@ export default function DetailedAdmissionFormModal({
                     onFileSelected={(e) => handleFileUpload(e, setCandidateCnicDoc, 'candidateCnic', 'Candidate CNIC')}
                     onRemove={() => setCandidateCnicDoc('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Candidate CNIC / B-Form Document', url: candidateCnicDoc })}
-                    isRequired
+                    isRequired={false}
                   />
 
                   {/* Doc 3: Parent / Guardian CNIC */}
                   <DocumentUploadCard
-                    title="3. Father / Guardian CNIC Scan *"
+                    title="3. Father / Guardian CNIC Scan (Optional)"
                     description="Clear copy of Father or Guardian CNIC card"
                     docValue={parentCnicDoc}
                     isCompressing={compressingSlot === 'Parent CNIC'}
@@ -1609,12 +1599,12 @@ export default function DetailedAdmissionFormModal({
                     onFileSelected={(e) => handleFileUpload(e, setParentCnicDoc, 'parentCnic', 'Parent CNIC')}
                     onRemove={() => setParentCnicDoc('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Father / Guardian CNIC', url: parentCnicDoc })}
-                    isRequired
+                    isRequired={false}
                   />
 
                   {/* Doc 4: Last Exam DMC */}
                   <DocumentUploadCard
-                    title="4. Attested Matric / F.Sc DMC / Transcript *"
+                    title="4. Attested Matric / F.Sc DMC / Transcript (Optional)"
                     description="Attested marksheet, result card, or degree certificate"
                     docValue={lastExamDmcDoc}
                     isCompressing={compressingSlot === 'Last Exam DMC'}
@@ -1623,7 +1613,7 @@ export default function DetailedAdmissionFormModal({
                     onFileSelected={(e) => handleFileUpload(e, setLastExamDmcDoc, 'lastExamDmc', 'Last Exam DMC')}
                     onRemove={() => setLastExamDmcDoc('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Last Exam DMC / Marksheet', url: lastExamDmcDoc })}
-                    isRequired
+                    isRequired={false}
                   />
 
                   {/* Doc 5: School Leaving Certificate */}
