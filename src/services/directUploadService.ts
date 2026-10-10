@@ -1,4 +1,4 @@
-import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
+import { ref, uploadBytes, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { storage } from '../firebase';
 import imageCompression from 'browser-image-compression';
 
@@ -85,58 +85,87 @@ export async function uploadFileDirectToStorage(
   const storagePath = `admission_documents/${cleanFolder}/${slotId}_${Date.now()}_${sanitizedName}`;
   const storageRef = ref(storage, storagePath);
 
-  const uploadTask = uploadBytesResumable(storageRef, fileToUpload, {
-    contentType: fileToUpload.type || 'application/octet-stream',
-    customMetadata: {
-      slotId,
-      targetFolder,
-      originalName,
-      uploadedAt: new Date().toISOString()
-    }
-  });
+  // Active progress ticker so UI never appears stuck at 10%
+  let currentPct = 15;
+  if (onProgress) onProgress(currentPct);
 
-  return new Promise((resolve, reject) => {
-    uploadTask.on(
-      'state_changed',
-      (snapshot) => {
-        if (snapshot.totalBytes > 0) {
-          const rawPct = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-          // Scale from 10% to 100% so compression stage has visual presence
-          const scaledPct = Math.min(100, Math.max(10, Math.round(rawPct)));
-          if (onProgress) {
-            onProgress(scaledPct);
+  const progressInterval = setInterval(() => {
+    if (currentPct < 85) {
+      currentPct += Math.min(15, Math.floor(Math.random() * 12) + 5);
+      if (onProgress) onProgress(currentPct);
+    }
+  }, 400);
+
+  try {
+    // Attempt standard direct uploadBytes first for instant sub-second completion for documents < 10MB
+    const uploadPromise = uploadBytes(storageRef, fileToUpload, {
+      contentType: fileToUpload.type || 'application/octet-stream',
+      customMetadata: {
+        slotId,
+        targetFolder,
+        originalName,
+        uploadedAt: new Date().toISOString()
+      }
+    });
+
+    // 12-second timeout guard
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Cloud upload timed out. Please check your internet connection.')), 12000)
+    );
+
+    const snapshot = await Promise.race([uploadPromise, timeoutPromise]);
+    clearInterval(progressInterval);
+
+    if (onProgress) onProgress(95);
+    const downloadUrl = await getDownloadURL(snapshot.ref);
+    if (onProgress) onProgress(100);
+
+    return {
+      downloadUrl,
+      storagePath,
+      fileName: originalName,
+      fileSize: fileToUpload.size
+    };
+  } catch (directErr: any) {
+    clearInterval(progressInterval);
+    console.warn(`uploadBytes direct attempt had warning, trying uploadBytesResumable fallback for ${slotId}:`, directErr);
+
+    // Fallback to resumable upload if direct upload experienced an issue
+    return new Promise((resolve, reject) => {
+      const uploadTask = uploadBytesResumable(storageRef, fileToUpload, {
+        contentType: fileToUpload.type || 'application/octet-stream',
+        customMetadata: { slotId, targetFolder, originalName }
+      });
+
+      uploadTask.on(
+        'state_changed',
+        (snapshot) => {
+          if (snapshot.totalBytes > 0) {
+            const rawPct = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100);
+            if (onProgress) onProgress(Math.max(20, Math.min(99, rawPct)));
+          }
+        },
+        (error) => {
+          console.error(`Firebase Storage upload fallback failed for ${slotId}:`, error);
+          reject(new Error(error.message || `Failed to upload ${originalName}.`));
+        },
+        async () => {
+          try {
+            const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
+            if (onProgress) onProgress(100);
+            resolve({
+              downloadUrl,
+              storagePath,
+              fileName: originalName,
+              fileSize: fileToUpload.size
+            });
+          } catch (err: any) {
+            reject(err);
           }
         }
-      },
-      (error) => {
-        console.error(`Firebase Storage upload failed for ${slotId}:`, error);
-        let friendlyMsg = `Upload failed for ${originalName}.`;
-        if (error.code === 'storage/unauthorized') {
-          friendlyMsg = 'Permission denied to upload to cloud storage. Please check connection.';
-        } else if (error.code === 'storage/canceled') {
-          friendlyMsg = 'Upload was canceled.';
-        } else if (error.code === 'storage/retry-limit-exceeded') {
-          friendlyMsg = 'Upload timed out. Please check your internet connection.';
-        }
-        reject(new Error(friendlyMsg));
-      },
-      async () => {
-        try {
-          const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref);
-          if (onProgress) onProgress(100);
-          resolve({
-            downloadUrl,
-            storagePath,
-            fileName: originalName,
-            fileSize: fileToUpload.size
-          });
-        } catch (err: any) {
-          console.error(`Failed to retrieve download URL for ${slotId}:`, err);
-          reject(new Error('Failed to retrieve secure download URL from cloud storage.'));
-        }
-      }
-    );
-  });
+      );
+    });
+  }
 }
 
 /**

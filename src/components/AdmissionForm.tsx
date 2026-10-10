@@ -18,6 +18,7 @@ import {
 } from '../services/formConfigService';
 import imageCompression from 'browser-image-compression';
 import { uploadFileDirectToStorage } from '../services/directUploadService';
+import { sanitizeFirestorePayload, validateDocumentUrls } from '../utils/firestoreSanitizer';
 import { UploadProgressIndicator } from './common/UploadProgressIndicator';
 import { 
   CheckCircle2, 
@@ -333,7 +334,10 @@ export default function AdmissionForm() {
     setSubmitting(true);
 
     try {
-      const result = await registerApplicantAndSubmitAdmission({
+      // Guard clause: ensure uploaded documents only contain valid HTTPS URLs
+      validateDocumentUrls(uploadedDocs, 'Admission Document');
+
+      const rawPayload = {
         name: formData.name,
         fatherName: formData.fatherName,
         cnic: formData.cnic,
@@ -346,14 +350,17 @@ export default function AdmissionForm() {
         shiftPreference: formData.shiftPreference,
         message: formData.message,
         // Map legacy slots for backward compatibility
-        photoBase64: uploadedDocs['photo'] || Object.values(uploadedDocs)[0] || undefined,
-        candidateCnicDoc: uploadedDocs['candidateCnicDoc'] || undefined,
-        parentCnicDoc: uploadedDocs['parentCnicDoc'] || undefined,
-        lastExamDmcDoc: uploadedDocs['lastExamDmcDoc'] || undefined,
+        photoBase64: uploadedDocs['photo'] || Object.values(uploadedDocs)[0] || '',
+        candidateCnicDoc: uploadedDocs['candidateCnicDoc'] || '',
+        parentCnicDoc: uploadedDocs['parentCnicDoc'] || '',
+        lastExamDmcDoc: uploadedDocs['lastExamDmcDoc'] || '',
         // Full dynamic payload
-        customFields: customValues,
-        dynamicDocuments: uploadedDocs
-      }, currentUser?.uid);
+        customFields: customValues || {},
+        dynamicDocuments: uploadedDocs || {}
+      };
+
+      const sanitizedPayload = sanitizeFirestorePayload(rawPayload);
+      const result = await registerApplicantAndSubmitAdmission(sanitizedPayload, currentUser?.uid);
 
       setSuccessId(result.applicationId);
     } catch (err: any) {

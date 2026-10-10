@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, CheckCircle2, AlertCircle, Loader2, Upload, Camera, 
   User, GraduationCap, Building2, ShieldCheck, FileText, 
@@ -15,6 +15,7 @@ import {
 import imageCompression from 'browser-image-compression';
 import { uploadFileDirectToStorage } from '../../services/directUploadService';
 import { validateImageFileSize } from '../../utils/imageValidation';
+import { sanitizeFirestorePayload, validateDocumentUrls } from '../../utils/firestoreSanitizer';
 import DocumentViewerModal from '../common/DocumentViewerModal';
 import { UploadProgressIndicator } from '../common/UploadProgressIndicator';
 import { AdmissionApplication } from '../../types';
@@ -136,6 +137,23 @@ export default function DetailedAdmissionFormModal({
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
 
+  // AbortController and mount tracking: only abort on unmount, never on each keystroke
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const isMountedRef = useRef(true);
+  const isSavingRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    abortControllerRef.current = new AbortController();
+
+    return () => {
+      isMountedRef.current = false;
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
+  }, []);
+
   // Pre-fill user data or initial draft when modal opens
   useEffect(() => {
     if (initialDraft) {
@@ -210,76 +228,99 @@ export default function DetailedAdmissionFormModal({
     }
   }, [userData, user, initialDraft]);
 
-  // Auto-save draft effect
+  // Robust auto-save draft effect: avoids aborting in-flight fetches on keystrokes and strips undefined values
   useEffect(() => {
     if (!isOpen) return;
+
     const handler = setTimeout(async () => {
+      if (!isMountedRef.current || isSavingRef.current) return;
+      isSavingRef.current = true;
       setIsSavingDraft(true);
+
       try {
         const currentCourse = courses.find(c => c.id === selectedProgramId) || program;
-        const draftPayload = {
-          name: fullName,
-          fatherName,
-          motherName,
-          cnic,
-          dob,
-          phone,
-          landline,
-          email: email || user?.email || '',
-          gender,
-          religion,
-          nationality,
-          domicile,
-          permanentAddress,
-          currentAddress,
-          previousSchool,
-          lastClassPassed,
-          lastPassingYear,
-          academicRecords,
-          campusDivision,
-          degreeLevel,
-          course: currentCourse?.title || program?.title || '',
-          programId: selectedProgramId,
-          shiftPreference,
-          guardianName,
-          guardianCnic,
-          relationToStudent,
-          guardianOccupation,
-          guardianIncome,
-          guardianPhone,
-          emergencyContactName,
-          emergencyContactRelation,
-          emergencyContactPhone,
-          feeChallanNo,
-          feeBankName,
-          feeDepositDate,
-          feeAmount,
-          medicalHistory,
-          siblingInfo,
-          message: applicantMessage,
-          declarationAgreed,
-          applicantSignature,
-          parentSignature,
-          photoBase64,
-          candidateCnicDoc,
-          parentCnicDoc,
-          lastExamDmcDoc,
-          slcDoc,
-          feeChallanDoc,
-          nocEquivalenceDoc
+
+        // Ensure document references are strictly HTTPS URLs or empty strings, never raw File/Blob objects
+        const docPayload = {
+          photoBase64: typeof photoBase64 === 'string' && photoBase64.startsWith('http') ? photoBase64 : '',
+          candidateCnicDoc: typeof candidateCnicDoc === 'string' && candidateCnicDoc.startsWith('http') ? candidateCnicDoc : '',
+          parentCnicDoc: typeof parentCnicDoc === 'string' && parentCnicDoc.startsWith('http') ? parentCnicDoc : '',
+          lastExamDmcDoc: typeof lastExamDmcDoc === 'string' && lastExamDmcDoc.startsWith('http') ? lastExamDmcDoc : '',
+          slcDoc: typeof slcDoc === 'string' && slcDoc.startsWith('http') ? slcDoc : '',
+          feeChallanDoc: typeof feeChallanDoc === 'string' && feeChallanDoc.startsWith('http') ? feeChallanDoc : '',
+          nocEquivalenceDoc: typeof nocEquivalenceDoc === 'string' && nocEquivalenceDoc.startsWith('http') ? nocEquivalenceDoc : ''
         };
 
-        const newId = await saveAdmissionDraft(draftPayload, activeStep, draftId || undefined, user?.uid);
-        if (newId && !draftId) {
-          setDraftId(newId);
+        // Guard against raw File or Blob objects
+        validateDocumentUrls(docPayload, 'Draft Document');
+
+        const rawDraftPayload = {
+          name: fullName || '',
+          fatherName: fatherName || '',
+          motherName: motherName || '',
+          cnic: cnic || '',
+          dob: dob || '',
+          phone: phone || '',
+          landline: landline || '',
+          email: email || user?.email || '',
+          gender: gender || 'Male',
+          religion: religion || 'Islam',
+          nationality: nationality || 'Pakistani',
+          domicile: domicile || '',
+          permanentAddress: permanentAddress || '',
+          currentAddress: currentAddress || '',
+          previousSchool: previousSchool || '',
+          lastClassPassed: lastClassPassed || '',
+          lastPassingYear: lastPassingYear || '',
+          academicRecords: academicRecords || [],
+          campusDivision: campusDivision || '',
+          degreeLevel: degreeLevel || '',
+          course: currentCourse?.title || program?.title || '',
+          programId: selectedProgramId || '',
+          shiftPreference: shiftPreference || 'Morning',
+          guardianName: guardianName || '',
+          guardianCnic: guardianCnic || '',
+          relationToStudent: relationToStudent || 'Father',
+          guardianOccupation: guardianOccupation || '',
+          guardianIncome: guardianIncome || '',
+          guardianPhone: guardianPhone || '',
+          emergencyContactName: emergencyContactName || '',
+          emergencyContactRelation: emergencyContactRelation || '',
+          emergencyContactPhone: emergencyContactPhone || '',
+          feeChallanNo: feeChallanNo || '',
+          feeBankName: feeBankName || '',
+          feeDepositDate: feeDepositDate || '',
+          feeAmount: feeAmount || '',
+          medicalHistory: medicalHistory || '',
+          siblingInfo: siblingInfo || '',
+          message: applicantMessage || '',
+          declarationAgreed: Boolean(declarationAgreed),
+          applicantSignature: applicantSignature || '',
+          parentSignature: parentSignature || '',
+          ...docPayload
+        };
+
+        // Recursively remove any undefined keys before writing to Firestore
+        const sanitizedDraft = sanitizeFirestorePayload(rawDraftPayload);
+
+        const newId = await saveAdmissionDraft(sanitizedDraft, activeStep, draftId || undefined, user?.uid);
+        if (isMountedRef.current) {
+          if (newId && !draftId) {
+            setDraftId(newId);
+          }
+          setLastSavedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
         }
-        setLastSavedTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-      } catch (e) {
-        console.warn("Auto-save draft error:", e);
+      } catch (e: any) {
+        if (e?.name !== 'AbortError') {
+          console.warn("Auto-save draft warning:", e);
+        }
       } finally {
-        setIsSavingDraft(false);
+        isSavingRef.current = false;
+        if (isMountedRef.current) {
+          setIsSavingDraft(false);
+        }
       }
-    }, 1200);
+    }, 1500);
 
     return () => clearTimeout(handler);
   }, [
@@ -538,7 +579,7 @@ export default function DetailedAdmissionFormModal({
         parentSignature: parentSignature.trim(),
         message: applicantMessage.trim(),
 
-        // Required Documents
+        // Required Documents (HTTPS Cloud Storage URLs)
         photoBase64,
         candidateCnicDoc,
         parentCnicDoc,
@@ -548,7 +589,21 @@ export default function DetailedAdmissionFormModal({
         nocEquivalenceDoc
       };
 
-      const result = await registerApplicantAndSubmitAdmission(payload, user?.uid);
+      // Guard clause: validate that documents only contain valid HTTPS URLs and never raw File/Blob objects
+      validateDocumentUrls({
+        photo: photoBase64,
+        candidateCnic: candidateCnicDoc,
+        parentCnic: parentCnicDoc,
+        lastExamDmc: lastExamDmcDoc,
+        slc: slcDoc,
+        feeChallan: feeChallanDoc,
+        nocEquivalence: nocEquivalenceDoc
+      }, 'Submission Document');
+
+      // Sanitize payload to recursively remove any undefined fields before writing
+      const sanitizedPayload = sanitizeFirestorePayload(payload);
+
+      const result = await registerApplicantAndSubmitAdmission(sanitizedPayload, user?.uid);
       onSuccess(result.applicationId);
       onClose();
     } catch (err: any) {

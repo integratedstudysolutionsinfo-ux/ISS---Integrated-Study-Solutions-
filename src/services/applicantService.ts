@@ -20,6 +20,7 @@ import { ref, uploadString, getDownloadURL } from 'firebase/storage';
 import { auth, db, storage, handleFirestoreError, OperationType } from '../firebase';
 import { AdmissionApplication } from '../types';
 import { ScholarshipRegistration } from './scholarshipTestService';
+import { sanitizeFirestorePayload, validateDocumentUrls } from '../utils/firestoreSanitizer';
 
 export async function uploadBase64IfNeeded(base64Str: string | undefined, pathPrefix: string, docName: string): Promise<string> {
   if (!base64Str || !base64Str.startsWith('data:')) {
@@ -298,8 +299,22 @@ export async function registerApplicantAndSubmitAdmission(
     updatedAt: serverTimestamp()
   };
 
+  // Guard: validate that all attached documents are valid HTTPS URLs and never raw File/Blob objects
+  validateDocumentUrls({
+    photo: photoUrl,
+    candidateCnic: candidateCnicUrl,
+    parentCnic: parentCnicUrl,
+    lastExamDmc: lastExamDmcUrl,
+    slc: slcUrl,
+    feeChallan: feeChallanUrl,
+    nocEquivalence: nocEquivalenceUrl,
+    ...processedDynamicDocs
+  }, 'Admission Document');
+
+  const sanitizedApplicationData = sanitizeFirestorePayload(applicationData);
+
   try {
-    await setDoc(appRef, applicationData);
+    await setDoc(appRef, sanitizedApplicationData);
   } catch (err: any) {
     if (err?.code === 'invalid-argument' || err?.message?.includes('exceeds') || err?.message?.includes('maximum size')) {
       throw new Error('Uploaded documents exceed Firestore document size limit (1MB). Please upload smaller or compressed photos.');
@@ -930,8 +945,21 @@ export async function saveAdmissionDraft(
     ...(payload.message ? { message: payload.message } : {}),
   };
 
+  // Guard: validate that no raw File or Blob objects leaked into draft documents
+  validateDocumentUrls({
+    photo: photoUrl,
+    candidateCnic: candidateCnicUrl,
+    parentCnic: parentCnicUrl,
+    lastExamDmc: lastExamDmcUrl,
+    slc: slcUrl,
+    feeChallan: feeChallanUrl,
+    nocEquivalence: nocEquivalenceUrl
+  }, 'Draft Document');
+
+  const sanitizedDraftData = sanitizeFirestorePayload(draftData);
+
   try {
-    await setDoc(appRef, draftData, { merge: true });
+    await setDoc(appRef, sanitizedDraftData, { merge: true });
   } catch (err: any) {
     console.warn("Save draft warning:", err);
   }
