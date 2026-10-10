@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { matchesDocketSearch } from '../utils/docketIdFormatter';
 
 interface Column<T> {
   header: string;
@@ -27,9 +28,11 @@ export default function DataTable<T extends { id?: string; studentId?: string }>
 
   // Filter data based on search
   const filteredData = data.filter((item) => {
-    if (!searchTerm || !searchKey) return true;
+    if (!searchTerm) return true;
+    if (matchesDocketSearch(item, searchTerm)) return true;
+    if (!searchKey) return true;
     const val = item[searchKey];
-    return String(val).toLowerCase().includes(searchTerm.toLowerCase());
+    return String(val || '').toLowerCase().includes(searchTerm.toLowerCase());
   });
 
   // Pagination

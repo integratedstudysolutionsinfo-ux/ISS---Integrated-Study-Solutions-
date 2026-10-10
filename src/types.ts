@@ -267,6 +267,7 @@ export interface AdmissionApplication {
   dynamicDocuments?: Record<string, string>;
 
   // Status & Administration
+  docketNumber?: string;
   message?: string;
   status: 'draft' | 'pending' | 'verification_pending' | 'provision' | 'documents_verified' | 'office_visit_scheduled' | 'admitted' | 'approved' | 'rejected';
   currentStep?: number;

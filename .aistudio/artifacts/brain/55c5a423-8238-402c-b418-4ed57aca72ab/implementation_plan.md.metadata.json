@@ -1,6 +1,6 @@
 {
-  "summary":  "Architectural redesign and complete implementation plan for direct-to-cloud file upload to Firebase Storage, eliminating Vercel 10-second serverless timeouts and Firestore 1MB document limits, complete with production React component code.",
-  "updatedAt":  "2026-10-10T08:40:21.481601796Z",
+  "summary":  "Architectural implementation plan for converting raw Firestore document IDs (e.g. EpDJppuLbp8AxmmnLwy3) into professional, academic Docket Tracking IDs (e.g. ISS-2025-XXXXX) across applicant dashboard, submission confirmations, office visit passes, and admin dockets.",
+  "updatedAt":  "2026-10-10T12:11:54.063120582Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

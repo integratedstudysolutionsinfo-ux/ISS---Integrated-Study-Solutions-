@@ -11,6 +11,8 @@ import {
   Sparkles, Copy, Check 
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { generateDocketNumber } from '../utils/docketIdFormatter';
+import DocketIdBadge from '../components/common/DocketIdBadge';
 
 export default function AdmissionForm() {
   const [programs, setPrograms] = useState<CoachingProgram[]>([]);
@@ -67,6 +69,7 @@ export default function AdmissionForm() {
   // Submission state
   const [submitting, setSubmitting] = useState(false);
   const [successAppId, setSuccessAppId] = useState<string | null>(null);
+  const [successDocketNumber, setSuccessDocketNumber] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // 1. Generate unique Roll Number on component mount
@@ -271,6 +274,7 @@ export default function AdmissionForm() {
         emergencyContactPhone: emergencyContactPhone.trim() || guardianPhone.trim(),
 
         // Application Status
+        docketNumber: generateDocketNumber(),
         status: 'pending',
         rejectionReason: null,
         submittedAt: serverTimestamp(),
@@ -280,6 +284,7 @@ export default function AdmissionForm() {
 
       const docRef = await addDoc(collection(db, 'admission_applications'), applicationData);
       setSuccessAppId(docRef.id);
+      setSuccessDocketNumber(applicationData.docketNumber);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err: any) {
       console.error("Admission submission error:", err);
@@ -306,8 +311,8 @@ export default function AdmissionForm() {
 
           <div className="bg-slate-50 border border-slate-200 rounded-2xl p-5 text-xs space-y-3">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-2 border-b border-slate-200 pb-3">
-              <span className="text-slate-500 font-medium">Application Tracking Reference:</span>
-              <span className="text-sm font-mono font-bold text-slate-900">{successAppId}</span>
+              <span className="text-slate-500 font-medium">Official Docket Tracking ID:</span>
+              <DocketIdBadge docketNumber={successDocketNumber || successAppId!} size="lg" />
             </div>
             <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
               <span className="text-slate-500 font-medium">Auto-Generated Application Roll Number:</span>

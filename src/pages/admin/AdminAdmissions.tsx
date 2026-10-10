@@ -8,6 +8,8 @@ import EditAdmissionApplicationModal from '../../components/admin/EditAdmissionA
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
 import { UserPlus, Eye, CheckCircle, XCircle, Loader2, User, FileDown, ShieldCheck, Edit3 } from 'lucide-react';
 import { generateStudentDossierPdf } from '../../utils/studentDossierPdfGenerator';
+import DocketIdBadge from '../../components/common/DocketIdBadge';
+import { matchesDocketSearch } from '../../utils/docketIdFormatter';
 
 export default function AdminAdmissions() {
   const [applications, setApplications] = useState<any[]>([]);
@@ -139,6 +141,10 @@ export default function AdminAdmissions() {
       )
     },
     { header: 'Applicant Name', accessor: 'fullName', className: 'font-bold text-slate-900' },
+    { 
+      header: 'Docket ID', 
+      accessor: (row: any) => <DocketIdBadge application={row} size="sm" />,
+    },
     { 
       header: 'Program / Course', 
       accessor: (row: any) => row.enrolledProgram || row.programId || 'Academic Coaching',
@@ -302,7 +308,7 @@ export default function AdminAdmissions() {
         })}
         columns={columns}
         searchKey="fullName"
-        searchPlaceholder="Search applicant name..."
+        searchPlaceholder="Search by Docket ID, name, or CNIC..."
         pageSize={8}
       />
 

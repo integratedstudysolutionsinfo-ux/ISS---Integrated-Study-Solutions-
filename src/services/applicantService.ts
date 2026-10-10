@@ -22,6 +22,7 @@ import { auth, db, storage, handleFirestoreError, OperationType } from '../fireb
 import { AdmissionApplication } from '../types';
 import { ScholarshipRegistration } from './scholarshipTestService';
 import { sanitizeFirestorePayload, validateDocumentUrls } from '../utils/firestoreSanitizer';
+import { generateDocketNumber } from '../utils/docketIdFormatter';
 
 export async function uploadBase64IfNeeded(base64Str: string | undefined, pathPrefix: string, docName: string): Promise<string> {
   if (!base64Str || !base64Str.startsWith('data:')) {
@@ -119,6 +120,7 @@ export interface ApplicantRegistrationPayload {
   feeChallanDoc?: string;
   nocEquivalenceDoc?: string;
 
+  docketNumber?: string;
   message?: string;
   draftId?: string;
   customFields?: Record<string, any>;
@@ -131,7 +133,7 @@ export interface ApplicantRegistrationPayload {
 export async function registerApplicantAndSubmitAdmission(
   payload: ApplicantRegistrationPayload,
   existingUid?: string
-): Promise<{ uid: string; applicationId: string }> {
+): Promise<{ uid: string; applicationId: string; docketNumber: string }> {
   const cleanEmail = payload.email.toLowerCase().trim();
   const cleanCnic = formatCnic(payload.cnic);
   let uid = existingUid;
@@ -230,8 +232,13 @@ export async function registerApplicantAndSubmitAdmission(
   const appRef = payload.draftId 
     ? doc(db, 'admission_applications', payload.draftId)
     : doc(collection(db, 'admission_applications'));
+
+  // Generate official academic docket number (ISS-YYYY-XXXXX)
+  const docketNumber = payload.docketNumber || generateDocketNumber();
+
   const applicationData: AdmissionApplication = {
     id: appRef.id,
+    docketNumber: docketNumber,
     applicantUid: uid,
     fullName: payload.name.trim(),
     name: payload.name.trim(),
@@ -331,6 +338,7 @@ export async function registerApplicantAndSubmitAdmission(
     await addDoc(collection(db, 'admission_enquiries'), {
       id: appRef.id,
       applicationId: appRef.id,
+      docketNumber: docketNumber,
       applicantUid: uid,
       name: payload.name.trim(),
       fullName: payload.name.trim(),
@@ -383,7 +391,7 @@ export async function registerApplicantAndSubmitAdmission(
     console.warn("Draft cleanup warning:", cleanErr);
   }
 
-  return { uid, applicationId: appRef.id };
+  return { uid, applicationId: appRef.id, docketNumber };
 }
 
 /**

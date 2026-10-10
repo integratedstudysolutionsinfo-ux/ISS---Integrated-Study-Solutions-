@@ -21,6 +21,8 @@ import { AdmissionApplication, Course } from '../../types';
 import ScholarshipApplicationModal from '../../components/scholarship/ScholarshipApplicationModal';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import DetailedAdmissionFormModal from '../../components/applicant/DetailedAdmissionFormModal';
+import DocketIdBadge from '../../components/common/DocketIdBadge';
+import { formatDocketId } from '../../utils/docketIdFormatter';
 import imageCompression from 'browser-image-compression';
 import { uploadFileDirectToStorage } from '../../services/directUploadService';
 import { validateImageFileSize } from '../../utils/imageValidation';
@@ -331,7 +333,7 @@ export default function ApplicantDashboard() {
       };
 
       const result = await registerApplicantAndSubmitAdmission(payload, currentUser?.uid);
-      setAdmissionSuccess(`Admission application submitted successfully! Tracking ID: ${result.applicationId}`);
+      setAdmissionSuccess(`Admission application submitted successfully! Docket ID: ${result.docketNumber}`);
       setTimeout(() => {
         setIsAdmissionModalOpen(false);
         setActiveTab('submissions');
@@ -1371,9 +1373,7 @@ export default function ApplicantDashboard() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono text-[10px] font-bold text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                            {app.id}
-                          </span>
+                          <DocketIdBadge application={app} size="sm" />
                           <strong className="text-slate-900 text-sm">{app.enrolledProgram || app.course}</strong>
                         </div>
                         <p className="text-slate-500 text-[11px]">
