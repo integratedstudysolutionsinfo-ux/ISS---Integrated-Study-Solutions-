@@ -322,7 +322,10 @@ export default function AdminDashboard() {
     if (hasPerm('manageAdmissions')) {
       unsubs.push(
         onSnapshot(collection(db, 'admission_applications'), (snap) => {
-          const pending = snap.docs.filter(d => String(d.data().status || 'pending').toLowerCase() === 'pending').length;
+          const pending = snap.docs.filter(d => {
+            const s = String(d.data().status || '').toLowerCase();
+            return s === 'pending' || s === 'verification_pending' || s === 'provision' || s === 'office_visit_scheduled';
+          }).length;
           setCounts(prev => ({ ...prev, admissions: pending }));
         })
       );

@@ -1,4 +1,14 @@
 {
+  "functions": {
+    "api/**/*.ts": {
+      "maxDuration": 15,
+      "memory": 1024
+    },
+    "api/**/*.js": {
+      "maxDuration": 15,
+      "memory": 1024
+    }
+  },
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
   ],

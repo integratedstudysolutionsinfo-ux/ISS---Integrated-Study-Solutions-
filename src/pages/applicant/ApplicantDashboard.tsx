@@ -21,6 +21,7 @@ import ScholarshipApplicationModal from '../../components/scholarship/Scholarshi
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import DetailedAdmissionFormModal from '../../components/applicant/DetailedAdmissionFormModal';
 import imageCompression from 'browser-image-compression';
+import { uploadFileDirectToStorage } from '../../services/directUploadService';
 import { validateImageFileSize } from '../../utils/imageValidation';
 import { 
   ShieldCheck, 
@@ -207,40 +208,35 @@ export default function ApplicantDashboard() {
   const officeVisitApp = admissions.find(a => a.status === 'office_visit_scheduled') || (latestAdmission?.status === 'office_visit_scheduled' ? latestAdmission : null);
   const verificationPendingApp = admissions.find(a => a.status === 'verification_pending' || a.status === 'pending');
 
-  // Document Compression Handler
+  // Direct-to-Cloud Document Upload Handler
   const handleDocUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
-    setter: (b64: string) => void,
+    setter: (url: string) => void,
     slotName: string
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setAdmissionError(null);
-    const validation = validateImageFileSize(file, 2);
-    if (!validation.valid) {
-      setAdmissionError(validation.errorMessage || 'File exceeds the Firestore 2MB limit. Please choose a smaller file.');
+    if (file.size > 10 * 1024 * 1024) {
+      setAdmissionError(`"${slotName}" exceeds 10MB limit. Please choose a smaller file.`);
       return;
     }
 
     setCompressing(slotName);
 
     try {
-      const options = {
-        maxSizeMB: 0.35,
-        maxWidthOrHeight: 1200,
-        useWebWorker: true,
-      };
-      const compressedFile = await imageCompression(file, options);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setter(reader.result as string);
-        setCompressing(null);
-      };
-      reader.readAsDataURL(compressedFile);
-    } catch (error) {
-      console.error(`Error processing ${slotName}:`, error);
-      setAdmissionError(`Failed to process ${slotName}. Please try a smaller image.`);
+      const folder = currentUser?.uid || 'applicant_' + Date.now();
+      const result = await uploadFileDirectToStorage(
+        file,
+        slotName.replace(/[^a-zA-Z0-9_-]/g, '_'),
+        folder
+      );
+      setter(result.downloadUrl);
+    } catch (error: any) {
+      console.error(`Error uploading ${slotName}:`, error);
+      setAdmissionError(error.message || `Failed to process ${slotName}. Please try a smaller image.`);
+    } finally {
       setCompressing(null);
     }
   };
@@ -253,7 +249,7 @@ export default function ApplicantDashboard() {
     setIsAdmissionModalOpen(true);
   };
 
-  // Instant Document Re-upload Handler (allows students to replace/re-upload any document if size issue or wrong file)
+  // Instant Document Direct Re-upload Handler (directly uploads to Firebase Storage and saves download URL)
   const handleInstantDocReupload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     applicationId: string,
@@ -263,9 +259,8 @@ export default function ApplicantDashboard() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const validation = validateImageFileSize(file, 2);
-    if (!validation.valid) {
-      setAdmissionError(validation.errorMessage || 'File exceeds the Firestore 2MB limit.');
+    if (file.size > 10 * 1024 * 1024) {
+      setAdmissionError(`"${docTitle}" exceeds 10MB limit.`);
       return;
     }
 
@@ -274,25 +269,18 @@ export default function ApplicantDashboard() {
     setAdmissionError(null);
 
     try {
-      const options = {
-        maxSizeMB: 0.28,
-        maxWidthOrHeight: 1200,
-        useWebWorker: true,
-      };
-      const compressedFile = await imageCompression(file, options);
-      const reader = new FileReader();
-      reader.onloadend = async () => {
-        const base64Url = reader.result as string;
-        await reuploadAdmissionDocument(applicationId, docKey, base64Url, currentUser?.uid);
-        setReuploadSuccessMsg(`"${docTitle}" successfully updated and re-uploaded!`);
-        setTimeout(() => setReuploadSuccessMsg(null), 5000);
-        setReuploadingAppId(null);
-        setReuploadingSlotKey(null);
-      };
-      reader.readAsDataURL(compressedFile);
+      const result = await uploadFileDirectToStorage(
+        file,
+        docKey,
+        applicationId
+      );
+      await reuploadAdmissionDocument(applicationId, docKey, result.downloadUrl, currentUser?.uid);
+      setReuploadSuccessMsg(`"${docTitle}" successfully uploaded to cloud storage!`);
+      setTimeout(() => setReuploadSuccessMsg(null), 5000);
     } catch (err: any) {
       console.error('Error re-uploading document:', err);
-      setAdmissionError(err.message || `Failed to re-upload ${docTitle}. Please try a smaller photo.`);
+      setAdmissionError(err.message || `Failed to re-upload ${docTitle}. Please try again.`);
+    } finally {
       setReuploadingAppId(null);
       setReuploadingSlotKey(null);
     }

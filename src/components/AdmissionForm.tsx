@@ -17,6 +17,7 @@ import {
   subscribeFormConfig
 } from '../services/formConfigService';
 import imageCompression from 'browser-image-compression';
+import { uploadFileDirectToStorage } from '../services/directUploadService';
 import { UploadProgressIndicator } from './common/UploadProgressIndicator';
 import { 
   CheckCircle2, 
@@ -72,8 +73,11 @@ export default function AdmissionForm() {
   // Dynamic / Custom Field Responses (including Yes/No choices)
   const [customValues, setCustomValues] = useState<Record<string, any>>({});
 
-  // Dynamic Uploaded Documents (keyed by DocumentRequirement ID)
+  // Dynamic Uploaded Documents (stores secure HTTPS download URLs)
   const [uploadedDocs, setUploadedDocs] = useState<Record<string, string>>({});
+  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
+  const [uploadingSlots, setUploadingSlots] = useState<Record<string, boolean>>({});
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
   const [compressingSlot, setCompressingSlot] = useState<string | null>(null);
 
   const [showPassword, setShowPassword] = useState(false);
@@ -174,7 +178,7 @@ export default function AdmissionForm() {
     };
   }, []);
 
-  // Generic Image Compression & Uploader for dynamic slots
+  // Direct-to-Cloud Upload Handler with client compression and real-time progress
   const handleDocUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     slotId: string,
@@ -184,32 +188,60 @@ export default function AdmissionForm() {
     if (!file) return;
 
     setErrorMsg(null);
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg(`"${slotTitle}" exceeds the 10MB maximum limit. Please select a smaller document or photo.`);
+      return;
+    }
+
+    // Local instant preview
+    const localUrl = URL.createObjectURL(file);
+    setPreviewUrls(prev => ({ ...prev, [slotId]: localUrl }));
+    setUploadingSlots(prev => ({ ...prev, [slotId]: true }));
+    setUploadProgress(prev => ({ ...prev, [slotId]: 10 }));
     setCompressingSlot(slotTitle);
 
     try {
-      const options = {
-        maxSizeMB: 0.18,
-        maxWidthOrHeight: 900,
-        useWebWorker: true,
-      };
-
-      const compressedFile = await imageCompression(file, options);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64 = reader.result as string;
-        setUploadedDocs(prev => ({ ...prev, [slotId]: base64 }));
-        setCompressingSlot(null);
-      };
-      reader.readAsDataURL(compressedFile);
-    } catch (err) {
-      console.error("Image compression error:", err);
-      setErrorMsg(`Failed to compress ${slotTitle}. Please choose a smaller photo.`);
+      const folder = currentUser?.uid || cleanCnicDigits(formData.cnic) || 'candidate_' + Date.now();
+      const result = await uploadFileDirectToStorage(
+        file,
+        slotId,
+        folder,
+        (percent) => {
+          setUploadProgress(prev => ({ ...prev, [slotId]: percent }));
+          if (percent > 20) {
+            setCompressingSlot(null);
+          }
+        }
+      );
+      // Store persistent public HTTPS download URL
+      setUploadedDocs(prev => ({ ...prev, [slotId]: result.downloadUrl }));
+    } catch (err: any) {
+      console.error("Direct-to-cloud upload error:", err);
+      setErrorMsg(err.message || `Failed to upload "${slotTitle}". Please check your internet connection.`);
+      // Rollback preview
+      setPreviewUrls(prev => {
+        const next = { ...prev };
+        delete next[slotId];
+        return next;
+      });
+    } finally {
       setCompressingSlot(null);
+      setUploadingSlots(prev => ({ ...prev, [slotId]: false }));
     }
   };
 
   const handleRemoveDoc = (slotId: string) => {
     setUploadedDocs(prev => {
+      const next = { ...prev };
+      delete next[slotId];
+      return next;
+    });
+    setPreviewUrls(prev => {
+      const next = { ...prev };
+      delete next[slotId];
+      return next;
+    });
+    setUploadProgress(prev => {
       const next = { ...prev };
       delete next[slotId];
       return next;
@@ -830,9 +862,9 @@ export default function AdmissionForm() {
                     {/* Preview / Upload Box */}
                     <div className="space-y-2">
                       <div className="h-28 rounded-xl border border-slate-300 bg-white flex items-center justify-center overflow-hidden relative">
-                        {isUploaded ? (
+                        {previewUrls[slot.id] || uploadedDocs[slot.id] ? (
                           <img 
-                            src={uploadedDocs[slot.id]} 
+                            src={previewUrls[slot.id] || uploadedDocs[slot.id]} 
                             alt={slot.title} 
                             className="w-full h-full object-cover" 
                           />
@@ -842,27 +874,60 @@ export default function AdmissionForm() {
                             <span className="text-[10px] font-semibold text-slate-400">Not Uploaded</span>
                           </div>
                         )}
+                        {isUploaded && !uploadingSlots[slot.id] && (
+                          <span className="absolute top-1.5 right-1.5 bg-emerald-600/90 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-xs">
+                            <Check className="w-2.5 h-2.5" /> Cloud Stored
+                          </span>
+                        )}
                       </div>
+
+                      {/* Per-card direct upload progress indicator */}
+                      {uploadingSlots[slot.id] && (
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[10px] font-bold text-blue-900">
+                            <span className="flex items-center gap-1">
+                              <Loader2 className="w-3 h-3 animate-spin text-blue-600" />
+                              <span>Uploading to Cloud...</span>
+                            </span>
+                            <span>{uploadProgress[slot.id] || 15}%</span>
+                          </div>
+                          <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                            <div 
+                              className="bg-blue-600 h-full transition-all duration-300 rounded-full" 
+                              style={{ width: `${uploadProgress[slot.id] || 15}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
 
                       <div className="flex items-center gap-2">
                         <label className="flex-1 block cursor-pointer">
                           <input 
                             type="file" 
-                            accept="image/*"
+                            accept="image/*,application/pdf"
+                            disabled={uploadingSlots[slot.id] || submitting}
                             onChange={e => handleDocUpload(e, slot.id, slot.title)}
                             className="hidden"
                           />
                           <span className={`w-full py-2 px-3 text-center rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-xs ${
-                            isUploaded 
+                            uploadingSlots[slot.id]
+                              ? 'bg-blue-300 text-white cursor-wait'
+                              : isUploaded 
                               ? 'bg-slate-800 hover:bg-slate-700 text-white' 
                               : 'bg-blue-900 hover:bg-blue-800 text-white'
                           }`}>
                             <Upload className="w-3.5 h-3.5" />
-                            <span>{isUploaded ? 'Change Photo' : 'Upload Doc'}</span>
+                            <span>
+                              {uploadingSlots[slot.id]
+                                ? `Uploading (${uploadProgress[slot.id] || 10}%)...`
+                                : isUploaded 
+                                ? 'Change File' 
+                                : 'Upload Doc'}
+                            </span>
                           </span>
                         </label>
 
-                        {isUploaded && (
+                        {isUploaded && !uploadingSlots[slot.id] && (
                           <button
                             type="button"
                             onClick={() => handleRemoveDoc(slot.id)}
@@ -880,21 +945,33 @@ export default function AdmissionForm() {
             </div>
 
             {compressingSlot && (
-              <UploadProgressIndicator label={`Optimizing & Compressing ${compressingSlot}...`} subtext="Automatically resizing and compressing image for instant upload (<300KB)" />
+              <UploadProgressIndicator label={`Optimizing & Compressing ${compressingSlot}...`} subtext="Client-side resizing and compression for instant cloud upload (<300KB)" />
             )}
           </div>
 
           {/* Submit Button */}
           <div className="pt-4 border-t border-slate-100">
+            {Object.values(uploadingSlots).some(Boolean) && (
+              <div className="mb-3 p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 text-xs font-semibold flex items-center gap-2">
+                <Loader2 className="w-4 h-4 animate-spin text-amber-600 shrink-0" />
+                <span>Documents are currently uploading to cloud storage. The submit button will be ready in a moment.</span>
+              </div>
+            )}
+
             <button 
               type="submit" 
-              disabled={submitting || Boolean(compressingSlot)}
+              disabled={submitting || Boolean(compressingSlot) || Object.values(uploadingSlots).some(Boolean)}
               className="w-full py-4 bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 hover:from-blue-900 hover:to-slate-800 text-white font-bold rounded-2xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 text-sm sm:text-base disabled:opacity-50 cursor-pointer"
             >
               {submitting ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin text-amber-400" />
-                  <span>Submitting Application &amp; Documents...</span>
+                  <span>Saving Admission Record (Fast &lt;1s)...</span>
+                </>
+              ) : Object.values(uploadingSlots).some(Boolean) ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin text-amber-400" />
+                  <span>Uploading Documents to Cloud...</span>
                 </>
               ) : (
                 <>

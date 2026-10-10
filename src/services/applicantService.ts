@@ -322,7 +322,8 @@ export async function registerApplicantAndSubmitAdmission(
       phone: payload.phone.trim(),
       course: payload.course,
       message: payload.message?.trim() || '',
-      photoBase64: payload.photoBase64 || '',
+      photoBase64: photoUrl || '',
+      photoUrl: photoUrl || '',
       status: 'verification_pending',
       createdAt: new Date().toISOString(),
       timestamp: serverTimestamp()
@@ -848,6 +849,34 @@ export async function saveAdmissionDraft(
     }
   }
 
+  const storageFolder = applicantUid || cleanCnic || 'draft_' + draftId;
+
+  // Upload any base64 documents to storage so we don't exceed Firestore 1MB doc size limit
+  const [
+    photoUrl,
+    candidateCnicUrl,
+    parentCnicUrl,
+    lastExamDmcUrl,
+    slcUrl,
+    feeChallanUrl,
+    nocEquivalenceUrl
+  ] = await Promise.all([
+    payload.photoBase64 && payload.photoBase64.startsWith('data:') ? uploadBase64IfNeeded(payload.photoBase64, storageFolder, 'photo') : Promise.resolve(payload.photoBase64 || ''),
+    payload.candidateCnicDoc && payload.candidateCnicDoc.startsWith('data:') ? uploadBase64IfNeeded(payload.candidateCnicDoc, storageFolder, 'candidateCnic') : Promise.resolve(payload.candidateCnicDoc || ''),
+    payload.parentCnicDoc && payload.parentCnicDoc.startsWith('data:') ? uploadBase64IfNeeded(payload.parentCnicDoc, storageFolder, 'parentCnic') : Promise.resolve(payload.parentCnicDoc || ''),
+    payload.lastExamDmcDoc && payload.lastExamDmcDoc.startsWith('data:') ? uploadBase64IfNeeded(payload.lastExamDmcDoc, storageFolder, 'lastExamDmc') : Promise.resolve(payload.lastExamDmcDoc || ''),
+    payload.slcDoc && payload.slcDoc.startsWith('data:') ? uploadBase64IfNeeded(payload.slcDoc, storageFolder, 'slc') : Promise.resolve(payload.slcDoc || ''),
+    payload.feeChallanDoc && payload.feeChallanDoc.startsWith('data:') ? uploadBase64IfNeeded(payload.feeChallanDoc, storageFolder, 'feeChallan') : Promise.resolve(payload.feeChallanDoc || ''),
+    payload.nocEquivalenceDoc && payload.nocEquivalenceDoc.startsWith('data:') ? uploadBase64IfNeeded(payload.nocEquivalenceDoc, storageFolder, 'nocEquivalence') : Promise.resolve(payload.nocEquivalenceDoc || ''),
+  ]);
+
+  // Helper: only allow valid https/http URLs into Firestore to prevent 1MB document overflows
+  const ensureCloudUrl = (val: string | undefined): string => {
+    if (!val) return '';
+    if (val.startsWith('http://') || val.startsWith('https://')) return val;
+    return ''; // strip out large data: URLs if upload hasn't resolved
+  };
+
   const draftData: Record<string, any> = {
     id: draftId,
     status: 'draft',
@@ -891,13 +920,13 @@ export async function saveAdmissionDraft(
     ...(payload.feeAmount ? { feeAmount: payload.feeAmount } : {}),
     ...(payload.medicalHistory ? { medicalHistory: payload.medicalHistory } : {}),
     ...(payload.siblingInfo ? { siblingInfo: payload.siblingInfo } : {}),
-    ...(payload.photoBase64 ? { photoBase64: payload.photoBase64 } : {}),
-    ...(payload.candidateCnicDoc ? { candidateCnicDoc: payload.candidateCnicDoc } : {}),
-    ...(payload.parentCnicDoc ? { parentCnicDoc: payload.parentCnicDoc } : {}),
-    ...(payload.lastExamDmcDoc ? { lastExamDmcDoc: payload.lastExamDmcDoc } : {}),
-    ...(payload.slcDoc ? { slcDoc: payload.slcDoc } : {}),
-    ...(payload.feeChallanDoc ? { feeChallanDoc: payload.feeChallanDoc } : {}),
-    ...(payload.nocEquivalenceDoc ? { nocEquivalenceDoc: payload.nocEquivalenceDoc } : {}),
+    ...(ensureCloudUrl(photoUrl) ? { photoBase64: ensureCloudUrl(photoUrl) } : {}),
+    ...(ensureCloudUrl(candidateCnicUrl) ? { candidateCnicDoc: ensureCloudUrl(candidateCnicUrl) } : {}),
+    ...(ensureCloudUrl(parentCnicUrl) ? { parentCnicDoc: ensureCloudUrl(parentCnicUrl) } : {}),
+    ...(ensureCloudUrl(lastExamDmcUrl) ? { lastExamDmcDoc: ensureCloudUrl(lastExamDmcUrl) } : {}),
+    ...(ensureCloudUrl(slcUrl) ? { slcDoc: ensureCloudUrl(slcUrl) } : {}),
+    ...(ensureCloudUrl(feeChallanUrl) ? { feeChallanDoc: ensureCloudUrl(feeChallanUrl) } : {}),
+    ...(ensureCloudUrl(nocEquivalenceUrl) ? { nocEquivalenceDoc: ensureCloudUrl(nocEquivalenceUrl) } : {}),
     ...(payload.message ? { message: payload.message } : {}),
   };
 

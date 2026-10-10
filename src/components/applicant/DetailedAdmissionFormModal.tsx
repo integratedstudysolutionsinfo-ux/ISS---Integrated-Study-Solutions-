@@ -13,6 +13,7 @@ import {
   cleanCnicDigits 
 } from '../../services/applicantService';
 import imageCompression from 'browser-image-compression';
+import { uploadFileDirectToStorage } from '../../services/directUploadService';
 import { validateImageFileSize } from '../../utils/imageValidation';
 import DocumentViewerModal from '../common/DocumentViewerModal';
 import { UploadProgressIndicator } from '../common/UploadProgressIndicator';
@@ -122,7 +123,9 @@ export default function DetailedAdmissionFormModal({
   const [feeChallanDoc, setFeeChallanDoc] = useState<string>('');
   const [nocEquivalenceDoc, setNocEquivalenceDoc] = useState<string>('');
 
-  // Document states & compression
+  // Document states, upload progress & compression
+  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
+  const [uploadingSlots, setUploadingSlots] = useState<Record<string, boolean>>({});
   const [compressingSlot, setCompressingSlot] = useState<string | null>(null);
   const [previewModalDoc, setPreviewModalDoc] = useState<{ title: string; url: string } | null>(null);
 
@@ -305,41 +308,45 @@ export default function DetailedAdmissionFormModal({
 
   const currentProgram = courses.find(c => c.id === selectedProgramId) || program;
 
-  // Image upload with automated compression (<300KB)
+  // Direct-to-Cloud Upload with real-time percentage & automatic client compression
   const handleFileUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
     setter: (val: string) => void,
+    slotKey: string,
     slotTitle: string
   ) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setFormError(null);
-    const validation = validateImageFileSize(file, 2);
-    if (!validation.valid) {
-      setFormError(validation.errorMessage || 'File exceeds the Firestore 2MB limit. Please choose a smaller file.');
+    if (file.size > 10 * 1024 * 1024) {
+      setFormError(`"${slotTitle}" exceeds 10MB limit. Please choose a smaller file.`);
       return;
     }
 
+    setUploadingSlots(prev => ({ ...prev, [slotKey]: true }));
+    setUploadProgress(prev => ({ ...prev, [slotKey]: 10 }));
     setCompressingSlot(slotTitle);
 
     try {
-      const options = {
-        maxSizeMB: 0.28,
-        maxWidthOrHeight: 1200,
-        useWebWorker: true,
-      };
-      const compressedFile = await imageCompression(file, options);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setter(reader.result as string);
-        setCompressingSlot(null);
-      };
-      reader.readAsDataURL(compressedFile);
+      const folder = user?.uid || cleanCnicDigits(cnic) || 'candidate_' + (draftId || Date.now());
+      const result = await uploadFileDirectToStorage(
+        file,
+        slotKey,
+        folder,
+        (percent) => {
+          setUploadProgress(prev => ({ ...prev, [slotKey]: percent }));
+          if (percent > 20) setCompressingSlot(null);
+        }
+      );
+      // Directly persist secure download URL in state
+      setter(result.downloadUrl);
     } catch (err: any) {
-      console.error(`Error processing ${slotTitle}:`, err);
-      setFormError(`Failed to compress ${slotTitle}. Please upload a clear photo under 10MB.`);
+      console.error(`Error uploading ${slotTitle}:`, err);
+      setFormError(err.message || `Failed to upload ${slotTitle}. Please check your internet connection.`);
+    } finally {
       setCompressingSlot(null);
+      setUploadingSlots(prev => ({ ...prev, [slotKey]: false }));
     }
   };
 
@@ -1513,7 +1520,9 @@ export default function DetailedAdmissionFormModal({
                     description="Recent photo with sky blue or white background"
                     docValue={photoBase64}
                     isCompressing={compressingSlot === 'Passport Photo'}
-                    onFileSelected={(e) => handleFileUpload(e, setPhotoBase64, 'Passport Photo')}
+                    isUploading={uploadingSlots['photo']}
+                    uploadProgress={uploadProgress['photo']}
+                    onFileSelected={(e) => handleFileUpload(e, setPhotoBase64, 'photo', 'Passport Photo')}
                     onRemove={() => setPhotoBase64('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Candidate Passport Photograph', url: photoBase64 })}
                     isRequired
@@ -1526,7 +1535,9 @@ export default function DetailedAdmissionFormModal({
                     description="Clear scan/photo of NADRA Smart Card or B-Form"
                     docValue={candidateCnicDoc}
                     isCompressing={compressingSlot === 'Candidate CNIC'}
-                    onFileSelected={(e) => handleFileUpload(e, setCandidateCnicDoc, 'Candidate CNIC')}
+                    isUploading={uploadingSlots['candidateCnic']}
+                    uploadProgress={uploadProgress['candidateCnic']}
+                    onFileSelected={(e) => handleFileUpload(e, setCandidateCnicDoc, 'candidateCnic', 'Candidate CNIC')}
                     onRemove={() => setCandidateCnicDoc('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Candidate CNIC / B-Form Document', url: candidateCnicDoc })}
                     isRequired
@@ -1538,7 +1549,9 @@ export default function DetailedAdmissionFormModal({
                     description="Clear copy of Father or Guardian CNIC card"
                     docValue={parentCnicDoc}
                     isCompressing={compressingSlot === 'Parent CNIC'}
-                    onFileSelected={(e) => handleFileUpload(e, setParentCnicDoc, 'Parent CNIC')}
+                    isUploading={uploadingSlots['parentCnic']}
+                    uploadProgress={uploadProgress['parentCnic']}
+                    onFileSelected={(e) => handleFileUpload(e, setParentCnicDoc, 'parentCnic', 'Parent CNIC')}
                     onRemove={() => setParentCnicDoc('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Father / Guardian CNIC', url: parentCnicDoc })}
                     isRequired
@@ -1550,7 +1563,9 @@ export default function DetailedAdmissionFormModal({
                     description="Attested marksheet, result card, or degree certificate"
                     docValue={lastExamDmcDoc}
                     isCompressing={compressingSlot === 'Last Exam DMC'}
-                    onFileSelected={(e) => handleFileUpload(e, setLastExamDmcDoc, 'Last Exam DMC')}
+                    isUploading={uploadingSlots['lastExamDmc']}
+                    uploadProgress={uploadProgress['lastExamDmc']}
+                    onFileSelected={(e) => handleFileUpload(e, setLastExamDmcDoc, 'lastExamDmc', 'Last Exam DMC')}
                     onRemove={() => setLastExamDmcDoc('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Last Exam DMC / Marksheet', url: lastExamDmcDoc })}
                     isRequired
@@ -1562,7 +1577,9 @@ export default function DetailedAdmissionFormModal({
                     description="Character certificate from previous school/college"
                     docValue={slcDoc}
                     isCompressing={compressingSlot === 'SLC'}
-                    onFileSelected={(e) => handleFileUpload(e, setSlcDoc, 'SLC')}
+                    isUploading={uploadingSlots['slc']}
+                    uploadProgress={uploadProgress['slc']}
+                    onFileSelected={(e) => handleFileUpload(e, setSlcDoc, 'slc', 'SLC')}
                     onRemove={() => setSlcDoc('')}
                     onPreview={() => setPreviewModalDoc({ title: 'School Leaving Certificate', url: slcDoc })}
                     isRequired={false}
@@ -1574,7 +1591,9 @@ export default function DetailedAdmissionFormModal({
                     description="Stamped deposit slip or online transfer receipt"
                     docValue={feeChallanDoc}
                     isCompressing={compressingSlot === 'Fee Challan'}
-                    onFileSelected={(e) => handleFileUpload(e, setFeeChallanDoc, 'Fee Challan')}
+                    isUploading={uploadingSlots['feeChallan']}
+                    uploadProgress={uploadProgress['feeChallan']}
+                    onFileSelected={(e) => handleFileUpload(e, setFeeChallanDoc, 'feeChallan', 'Fee Challan')}
                     onRemove={() => setFeeChallanDoc('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Fee Challan Deposit Receipt', url: feeChallanDoc })}
                     isRequired={false}
@@ -1586,7 +1605,9 @@ export default function DetailedAdmissionFormModal({
                     description="IBCC Equivalence (for O/A Levels) or Employer NOC"
                     docValue={nocEquivalenceDoc}
                     isCompressing={compressingSlot === 'NOC Equivalence'}
-                    onFileSelected={(e) => handleFileUpload(e, setNocEquivalenceDoc, 'NOC Equivalence')}
+                    isUploading={uploadingSlots['nocEquivalence']}
+                    uploadProgress={uploadProgress['nocEquivalence']}
+                    onFileSelected={(e) => handleFileUpload(e, setNocEquivalenceDoc, 'nocEquivalence', 'NOC Equivalence')}
                     onRemove={() => setNocEquivalenceDoc('')}
                     onPreview={() => setPreviewModalDoc({ title: 'NOC / Equivalence Certificate', url: nocEquivalenceDoc })}
                     isRequired={false}
@@ -1669,12 +1690,13 @@ export default function DetailedAdmissionFormModal({
   );
 }
 
-// Subcomponent: Reusable Document Upload Card with Instant Re-upload & Size Handling
 interface DocumentUploadCardProps {
   title: string;
   description: string;
   docValue?: string;
-  isCompressing: boolean;
+  isCompressing?: boolean;
+  isUploading?: boolean;
+  uploadProgress?: number;
   onFileSelected: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onRemove: () => void;
   onPreview: () => void;
@@ -1687,6 +1709,8 @@ function DocumentUploadCard({
   description,
   docValue,
   isCompressing,
+  isUploading,
+  uploadProgress,
   onFileSelected,
   onRemove,
   onPreview,
@@ -1713,13 +1737,13 @@ function DocumentUploadCard({
         {docValue && (
           <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-            <span>Ready</span>
+            <span>Ready in Cloud</span>
           </span>
         )}
       </div>
 
       {/* If document is already attached, show preview & Re-upload button */}
-      {docValue ? (
+      {docValue && !isUploading ? (
         <div className="flex items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-emerald-200">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-12 h-14 rounded-lg bg-slate-100 overflow-hidden border border-slate-200 shrink-0">
@@ -1730,7 +1754,7 @@ function DocumentUploadCard({
                 Document Attached
               </span>
               <span className="text-[10px] text-emerald-700 font-semibold block">
-                Compressed & Verified (&lt;300 KB)
+                Saved to Cloud Storage
               </span>
             </div>
           </div>
@@ -1766,19 +1790,33 @@ function DocumentUploadCard({
             </button>
           </div>
         </div>
+      ) : isUploading ? (
+        <div className="space-y-1.5 bg-blue-50/90 p-3 rounded-xl border border-blue-200">
+          <div className="flex justify-between text-xs font-bold text-blue-900">
+            <span className="flex items-center gap-1.5">
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700" />
+              <span>Uploading directly to Cloud Storage...</span>
+            </span>
+            <span>{uploadProgress || 15}%</span>
+          </div>
+          <div className="w-full bg-slate-200 rounded-full h-2 overflow-hidden shadow-inner">
+            <div 
+              className="bg-blue-600 h-full transition-all duration-300 rounded-full"
+              style={{ width: `${uploadProgress || 15}%` }}
+            />
+          </div>
+        </div>
       ) : isCompressing ? (
-        <UploadProgressIndicator label={`Optimizing & Compressing ${title}...`} subtext="Automatically resizing and compressing image for instant upload (<300KB)" />
+        <UploadProgressIndicator label={`Optimizing & Compressing ${title}...`} subtext="Automatically resizing and compressing image for instant cloud upload (<300KB)" />
       ) : (
         /* Document upload drop button */
         <div>
           <button
             type="button"
-            disabled={isCompressing}
+            disabled={isCompressing || isUploading}
             onClick={() => fileInputRef.current?.click()}
             className="w-full py-3 px-4 rounded-xl border border-dashed border-slate-300 hover:border-blue-600 bg-white hover:bg-blue-50/40 text-slate-700 transition flex items-center justify-center gap-2 cursor-pointer font-bold text-xs"
           >
-            {isPhoto ? <Camera className="w-4 h-4 text-blue-900" /> : <Upload className="w-4 h-4 text-blue-900" />}
-            <span>Upload {isPhoto ? 'Passport Photo' : 'Document Scan'}</span>
           </button>
         </div>
       )}

@@ -21,13 +21,26 @@ export default function AdminAdmissions() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   useEffect(() => {
-    const q = query(collection(db, 'admission_applications'), orderBy('submittedAt', 'desc'));
-    const unsub = onSnapshot(q, (snap) => {
-      const list = snap.docs.map(d => ({
-        id: d.id,
-        ...d.data(),
-        submittedAtStr: d.data().submittedAt?.toDate?.()?.toLocaleDateString() || 'Recent'
-      }));
+    // Listen to collection without restrictive orderBy so documents with pending timestamps or createdAt are never dropped
+    const unsub = onSnapshot(collection(db, 'admission_applications'), (snap) => {
+      const list = snap.docs.map(d => {
+        const data = d.data();
+        const dateObj = data.submittedAt?.toDate?.() || 
+          (data.submittedAt ? new Date(data.submittedAt) : null) || 
+          data.createdAt?.toDate?.() || 
+          (data.createdAt ? new Date(data.createdAt) : null);
+        
+        return {
+          id: d.id,
+          ...data,
+          _timestamp: dateObj ? dateObj.getTime() : 0,
+          submittedAtStr: dateObj ? dateObj.toLocaleDateString() : 'Recent'
+        };
+      });
+
+      // Sort descending by timestamp
+      list.sort((a, b) => b._timestamp - a._timestamp);
+
       setApplications(list);
       setLoading(false);
     }, (err) => {
@@ -233,6 +246,7 @@ export default function AdminAdmissions() {
     { id: 'office_visit_scheduled', label: 'Office Visit' },
     { id: 'approved', label: 'Admitted' },
     { id: 'rejected', label: 'Rejected' },
+    { id: 'draft', label: 'Drafts' },
   ];
 
   return (
