@@ -1,6 +1,6 @@
 {
-  "summary":  "Architectural implementation plan for converting raw Firestore document IDs (e.g. EpDJppuLbp8AxmmnLwy3) into professional, academic Docket Tracking IDs (e.g. ISS-2025-XXXXX) across applicant dashboard, submission confirmations, office visit passes, and admin dockets.",
-  "updatedAt":  "2026-10-10T12:11:54.063120582Z",
+  "summary":  "Implementation plan for integrating the Science & Bioinformatics Research Workbench (powered by DeepMind Science Skills) as a dedicated portal tab and public research hub in the Integrated Study Solutions (ISS) web application.",
+  "updatedAt":  "2026-10-10T12:25:23.098171935Z",
   "requestFeedback":  true,
   "userFacing":  true
 }

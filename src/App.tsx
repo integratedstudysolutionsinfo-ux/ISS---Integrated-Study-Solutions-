@@ -36,6 +36,7 @@ const ScholarshipRollNumbersPage = lazy(() => import('./pages/public/Scholarship
 const ExamRollNumbersPage = lazy(() => import('./pages/public/ExamRollNumbersPage'));
 const AcademicCalendarPage = lazy(() => import('./pages/public/AcademicCalendarPage'));
 const EventsPage = lazy(() => import('./pages/public/EventsPage'));
+const ScienceResearchWorkbench = lazy(() => import('./components/science/ScienceResearchWorkbench'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Portals & Auth
@@ -278,6 +279,7 @@ export default function App() {
                     <Route path="/exam-roll-numbers" element={<ExamRollNumbersPage />} />
                     <Route path="/academic-calendar" element={<AcademicCalendarPage />} />
                     <Route path="/events" element={<EventsPage />} />
+                    <Route path="/research-workbench" element={<ScienceResearchWorkbench />} />
 
                     <Route path="*" element={<NotFound />} />
                   </Routes>

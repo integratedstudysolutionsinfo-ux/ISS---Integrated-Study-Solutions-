@@ -23,7 +23,8 @@ import {
   HelpCircle,
   Settings as SettingsIcon,
   ShieldCheck,
-  Wrench
+  Wrench,
+  FlaskConical
 } from 'lucide-react';
 
 export interface NavLinkItem {
@@ -74,6 +75,7 @@ export const ADMIN_SIDEBAR_CATEGORIES: AccordionCategory[] = [
       { to: '/admin/certificates', icon: Award, label: 'Certificates', permKey: 'manageCertificates' },
       { to: '/admin/id-cards', icon: CreditCard, label: 'ID Cards', permKey: 'manageIdCards' },
       { to: '/admin/forms', icon: FileText, label: 'Form Builder & Fields', permKey: 'manageAdmissions' },
+      { to: '/research-workbench', icon: FlaskConical, label: 'Workbench', permKey: 'manageCourses' },
     ]
   },
   {

@@ -21,6 +21,7 @@ import { AdmissionApplication, Course } from '../../types';
 import ScholarshipApplicationModal from '../../components/scholarship/ScholarshipApplicationModal';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import DetailedAdmissionFormModal from '../../components/applicant/DetailedAdmissionFormModal';
+import ScienceResearchWorkbench from '../../components/science/ScienceResearchWorkbench';
 import DocketIdBadge from '../../components/common/DocketIdBadge';
 import { formatDocketId } from '../../utils/docketIdFormatter';
 import imageCompression from 'browser-image-compression';
@@ -42,6 +43,7 @@ import {
   Award, 
   HelpCircle, 
   LogOut, 
+  FlaskConical,
   ArrowRight,
   Eye,
   MapPin,
@@ -75,7 +77,7 @@ export default function ApplicantDashboard() {
   const [loading, setLoading] = useState(true);
 
   // Active View Tab
-  const [activeTab, setActiveTab] = useState<'all' | 'programs' | 'scholarships' | 'submissions'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'programs' | 'scholarships' | 'submissions' | 'science'>('all');
   const [draftApplications, setDraftApplications] = useState<AdmissionApplication[]>([]);
   const [resumingDraft, setResumingDraft] = useState<AdmissionApplication | null>(null);
 
@@ -1098,7 +1100,18 @@ export default function ApplicantDashboard() {
             <FileText className="w-3.5 h-3.5 text-blue-600" />
             <span>My Submitted Applications ({admissions.length + scholarships.length})</span>
           </button>
+          <button
+            onClick={() => setActiveTab('science')}
+            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+              activeTab === 'science' ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+          >
+            <FlaskConical className="w-3.5 h-3.5 text-teal-400" />
+            <span>Science &amp; Workbench</span>
+          </button>
         </div>
+
+        {activeTab === 'science' && <ScienceResearchWorkbench />}
 
         {/* SECTION 1: STAGE PROGRESSION TRACKER */}
         {(activeTab === 'all' || activeTab === 'submissions') && (

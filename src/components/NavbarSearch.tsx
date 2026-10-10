@@ -129,7 +129,7 @@ export default function NavbarSearch({ isMobile = false, onCloseMobile }: Navbar
   };
 
   return (
-    <div ref={containerRef} className={`relative font-['Poppins',sans-serif] ${isMobile ? 'w-full' : 'w-32 lg:w-36 xl:w-44 focus-within:w-48 lg:focus-within:w-52 xl:focus-within:w-60 transition-all duration-300'}`}>
+    <div ref={containerRef} className={`relative font-['Poppins',sans-serif] ${isMobile ? 'w-full' : 'w-24 lg:w-28 xl:w-36 focus-within:w-36 lg:focus-within:w-40 xl:focus-within:w-48 transition-all duration-300'}`}>
       
       {/* Search Input Box */}
       <div className="relative flex items-center">

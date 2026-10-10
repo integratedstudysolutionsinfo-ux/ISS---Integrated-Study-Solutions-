@@ -28,7 +28,8 @@ import {
   User,
   LogIn,
   Ticket,
-  Calendar
+  Calendar,
+  FlaskConical
 } from 'lucide-react';
 import NavbarSearch from './NavbarSearch';
 
@@ -216,6 +217,19 @@ export default function Navbar() {
             }`}
           >
             <span>Faculty</span>
+          </Link>
+
+          {/* Workbench */}
+          <Link 
+            to="/research-workbench" 
+            className={`transition-colors py-1 flex items-center gap-1 ${
+              currentPath === '/research-workbench' 
+                ? 'text-sky-400 font-bold border-b-2 border-sky-400 pb-0.5' 
+                : 'text-white hover:text-sky-400'
+            }`}
+          >
+            <FlaskConical className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span>Workbench</span>
           </Link>
 
           {/* 5. Prestige Wall */}
@@ -453,6 +467,16 @@ export default function Navbar() {
               >
                 <UserCheck className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                 <span>Faculty</span>
+              </Link>
+              <Link
+                onClick={closeMobileMenu}
+                to="/research-workbench"
+                className={`text-xs py-1 transition-colors flex items-center gap-2 ${
+                  currentPath === '/research-workbench' ? 'text-amber-300 font-extrabold' : 'text-white hover:text-amber-300 font-semibold'
+                }`}
+              >
+                <FlaskConical className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>Workbench</span>
               </Link>
               <Link
                 onClick={closeMobileMenu}

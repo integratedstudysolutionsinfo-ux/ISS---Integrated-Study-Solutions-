@@ -12,7 +12,8 @@ import {
   Menu, 
   X,
   UserCheck,
-  MessageSquare
+  MessageSquare,
+  FlaskConical
 } from 'lucide-react';
 
 export default function TeacherLayout() {
@@ -32,6 +33,7 @@ export default function TeacherLayout() {
     { to: '/teacher/results', icon: Award, label: 'Results Management' },
     { to: '/teacher/announcements', icon: Bell, label: 'Course Announcements' },
     { to: '/teacher/dockets', icon: MessageSquare, label: 'Faculty Memos & Dockets' },
+    { to: '/research-workbench', icon: FlaskConical, label: 'Workbench' },
     { to: '/teacher/inquiries', icon: HelpCircle, label: 'Student Inquiries' },
   ];
 
