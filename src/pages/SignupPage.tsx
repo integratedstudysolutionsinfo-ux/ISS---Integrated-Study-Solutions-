@@ -229,15 +229,22 @@ export default function SignupPage() {
       <div className="max-w-2xl w-full mx-auto relative z-10 space-y-6">
         
         {/* Top Header & Crest */}
-        <div className="text-center space-y-2">
-          <Link to="/" className="inline-flex items-center gap-3 group">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 to-amber-200 text-slate-950 font-bold flex items-center justify-center font-serif text-xl shadow-lg group-hover:scale-105 transition">
-              ISS
-            </div>
+        <div className="text-center space-y-3">
+          <Link to="/" className="inline-block group">
+            <img 
+              src="/isslogo.jpg" 
+              alt="Integrated Study Solutions Logo" 
+              className="h-20 sm:h-24 md:h-28 w-auto mx-auto object-contain drop-shadow-xl rounded-xl group-hover:scale-102 transition-transform duration-200" 
+            />
           </Link>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-serif tracking-tight mt-3">
-            Candidate Account Registration
-          </h1>
+          <div className="space-y-1">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-white font-serif tracking-tight">
+              Candidate Account Registration
+            </h1>
+            <p className="text-[11px] sm:text-xs font-semibold text-amber-400 italic tracking-[0.2em] uppercase">
+              Fides, Veritas, Ingenium
+            </p>
+          </div>
           <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
             {intent === 'scholarship'
               ? 'Candidate registration is required prior to applying for Academy Scholarships & Diagnostic Tests.'

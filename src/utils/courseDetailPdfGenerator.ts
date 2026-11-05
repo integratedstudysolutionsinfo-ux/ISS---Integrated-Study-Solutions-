@@ -43,7 +43,7 @@ export async function generateCourseDetailPdf(data: CoursePdfData): Promise<void
   }
 
   // 2. Fetch Academy Logo as Base64
-  const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
+  const logoUrl = academy.logoUrl || '/isslogo.jpg';
   let logoBase64: string | null = null;
   try {
     logoBase64 = (await getBase64ImageFromUrl(logoUrl)) || ISS_LOGO_BASE64;

@@ -123,9 +123,9 @@ export default function ParentHall() {
           
           {/* Logo */}
           <img 
-            src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png" 
+            src="/isslogo.jpg" 
             alt="Integrated Study Solutions Logo" 
-            className="w-48 sm:w-64 h-auto mx-auto object-contain drop-shadow-md"
+            className="w-48 sm:w-64 h-auto mx-auto object-contain drop-shadow-md rounded-md"
           />
 
           <h1 className="text-3xl sm:text-5xl font-serif font-extrabold text-white tracking-wide">

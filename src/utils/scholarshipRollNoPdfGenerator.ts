@@ -28,7 +28,7 @@ export async function generateRollNumberSlipPdf(reg: ScholarshipRegistration): P
     console.warn('Using default academy settings for slip PDF:', e);
   }
 
-  const logoUrl = academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png';
+  const logoUrl = academy.logoUrl || '/isslogo.jpg';
   const logoBase64 = (await getBase64ImageFromUrl(logoUrl)) || ISS_LOGO_BASE64;
 
   // Background subtle watermark / border

@@ -50,9 +50,9 @@ export default function Footer() {
           <div className="flex flex-col items-start">
             <Link to="/" className="inline-block">
               <img 
-                src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png" 
+                src="/isslogo.jpg" 
                 alt="Integrated Study Solutions Logo" 
-                className="w-full max-w-[180px] md:max-w-[220px] h-auto object-contain mb-4" 
+                className="w-full max-w-[180px] md:max-w-[220px] h-auto object-contain mb-4 rounded-md" 
               />
             </Link>
             <h3 className="text-xl md:text-2xl font-serif font-bold text-white tracking-wide mb-1">

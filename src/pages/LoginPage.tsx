@@ -248,9 +248,9 @@ export default function LoginPage() {
 
         {/* Resized Logo */}
         <img
-          src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png"
+          src="/isslogo.jpg"
           alt="Integrated Study Solutions Logo"
-          className="h-20 md:h-32 lg:h-40 w-auto object-contain mb-6"
+          className="h-20 md:h-32 lg:h-40 w-auto object-contain mb-6 rounded-md"
         />
 
         {/* Academy Name */}

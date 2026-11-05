@@ -5,10 +5,9 @@ export default function LoadingScreen() {
     <div className="fixed inset-0 flex flex-col items-center justify-center bg-[#0a0e1a] z-50 select-none">
       {/* Academy Logo */}
       <img 
-        src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png" 
+        src="/isslogo.jpg" 
         alt="ISS Academy"
-        className="h-16 md:h-20 w-auto mb-6 animate-pulse"
-        referrerPolicy="no-referrer"
+        className="h-16 md:h-20 w-auto mb-6 animate-pulse rounded-md"
       />
       
       {/* Philosophical Tagline */}

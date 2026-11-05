@@ -412,7 +412,7 @@ export default function CourseDetail() {
 
   <div class="header-banner">
     <div class="logo-container">
-      <img src="${settings.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png'}" alt="Logo" class="logo-img" />
+      <img src="${settings.logoUrl || '/isslogo.jpg'}" alt="Logo" class="logo-img" />
       <div>
         <div style="font-size: 18px; font-weight: 900; color: #ffffff; letter-spacing: 0.5px;">
           ${settings.name || 'INTEGRATED STUDY SOLUTIONS (ISS)'}
@@ -1375,9 +1375,9 @@ export default function CourseDetail() {
                 <div className="bg-[#0f1c3f] text-white p-5 sm:p-6 rounded-2xl border-b-4 border-amber-500 shadow-xs flex flex-col md:flex-row md:items-start justify-between gap-4">
                   <div className="flex items-start gap-4 flex-1">
                     <img 
-                      src={settings.logoUrl || "https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png"} 
+                      src={settings.logoUrl || "/isslogo.jpg"} 
                       alt="ISS Academy Logo" 
-                      className="w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0 drop-shadow-sm"
+                      className="w-16 h-16 sm:w-20 sm:h-20 object-contain shrink-0 drop-shadow-sm rounded-md"
                     />
                     <div className="space-y-1 min-w-0">
                       <h1 className="text-lg sm:text-xl font-black text-white tracking-tight font-serif leading-tight">

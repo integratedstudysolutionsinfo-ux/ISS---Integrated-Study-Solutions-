@@ -75,9 +75,9 @@ export default function Navbar() {
         <div className="flex items-center flex-shrink-0">
           <Link to="/" className="flex items-center">
             <img 
-              src="https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png" 
+              src="/isslogo.jpg" 
               alt="ISS Academy" 
-              className="h-10 md:h-12 w-auto object-contain" 
+              className="h-10 md:h-12 w-auto object-contain rounded-md" 
             />
           </Link>
         </div>

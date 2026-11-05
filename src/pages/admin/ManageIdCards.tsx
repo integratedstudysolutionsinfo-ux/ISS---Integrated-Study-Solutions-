@@ -1536,7 +1536,7 @@ export default function ManageIdCards() {
                           {/* Centered Background Watermark */}
                           <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
                             <img
-                              src="https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png"
+                              src="/isslogo.jpg"
                               alt="ISS Logo Watermark"
                               className="w-32 h-32 object-contain opacity-[0.18] select-none"
                             />
@@ -1672,7 +1672,7 @@ export default function ManageIdCards() {
                           {/* Centered Background Watermark */}
                           <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
                             <img
-                              src="https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png"
+                              src="/isslogo.jpg"
                               alt="ISS Logo Watermark"
                               className="w-32 h-32 object-contain opacity-[0.18] select-none"
                             />
@@ -1773,7 +1773,7 @@ export default function ManageIdCards() {
                   {/* Centered Background Watermark (18% Opacity) */}
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
                     <img
-                      src="https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png"
+                      src="/isslogo.jpg"
                       alt="ISS Logo Watermark"
                       className="w-32 h-32 object-contain opacity-[0.18] select-none"
                     />
@@ -1885,7 +1885,7 @@ export default function ManageIdCards() {
                   {/* Centered Background Watermark (18% Opacity) */}
                   <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
                     <img
-                      src="https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png"
+                      src="/isslogo.jpg"
                       alt="ISS Logo Watermark"
                       className="w-32 h-32 object-contain opacity-[0.18] select-none"
                     />

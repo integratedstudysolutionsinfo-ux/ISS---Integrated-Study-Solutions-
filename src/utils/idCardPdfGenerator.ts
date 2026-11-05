@@ -5,7 +5,7 @@ import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
 import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
 
-export const ID_CARD_WATERMARK_URL = 'https://i.postimg.cc/nzTj01ZL/5BEFA9AD-1359-4367-B772-C8291848C516.png';
+export const ID_CARD_WATERMARK_URL = '/isslogo.jpg';
 
 export type IdCardTheme = 'cadet_college' | 'coaching_students' | 'english_languages' | 'entrance_tests' | 'custom';
 
@@ -719,7 +719,7 @@ export async function generateSingleIdCardPdf(card: StudentIdCard, theme: IdCard
   }
 
   const logoBase64 = (await getBase64ImageFromUrl(
-    academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png'
+    academy.logoUrl || '/isslogo.jpg'
   )) || ISS_LOGO_BASE64;
 
   const watermarkBase64 = (await getBase64ImageFromUrl(ID_CARD_WATERMARK_URL)) || ISS_LOGO_BASE64;
@@ -756,7 +756,7 @@ export async function generateBulkIdCardsPdf(cards: StudentIdCard[], theme: IdCa
   }
 
   const logoBase64 = (await getBase64ImageFromUrl(
-    academy.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png'
+    academy.logoUrl || '/isslogo.jpg'
   )) || ISS_LOGO_BASE64;
 
   const watermarkBase64 = (await getBase64ImageFromUrl(ID_CARD_WATERMARK_URL)) || ISS_LOGO_BASE64;

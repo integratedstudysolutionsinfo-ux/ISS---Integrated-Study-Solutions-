@@ -509,7 +509,7 @@ export const DEFAULT_ACADEMY_SETTINGS: AcademySettings = {
   phone: '+92 300 5491203',
   email: 'integratedstudysolutionsinfo@gmail.com',
   address: 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda',
-  logoUrl: 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png',
+  logoUrl: '/isslogo.jpg',
   bankName: 'Bank Al Habib Limited',
   accountTitle: 'Integrated Study Solutions',
   accountNumber: '00920084329101',
@@ -547,14 +547,17 @@ export const DEFAULT_ACADEMY_SETTINGS: AcademySettings = {
 export async function adminFetchSettings(): Promise<AcademySettings> {
   try {
     const snapAcademy = await getDoc(doc(db, 'settings', 'academy'));
-    if (snapAcademy.exists()) {
-      return { ...DEFAULT_ACADEMY_SETTINGS, ...snapAcademy.data() } as AcademySettings;
-    }
     const snapMain = await getDoc(doc(db, 'settings', 'main'));
-    if (snapMain.exists()) {
-      return { ...DEFAULT_ACADEMY_SETTINGS, ...snapMain.data() } as AcademySettings;
+    let res = DEFAULT_ACADEMY_SETTINGS;
+    if (snapAcademy.exists()) {
+      res = { ...DEFAULT_ACADEMY_SETTINGS, ...snapAcademy.data() } as AcademySettings;
+    } else if (snapMain.exists()) {
+      res = { ...DEFAULT_ACADEMY_SETTINGS, ...snapMain.data() } as AcademySettings;
     }
-    return DEFAULT_ACADEMY_SETTINGS;
+    if (!res.logoUrl || res.logoUrl.includes('AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE')) {
+      res.logoUrl = '/isslogo.jpg';
+    }
+    return res;
   } catch (err) {
     return DEFAULT_ACADEMY_SETTINGS;
   }

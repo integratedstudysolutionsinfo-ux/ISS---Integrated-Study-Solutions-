@@ -25,7 +25,7 @@ export default function AdminSettings() {
   const [phone, setPhone] = useState('+92 300 5491203');
   const [email, setEmail] = useState('integratedstudysolutionsinfo@gmail.com');
   const [address, setAddress] = useState('ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda');
-  const [logoUrl, setLogoUrl] = useState('https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png');
+  const [logoUrl, setLogoUrl] = useState('/isslogo.jpg');
   
   // Banking & Financial Settings
   const [bankName, setBankName] = useState('Bank Al Habib Limited');
@@ -75,8 +75,8 @@ export default function AdminSettings() {
         setTagline(data.tagline || 'Integrated Study Solutions — Fides, Veritas, Ingenium');
         setPhone(data.phone || '+92 300 5491203');
         setEmail(data.email || 'integratedstudysolutionsinfo@gmail.com');
-        setAddress(data.address || 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda');
-        setLogoUrl(data.logoUrl || 'https://i.ibb.co/xKbs2prR/AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE.png');
+        const cleanLogoUrl = (!data.logoUrl || data.logoUrl.includes('AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE')) ? '/isslogo.jpg' : data.logoUrl;
+        setLogoUrl(cleanLogoUrl);
         
         // Banking fields
         setBankName(data.bankName || 'Bank Al Habib Limited');
