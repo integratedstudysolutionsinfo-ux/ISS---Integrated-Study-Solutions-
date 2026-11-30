@@ -37,6 +37,7 @@ export interface UserData {
   canManageAdmins?: boolean;
   permissions?: AdminPermissions;
   department?: string;
+  assignedCourseIds?: string[];
   forcePasswordChange?: boolean;
 }
 
@@ -87,6 +88,7 @@ async function resolveAndHealUserRole(
           canManageAdmins: isMaster || !!data?.canManageAdmins || !!data?.isSuperAdmin,
           permissions: data.permissions ? { ...DEFAULT_ALL_PERMISSIONS, ...data.permissions } : DEFAULT_ALL_PERMISSIONS,
           department: data.department || 'General Operations',
+          assignedCourseIds: Array.isArray(data.assignedCourseIds) ? data.assignedCourseIds : [],
           forcePasswordChange: !!data.forcePasswordChange
         };
 
