@@ -20,6 +20,7 @@ import imageCompression from 'browser-image-compression';
 import { uploadFileToCloudinary, serializeCloudinaryAsset } from '../services/cloudinaryUploadService';
 import { sanitizeFirestorePayload, validateDocumentUrls } from '../utils/firestoreSanitizer';
 import { UploadProgressIndicator } from './common/UploadProgressIndicator';
+import AdmissionAdditionalDetailsSection, { AdmissionAdditionalDetails } from './applicant/AdmissionAdditionalDetailsSection';
 import { 
   CheckCircle2, 
   Loader2, 
@@ -73,6 +74,7 @@ export default function AdmissionForm() {
 
   // Dynamic / Custom Field Responses (including Yes/No choices)
   const [customValues, setCustomValues] = useState<Record<string, any>>({});
+  const [additionalDetails, setAdditionalDetails] = useState<AdmissionAdditionalDetails>({});
 
   // Dynamic Uploaded Documents (stores secure HTTPS download URLs)
   const [uploadedDocs, setUploadedDocs] = useState<Record<string, string>>({});
@@ -298,7 +300,7 @@ export default function AdmissionForm() {
           setErrorMsg(`"${field.label}" is required.`);
           return;
         }
-        if (field.id === 'fatherName' && !formData.fatherName.trim()) {
+        if (field.id === 'fatherName' && !additionalDetails.fatherUnavailable && !formData.fatherName.trim()) {
           setErrorMsg(`"${field.label}" is required.`);
           return;
         }
@@ -334,6 +336,13 @@ export default function AdmissionForm() {
       }
     }
 
+    if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) {
+      setErrorMsg('A parent / guardian must read and accept the undertaking and enter their full name.');
+      return;
+    }
+    if (additionalDetails.lastExamPercentage && (Number(additionalDetails.lastExamPercentage) < 0 || Number(additionalDetails.lastExamPercentage) > 100)) {
+      setErrorMsg('Last exam percentage must be between 0 and 100.'); return;
+    }
     // A passport-size photograph is mandatory on every admission route.
     if (!uploadedDocs['photo'] || uploadingSlots['photo']) {
       setErrorMsg('Please upload your passport-size photograph on a plain white background before submitting. Female applicants may wear niqab in their photograph.');
@@ -349,7 +358,10 @@ export default function AdmissionForm() {
 
       const rawPayload = {
         name: formData.name,
-        fatherName: formData.fatherName,
+        fatherName: additionalDetails.fatherUnavailable ? '' : formData.fatherName,
+        ...additionalDetails,
+        motherName: customValues.motherName || '',
+        guardianName: customValues.guardianName || '',
         cnic: formData.cnic,
         dob: formData.dob,
         phone: formData.phone,
@@ -780,6 +792,17 @@ export default function AdmissionForm() {
               {formFields.map(field => renderField(field))}
             </div>
           </div>
+
+          {/* Family details and parent undertaking are required on every admission form */}
+          <AdmissionAdditionalDetailsSection
+            value={additionalDetails}
+            onChange={setAdditionalDetails}
+            fatherName={formData.fatherName}
+            motherName={String(customValues.motherName || '')}
+            guardianName={String(customValues.guardianName || '')}
+            permanentAddress={String(additionalDetails.permanentAddress || '')}
+            currentAddress={String(additionalDetails.currentAddress || '')}
+          />
 
           {/* Section: Candidate Account Credentials (Only shown if unauthenticated) */}
           {!currentUser && (
