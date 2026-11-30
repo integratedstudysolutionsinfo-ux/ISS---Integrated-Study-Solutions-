@@ -15,6 +15,7 @@ export default function AdminAdmissions() {
   const [applications, setApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [pathwayFilter, setPathwayFilter] = useState<'all' | 'cadet_college' | 'regular_coaching'>('all');
 
   // Modals
   const [reviewApp, setReviewApp] = useState<any | null>(null);
@@ -133,6 +134,8 @@ export default function AdminAdmissions() {
   };
 
   const filteredApps = applications.filter(app => {
+    const pathway = app.admissionPathway || app.admissionType || 'cadet_college';
+    if (pathwayFilter !== 'all' && pathway !== pathwayFilter) return false;
     if (statusFilter === 'all') return true;
     return app.status === statusFilter;
   });
@@ -312,6 +315,7 @@ export default function AdminAdmissions() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 mb-4"><label className="text-xs font-bold text-slate-700" htmlFor="admission-pathway-filter">Admission section</label><select id="admission-pathway-filter" value={pathwayFilter} onChange={e => setPathwayFilter(e.target.value as any)} className="min-w-[220px] rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-800"><option value="all">All admission pathways</option><option value="cadet_college">Cadet College Applications</option><option value="regular_coaching">Regular Coaching Applications</option></select><span className="text-[11px] text-slate-500">{filteredApps.length} application(s) in this section</span></div>
       <DataTable
         data={filteredApps.filter(app => {
           if (statusFilter === 'all') return true;
