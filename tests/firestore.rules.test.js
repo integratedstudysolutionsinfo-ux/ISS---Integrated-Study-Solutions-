@@ -1,0 +1,131 @@
+import { readFileSync } from 'node:fs';
+import { before, after, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds
+} from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+
+const PROJECT_ID = 'demo-iss-security';
+let testEnv;
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules: readFileSync('firestore.rules', 'utf8')
+    }
+  });
+});
+
+after(async () => {
+  await testEnv?.cleanup();
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users/student-a'), {
+      uid: 'student-a', role: 'student', status: 'active'
+    });
+    await setDoc(doc(db, 'users/student-b'), {
+      uid: 'student-b', role: 'student', status: 'active'
+    });
+    await setDoc(doc(db, 'users/teacher-a'), {
+      uid: 'teacher-a', role: 'teacher', status: 'active',
+      assignedCourseIds: ['course-a']
+    });
+    await setDoc(doc(db, 'users/admin-a'), {
+      uid: 'admin-a', role: 'admin', status: 'active'
+    });
+
+    await setDoc(doc(db, 'students/student-a'), {
+      uid: 'student-a', courseIds: ['course-a']
+    });
+    await setDoc(doc(db, 'students/student-b'), {
+      uid: 'student-b', courseIds: ['course-b']
+    });
+    await setDoc(doc(db, 'invoices/invoice-a'), {
+      uid: 'student-a', amount: 100
+    });
+    await setDoc(doc(db, 'invoices/invoice-b'), {
+      uid: 'student-b', amount: 200
+    });
+    await setDoc(doc(db, 'tests/published-test'), {
+      status: 'PUBLISHED'
+    });
+    await setDoc(doc(db, 'tests/draft-test'), {
+      status: 'DRAFT', createdByTeacherId: 'teacher-a'
+    });
+    await setDoc(doc(db, 'tests/published-test/questions/q1'), {
+      prompt: 'Question', correctOptionIndex: 1
+    });
+    await setDoc(doc(db, 'programs/public-program'), {
+      name: 'Public programme'
+    });
+  });
+});
+
+test('unauthenticated users cannot read private invoices', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(db, 'invoices/invoice-a')));
+});
+
+test('a student can read their own invoice but not another student invoice', async () => {
+  const db = testEnv.authenticatedContext('student-a').firestore();
+  await assertSucceeds(getDoc(doc(db, 'invoices/invoice-a')));
+  await assertFails(getDoc(doc(db, 'invoices/invoice-b')));
+});
+
+test('students cannot promote themselves to administrator', async () => {
+  const db = testEnv.authenticatedContext('student-a').firestore();
+  await assertFails(updateDoc(doc(db, 'users/student-a'), {
+    role: 'admin'
+  }));
+  await assertFails(updateDoc(doc(db, 'users/student-a'), {
+    isSuperAdmin: true
+  }));
+});
+
+test('students can read published tests but not drafts or answer-key documents', async () => {
+  const db = testEnv.authenticatedContext('student-a').firestore();
+  await assertSucceeds(getDoc(doc(db, 'tests/published-test')));
+  await assertFails(getDoc(doc(db, 'tests/draft-test')));
+  await assertFails(getDoc(doc(db, 'tests/published-test/questions/q1')));
+});
+
+test('teachers can access students in assigned courses only', async () => {
+  const db = testEnv.authenticatedContext('teacher-a', {
+    teacher: true
+  }).firestore();
+  await assertSucceeds(getDoc(doc(db, 'students/student-a')));
+  await assertFails(getDoc(doc(db, 'students/student-b')));
+});
+
+test('teachers can manage only their own tests', async () => {
+  const db = testEnv.authenticatedContext('teacher-a', {
+    teacher: true
+  }).firestore();
+  await assertSucceeds(getDoc(doc(db, 'tests/draft-test')));
+  await assertFails(setDoc(doc(db, 'tests/other-teacher-test'), {
+    status: 'DRAFT', createdByTeacherId: 'teacher-b'
+  }));
+});
+
+test('administrators with trusted claims can read private records', async () => {
+  const db = testEnv.authenticatedContext('admin-a', {
+    admin: true
+  }).firestore();
+  await assertSucceeds(getDoc(doc(db, 'invoices/invoice-a')));
+});
+
+test('public catalogue is readable but not writable by anonymous users', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(db, 'programs/public-program')));
+  await assertFails(setDoc(doc(db, 'programs/unauthorized-program'), {
+    name: 'Injected programme'
+  }));
+});
