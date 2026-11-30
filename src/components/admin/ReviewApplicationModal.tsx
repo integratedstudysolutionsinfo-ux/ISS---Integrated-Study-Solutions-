@@ -40,6 +40,7 @@ export default function ReviewApplicationModal({
   const [activeViewerDoc, setActiveViewerDoc] = useState<{
     title: string;
     url: string;
+    field: string;
     date?: string;
   } | null>(null);
 
@@ -489,7 +490,7 @@ export default function ReviewApplicationModal({
               <div className="w-40 h-48 rounded-2xl overflow-hidden border-4 border-slate-200 shadow-md mx-auto bg-slate-100 relative group">
                 {app.photoBase64 ? (
                   <>
-                    <img src={app.photoBase64} alt={app.fullName} className="w-full h-full object-cover" />
+                    {app.photoBase64.startsWith('{') ? <div className="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">Private photo</div> : <img src={app.photoBase64} alt={app.fullName} className="w-full h-full object-cover" />}
                     <button
                       onClick={() => setActiveViewerDoc({
                         title: 'Candidate Passport Photograph',
@@ -751,7 +752,7 @@ export default function ReviewApplicationModal({
                             className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 cursor-pointer hover:ring-2 hover:ring-blue-600 transition"
                             title="Click to zoom in"
                           >
-                            <img src={docItem.url} alt="" className="w-full h-full object-cover" />
+                            {docItem.url!.startsWith('{') ? <div className="w-full h-full flex items-center justify-center text-[8px] font-bold text-slate-500">PRIVATE</div> : <img src={docItem.url} alt="" className="w-full h-full object-cover" />}
                           </div>
                         )}
                       </div>
@@ -1144,6 +1145,8 @@ export default function ReviewApplicationModal({
           onClose={() => setActiveViewerDoc(null)}
           documentTitle={activeViewerDoc.title}
           documentUrl={activeViewerDoc.url}
+          applicationId={app.id}
+          documentField={activeViewerDoc.field}
           applicantName={app.fullName}
           applicantCnic={app.cnic}
           documentDate={activeViewerDoc.date}
