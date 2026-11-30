@@ -27,7 +27,7 @@ async function startServer() {
       if (!match || !adminAuth) return res.status(401).json({ success: false, error: 'Authentication required.' });
       const decoded = await adminAuth.verifyIdToken(match[1], true);
       const profile = await adminDb?.collection('users').doc(decoded.uid).get();
-      const owner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
+      const owner = decoded.email_verified === true && ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
         .includes(String(decoded.email || '').toLowerCase());
       if (!owner && (decoded.admin !== true || !profile?.exists || profile.data()?.role !== 'admin' || profile.data()?.status === 'suspended')) return res.status(403).json({ success: false, error: 'Administrator access required.'});
       const { processStaleDrafts } = await import('./src/services/staleDraftCleanupService.js');
