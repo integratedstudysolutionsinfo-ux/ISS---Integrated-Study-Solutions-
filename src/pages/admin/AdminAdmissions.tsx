@@ -133,7 +133,7 @@ export default function AdminAdmissions() {
       accessor: (row: any) => (
         <div className="w-10 h-10 rounded-full overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center flex-shrink-0">
           {row.photoBase64 ? (
-            <img src={row.photoBase64} alt="" className="w-full h-full object-cover" />
+            row.photoBase64.startsWith('{') ? <span className="text-[8px] font-bold text-slate-500">PRIVATE</span> : <img src={row.photoBase64} alt="" className="w-full h-full object-cover" />
           ) : (
             <User className="w-5 h-5 text-slate-400" />
           )}
