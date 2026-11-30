@@ -5,7 +5,7 @@ import { defineConfig, Plugin } from 'vite';
 import { Resend } from 'resend';
 import fs from 'fs';
 import dotenv from 'dotenv';
-import { adminAuth } from './firebaseAdmin.js';
+import { adminAuth, adminDb } from './firebaseAdmin.js';
 
 dotenv.config();
 
@@ -36,10 +36,13 @@ function newsletterApiPlugin(): Plugin {
               const header = req.headers.authorization || '';
               const match = header.match(/^Bearer\s+(.+)$/i);
               if (!match || !adminAuth) throw new Error('Authentication required.');
-              const decoded = await adminAuth.verifyIdToken(match[1]);
-              const owner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
-                .includes(String(decoded.email || '').toLowerCase());
-              if (!owner && decoded.admin !== true) {
+              const decoded = await adminAuth.verifyIdToken(match[1], true);
+              const profile = await adminDb?.collection('users').doc(decoded.uid).get();
+              const owner = decoded.email_verified === true &&
+                ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
+                  .includes(String(decoded.email || '').toLowerCase());
+              if (!owner && (decoded.admin !== true || !profile?.exists ||
+                profile.data()?.role !== 'admin' || profile.data()?.status === 'suspended')) {
                 res.statusCode = 403;
                 res.end(JSON.stringify({ success: false, message: 'Administrator access required.' }));
                 return;
