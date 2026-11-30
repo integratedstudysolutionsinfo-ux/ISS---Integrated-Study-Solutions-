@@ -350,12 +350,19 @@ service cloud.firestore {
         );
     }
 
+    function admissionPathMatchesProfile(data) {
+      return userRecordExists() &&
+        data.admissionPathway == userRecord().admissionPathway &&
+        data.admissionType == userRecord().admissionPathway;
+    }
+
     function validApplicantAdmissionCreate() {
       return signedIn() &&
         userRecordExists() &&
         userRecord().role in ['applicant', 'student'] &&
         userNotSuspended() &&
         request.resource.data.applicantUid == request.auth.uid &&
+        admissionPathMatchesProfile(request.resource.data) &&
         (!('admissionPathway' in request.resource.data) || request.resource.data.admissionPathway in ['cadet_college', 'regular_coaching']) &&
         (!('admissionType' in request.resource.data) || request.resource.data.admissionType in ['cadet_college', 'regular_coaching']) &&
         request.resource.data.status in ['draft', 'verification_pending'] &&
@@ -409,6 +416,7 @@ service cloud.firestore {
         userRecord().role in ['applicant', 'student'] &&
         resource.data.applicantUid == request.auth.uid &&
         request.resource.data.applicantUid == resource.data.applicantUid &&
+        admissionPathMatchesProfile(request.resource.data) &&
         (
           (resource.data.status == 'draft' &&
             request.resource.data.status in ['draft', 'verification_pending'] &&
