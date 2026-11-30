@@ -73,6 +73,7 @@ export interface ApplicantRegistrationPayload {
   fatherWhatsApp?: string;
   motherContact?: string;
   motherWhatsApp?: string;
+  guardianPhone?: string;
   guardianWhatsApp?: string;
   lastCurrentSchool?: string;
   lastCurrentClass?: string;
@@ -282,6 +283,7 @@ export async function registerApplicantAndSubmitAdmission(
     fatherWhatsApp: payload.fatherWhatsApp || '',
     motherContact: payload.motherContact || '',
     motherWhatsApp: payload.motherWhatsApp || '',
+    guardianPhone: payload.guardianPhone || payload.guardianPhone || '',
     guardianWhatsApp: payload.guardianWhatsApp || '',
     lastCurrentSchool: payload.lastCurrentSchool || '',
     lastCurrentClass: payload.lastCurrentClass || '',
@@ -1003,7 +1005,7 @@ export async function saveAdmissionDraft(
     ...(cleanCnic ? { cnic: cleanCnic } : {}),
     ...(payload.dob ? { dob: payload.dob } : {}),
     ...(payload.phone ? { phone: payload.phone.trim() } : {}),
-    ...Object.fromEntries(['fatherUnavailable','fatherContact','fatherWhatsApp','motherContact','motherWhatsApp','guardianWhatsApp','lastCurrentSchool','lastCurrentClass','lastExamPercentage','englishProficiency','socialMediaAccounts','hobbies','allergies','medicalCondition','parentUndertakingAccepted','parentUndertakingParentName','parentUndertakingDate','parentUndertakingAcceptedAt'].filter(key => payload[key as keyof typeof payload] !== undefined).map(key => [key, payload[key as keyof typeof payload]])),
+    ...Object.fromEntries(['fatherUnavailable','fatherContact','fatherWhatsApp','motherContact','motherWhatsApp','guardianPhone','guardianWhatsApp','lastCurrentSchool','lastCurrentClass','lastExamPercentage','englishProficiency','socialMediaAccounts','hobbies','allergies','medicalCondition','parentUndertakingAccepted','parentUndertakingParentName','parentUndertakingDate','parentUndertakingAcceptedAt'].filter(key => payload[key as keyof typeof payload] !== undefined).map(key => [key, payload[key as keyof typeof payload]])),
     ...(cleanEmail ? { email: cleanEmail } : {}),
     ...(payload.gender ? { gender: payload.gender } : {}),
     ...(payload.religion ? { religion: payload.religion } : {}),
