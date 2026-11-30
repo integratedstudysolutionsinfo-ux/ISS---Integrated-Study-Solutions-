@@ -285,8 +285,6 @@ export async function registerApplicantAndSubmitAdmission(
     admissionType: payload.admissionPathway || payload.admissionType || 'cadet_college',
     docketNumber: docketNumber,
     applicantUid: uid,
-    admissionPathway: payload.admissionPathway || 'cadet_college',
-    admissionType: payload.admissionPathway || 'cadet_college',
     fullName: payload.name.trim(),
     name: payload.name.trim(),
     fatherName: payload.fatherName.trim(),
