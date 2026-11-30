@@ -68,7 +68,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const field = typeof body.field === 'string' ? body.field : '';
 
     if (applicationId || scholarshipRegistrationId) {
-      if (!/^[A-Za-z0-9_-]{1,150}$/.test(applicationId) ||
+      if ((applicationId && !/^[A-Za-z0-9_-]{1,150}$/.test(applicationId)) ||
+          (scholarshipRegistrationId && !/^[A-Za-z0-9_-]{1,150}$/.test(scholarshipRegistrationId)) ||
           (!STANDARD_FIELDS.has(field) && !/^[A-Za-z0-9_-]{1,100}$/.test(field))) {
         return reply(res, 400, { error: 'Invalid document reference.' });
       }
