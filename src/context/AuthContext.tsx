@@ -79,6 +79,7 @@ async function resolveAndHealUserRole(
           email: user.email || data.email || '',
           role: role as 'admin' | 'teacher' | 'student' | 'applicant',
           displayName: data.displayName || data.fullName || data.name || user.displayName || 'ISS User',
+          photoBase64: data.photoBase64,
           createdAt: data.createdAt || new Date(),
           admissionPathway: data.admissionPathway || data.admissionType,
           admissionType: data.admissionType || data.admissionPathway,
