@@ -198,3 +198,60 @@ test('applicants can create a minimal owned draft but cannot create a privileged
     isSuperAdmin: true
   }));
 });
+
+
+test('anonymous scholarship registrations cannot inject administrative decisions', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(setDoc(doc(db, 'scholarship_registrations/public-entry'), {
+    studentName: 'Public Candidate',
+    fatherName: 'Parent',
+    cnic: '12345-1234567-1',
+    phone: '03001234567',
+    testId: 'general-scholarship',
+    testTitle: 'General Scholarship',
+    status: 'pending',
+    isRollNumberPublished: false,
+    rollNumber: ''
+  }));
+  await assertFails(setDoc(doc(db, 'scholarship_registrations/forged-entry'), {
+    studentName: 'Attacker',
+    fatherName: 'Parent',
+    cnic: '12345-1234567-1',
+    phone: '03001234567',
+    testId: 'general-scholarship',
+    testTitle: 'General Scholarship',
+    status: 'approved',
+    isRollNumberPublished: true,
+    scholarshipDecision: 'SELECTED',
+    awardPercentage: 100,
+    assignedRollNo: 'ISS-001'
+  }));
+});
+
+test('authenticated applicants can create only registrations linked to their UID', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(setDoc(doc(db, 'scholarship_registrations/owned-entry'), {
+    applicantUid: 'applicant-a',
+    studentName: 'Applicant A',
+    fatherName: 'Parent',
+    cnic: '12345-1234567-1',
+    phone: '03001234567',
+    testId: 'general-scholarship',
+    testTitle: 'General Scholarship',
+    status: 'pending',
+    isRollNumberPublished: false,
+    rollNumber: ''
+  }));
+  await assertFails(setDoc(doc(db, 'scholarship_registrations/other-entry'), {
+    applicantUid: 'student-b',
+    studentName: 'Applicant A',
+    fatherName: 'Parent',
+    cnic: '12345-1234567-1',
+    phone: '03001234567',
+    testId: 'general-scholarship',
+    testTitle: 'General Scholarship',
+    status: 'pending',
+    isRollNumberPublished: false,
+    rollNumber: ''
+  }));
+});
