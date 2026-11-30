@@ -388,8 +388,6 @@ export default function AdmissionForm() {
         password: formData.password || undefined,
         course: formData.course,
         programId: formData.programId,
-        admissionPathway: userData?.admissionPathway || userData?.admissionType || 'cadet_college',
-        admissionType: userData?.admissionPathway || userData?.admissionType || 'cadet_college',
         shiftPreference: formData.shiftPreference,
         message: formData.message,
         // Map legacy slots for backward compatibility
