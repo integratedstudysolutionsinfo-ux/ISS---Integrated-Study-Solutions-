@@ -19,6 +19,7 @@ import { sanitizeFirestorePayload, validateDocumentUrls } from '../../utils/fire
 import DocumentViewerModal from '../common/DocumentViewerModal';
 import { UploadProgressIndicator } from '../common/UploadProgressIndicator';
 import { AdmissionApplication } from '../../types';
+import AdmissionAdditionalDetailsSection, { AdmissionAdditionalDetails } from './AdmissionAdditionalDetailsSection';
 
 interface DetailedAdmissionFormModalProps {
   isOpen: boolean;
@@ -114,6 +115,7 @@ export default function DetailedAdmissionFormModal({
   const [declarationAgreed, setDeclarationAgreed] = useState(false);
   const [applicantSignature, setApplicantSignature] = useState('');
   const [parentSignature, setParentSignature] = useState('');
+  const [additionalDetails, setAdditionalDetails] = useState<AdmissionAdditionalDetails>({});
 
   // Section 6: 📎 Required Documents
   const [photoBase64, setPhotoBase64] = useState<string>('');
@@ -204,6 +206,7 @@ export default function DetailedAdmissionFormModal({
       if (initialDraft.declarationAgreed !== undefined) setDeclarationAgreed(initialDraft.declarationAgreed);
       if (initialDraft.applicantSignature) setApplicantSignature(initialDraft.applicantSignature);
       if (initialDraft.parentSignature) setParentSignature(initialDraft.parentSignature);
+      setAdditionalDetails({ ...initialDraft });
       if (initialDraft.photoBase64) setPhotoBase64(initialDraft.photoBase64);
       if (initialDraft.candidateCnicDoc) setCandidateCnicDoc(initialDraft.candidateCnicDoc);
       if (initialDraft.parentCnicDoc) setParentCnicDoc(initialDraft.parentCnicDoc);
@@ -297,6 +300,7 @@ export default function DetailedAdmissionFormModal({
           declarationAgreed: Boolean(declarationAgreed),
           applicantSignature: applicantSignature || '',
           parentSignature: parentSignature || '',
+          ...additionalDetails,
           ...docPayload
         };
 
@@ -324,7 +328,7 @@ export default function DetailedAdmissionFormModal({
 
     return () => clearTimeout(handler);
   }, [
-    isOpen, activeStep, fullName, fatherName, motherName, dob, cnic, phone, landline, email,
+    isOpen, activeStep, fullName, fatherName, motherName, dob, cnic, phone, landline, email, additionalDetails,
     gender, religion, nationality, domicile, permanentAddress, currentAddress, previousSchool,
     lastClassPassed, lastPassingYear, academicRecords, campusDivision, degreeLevel, selectedProgramId,
     shiftPreference, guardianName, guardianCnic, relationToStudent, guardianOccupation, guardianIncome,
@@ -440,7 +444,8 @@ export default function DetailedAdmissionFormModal({
     setFormError(null);
     if (step === 1) {
       if (!fullName.trim()) { setFormError("Applicant's Full Name is mandatory."); return false; }
-      if (!fatherName.trim()) { setFormError("Father's Name is mandatory."); return false; }
+      if (!additionalDetails.fatherUnavailable && !fatherName.trim()) { setFormError("Father's Name is required unless father is marked unavailable."); return false; }
+      if (!motherName.trim()) { setFormError("Mother's Name is mandatory."); return false; }
       if (!dob) { setFormError("Date of Birth is mandatory."); return false; }
       const digits = cleanCnicDigits(cnic);
       if (digits.length !== 13) {
@@ -469,7 +474,8 @@ export default function DetailedAdmissionFormModal({
     }
 
     if (step === 4) {
-      if (!guardianName.trim()) { setFormError("Guardian's Name is mandatory."); return false; }
+      if ((additionalDetails.fatherUnavailable || !fatherName.trim()) && !guardianName.trim()) { setFormError("Guardian's Name is mandatory when father is unavailable."); return false; }
+      if (!guardianName.trim() && !fatherName.trim()) { setFormError("Please provide a parent or guardian name."); return false; }
       if (!emergencyContactName.trim() || !emergencyContactPhone.trim()) {
         setFormError("Emergency contact person name and telephone number are mandatory.");
         return false;
@@ -490,6 +496,7 @@ export default function DetailedAdmissionFormModal({
     }
 
     if (step === 6) {
+      if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) { setFormError('The parent / guardian must read and accept the undertaking and enter their full name.'); return false; }
       if (!photoBase64 || uploadingSlots['photo']) {
         setFormError('A passport-size photograph with a plain white background is required before submitting. Female applicants may wear niqab in their photograph.');
         return false;
@@ -578,6 +585,7 @@ export default function DetailedAdmissionFormModal({
         declarationAgreed,
         applicantSignature: applicantSignature.trim(),
         parentSignature: parentSignature.trim(),
+        ...additionalDetails,
         message: applicantMessage.trim(),
 
         // Required Documents (HTTPS Cloud Storage URLs)
@@ -1550,6 +1558,22 @@ export default function DetailedAdmissionFormModal({
                     </div>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {/* Final-step family and parent undertaking details */}
+            {activeStep === 6 && (
+              <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4">
+                <AdmissionAdditionalDetailsSection
+                  value={additionalDetails}
+                  onChange={setAdditionalDetails}
+                  fatherName={fatherName}
+                  motherName={motherName}
+                  guardianName={guardianName}
+                  permanentAddress={permanentAddress}
+                  currentAddress={currentAddress}
+                  onAddressChange={(field, value) => field === 'permanentAddress' ? setPermanentAddress(value) : setCurrentAddress(value)}
+                />
               </div>
             )}
 
