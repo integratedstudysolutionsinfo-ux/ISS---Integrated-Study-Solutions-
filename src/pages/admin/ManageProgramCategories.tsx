@@ -92,8 +92,9 @@ export default function ManageProgramCategories() {
       setIsModalOpen(false);
       setEditingCategory(null);
       await loadCategories();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error saving category:", err);
+      setToast({ type: 'error', text: err?.code === 'permission-denied' ? 'Your admin account is not authorized by Firestore rules. Verify that your user profile has the admin role.' : 'Could not save this category. Please try again.' });
     } finally {
       setSubmitting(false);
     }
