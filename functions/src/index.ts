@@ -237,12 +237,21 @@ async function authorizeStudentForTest(student: any, studentDocumentId: string, 
   const studentCourseIds = Array.isArray(student.courseIds) ? student.courseIds.map(String) : [];
   const studentBatchId = String(student.batchId || student.academicBatch || student.batch || '').trim();
 
+  const programId = typeof test.programId === 'string' ? test.programId.trim() : '';
   if (courseId && !studentCourseIds.includes(courseId)) {
     res.status(403).json({ success: false, error: 'This test is not assigned to your enrolled course.' });
     return false;
   }
-  if (!courseId && batchId && studentBatchId !== batchId && !studentCourseIds.includes(batchId)) {
+  if (!courseId && programId && student.programId && String(student.programId) !== programId) {
+    res.status(403).json({ success: false, error: 'This test is not assigned to your enrolled programme.' });
+    return false;
+  }
+  if (batchId && studentBatchId !== batchId && !studentCourseIds.includes(batchId)) {
     res.status(403).json({ success: false, error: 'This test is not assigned to your batch.' });
+    return false;
+  }
+  if (student.examEligible === false) {
+    res.status(403).json({ success: false, error: 'Your student profile is not currently eligible for examinations.' });
     return false;
   }
 
@@ -280,15 +289,25 @@ export const getStudentTestQuestions = onRequest({ cors: true }, async (req, res
     }
     const test = testDoc.data() || {};
     if (!(await authorizeStudentForTest(studentContext.student, studentContext.studentDocumentId, test, res))) return;
-    if (test.isScheduled && test.scheduledStartDateTime) {
-      const start = Date.parse(test.scheduledStartDateTime);
-      const end = test.scheduledEndDateTime ? Date.parse(test.scheduledEndDateTime) : null;
+    if (test.isScheduled) {
+      const toMillis = (value: any): number => {
+        if (value && typeof value.toMillis === 'function') return value.toMillis();
+        if (value instanceof Date) return value.getTime();
+        if (typeof value === 'number') return value;
+        return typeof value === 'string' ? Date.parse(value) : NaN;
+      };
+      const start = toMillis(test.scheduledStartDateTime);
+      const end = test.scheduledEndDateTime ? toMillis(test.scheduledEndDateTime) : null;
       const now = Date.now();
-      if (Number.isFinite(start) && now < start) {
+      if (!Number.isFinite(start)) {
+        res.status(403).json({ success: false, error: 'This scheduled test has an invalid start time. Please contact an administrator.' });
+        return;
+      }
+      if (now < start) {
         res.status(403).json({ success: false, error: 'This test has not started yet.' });
         return;
       }
-      if (end !== null && Number.isFinite(end) && now > end) {
+      if (end !== null && (!Number.isFinite(end) || now > end)) {
         res.status(403).json({ success: false, error: 'The test access window has closed.' });
         return;
       }
@@ -339,14 +358,24 @@ export const submitCbtTest = onRequest({ cors: true }, async (req, res) => {
 
     const test = testDoc.data() || {};
     const now = Date.now();
-    if (test.isScheduled && test.scheduledStartDateTime) {
-      const start = Date.parse(test.scheduledStartDateTime);
-      const end = test.scheduledEndDateTime ? Date.parse(test.scheduledEndDateTime) : null;
-      if (Number.isFinite(start) && now < start) {
+    if (test.isScheduled) {
+      const toMillis = (value: any): number => {
+        if (value && typeof value.toMillis === 'function') return value.toMillis();
+        if (value instanceof Date) return value.getTime();
+        if (typeof value === 'number') return value;
+        return typeof value === 'string' ? Date.parse(value) : NaN;
+      };
+      const start = toMillis(test.scheduledStartDateTime);
+      const end = test.scheduledEndDateTime ? toMillis(test.scheduledEndDateTime) : null;
+      if (!Number.isFinite(start)) {
+        res.status(403).json({ success: false, error: 'This scheduled test has an invalid start time.' });
+        return;
+      }
+      if (now < start) {
         res.status(403).json({ success: false, error: 'This test has not started yet.' });
         return;
       }
-      if (end !== null && Number.isFinite(end) && now > end) {
+      if (end !== null && (!Number.isFinite(end) || now > end)) {
         res.status(403).json({ success: false, error: 'The test submission window has closed.' });
         return;
       }
@@ -355,7 +384,7 @@ export const submitCbtTest = onRequest({ cors: true }, async (req, res) => {
     if (!(await authorizeStudentForTest(studentContext.student, studentContext.studentDocumentId, test, res))) return;
     const studentId = String(studentContext.student.studentId || studentContext.student.id || studentContext.studentDocumentId);
 
-    const questionSnap = await db.collection('tests').doc(testId).collection('questions').orderBy('order').get();
+    const questionSnap = await db.collection('tests').doc(testId).collection('questions').orderBy('order').limit(500).get();
     if (questionSnap.empty) {
       res.status(409).json({ success: false, error: 'This test has no configured questions.' });
       return;
@@ -457,7 +486,8 @@ export const submitCbtTest = onRequest({ cors: true }, async (req, res) => {
     };
     await db.runTransaction(async (transaction) => {
       const existing = await transaction.get(submissionRef);
-      if (existing.exists) throw new Error('already exists');
+      const existingResult = await transaction.get(resultRef);
+      if (existing.exists || existingResult.exists) throw new Error('already exists');
       transaction.create(submissionRef, submissionData);
       transaction.create(resultRef, resultData);
     });
