@@ -159,7 +159,7 @@ export default function TeacherTests() {
             <button
               onClick={async () => {
                 try {
-                  const questions = await fetchCbtQuestions(row.id);
+                  const questions = await fetchCbtQuestions(row.id, true);
                   const testObj: CbtTest = {
                     id: row.id,
                     title: row.testName,
