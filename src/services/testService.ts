@@ -425,7 +425,33 @@ export async function fetchAllSubmissions(filters?: {
   batchId?: string;
 }): Promise<CbtSubmission[]> {
   try {
-    const snap = await getDocs(collection(db, 'test_submissions'));
+    const user = getAuth().currentUser;
+    if (!user) return [];
+    const tokenResult = await user.getIdTokenResult();
+    let snap;
+    if (tokenResult.claims.admin === true) {
+      snap = await getDocs(collection(db, 'test_submissions'));
+    } else if (tokenResult.claims.teacher === true) {
+      const ownedTests = await getDocs(query(
+        collection(db, 'tests'),
+        where('createdByTeacherId', '==', user.uid)
+      ));
+      const perTest = await Promise.all(ownedTests.docs.map(testDoc =>
+        getDocs(query(collection(db, 'test_submissions'), where('testId', '==', testDoc.id)))
+      ));
+      const byId = new Map<string, CbtSubmission>();
+      perTest.forEach(resultSnap => resultSnap.docs.forEach(d =>
+        byId.set(d.id, { id: d.id, ...d.data() } as CbtSubmission)
+      ));
+      const teacherList = Array.from(byId.values());
+      return teacherList.sort((a, b) => {
+        const tA = a.submittedAt?.toDate ? a.submittedAt.toDate().getTime() : 0;
+        const tB = b.submittedAt?.toDate ? b.submittedAt.toDate().getTime() : 0;
+        return tB - tA;
+      });
+    } else {
+      return [];
+    }
     if (snap.empty) return [];
 
     let list = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtSubmission));
