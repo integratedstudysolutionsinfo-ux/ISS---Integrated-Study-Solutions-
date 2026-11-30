@@ -172,7 +172,7 @@ export default function ReviewApplicationModal({
   if (app.dynamicDocuments) {
     Object.entries(app.dynamicDocuments).forEach(([docKey, docVal]) => {
       if (['photo', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc'].includes(docKey)) return;
-      if (typeof docVal === 'string' && docVal.startsWith('data:')) {
+      if (typeof docVal === 'string' && (docVal.startsWith('data:') || docVal.startsWith('{'))) {
         const readableTitle = docKey
           .replace(/^doc_|_doc$/gi, '')
           .replace(/([A-Z])/g, ' $1')
@@ -780,7 +780,7 @@ export default function ReviewApplicationModal({
 
                             <button
                               type="button"
-                              onClick={() => handleQuickDownload(docItem)}
+                              onClick={() => setActiveViewerDoc({ title: docItem.title, url: docItem.url!, field: docItem.id, date: docItem.uploadedAt || app.submittedAtStr })}
                               className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition cursor-pointer"
                               title="Download document"
                             >
