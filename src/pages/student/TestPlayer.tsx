@@ -267,7 +267,7 @@ export default function TestPlayer({ isPreviewMode = false, returnUrl }: TestPla
           isCorrect,
           questionText: q.questionText,
           options: q.options,
-          correctOptionIndex: q.correctOptionIndex,
+          correctOptionIndex: Number(q.correctOptionIndex ?? -1),
           explanation: q.explanation || ''
         };
       });
