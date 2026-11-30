@@ -114,10 +114,12 @@ export const triggerStaleDraftCleanup = onRequest(async (req, res) => {
       res.status(401).json({ success: false, error: 'Authentication required.' });
       return;
     }
-    const decoded = await admin.auth().verifyIdToken(match[1]);
+    const decoded = await admin.auth().verifyIdToken(match[1], true);
     const owner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
       .includes(String(decoded.email || '').toLowerCase());
-    if (!owner && decoded.admin !== true) {
+    const adminProfile = await db.collection('users').doc(decoded.uid).get();
+    if (!owner && (decoded.admin !== true || !adminProfile.exists ||
+      adminProfile.data()?.role !== 'admin' || adminProfile.data()?.status === 'suspended')) {
       res.status(403).json({ success: false, error: 'Administrator access required.' });
       return;
     }
