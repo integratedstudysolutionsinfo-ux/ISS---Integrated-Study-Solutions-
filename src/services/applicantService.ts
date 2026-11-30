@@ -203,13 +203,6 @@ export async function registerApplicantAndSubmitAdmission(
   // 2. Set/Update user profile in users/{uid} as applicant
   const userRef = doc(db, 'users', uid);
   const existingUserDoc = await getDoc(userRef);
-  const existingRole = existingUserDoc.data()?.role;
-
-  // Preserve existing role if already admitted student or admin, else set applicant
-  const roleToSet = (existingRole === 'student' || existingRole === 'admin' || existingRole === 'teacher')
-    ? existingRole
-    : 'applicant';
-
   const applicantProfileUpdate: Record<string, any> = {
     displayName: payload.name.trim(),
     fullName: payload.name.trim(),
@@ -549,12 +542,7 @@ export async function registerApplicantAndSubmitScholarship(
     ? existingRole
     : 'applicant';
 
-  await setDoc(userRef, {
-    uid,
-    email: cleanEmail,
-    role: roleToSet,
-    applicantStatus: 'pending',
-    enrollmentStatus: roleToSet === 'student' ? 'admitted' : 'applicant',
+  const scholarshipProfileUpdate: Record<string, any> = {
     displayName: payload.studentName.trim(),
     fullName: payload.studentName.trim(),
     fatherName: payload.fatherName.trim(),
@@ -562,9 +550,19 @@ export async function registerApplicantAndSubmitScholarship(
     dob: payload.dob,
     phone: payload.phone.trim(),
     photoBase64: payload.photoBase64 || '',
-    updatedAt: serverTimestamp(),
-    ...(existingUserDoc.exists() ? {} : { createdAt: serverTimestamp() })
-  }, { merge: true });
+    updatedAt: serverTimestamp()
+  };
+  if (!existingUserDoc.exists()) {
+    Object.assign(scholarshipProfileUpdate, {
+      uid,
+      email: cleanEmail,
+      role: 'applicant',
+      applicantStatus: 'pending',
+      enrollmentStatus: 'applicant',
+      createdAt: serverTimestamp()
+    });
+  }
+  await setDoc(userRef, scholarshipProfileUpdate, { merge: true });
 
   // 3. Create Scholarship Registration in scholarship_registrations
   const regRef = doc(collection(db, 'scholarship_registrations'));
