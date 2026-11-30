@@ -44,7 +44,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const applicationId = typeof body.applicationId === 'string' ? body.applicationId.trim() : '';
     const field = typeof body.field === 'string' ? body.field : '';
-    if (!/^[A-Za-z0-9_-]{1,150}$/.test(applicationId) || !DOCUMENT_FIELDS.has(field)) {
+    if (!/^[A-Za-z0-9_-]{1,150}$/.test(applicationId) || (!DOCUMENT_FIELDS.has(field) && !/^[A-Za-z0-9_-]{1,100}$/.test(field))) {
       return reply(res, 400, { error: 'Invalid document reference.' });
     }
 
@@ -55,7 +55,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const profile = userSnap.data() || {};
     const email = String(decoded.email || '').toLowerCase();
     const isOwner = decoded.email_verified === true && OWNER_EMAILS.has(email);
-    const isAdmin = isOwner || (decoded.admin === true && profile.role === 'admin' && profile.status !== 'suspended');
+    const isAdmin = isOwner || (profile.role === 'admin' && profile.status !== 'suspended');
     const isApplicant = application.applicantUid === decoded.uid;
     if (!isAdmin && !isApplicant) return reply(res, 404, { error: 'Document not found.' });
     if (profile.status === 'suspended') return reply(res, 403, { error: 'This account is suspended.' });
