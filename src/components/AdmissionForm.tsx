@@ -46,6 +46,21 @@ import {
   ChevronRight
 } from 'lucide-react';
 
+const REGULAR_COACHING_DEFAULT_PROGRAMS = [
+  ...Array.from({ length: 12 }, (_, index) => `School Tuition — Grade ${index + 1}`),
+  'Matric Science Coaching (Grades 9–10)',
+  'F.Sc Pre-Medical Coaching',
+  'F.Sc Pre-Engineering Coaching',
+  'MDCAT Preparation',
+  'KMUCAT Preparation',
+  'AFNS Preparation',
+  'IELTS Academic & General',
+  'TOEFL iBT Preparation',
+  'Duolingo English Test Preparation',
+  'Spoken English & Communication Skills',
+  'Other Coaching Programme'
+];
+
 export default function AdmissionForm() {
   const navigate = useNavigate();
   const { currentUser, userData } = useAuth();
@@ -75,6 +90,14 @@ export default function AdmissionForm() {
   const isRegularCoachingApplicant = (userData?.admissionPathway || userData?.admissionType) === 'regular_coaching';
   const regularCoachingFieldIds = ['name', 'fatherName', 'phone', 'email', 'previousSchool', 'program', 'shiftPreference', 'message'];
   const visibleFormFields = isRegularCoachingApplicant ? formFields.filter(field => regularCoachingFieldIds.includes(field.id)) : formFields;
+  const programSelectOptions = isRegularCoachingApplicant
+    ? [
+        ...courses,
+        ...REGULAR_COACHING_DEFAULT_PROGRAMS
+          .filter(title => !courses.some(course => (course.title || course.name || '').trim().toLowerCase() === title.toLowerCase()))
+          .map((title, index) => ({ id: `regular-default-${index + 1}`, title, name: title, slug: `regular-default-${index + 1}`, category: 'Regular Coaching', duration: 'As per programme schedule', fee: 0, description: 'Regular Coaching programme' } as Course))
+      ]
+    : courses;
 
   // Dynamic / Custom Field Responses (including Yes/No choices)
   const [customValues, setCustomValues] = useState<Record<string, any>>({});
@@ -542,16 +565,16 @@ export default function AdmissionForm() {
             required={isRequired}
             value={formData.course}
             onChange={e => {
-              const selCourse = courses.find(c => (c.title || c.name) === e.target.value);
+              const selCourse = programSelectOptions.find(c => (c.title || c.name) === e.target.value);
               setFormData({ 
                 ...formData, 
                 course: e.target.value,
-                programId: selCourse?.id || ''
+                programId: selCourse?.id?.startsWith('regular-default-') ? '' : (selCourse?.id || '')
               });
             }}
             className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
           >
-            {courses.map(c => {
+            {programSelectOptions.map(c => {
               const freqMeta = getPaymentFrequencyMeta(c.paymentFrequency);
               const feeStr = c.fee ? ` · PKR ${Number(c.fee).toLocaleString()} ${freqMeta.key !== 'total-course' ? freqMeta.suffix : '(Full Course)'}` : '';
               return (
