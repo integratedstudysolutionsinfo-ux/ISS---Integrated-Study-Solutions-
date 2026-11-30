@@ -189,6 +189,16 @@ export default function AdmissionForm() {
     if (!file) return;
 
     setErrorMsg(null);
+    if (slotId === 'photo' && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setErrorMsg('Please upload a JPG, PNG or WEBP passport-size photograph.');
+      e.target.value = '';
+      return;
+    }
+    if (slotId === 'photo' && file.size > 5 * 1024 * 1024) {
+      setErrorMsg('Passport photograph must be 5 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) {
       setErrorMsg(`"${slotTitle}" exceeds the 10MB maximum limit. Please select a smaller document or photo.`);
       return;
@@ -324,8 +334,12 @@ export default function AdmissionForm() {
       }
     }
 
-    // All document uploads are non-mandatory: applications can be submitted without them
-    // Uploaded documents are saved if provided, but omitted documents will not block submission.
+    // A passport-size photograph is mandatory on every admission route.
+    if (!uploadedDocs['photo'] || uploadingSlots['photo']) {
+      setErrorMsg('Please upload your passport-size photograph on a plain white background before submitting. Female applicants may wear niqab in their photograph.');
+      return;
+    }
+    // Other supporting documents remain optional.
 
     setSubmitting(true);
 
@@ -346,7 +360,7 @@ export default function AdmissionForm() {
         shiftPreference: formData.shiftPreference,
         message: formData.message,
         // Map legacy slots for backward compatibility
-        photoBase64: uploadedDocs['photo'] || Object.values(uploadedDocs)[0] || '',
+        photoBase64: uploadedDocs['photo'] || '',
         candidateCnicDoc: uploadedDocs['candidateCnicDoc'] || '',
         parentCnicDoc: uploadedDocs['parentCnicDoc'] || '',
         lastExamDmcDoc: uploadedDocs['lastExamDmcDoc'] || '',
@@ -824,19 +838,39 @@ export default function AdmissionForm() {
               <div>
                 <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
                   <Upload className="w-4 h-4 text-blue-900" />
-                  <span>{currentUser ? '2' : '3'}. Supporting Verification Documents (Optional)</span>
+                  <span>{currentUser ? '2' : '3'}. Passport Photograph & Supporting Documents</span>
                 </h4>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  All document uploads are optional. Your admission application can be submitted without them, and physical copies may be presented during campus verification.
+                  A passport-size photograph on a plain white background is mandatory. Female applicants may wear niqab. Other supporting documents may be submitted later if permitted by the admissions office.
                 </p>
               </div>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 shrink-0 self-start sm:self-auto">
-                {docRequirements.length} Optional Slots
+                Passport Photograph Required
               </span>
             </div>
 
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h5 className="text-xs font-black text-slate-900">Passport-Size Photograph <span className="text-rose-600">*</span></h5>
+                  <p className="text-[11px] text-slate-600 mt-1">Recent, clear photograph on a plain white background. Female applicants may upload their photograph wearing niqab; niqab is permitted. JPG, PNG or WEBP, maximum 5 MB.</p>
+                </div>
+                <span className="text-[10px] font-extrabold rounded-full bg-rose-100 text-rose-700 px-2 py-1">Required</span>
+              </div>
+              {previewUrls['photo'] ? (
+                <div className="flex items-center gap-3">
+                  <img src={previewUrls['photo']} alt="Passport photograph preview" className="w-20 h-24 rounded-lg object-cover border border-slate-300 bg-white" />
+                  <button type="button" onClick={() => handleRemoveDoc('photo')} className="text-xs font-bold text-rose-700 underline">Replace photograph</button>
+                </div>
+              ) : uploadedDocs['photo'] ? (
+                <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold"><CheckCircle2 className="w-4 h-4" /> Photograph uploaded privately</div>
+              ) : null}
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => handleDocUpload(e, 'photo', 'Passport Photograph')} className="block w-full text-xs text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-900 file:px-3 file:py-2 file:text-white" />
+              {uploadingSlots['photo'] && <p className="text-xs text-blue-800 font-semibold">Uploading photograph: {uploadProgress['photo'] || 0}%</p>}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {docRequirements.map((slot, index) => {
+              {docRequirements.filter(slot => slot.id !== 'photo').map((slot, index) => {
                 const isUploaded = Boolean(uploadedDocs[slot.id]);
                 return (
                   <div 
