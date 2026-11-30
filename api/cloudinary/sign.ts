@@ -113,7 +113,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       params,
       // Store public_id + resource_type + format in Firestore, never the API secret.
       deliveryType: 'authenticated',
-      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/authenticated/upload`,
+      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/authenticated`,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Request failed.';
