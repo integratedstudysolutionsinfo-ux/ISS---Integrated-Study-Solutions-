@@ -61,7 +61,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const profile = profileSnapshot.data() || {};
     const email = String(decoded.email || '').toLowerCase();
     const isOwner = decoded.email_verified === true && OWNER_EMAILS.has(email);
-    const isAdmin = isOwner || (decoded.admin === true && profile.role === 'admin' && profile.status !== 'suspended');
+    const isAdmin = isOwner || (profile.role === 'admin' && profile.status !== 'suspended');
     const role = String(profile.role || '').toLowerCase();
     if (!isAdmin && !['applicant', 'student'].includes(role)) {
       return reply(res, 403, { error: 'You are not allowed to upload applicant documents.' });
