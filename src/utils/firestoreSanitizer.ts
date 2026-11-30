@@ -40,7 +40,7 @@ export function sanitizeFirestorePayload<T = any>(data: T): T {
   // Guard against raw File or Blob objects
   if (typeof File !== 'undefined' && data instanceof File) {
     throw new Error(
-      `Firestore validation failed: Detected raw File object ("${data.name}"). Documents must be uploaded to Firebase Storage first, saving only the resulting HTTPS download URL.`
+      `Firestore validation failed: Detected raw File object ("${data.name}"). Documents must be uploaded to an approved private cloud provider first, saving only its asset reference.`
     );
   }
 
@@ -69,7 +69,7 @@ export function sanitizeFirestorePayload<T = any>(data: T): T {
     // Guard against raw File/Blob objects on specific fields
     if (typeof File !== 'undefined' && val instanceof File) {
       throw new Error(
-        `Field "${key}" contains a raw File object ("${val.name}"). Direct cloud upload URL is required.`
+        `Field "${key}" contains a raw File object ("${val.name}"). A cloud asset reference is required.`
       );
     }
 
@@ -111,10 +111,11 @@ export function validateDocumentUrls(docs: Record<string, any> | Array<any>, con
     }
 
     if (typeof val === 'string' && val.startsWith('data:')) {
-      throw new Error(`Invalid ${context} for "${key}": raw Base64 string detected. Must be an HTTPS cloud storage URL.`);
+      throw new Error(`Invalid ${context} for "${key}": raw Base64 string detected. Upload it to private cloud storage first.`);
     }
 
-    if (typeof val === 'string' && !val.startsWith('http://') && !val.startsWith('https://')) {
+    const isCloudinaryReference = typeof val === 'string' && (() => { try { const parsed = JSON.parse(val); return parsed?.provider === 'cloudinary' && parsed?.deliveryType === 'authenticated' && typeof parsed?.publicId === 'string'; } catch { return false; } })();
+    if (typeof val === 'string' && !isCloudinaryReference && !val.startsWith('http://') && !val.startsWith('https://')) {
       console.warn(`Warning: document "${key}" has non-standard URL: ${val}`);
     }
   }
