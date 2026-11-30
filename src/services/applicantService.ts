@@ -801,7 +801,6 @@ export async function reuploadAdmissionDocument(
   base64Url: string,
   applicantUid?: string
 ): Promise<void> {
-  const finalUrl = await uploadBase64IfNeeded(base64Url, applicationId, docKey);
   const appRef = doc(db, 'admission_applications', applicationId);
   const snap = await getDoc(appRef);
   if (!snap.exists()) {
@@ -809,6 +808,10 @@ export async function reuploadAdmissionDocument(
   }
 
   const existingData = snap.data();
+  const ownerUid = String(existingData.applicantUid || '');
+  if (!ownerUid) throw new Error('Application owner is missing; document upload was blocked.');
+  if (auth.currentUser?.uid !== ownerUid) throw new Error('Only the applicant who owns this application can replace its documents.');
+  const finalUrl = await uploadBase64IfNeeded(base64Url, ownerUid, docKey);
   const updatePayload: Record<string, any> = {
     updatedAt: serverTimestamp()
   };
@@ -925,7 +928,7 @@ export async function saveAdmissionDraft(
   // Helper: only allow valid https/http URLs into Firestore to prevent 1MB document overflows
   const ensureCloudUrl = (val: string | undefined): string => {
     if (!val) return '';
-    if (val.startsWith('http://') || val.startsWith('https://')) return val;
+    if (val.startsWith('http://') || val.startsWith('https://') || parseCloudinaryAsset(val)) return val;
     return ''; // strip out large data: URLs if upload hasn't resolved
   };
 
