@@ -440,12 +440,20 @@ export async function generateAdmissionApplicationPdf(application: any): Promise
     autoTable(doc, {
       startY: y,
       head: [['Particular', 'Submitted Information']],
-      body: rows.map(([label, value]) => [label, value === undefined || value === null || value === '' ? 'Not provided' : String(value)]),
+      body: rows.map(([label, value]) => [label, value === undefined || value === null || value === '' ? 'Not provided' : (typeof value === 'string' && /^https:\/\//i.test(value) ? 'Open uploaded file (click to view)' : String(value))]),
       theme: 'grid',
       styles: { fontSize: 8, cellPadding: 2.4, overflow: 'linebreak', textColor: [35,45,60] },
       headStyles: { fillColor: [235,241,248], textColor: navy, fontStyle: 'bold' },
       columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' }, 1: { cellWidth: pageWidth - margin * 2 - 55 } },
-      margin: { left: margin, right: margin }
+      margin: { left: margin, right: margin },
+      didDrawCell: (data: any) => {
+        if (data.section === 'body' && data.column.index === 1) {
+          const original = rows[data.row.index]?.[1];
+          if (typeof original === 'string' && /^https:\/\//i.test(original)) {
+            doc.link(data.cell.x, data.cell.y, data.cell.width, data.cell.height, { url: original });
+          }
+        }
+      }
     });
     y = (doc as any).lastAutoTable.finalY + 8;
   };
@@ -460,6 +468,23 @@ export async function generateAdmissionApplicationPdf(application: any): Promise
   doc.text(`Applicant: ${application.fullName || application.name || 'Applicant'}`, margin, y);
   doc.setFont('helvetica','normal'); doc.setFontSize(8);
   doc.text(`Docket: ${application.docketNumber || application.id || 'N/A'}    Status: ${application.status || 'Pending'}`, margin, y+6);
+  if (typeof application.photoBase64 === 'string' && /^https:\/\//i.test(application.photoBase64)) {
+    try {
+      const response = await fetch(application.photoBase64);
+      if (!response.ok) throw new Error('Photo fetch failed');
+      const blob = await response.blob();
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      const format = blob.type.toLowerCase().includes('png') ? 'PNG' : 'JPEG';
+      doc.addImage(dataUrl, format, pageWidth - margin - 27, 39, 27, 32);
+    } catch (error) {
+      console.warn('Could not embed applicant photograph in PDF; download link remains available.', error);
+    }
+  }
   y += 13;
   addSection('A. Personal Information', [
     ['Full Name', application.fullName || application.name], ['Father Name', application.fatherName],
