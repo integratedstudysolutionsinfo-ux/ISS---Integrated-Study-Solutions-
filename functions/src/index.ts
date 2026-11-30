@@ -202,8 +202,8 @@ async function requireStudentFromRequest(req: any, res: any) {
   }
 
   const userDoc = await db.collection('users').doc(decoded.uid).get();
-  if (userDoc.exists && userDoc.data()?.role !== 'student') {
-    res.status(403).json({ success: false, error: 'Student access required.' });
+  if (!userDoc.exists || userDoc.data()?.role !== 'student' || userDoc.data()?.status === 'suspended') {
+    res.status(403).json({ success: false, error: 'An active student profile is required.' });
     return null;
   }
 
@@ -231,6 +231,30 @@ async function requireStudentFromRequest(req: any, res: any) {
   return { decoded, student: studentDoc.data() || {}, studentDocumentId: studentDoc.id };
 }
 
+async function authorizeStudentForTest(student: any, studentDocumentId: string, test: any, res: any): Promise<boolean> {
+  const courseId = typeof test.courseId === 'string' ? test.courseId.trim() : '';
+  const batchId = typeof test.batchId === 'string' ? test.batchId.trim() : '';
+  const studentCourseIds = Array.isArray(student.courseIds) ? student.courseIds.map(String) : [];
+  const studentBatchId = String(student.batchId || student.academicBatch || student.batch || '').trim();
+
+  if (courseId && !studentCourseIds.includes(courseId)) {
+    res.status(403).json({ success: false, error: 'This test is not assigned to your enrolled course.' });
+    return false;
+  }
+  if (!courseId && batchId && studentBatchId !== batchId && !studentCourseIds.includes(batchId)) {
+    res.status(403).json({ success: false, error: 'This test is not assigned to your batch.' });
+    return false;
+  }
+
+  const studentId = String(student.studentId || student.id || studentDocumentId);
+  const eligibility = await db.collection('exam_eligibility').where('studentId', '==', studentId).limit(20).get();
+  if (!eligibility.empty && !eligibility.docs.some((record) => record.data().isEligible === true)) {
+    res.status(403).json({ success: false, error: 'Exam eligibility is restricted. Please contact the accounts office.' });
+    return false;
+  }
+  return true;
+}
+
 /**
  * Returns CBT questions without answer keys or explanations to authenticated students.
  */
@@ -254,8 +278,23 @@ export const getStudentTestQuestions = onRequest({ cors: true }, async (req, res
       res.status(404).json({ success: false, error: 'Published test not found.' });
       return;
     }
+    const test = testDoc.data() || {};
+    if (!(await authorizeStudentForTest(studentContext.student, studentContext.studentDocumentId, test, res))) return;
+    if (test.isScheduled && test.scheduledStartDateTime) {
+      const start = Date.parse(test.scheduledStartDateTime);
+      const end = test.scheduledEndDateTime ? Date.parse(test.scheduledEndDateTime) : null;
+      const now = Date.now();
+      if (Number.isFinite(start) && now < start) {
+        res.status(403).json({ success: false, error: 'This test has not started yet.' });
+        return;
+      }
+      if (end !== null && Number.isFinite(end) && now > end) {
+        res.status(403).json({ success: false, error: 'The test access window has closed.' });
+        return;
+      }
+    }
 
-    const questionSnap = await db.collection('tests').doc(testId).collection('questions').orderBy('order').get();
+    const questionSnap = await db.collection('tests').doc(testId).collection('questions').orderBy('order').limit(500).get();
     const questions = questionSnap.docs.map((question) => {
       const data = question.data();
       return {
@@ -313,12 +352,8 @@ export const submitCbtTest = onRequest({ cors: true }, async (req, res) => {
       }
     }
 
+    if (!(await authorizeStudentForTest(studentContext.student, studentContext.studentDocumentId, test, res))) return;
     const studentId = String(studentContext.student.studentId || studentContext.student.id || studentContext.studentDocumentId);
-    const eligibility = await db.collection('exam_eligibility').where('studentId', '==', studentId).limit(5).get();
-    if (!eligibility.empty && eligibility.docs.some((d) => d.data().isEligible === false)) {
-      res.status(403).json({ success: false, error: 'Exam eligibility is restricted. Please contact the accounts office.' });
-      return;
-    }
 
     const questionSnap = await db.collection('tests').doc(testId).collection('questions').orderBy('order').get();
     if (questionSnap.empty) {
@@ -386,7 +421,8 @@ export const submitCbtTest = onRequest({ cors: true }, async (req, res) => {
     const batchId = String(studentContext.student.batchId || studentContext.student.academicBatch || studentContext.student.batch || '');
 
     const submissionRef = db.collection('test_submissions').doc(`${encodeURIComponent(testId)}_${studentContext.decoded.uid}`);
-    await submissionRef.create({
+    const resultRef = db.collection('results').doc(`cbt_${encodeURIComponent(testId)}_${studentContext.decoded.uid}`);
+    const submissionData = {
       testId,
       testTitle: String(test.title || 'CBT Examination'),
       studentUid: studentContext.decoded.uid,
@@ -403,9 +439,8 @@ export const submitCbtTest = onRequest({ cors: true }, async (req, res) => {
       skippedAnswers: skipped,
       answers: detailedAnswers,
       submittedAt: admin.firestore.FieldValue.serverTimestamp()
-    });
-
-    await db.collection('results').add({
+    };
+    const resultData = {
       testId,
       studentUid: studentContext.decoded.uid,
       studentId,
@@ -419,6 +454,12 @@ export const submitCbtTest = onRequest({ cors: true }, async (req, res) => {
       percentage,
       date: new Date().toISOString().split('T')[0],
       createdAt: admin.firestore.FieldValue.serverTimestamp()
+    };
+    await db.runTransaction(async (transaction) => {
+      const existing = await transaction.get(submissionRef);
+      if (existing.exists) throw new Error('already exists');
+      transaction.create(submissionRef, submissionData);
+      transaction.create(resultRef, resultData);
     });
 
     res.status(200).json({ success: true, submissionId: submissionRef.id });
