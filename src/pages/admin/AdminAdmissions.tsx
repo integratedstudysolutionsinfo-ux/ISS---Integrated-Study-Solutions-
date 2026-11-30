@@ -7,7 +7,7 @@ import CreateCredentialsModal from '../../components/admin/CreateCredentialsModa
 import EditAdmissionApplicationModal from '../../components/admin/EditAdmissionApplicationModal';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
 import { UserPlus, Eye, CheckCircle, XCircle, Loader2, User, FileDown, ShieldCheck, Edit3 } from 'lucide-react';
-import { generateStudentDossierPdf } from '../../utils/studentDossierPdfGenerator';
+import { generateStudentDossierPdf, generateAdmissionApplicationPdf } from '../../utils/studentDossierPdfGenerator';
 import DocketIdBadge from '../../components/common/DocketIdBadge';
 import { matchesDocketSearch } from '../../utils/docketIdFormatter';
 
@@ -64,6 +64,16 @@ export default function AdminAdmissions() {
     } catch (err) {
       console.error("Error rejecting application:", err);
       setToast({ type: 'error', text: 'Failed to reject application.' });
+    }
+  };
+
+  const handleDownloadFullApplication = async (row: any) => {
+    try {
+      await generateAdmissionApplicationPdf(row);
+      setToast({ type: 'success', text: 'Complete admission application PDF generated.' });
+    } catch (err) {
+      console.error('Error generating full application PDF:', err);
+      setToast({ type: 'error', text: 'Failed to generate complete application PDF.' });
     }
   };
 
@@ -206,8 +216,15 @@ export default function AdminAdmissions() {
           >
             <Eye className="w-3.5 h-3.5" /> Review
           </button>
+          <button
+            onClick={() => handleDownloadFullApplication(row)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold rounded-xl text-xs transition-colors cursor-pointer border border-emerald-200"
+            title="Download complete submitted admission application and undertaking as PDF"
+          >
+            <FileDown className="w-3.5 h-3.5" /> Full PDF
+          </button>
           <button 
-            onClick={() => setEditingApp(row)}
+            onClick={() => setEditingApp(row)
             className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-xs transition-colors cursor-pointer border border-slate-300"
             title="Edit admission form fields and records"
           >
