@@ -205,6 +205,13 @@ async function requireStudentFromRequest(req: any, res: any) {
   }
 
   let studentDoc = await db.collection('students').doc(decoded.uid).get();
+  if (!studentDoc.exists) {
+    const matchByUserId = await db.collection('students')
+      .where('userId', '==', decoded.uid)
+      .limit(1)
+      .get();
+    if (!matchByUserId.empty) studentDoc = matchByUserId.docs[0];
+  }
   if (!studentDoc.exists && decoded.email) {
     const matchByEmail = await db.collection('students')
       .where('email', '==', String(decoded.email).toLowerCase())
