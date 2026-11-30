@@ -351,8 +351,9 @@ export default function AdmissionForm() {
       setErrorMsg('Please upload your passport-size photograph on a plain white background before submitting. Female applicants may wear niqab in their photograph.');
       return;
     }
+    const requiresCadetIdentityDocs = (userData?.admissionPathway || userData?.admissionType || 'cadet_college') !== 'regular_coaching';
     const requiredIdentityDocs = ["fatherCnicFrontDoc","fatherCnicBackDoc","motherCnicFrontDoc","motherCnicBackDoc","studentBFormDoc"];
-    const missingIdentityDoc = requiredIdentityDocs.find(id => !uploadedDocs[id] || uploadingSlots[id]);
+    const missingIdentityDoc = requiresCadetIdentityDocs ? requiredIdentityDocs.find(id => !uploadedDocs[id] || uploadingSlots[id]) : undefined;
     if (missingIdentityDoc) {
       const labels: Record<string, string> = { fatherCnicFrontDoc: 'Father CNIC front side', fatherCnicBackDoc: 'Father CNIC back side', motherCnicFrontDoc: 'Mother CNIC front side', motherCnicBackDoc: 'Mother CNIC back side', studentBFormDoc: 'Student B-Form / CRC' };
       setErrorMsg(`Please upload the mandatory ${labels[missingIdentityDoc]}.`);
@@ -378,6 +379,8 @@ export default function AdmissionForm() {
         password: formData.password || undefined,
         course: formData.course,
         programId: formData.programId,
+        admissionPathway: userData?.admissionPathway || userData?.admissionType || 'cadet_college',
+        admissionType: userData?.admissionPathway || userData?.admissionType || 'cadet_college',
         shiftPreference: formData.shiftPreference,
         message: formData.message,
         // Map legacy slots for backward compatibility
@@ -902,6 +905,7 @@ export default function AdmissionForm() {
             </div>
 
 
+            {(userData?.admissionPathway || userData?.admissionType || 'cadet_college') !== 'regular_coaching' && (
             <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
               <div><h5 className="text-xs font-black text-slate-900">Mandatory Identity Documents <span className="text-rose-600">*</span></h5><p className="text-[11px] text-slate-600 mt-1">Upload clear front and back images separately. All five files are required before submission (JPG, PNG, WEBP or PDF; maximum 10 MB each).</p></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -915,6 +919,8 @@ export default function AdmissionForm() {
                 ))}
               </div>
             </div>
+            )}
+
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {docRequirements.filter(slot => !['photo', 'candidateCnicDoc', 'parentCnicDoc'].includes(slot.id)).map((slot, index) => {
