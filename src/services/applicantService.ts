@@ -403,36 +403,34 @@ export function subscribeToApplicantAdmissions(
   applicantCnic: string,
   callback: (apps: AdmissionApplication[]) => void
 ): () => void {
-  const colRef = collection(db, 'admission_applications');
-  const cleanEmail = (applicantEmail || '').toLowerCase().trim();
-  const cleanCnic = formatCnic(applicantCnic || '');
+  // Never subscribe to the entire private admissions collection and filter in the browser.
+  // Firestore rules cannot authorize client-side filtering of other applicants' records.
+  if (!applicantUid) {
+    callback([]);
+    return () => undefined;
+  }
+
+  const q = query(
+    collection(db, 'admission_applications'),
+    where('applicantUid', '==', applicantUid)
+  );
 
   return onSnapshot(
-    colRef,
+    q,
     (snapshot) => {
-      const all = snapshot.docs.map(d => ({
+      const applications = snapshot.docs.map(d => ({
         id: d.id,
         ...d.data()
       } as AdmissionApplication));
-
-      const filtered = all.filter(a => {
-        if (applicantUid && a.applicantUid === applicantUid) return true;
-        if (cleanEmail && a.email?.toLowerCase().trim() === cleanEmail) return true;
-        if (cleanCnic && a.cnic && cleanCnicDigits(a.cnic) === cleanCnicDigits(cleanCnic)) return true;
-        return false;
-      });
-
-      // Sort by submittedAt desc
-      filtered.sort((a, b) => {
+      applications.sort((a, b) => {
         const tA = a.submittedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0;
         const tB = b.submittedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0;
         return tB - tA;
       });
-
-      callback(filtered);
+      callback(applications);
     },
     (err) => {
-      console.error("Applicant admissions subscription error:", err);
+      console.error('Applicant admissions subscription error:', err);
       callback([]);
     }
   );
