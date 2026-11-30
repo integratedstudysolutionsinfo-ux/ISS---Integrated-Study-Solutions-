@@ -19,7 +19,8 @@
   },
   "devDependencies": {
     "firebase-functions-test": "^3.1.0",
-    "typescript": "^5.0.0"
+    "typescript": "^5.0.0",
+    "@types/nodemailer": "^6.4.17"
   },
   "private": true
 }
