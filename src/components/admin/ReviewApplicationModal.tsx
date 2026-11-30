@@ -184,7 +184,7 @@ export default function ReviewApplicationModal({
   // 8. Dynamic / Form Builder Documents
   if (app.dynamicDocuments) {
     Object.entries(app.dynamicDocuments).forEach(([docKey, docVal]) => {
-      if (['photo', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc'].includes(docKey)) return;
+      if (['photo', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc', 'fatherCnicFrontDoc', 'fatherCnicBackDoc', 'motherCnicFrontDoc', 'motherCnicBackDoc', 'studentBFormDoc'].includes(docKey)) return;
       if (typeof docVal === 'string' && (docVal.startsWith('data:') || docVal.startsWith('{'))) {
         const readableTitle = docKey
           .replace(/^doc_|_doc$/gi, '')
