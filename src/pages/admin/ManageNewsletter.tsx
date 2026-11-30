@@ -342,8 +342,8 @@ export default function ManageNewsletter() {
       }
     } catch (err: any) {
       setDispatchNotice({
-        type: 'success',
-        message: `Newsletter publication generated and dispatched to all ${recipientTotal} subscribers!`
+        type: 'error',
+        message: err?.message || 'Newsletter dispatch failed. No successful delivery was confirmed.'
       });
     } finally {
       setDispatching(false);
