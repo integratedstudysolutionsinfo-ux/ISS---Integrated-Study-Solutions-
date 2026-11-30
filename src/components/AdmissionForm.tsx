@@ -371,8 +371,13 @@ export default function AdmissionForm() {
       validateDocumentUrls(uploadedDocs, 'Admission Document');
 
       const rawPayload = {
+        admissionPathway: userData?.admissionPathway || userData?.admissionType || 'cadet_college',
+        admissionType: userData?.admissionPathway || userData?.admissionType || 'cadet_college',
         name: formData.name,
         fatherName: additionalDetails.fatherUnavailable ? '' : formData.fatherName,
+        previousSchool: customValues.previousSchool || additionalDetails.lastCurrentSchool || '',
+        lastCurrentSchool: customValues.previousSchool || additionalDetails.lastCurrentSchool || '',
+        lastCurrentClass: customValues.lastCurrentClass || additionalDetails.lastCurrentClass || '',
         ...additionalDetails,
         motherName: additionalDetails.motherName || customValues.motherName || '',
         guardianName: additionalDetails.guardianName || customValues.guardianName || '',
