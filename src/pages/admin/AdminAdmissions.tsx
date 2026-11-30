@@ -224,7 +224,7 @@ export default function AdminAdmissions() {
             <FileDown className="w-3.5 h-3.5" /> Full PDF
           </button>
           <button 
-            onClick={() => setEditingApp(row)
+            onClick={() => setEditingApp(row)}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-xs transition-colors cursor-pointer border border-slate-300"
             title="Edit admission form fields and records"
           >
