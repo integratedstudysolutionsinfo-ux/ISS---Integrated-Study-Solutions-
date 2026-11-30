@@ -122,7 +122,7 @@ service cloud.firestore {
 
     // Student and teacher rosters are private; staff administers them.
     match /students/{id} {
-      allow read: if isAdmin() || isRecordOwner(resource.data);
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == id) || isRecordOwner(resource.data);
       allow create, update, delete: if isAdmin();
     }
     match /teachers/{id} {
