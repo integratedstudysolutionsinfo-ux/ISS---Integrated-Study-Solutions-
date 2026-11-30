@@ -128,9 +128,11 @@ export default function EditAdmissionApplicationModal({
 
     try {
       const updatedFields: Partial<AdmissionApplication> = {
+        ...additionalDetails,
         fullName: fullName.trim(),
         name: fullName.trim(),
         fatherName: additionalDetails.fatherUnavailable ? '' : fatherName.trim(),
+        fatherUnavailable: Boolean(additionalDetails.fatherUnavailable),
         motherName: additionalDetails.motherName ?? motherName.trim(),
         fatherUnavailable: Boolean(additionalDetails.fatherUnavailable),
         dob,
@@ -169,7 +171,6 @@ export default function EditAdmissionApplicationModal({
         emergencyContactRelation: (additionalDetails.emergencyContactRelation ?? emergencyContactRelation).trim(),
         emergencyContactPhone: (additionalDetails.emergencyContactPhone ?? emergencyContactPhone).trim(),
 
-        ...additionalDetails,
         // Additional
         feeChallanNo: feeChallanNo.trim(),
         feeBankName,
