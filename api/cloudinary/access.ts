@@ -64,19 +64,25 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     let asset: Record<string, unknown> | null = null;
     const applicationId = typeof body.applicationId === 'string' ? body.applicationId.trim() : '';
+    const scholarshipRegistrationId = typeof body.scholarshipRegistrationId === 'string' ? body.scholarshipRegistrationId.trim() : '';
     const field = typeof body.field === 'string' ? body.field : '';
 
-    if (applicationId) {
+    if (applicationId || scholarshipRegistrationId) {
       if (!/^[A-Za-z0-9_-]{1,150}$/.test(applicationId) ||
           (!STANDARD_FIELDS.has(field) && !/^[A-Za-z0-9_-]{1,100}$/.test(field))) {
         return reply(res, 400, { error: 'Invalid document reference.' });
       }
-      const applicationSnap = await adminDb.collection('admission_applications').doc(applicationId).get();
+      const collectionName = scholarshipRegistrationId ? 'scholarship_registrations' : 'admission_applications';
+      const recordId = scholarshipRegistrationId || applicationId;
+      if (!/^[A-Za-z0-9_-]{1,150}$/.test(recordId)) return reply(res, 400, { error: 'Invalid document reference.' });
+      const applicationSnap = await adminDb.collection(collectionName).doc(recordId).get();
       if (!applicationSnap.exists) return reply(res, 404, { error: 'Document not found.' });
       const application = applicationSnap.data() || {};
       const isApplicant = application.applicantUid === decoded.uid;
       if (!isAdmin && !isApplicant) return reply(res, 404, { error: 'Document not found.' });
-      const rawValue = STANDARD_FIELDS.has(field) ? application[field] : application.dynamicDocuments?.[field];
+      const rawValue = scholarshipRegistrationId
+        ? (field === 'photoBase64' || field === 'applicantPhotoUrl' ? application.applicantPhotoUrl : application[field])
+        : (STANDARD_FIELDS.has(field) ? application[field] : application.dynamicDocuments?.[field]);
       if (typeof rawValue !== 'string') return reply(res, 404, { error: 'Document not found.' });
       try { asset = JSON.parse(rawValue) as Record<string, unknown>; }
       catch { return reply(res, 404, { error: 'Document reference is invalid.' }); }
