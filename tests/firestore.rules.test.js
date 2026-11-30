@@ -292,6 +292,10 @@ test('applicant can select an admission pathway once, but cannot switch it later
 
 test('Regular Coaching submission requires only a passport photograph', async () => {
   const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(updateDoc(doc(db, 'users/applicant-a'), {
+    admissionPathway: 'regular_coaching',
+    admissionType: 'regular_coaching'
+  }));
   await assertSucceeds(setDoc(doc(db, 'admission_applications/regular-coaching'), {
     applicantUid: 'applicant-a',
     status: 'verification_pending',
@@ -306,6 +310,10 @@ test('Regular Coaching submission requires only a passport photograph', async ()
 
 test('Cadet College submission is rejected unless all five identity documents are attached', async () => {
   const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(updateDoc(doc(db, 'users/applicant-a'), {
+    admissionPathway: 'cadet_college',
+    admissionType: 'cadet_college'
+  }));
   const base = {
     applicantUid: 'applicant-a',
     status: 'verification_pending',
