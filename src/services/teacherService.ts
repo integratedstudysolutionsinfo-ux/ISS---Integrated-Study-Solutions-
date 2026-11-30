@@ -65,10 +65,8 @@ export async function teacherFetchAssignedCourses(courseIds?: string[]): Promise
       }
     }
 
-    if (courseIds && courseIds.length > 0) {
-      return allCourses.filter(c => courseIds.includes(c.id));
-    }
-    return allCourses;
+    if (!courseIds || courseIds.length === 0) return [];
+    return allCourses.filter(c => courseIds.includes(c.id));
   } catch (err) {
     console.error('Error fetching assigned courses:', err);
     return [];
@@ -77,13 +75,10 @@ export async function teacherFetchAssignedCourses(courseIds?: string[]): Promise
 
 export async function teacherFetchTests(teacherId: string): Promise<TeacherTest[]> {
   try {
-    const snap = await getDocs(collection(db, 'tests'));
+    if (!teacherId) return [];
+    const snap = await getDocs(query(collection(db, 'tests'), where('createdByTeacherId', '==', teacherId)));
     if (!snap.empty) {
-      const tests = snap.docs.map(d => ({ id: d.id, ...d.data() } as TeacherTest));
-      if (teacherId) {
-        return tests.filter(t => !t.createdByTeacherId || t.createdByTeacherId === teacherId);
-      }
-      return tests;
+      return snap.docs.map(d => ({ id: d.id, ...d.data() } as TeacherTest));
     }
     return [];
   } catch (err) {
@@ -114,15 +109,12 @@ export async function teacherDeleteTest(testId: string): Promise<void> {
 
 export async function teacherFetchEnrolledStudents(courseId: string): Promise<StudentProfile[]> {
   try {
-    const snap = await getDocs(collection(db, 'students'));
-    if (!snap.empty) {
-      const all = snap.docs.map(d => ({ studentId: d.id, ...d.data() } as StudentProfile));
-      if (courseId) {
-        return all.filter(s => !s.courseIds || s.courseIds.includes(courseId));
-      }
-      return all;
-    }
-    return [];
+    if (!courseId) return [];
+    const snap = await getDocs(query(
+      collection(db, 'students'),
+      where('courseIds', 'array-contains', courseId)
+    ));
+    return snap.docs.map(d => ({ studentId: d.id, ...d.data() } as StudentProfile));
   } catch (err) {
     return [];
   }
@@ -166,15 +158,12 @@ export async function teacherSaveBatchResults(
 
 export async function teacherFetchAnnouncements(teacherId: string): Promise<TeacherAnnouncement[]> {
   try {
-    const snap = await getDocs(collection(db, 'announcements'));
-    if (!snap.empty) {
-      const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as TeacherAnnouncement));
-      if (teacherId) {
-        return all.filter(a => a.teacherId === teacherId || a.courseId);
-      }
-      return all;
-    }
-    return [];
+    if (!teacherId) return [];
+    const snap = await getDocs(query(
+      collection(db, 'announcements'),
+      where('teacherId', '==', teacherId)
+    ));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() } as TeacherAnnouncement));
   } catch (err) {
     return [];
   }
@@ -202,11 +191,12 @@ export async function teacherDeleteAnnouncement(id: string): Promise<void> {
 
 export async function teacherFetchInquiries(assignedCourseIds?: string[]): Promise<Inquiry[]> {
   try {
-    const snap = await getDocs(collection(db, 'inquiries'));
-    if (!snap.empty) {
-      return snap.docs.map(d => ({ id: d.id, ...d.data() } as Inquiry));
-    }
-    return [];
+    if (!assignedCourseIds || assignedCourseIds.length === 0) return [];
+    const snap = await getDocs(query(
+      collection(db, 'inquiries'),
+      where('courseId', 'in', assignedCourseIds.slice(0, 30))
+    ));
+    return snap.docs.map(d => ({ id: d.id, ...d.data() } as Inquiry));
   } catch (err) {
     return [];
   }
