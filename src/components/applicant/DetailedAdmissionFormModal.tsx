@@ -13,7 +13,7 @@ import {
   cleanCnicDigits 
 } from '../../services/applicantService';
 import imageCompression from 'browser-image-compression';
-import { uploadFileDirectToStorage } from '../../services/directUploadService';
+import { uploadFileToCloudinary, serializeCloudinaryAsset } from '../../services/cloudinaryUploadService';
 import { validateImageFileSize } from '../../utils/imageValidation';
 import { sanitizeFirestorePayload, validateDocumentUrls } from '../../utils/firestoreSanitizer';
 import DocumentViewerModal from '../common/DocumentViewerModal';
@@ -242,13 +242,13 @@ export default function DetailedAdmissionFormModal({
 
         // Ensure document references are strictly HTTPS URLs or empty strings, never raw File/Blob objects
         const docPayload = {
-          photoBase64: typeof photoBase64 === 'string' && photoBase64.startsWith('http') ? photoBase64 : '',
-          candidateCnicDoc: typeof candidateCnicDoc === 'string' && candidateCnicDoc.startsWith('http') ? candidateCnicDoc : '',
-          parentCnicDoc: typeof parentCnicDoc === 'string' && parentCnicDoc.startsWith('http') ? parentCnicDoc : '',
-          lastExamDmcDoc: typeof lastExamDmcDoc === 'string' && lastExamDmcDoc.startsWith('http') ? lastExamDmcDoc : '',
-          slcDoc: typeof slcDoc === 'string' && slcDoc.startsWith('http') ? slcDoc : '',
-          feeChallanDoc: typeof feeChallanDoc === 'string' && feeChallanDoc.startsWith('http') ? feeChallanDoc : '',
-          nocEquivalenceDoc: typeof nocEquivalenceDoc === 'string' && nocEquivalenceDoc.startsWith('http') ? nocEquivalenceDoc : ''
+          photoBase64: typeof photoBase64 === 'string' && (photoBase64.startsWith('http') || photoBase64.startsWith('{')) ? photoBase64 : '',
+          candidateCnicDoc: typeof candidateCnicDoc === 'string' && (candidateCnicDoc.startsWith('http') || candidateCnicDoc.startsWith('{')) ? candidateCnicDoc : '',
+          parentCnicDoc: typeof parentCnicDoc === 'string' && (parentCnicDoc.startsWith('http') || parentCnicDoc.startsWith('{')) ? parentCnicDoc : '',
+          lastExamDmcDoc: typeof lastExamDmcDoc === 'string' && (lastExamDmcDoc.startsWith('http') || lastExamDmcDoc.startsWith('{')) ? lastExamDmcDoc : '',
+          slcDoc: typeof slcDoc === 'string' && (slcDoc.startsWith('http') || slcDoc.startsWith('{')) ? slcDoc : '',
+          feeChallanDoc: typeof feeChallanDoc === 'string' && (feeChallanDoc.startsWith('http') || feeChallanDoc.startsWith('{')) ? feeChallanDoc : '',
+          nocEquivalenceDoc: typeof nocEquivalenceDoc === 'string' && (nocEquivalenceDoc.startsWith('http') || nocEquivalenceDoc.startsWith('{')) ? nocEquivalenceDoc : ''
         };
 
         // Guard against raw File or Blob objects
@@ -370,18 +370,21 @@ export default function DetailedAdmissionFormModal({
     setCompressingSlot(slotTitle);
 
     try {
-      const folder = user?.uid || cleanCnicDigits(cnic) || 'candidate_' + (draftId || Date.now());
-      const result = await uploadFileDirectToStorage(
+      if (!user?.uid) {
+        throw new Error('Please sign in before uploading admission documents.');
+      }
+      const result = await uploadFileToCloudinary(
         file,
-        slotKey,
-        folder,
+        'admission',
+        user.uid,
         (percent) => {
           setUploadProgress(prev => ({ ...prev, [slotKey]: percent }));
           if (percent > 20) setCompressingSlot(null);
-        }
+        },
+        10
       );
-      // Directly persist secure download URL in state
-      setter(result.downloadUrl);
+      // Store only private Cloudinary metadata, never a public delivery URL.
+      setter(serializeCloudinaryAsset(result));
     } catch (err: any) {
       console.error(`Error uploading ${slotTitle}:`, err);
       setFormError(err.message || `Failed to upload ${slotTitle}. Please check your internet connection.`);
