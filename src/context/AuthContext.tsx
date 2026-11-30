@@ -67,6 +67,9 @@ async function resolveAndHealUserRole(
     if (userDoc.exists()) {
       const data = userDoc.data();
       const role = data?.role;
+      if (data?.status === 'suspended') {
+        throw new Error('This account is suspended. Contact Administration.');
+      }
       if (role && ['admin', 'teacher', 'student', 'applicant'].includes(role)) {
         const isMaster = email === 'integratedstudysolutionsinfo@gmail.com' || email === 'niaz.muhammad758@gmail.com';
         const uData: UserData = {
@@ -132,6 +135,7 @@ async function resolveAndHealUserRole(
     const studentDirect = await getDoc(doc(db, 'students', user.uid));
     if (studentDirect.exists()) {
       const sData = studentDirect.data();
+      if (sData.uid === user.uid || sData.userId === user.uid) {
       const uData: UserData = {
         uid: user.uid,
         email: user.email || sData.email || email,
@@ -140,13 +144,15 @@ async function resolveAndHealUserRole(
         createdAt: new Date()
       };
       return uData;
+      }
     }
 
     if (email && user.emailVerified) {
       const studentQuery = query(collection(db, 'students'), where('email', '==', email));
       const studentSnap = await getDocs(studentQuery);
-      if (!studentSnap.empty) {
-        const sData = studentSnap.docs[0].data();
+      const ownedStudent = studentSnap.docs.find(d => d.data().uid === user.uid || d.data().userId === user.uid);
+      if (ownedStudent) {
+        const sData = ownedStudent.data();
         const uData: UserData = {
           uid: user.uid,
           email: user.email || sData.email || email,
@@ -166,6 +172,7 @@ async function resolveAndHealUserRole(
     const teacherDirect = await getDoc(doc(db, 'teachers', user.uid));
     if (teacherDirect.exists()) {
       const tData = teacherDirect.data();
+      if (tData.uid === user.uid) {
       const uData: UserData = {
         uid: user.uid,
         email: user.email || tData.email || email,
@@ -174,13 +181,15 @@ async function resolveAndHealUserRole(
         createdAt: new Date()
       };
       return uData;
+      }
     }
 
     if (email && user.emailVerified) {
       const teacherQuery = query(collection(db, 'teachers'), where('email', '==', email));
       const teacherSnap = await getDocs(teacherQuery);
-      if (!teacherSnap.empty) {
-        const tData = teacherSnap.docs[0].data();
+      const ownedTeacher = teacherSnap.docs.find(d => d.data().uid === user.uid);
+      if (ownedTeacher) {
+        const tData = ownedTeacher.data();
         const uData: UserData = {
           uid: user.uid,
           email: user.email || tData.email || email,
