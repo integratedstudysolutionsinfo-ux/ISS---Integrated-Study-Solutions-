@@ -450,11 +450,11 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     function validScholarshipRegistrationCreate() {
-      return request.resource.data.keys().hasNone([
+      return !request.resource.data.keys().hasAny([
           'reviewedBy', 'reviewedAt', 'adminNotes', 'assignedRollNo',
           'rollNumberAssignedBy', 'isAdmin', 'isSuperAdmin',
           'scholarshipDecision', 'awardPercentage', 'awardNotes',
-          'decisionUpdatedAt', 'isRollNumberPublished', 'publishedAt'
+          'decisionUpdatedAt', 'publishedAt'
         ]) &&
         request.resource.data.keys().hasAll([
           'studentName', 'fatherName', 'cnic', 'phone', 'testId',
