@@ -236,6 +236,8 @@ export async function registerApplicantAndSubmitAdmission(
   const userRef = doc(db, 'users', uid);
   const existingUserDoc = await getDoc(userRef);
   const applicantProfileUpdate: Record<string, any> = {
+    admissionPathway: payload.admissionPathway || 'cadet_college',
+    admissionType: payload.admissionPathway || 'cadet_college',
     displayName: payload.name.trim(),
     fullName: payload.name.trim(),
     fatherName: payload.fatherName.trim(),
@@ -274,6 +276,8 @@ export async function registerApplicantAndSubmitAdmission(
     id: appRef.id,
     docketNumber: docketNumber,
     applicantUid: uid,
+    admissionPathway: payload.admissionPathway || 'cadet_college',
+    admissionType: payload.admissionPathway || 'cadet_college',
     fullName: payload.name.trim(),
     name: payload.name.trim(),
     fatherName: payload.fatherName.trim(),
