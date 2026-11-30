@@ -97,6 +97,12 @@ test('students cannot promote themselves to administrator', async () => {
   await assertFails(updateDoc(doc(db, 'users/student-a'), {
     isSuperAdmin: true
   }));
+  await assertFails(updateDoc(doc(db, 'users/student-a'), {
+    enrollmentStatus: 'admitted'
+  }));
+  await assertFails(updateDoc(doc(db, 'users/student-a'), {
+    assignedCourseIds: ['course-a']
+  }));
 });
 
 test('students can read published tests but not drafts or answer-key documents', async () => {
@@ -174,5 +180,21 @@ test('anonymous users cannot inject arbitrary admission application fields', asy
     isSuperAdmin: true,
     applicantUid: 'victim',
     fullName: 'Injected'
+  }));
+});
+
+
+test('applicants can create a minimal owned draft but cannot create a privileged profile', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(setDoc(doc(db, 'admission_applications/new-draft'), {
+    applicantUid: 'applicant-a',
+    status: 'draft',
+    currentStep: 1,
+    updatedAt: new Date()
+  }));
+  await assertFails(setDoc(doc(db, 'admission_applications/forged-draft'), {
+    applicantUid: 'applicant-a',
+    status: 'admitted',
+    isSuperAdmin: true
   }));
 });
