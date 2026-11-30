@@ -4,7 +4,6 @@ import PDFDocument from 'pdfkit';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import http from 'http';
 import https from 'https';
 import dotenv from 'dotenv';
 import { adminDb, adminAuth } from './firebaseAdmin.js';
@@ -59,32 +58,59 @@ const isValidEmail = (email) => {
 /**
  * Helper: Asynchronously download an image buffer from a URL with timeout
  */
-const fetchImageBuffer = (url) => {
+const ALLOWED_NEWSLETTER_IMAGE_HOSTS = new Set([
+  'images.unsplash.com',
+  'images.pexels.com',
+  'res.cloudinary.com',
+  'storage.googleapis.com',
+  'firebasestorage.googleapis.com',
+  'lh3.googleusercontent.com'
+]);
+
+const fetchImageBuffer = (url, redirectCount = 0) => {
   return new Promise((resolve) => {
-    if (!url || typeof url !== 'string' || !url.startsWith('http')) {
+    if (!url || typeof url !== 'string' || redirectCount > 3) return resolve(null);
+
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch (error) {
+      return resolve(null);
+    }
+
+    // Only fetch HTTPS images from known public image/CDN hosts. This blocks
+    // localhost, private-network, metadata-service and arbitrary redirect SSRF.
+    if (parsed.protocol !== 'https:' || !ALLOWED_NEWSLETTER_IMAGE_HOSTS.has(parsed.hostname)) {
       return resolve(null);
     }
 
     try {
-      const client = url.startsWith('https') ? https : http;
-      const request = client.get(url, { timeout: 4000 }, (response) => {
+      const request = https.get(parsed, { timeout: 4000 }, (response) => {
         if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-          return fetchImageBuffer(response.headers.location).then(resolve);
+          const nextUrl = new URL(response.headers.location, parsed).toString();
+          response.resume();
+          return fetchImageBuffer(nextUrl, redirectCount + 1).then(resolve);
         }
 
-        if (response.statusCode !== 200) {
+        if (response.statusCode !== 200 || !String(response.headers['content-type'] || '').toLowerCase().startsWith('image/')) {
+          response.resume();
           return resolve(null);
         }
 
         const chunks = [];
-        response.on('data', (chunk) => chunks.push(chunk));
+        let totalBytes = 0;
+        response.on('data', (chunk) => {
+          totalBytes += chunk.length;
+          if (totalBytes > 5 * 1024 * 1024) {
+            request.destroy();
+            resolve(null);
+            return;
+          }
+          chunks.push(chunk);
+        });
         response.on('end', () => {
           const buffer = Buffer.concat(chunks);
-          if (buffer && buffer.length > 100) {
-            resolve(buffer);
-          } else {
-            resolve(null);
-          }
+          resolve(buffer.length > 100 ? buffer : null);
         });
         response.on('error', () => resolve(null));
       });
@@ -93,9 +119,8 @@ const fetchImageBuffer = (url) => {
         request.destroy();
         resolve(null);
       });
-
       request.on('error', () => resolve(null));
-    } catch (e) {
+    } catch (error) {
       resolve(null);
     }
   });
