@@ -8,12 +8,10 @@ import {
 import { 
   doc, 
   getDoc, 
-  setDoc, 
   collection, 
   query, 
   where, 
   getDocs,
-  serverTimestamp 
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { AdminPermissions, DEFAULT_ALL_PERMISSIONS } from '../services/adminManagementService';
@@ -58,7 +56,6 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
  */
 async function resolveAndHealUserRole(
   user: FirebaseUser, 
-  _targetRoleHint?: 'applicant' | 'student' | 'teacher' | 'admin'
 ): Promise<UserData> {
   const userDocRef = doc(db, 'users', user.uid);
   const email = (user.email || '').toLowerCase().trim();
@@ -112,8 +109,7 @@ async function resolveAndHealUserRole(
   const isDirector = email === 'niaz.muhammad758@gmail.com';
   const isAdminEmail = 
     isDirector ||
-    email === 'integratedstudysolutionsinfo@gmail.com' ||
-    false;
+    email === 'integratedstudysolutionsinfo@gmail.com';
 
   if (isAdminEmail) {
     const isMaster = email === 'integratedstudysolutionsinfo@gmail.com' || email === 'niaz.muhammad758@gmail.com';
