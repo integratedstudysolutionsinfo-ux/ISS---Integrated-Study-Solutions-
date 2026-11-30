@@ -10,7 +10,9 @@ export interface DocumentViewerModalProps {
   isOpen: boolean;
   onClose: () => void;
   documentTitle: string;
-  documentUrl?: string; // base64 or URL
+  documentUrl?: string; // base64, URL, or private Cloudinary metadata
+  applicationId?: string;
+  documentField?: string;
   applicantName?: string;
   applicantCnic?: string;
   documentDate?: string;
@@ -21,6 +23,8 @@ export default function DocumentViewerModal({
   onClose,
   documentTitle,
   documentUrl,
+  applicationId,
+  documentField,
   applicantName,
   applicantCnic,
   documentDate
@@ -44,7 +48,7 @@ export default function DocumentViewerModal({
     }
     const resolve = async () => {
       const user = auth.currentUser;
-      if (!user || user.uid !== asset.ownerUid) {
+      if (!user || (!applicationId && user.uid !== asset.ownerUid)) {
         if (active) setAccessError('Sign in with the account that uploaded this document to view it.');
         return;
       }
@@ -54,7 +58,7 @@ export default function DocumentViewerModal({
         const response = await fetch('/api/cloudinary/access', {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ asset }),
+          body: JSON.stringify(applicationId && documentField ? { applicationId, field: documentField } : { asset }),
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.error || 'Unable to open this private document.');
@@ -67,7 +71,7 @@ export default function DocumentViewerModal({
     };
     void resolve();
     return () => { active = false; };
-  }, [isOpen, documentUrl]);
+  }, [isOpen, documentUrl, applicationId, documentField]);
 
   if (!isOpen || !documentUrl) return null;
 
