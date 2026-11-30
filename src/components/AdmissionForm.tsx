@@ -167,7 +167,7 @@ export default function AdmissionForm() {
           setCourses(list);
           const urlParams = new URLSearchParams(window.location.search);
           const requestedProgram = urlParams.get('program') || urlParams.get('course');
-          let matched = list[0];
+          let matched = isRegularCoachingApplicant ? undefined : list[0];
           if (requestedProgram) {
             const found = list.find(c => 
               (c.title && c.title.toLowerCase() === requestedProgram.toLowerCase()) ||
@@ -189,7 +189,7 @@ export default function AdmissionForm() {
             (cSnap) => {
               const cList = cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
               setCourses(cList);
-              if (cList.length > 0) {
+              if (cList.length > 0 && !isRegularCoachingApplicant) {
                 setFormData(prev => ({ 
                   ...prev, 
                   course: prev.course || cList[0]?.title || cList[0]?.name || '',
@@ -206,7 +206,7 @@ export default function AdmissionForm() {
       unsubPrograms();
       unsubCourses();
     };
-  }, []);
+  }, [isRegularCoachingApplicant]);
 
   // Direct-to-Cloud Upload Handler with client compression and real-time progress
   const handleDocUpload = async (
