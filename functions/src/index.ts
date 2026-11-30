@@ -430,3 +430,54 @@ export const submitCbtTest = onRequest({ cors: true }, async (req, res) => {
     });
   }
 });
+
+
+/**
+ * One-time owner-only cleanup of legacy plaintext temporary administrator passwords.
+ * Run only after backing up the users collection.
+ */
+export const purgeLegacyPendingPasswords = onRequest({ cors: true }, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).json({ success: false, error: 'Method not allowed.' });
+    return;
+  }
+  try {
+    const header = req.headers.authorization || '';
+    const match = header.match(/^Bearer\\s+(.+)$/i);
+    if (!match) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+
+    const actor = await admin.auth().verifyIdToken(match[1], true);
+    const ownerEmails = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com'];
+    if (!actor.email_verified || !ownerEmails.includes(String(actor.email || '').toLowerCase())) {
+      res.status(403).json({ success: false, error: 'Only a verified primary owner may run this cleanup.' });
+      return;
+    }
+
+    const snapshot = await db.collection('users').get();
+    let batch = db.batch();
+    let operations = 0;
+    let removedCount = 0;
+
+    for (const userDoc of snapshot.docs) {
+      if (Object.prototype.hasOwnProperty.call(userDoc.data(), 'pending_password')) {
+        batch.update(userDoc.ref, { pending_password: admin.firestore.FieldValue.delete() });
+        operations++;
+        removedCount++;
+      }
+      if (operations >= 450) {
+        await batch.commit();
+        batch = db.batch();
+        operations = 0;
+      }
+    }
+
+    if (operations > 0) await batch.commit();
+    res.status(200).json({ success: true, removedCount });
+  } catch (error: any) {
+    console.error('[LegacyPasswordCleanup] Failed:', error.message);
+    res.status(500).json({ success: false, error: 'Legacy password cleanup failed.' });
+  }
+});
