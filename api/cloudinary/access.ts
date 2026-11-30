@@ -9,7 +9,7 @@ const OWNER_EMAILS = new Set([
   'integratedstudysolutionsinfo@gmail.com',
   'niaz.muhammad758@gmail.com',
 ]);
-const DOCUMENT_FIELDS = new Set([
+const STANDARD_FIELDS = new Set([
   'photoBase64', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc',
   'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc',
 ]);
@@ -23,6 +23,19 @@ function signParams(params: Record<string, string | number>, secret: string): st
 
 function reply(res: ApiResponse, status: number, body: unknown) {
   return res.status(status).json(body);
+}
+
+function isCloudinaryAsset(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const asset = value as Record<string, unknown>;
+  return asset.provider === 'cloudinary'
+    && asset.deliveryType === 'authenticated'
+    && typeof asset.ownerUid === 'string'
+    && typeof asset.publicId === 'string'
+    && asset.publicId.startsWith(`iss/private/${asset.ownerUid}/`)
+    && ['image', 'raw'].includes(String(asset.resourceType))
+    && typeof asset.format === 'string'
+    && /^[a-z0-9]{2,8}$/i.test(asset.format);
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
@@ -42,50 +55,51 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (!match) return reply(res, 401, { error: 'Sign in is required.' });
     const decoded = await adminAuth.verifyIdToken(match[1], true);
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
-    const applicationId = typeof body.applicationId === 'string' ? body.applicationId.trim() : '';
-    const field = typeof body.field === 'string' ? body.field : '';
-    if (!/^[A-Za-z0-9_-]{1,150}$/.test(applicationId) || (!DOCUMENT_FIELDS.has(field) && !/^[A-Za-z0-9_-]{1,100}$/.test(field))) {
-      return reply(res, 400, { error: 'Invalid document reference.' });
-    }
-
-    const applicationSnap = await adminDb.collection('admission_applications').doc(applicationId).get();
-    if (!applicationSnap.exists) return reply(res, 404, { error: 'Document not found.' });
-    const application = applicationSnap.data() || {};
     const userSnap = await adminDb.collection('users').doc(decoded.uid).get();
     const profile = userSnap.data() || {};
     const email = String(decoded.email || '').toLowerCase();
     const isOwner = decoded.email_verified === true && OWNER_EMAILS.has(email);
     const isAdmin = isOwner || (profile.role === 'admin' && profile.status !== 'suspended');
-    const isApplicant = application.applicantUid === decoded.uid;
-    if (!isAdmin && !isApplicant) return reply(res, 404, { error: 'Document not found.' });
     if (profile.status === 'suspended') return reply(res, 403, { error: 'This account is suspended.' });
 
-    const rawValue = application[field];
-    if (typeof rawValue !== 'string' || !rawValue.startsWith('{')) {
-      return reply(res, 404, { error: 'This document has not been migrated to private Cloudinary storage.' });
+    let asset: Record<string, unknown> | null = null;
+    const applicationId = typeof body.applicationId === 'string' ? body.applicationId.trim() : '';
+    const field = typeof body.field === 'string' ? body.field : '';
+
+    if (applicationId) {
+      if (!/^[A-Za-z0-9_-]{1,150}$/.test(applicationId) ||
+          (!STANDARD_FIELDS.has(field) && !/^[A-Za-z0-9_-]{1,100}$/.test(field))) {
+        return reply(res, 400, { error: 'Invalid document reference.' });
+      }
+      const applicationSnap = await adminDb.collection('admission_applications').doc(applicationId).get();
+      if (!applicationSnap.exists) return reply(res, 404, { error: 'Document not found.' });
+      const application = applicationSnap.data() || {};
+      const isApplicant = application.applicantUid === decoded.uid;
+      if (!isAdmin && !isApplicant) return reply(res, 404, { error: 'Document not found.' });
+      const rawValue = STANDARD_FIELDS.has(field) ? application[field] : application.dynamicDocuments?.[field];
+      if (typeof rawValue !== 'string') return reply(res, 404, { error: 'Document not found.' });
+      try { asset = JSON.parse(rawValue) as Record<string, unknown>; }
+      catch { return reply(res, 404, { error: 'Document reference is invalid.' }); }
+      if (!isCloudinaryAsset(asset) || asset.ownerUid !== application.applicantUid) {
+        return reply(res, 404, { error: 'Document not found.' });
+      }
+    } else {
+      // Pre-submission preview: only the owner may open an asset in their UID folder.
+      if (!isCloudinaryAsset(body.asset) || body.asset.ownerUid !== decoded.uid) {
+        return reply(res, 404, { error: 'Document not found.' });
+      }
+      asset = body.asset;
     }
-    let asset: Record<string, unknown>;
-    try { asset = JSON.parse(rawValue) as Record<string, unknown>; }
-    catch { return reply(res, 404, { error: 'Document reference is invalid.' }); }
 
-    const publicId = typeof asset.publicId === 'string' ? asset.publicId : '';
-    const format = typeof asset.format === 'string' ? asset.format : '';
-    const resourceType = asset.resourceType;
-    if (
-      asset.provider !== 'cloudinary' || asset.deliveryType !== 'authenticated' ||
-      asset.ownerUid !== application.applicantUid ||
-      !publicId.startsWith(`iss/private/${decoded.uid}/`) && !isAdmin ||
-      !['image', 'raw'].includes(String(resourceType)) ||
-      !/^[a-z0-9]{2,8}$/i.test(format) ||
-      !publicId.startsWith('iss/private/')
-    ) return reply(res, 404, { error: 'Document not found.' });
-
+    if (!asset || !isCloudinaryAsset(asset)) return reply(res, 404, { error: 'Document not found.' });
     const timestamp = Math.floor(Date.now() / 1000);
     const expiresAt = timestamp + 90;
-    const params = {
+    // Cloudinary's private_download_url API supports authenticated delivery and
+    // returns a short-lived URL through an authenticated API request.
+    const params: Record<string, string | number> = {
       expires_at: expiresAt,
-      format,
-      public_id: publicId,
+      format: String(asset.format),
+      public_id: String(asset.publicId),
       timestamp,
       type: 'authenticated',
     };
@@ -95,7 +109,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       api_key: apiKey,
       signature,
     });
-    const url = `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/download?${query.toString()}`;
+    const url = `https://api.cloudinary.com/v1_1/${cloudName}/${String(asset.resourceType)}/download?${query.toString()}`;
     res.setHeader('Cache-Control', 'private, no-store, max-age=0');
     return reply(res, 200, { url, expiresAt });
   } catch (error) {
