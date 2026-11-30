@@ -489,6 +489,17 @@ export async function generateAdmissionApplicationPdf(application: any): Promise
     ['Allergies', application.allergies], ['Medical Condition', application.medicalCondition || application.medicalHistory],
     ['Sibling Information', application.siblingInfo], ['Applicant Remarks', application.message]
   ]);
+  addSection('E. Uploaded Documents and Additional Form Responses', [
+    ['Passport Photograph', application.photoBase64],
+    ['Candidate CNIC / B-Form', application.candidateCnicDoc],
+    ['Parent / Guardian CNIC', application.parentCnicDoc],
+    ['Last Exam DMC', application.lastExamDmcDoc],
+    ['School Leaving Certificate', application.slcDoc],
+    ['Fee Challan Receipt', application.feeChallanDoc],
+    ['NOC / Equivalence', application.nocEquivalenceDoc],
+    ['Other Dynamic Documents', application.dynamicDocuments ? JSON.stringify(application.dynamicDocuments) : ''],
+    ['Other Custom Responses', application.customFields ? JSON.stringify(application.customFields) : '']
+  ]);
   if (y > 190) { doc.addPage(); y = 18; }
   doc.setFillColor(255,247,225); doc.setDrawColor(220,170,65);
   const undertaking = 'I, Mr. / Miss / Mrs. _____________________________ s/d/w of _____________________________; hereby, solemnly declare that I shall abide by all the rules and statutes of the institute. I understand that by signing this undertaking, I lawfully acknowledge the legitimate right of the institute to discipline my conduct as may be deemed mandatory by the institute for the discharge of better academic and ethical practices. I also acknowledge that the institute reserves the right of my expulsion in case of any mischief that stands contrary to the established code of conduct of the institute. I, hereby, pledge to abstain from using cell phone and smoking at the institute’s premises. I also pledge to comply by the set standards of the operating procedure of the institute. I understand that this undertaking can be used in a competent court of law as evidence if needed.';
