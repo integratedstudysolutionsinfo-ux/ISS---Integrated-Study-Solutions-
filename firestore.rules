@@ -361,6 +361,8 @@ service cloud.firestore {
           'dynamicDocuments', 'status', 'submittedAt', 'createdAt', 'updatedAt',
           'currentStep'
         ]) &&
+        (!('admissionPathway' in request.resource.data) || request.resource.data.admissionPathway in ['cadet_college', 'regular_coaching']) &&
+        (!('admissionType' in request.resource.data) || request.resource.data.admissionType in ['cadet_college', 'regular_coaching']) &&
         (
           (request.resource.data.status == 'draft' &&
             (!('fullName' in request.resource.data) ||
