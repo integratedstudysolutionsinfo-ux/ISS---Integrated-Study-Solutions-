@@ -25,7 +25,7 @@ import {
   Clock
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../firebase';
 
 import AcademicCalendarAlertBanner from '../../components/common/AcademicCalendarAlertBanner';
@@ -58,18 +58,9 @@ export default function StudentDashboard() {
       try {
         const p = await fetchStudentProfile(userData.uid);
         setProfile(p);
-        const targetStudentId = p?.studentId || 'st-1';
+        const targetStudentId = p?.studentId || userData.uid;
 
         // Helper matcher to verify student ownership across Firestore collections
-        const isStudentMatch = (item: any) => {
-          if (!item) return false;
-          if (item.studentId === targetStudentId || item.studentId === userData.uid || item.studentId === 'st-1') return true;
-          const recRoll = item.studentRollNo || item.rollNo;
-          if (recRoll && p?.rollNo && (recRoll === p.rollNo || recRoll.includes(p.rollNo))) return true;
-          if (item.studentEmail && p?.email && item.studentEmail.toLowerCase() === p.email.toLowerCase()) return true;
-          return false;
-        };
-
         // Fetch courses, tests, announcements, and mock test submissions
         const [c, t, a, subs] = await Promise.all([
           fetchStudentCourses(p?.courseIds || []),
@@ -83,11 +74,8 @@ export default function StudentDashboard() {
         setSubmissions(subs);
 
         // Real-time listener for invoices collection
-        unsubscribeInvoices = onSnapshot(collection(db, 'invoices'), (snapshot) => {
-          const allInvoices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
-          
-          // Filter invoices for this student
-          const studentInvoices = allInvoices.filter(isStudentMatch);
+        unsubscribeInvoices = onSnapshot(query(collection(db, 'invoices'), where('studentId', '==', targetStudentId)), (snapshot) => {
+          const studentInvoices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
 
           // Calculate balance dynamically: sum balance field from invoices where status is NOT 'PAID' or 'WAIVED'
           const activeUnpaidInvoices = studentInvoices.filter(i => i.status !== 'PAID' && i.status !== 'WAIVED');
@@ -102,9 +90,8 @@ export default function StudentDashboard() {
         });
 
         // Real-time listener for exam_eligibility collection
-        unsubscribeElig = onSnapshot(collection(db, 'exam_eligibility'), (snapshot) => {
-          const allElig = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
-          const myElig = allElig.find(isStudentMatch);
+        unsubscribeElig = onSnapshot(query(collection(db, 'exam_eligibility'), where('studentId', '==', targetStudentId)), (snapshot) => {
+          const myElig = snapshot.docs.length ? ({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as any) : null;
 
           if (myElig) {
             setIsEligible(Boolean(myElig.isEligible));
@@ -117,13 +104,8 @@ export default function StudentDashboard() {
         });
 
         // Real-time listener for admission_applications to keep student portal synchronized with provision/verification
-        unsubscribeAdmissions = onSnapshot(collection(db, 'admission_applications'), (snapshot) => {
-          const allApps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
-          const myApp = allApps.find(a => 
-            (userData?.uid && a.applicantUid === userData.uid) ||
-            (userData?.email && a.email?.toLowerCase().trim() === userData.email.toLowerCase().trim()) ||
-            (p?.email && a.email?.toLowerCase().trim() === p.email.toLowerCase().trim())
-          );
+        unsubscribeAdmissions = onSnapshot(query(collection(db, 'admission_applications'), where('applicantUid', '==', userData.uid)), (snapshot) => {
+          const myApp = snapshot.docs.length ? ({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as any) : null;
 
           if (myApp && (myApp.status === 'provision' || myApp.status === 'office_visit_scheduled' || myApp.status === 'verification_pending')) {
             setAdmissionNotice(myApp);
