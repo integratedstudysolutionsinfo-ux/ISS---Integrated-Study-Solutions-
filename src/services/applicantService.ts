@@ -376,19 +376,6 @@ export async function registerApplicantAndSubmitAdmission(
         }
       }
     }
-    if (cleanEmail) {
-      const qDraftsEmail = query(
-        collection(db, 'admission_applications'),
-        where('email', '==', cleanEmail),
-        where('status', '==', 'draft')
-      );
-      const snapDraftsEmail = await getDocs(qDraftsEmail);
-      for (const d of snapDraftsEmail.docs) {
-        if (d.id !== appRef.id) {
-          await deleteDoc(d.ref);
-        }
-      }
-    }
   } catch (cleanErr) {
     console.warn("Draft cleanup warning:", cleanErr);
   }
@@ -447,33 +434,31 @@ export function subscribeToApplicantScholarships(
   applicantCnic: string,
   callback: (regs: ScholarshipRegistration[]) => void
 ): () => void {
-  const colRef = collection(db, 'scholarship_registrations');
-  const cleanEmail = (applicantEmail || '').toLowerCase().trim();
-  const cleanCnic = formatCnic(applicantCnic || '');
+  // Scope the Firestore query itself to the authenticated applicant. Never download
+  // every applicant's private scholarship record and filter by email/CNIC in the browser.
+  if (!applicantUid) {
+    callback([]);
+    return () => undefined;
+  }
+
+  const q = query(
+    collection(db, 'scholarship_registrations'),
+    where('applicantUid', '==', applicantUid)
+  );
 
   return onSnapshot(
-    colRef,
+    q,
     (snapshot) => {
-      const all = snapshot.docs.map(d => ({
+      const registrations = snapshot.docs.map(d => ({
         id: d.id,
         ...d.data()
       } as ScholarshipRegistration));
-
-      const filtered = all.filter(r => {
-        if (applicantUid && (r as any).applicantUid === applicantUid) return true;
-        if (cleanEmail && r.email?.toLowerCase().trim() === cleanEmail) return true;
-        if (cleanCnic && r.cnic && cleanCnicDigits(r.cnic) === cleanCnicDigits(cleanCnic)) return true;
-        return false;
-      });
-
-      // Sort by appliedAt desc
-      filtered.sort((a, b) => {
-        const tA = a.appliedAt?.toMillis?.() || 0;
-        const tB = b.appliedAt?.toMillis?.() || 0;
+      registrations.sort((a, b) => {
+        const tA = a.appliedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0;
+        const tB = b.appliedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0;
         return tB - tA;
       });
-
-      callback(filtered);
+      callback(registrations);
     },
     (err) => {
       console.error("Applicant scholarships subscription error:", err);
@@ -536,12 +521,6 @@ export async function registerApplicantAndSubmitScholarship(
   // 2. Set/Update user profile in users/{uid} as applicant
   const userRef = doc(db, 'users', uid);
   const existingUserDoc = await getDoc(userRef);
-  const existingRole = existingUserDoc.data()?.role;
-
-  const roleToSet = (existingRole === 'student' || existingRole === 'admin' || existingRole === 'teacher')
-    ? existingRole
-    : 'applicant';
-
   const scholarshipProfileUpdate: Record<string, any> = {
     displayName: payload.studentName.trim(),
     fullName: payload.studentName.trim(),
