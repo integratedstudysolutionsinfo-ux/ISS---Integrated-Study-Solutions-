@@ -2,6 +2,11 @@ import React from 'react';
 
 export interface AdmissionAdditionalDetails {
   fatherUnavailable?: boolean;
+  motherName?: string;
+  guardianName?: string;
+  emergencyContactName?: string;
+  emergencyContactRelation?: string;
+  emergencyContactPhone?: string;
   currentAddress?: string;
   permanentAddress?: string;
   fatherContact?: string;
@@ -61,13 +66,16 @@ export default function AdmissionAdditionalDetailsSection({ value, onChange, fat
       <label className="flex items-center gap-2 text-sm font-semibold text-slate-800"><input type="checkbox" checked={!!value.fatherUnavailable} onChange={e=>update('fatherUnavailable',e.target.checked)} /> Father is not available / has passed away</label>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <div><label className={label}>Father's Name</label><input className={input} value={fatherName} readOnly placeholder="Enter in personal information" /></div>
-        <div><label className={label}>Mother's Name</label><input className={input} value={motherName} readOnly placeholder="Enter in personal information" /></div>
+        <div><label className={label}>Mother's Name</label><input className={input} value={value.motherName ?? motherName} onChange={e=>update('motherName',e.target.value)} /></div>
         <div><label className={label}>Father Contact Number</label><input className={input} value={value.fatherContact||''} onChange={e=>update('fatherContact',e.target.value)} /></div>
         <div><label className={label}>Father WhatsApp Number</label><input className={input} value={value.fatherWhatsApp||''} onChange={e=>update('fatherWhatsApp',e.target.value)} /></div>
         <div><label className={label}>Mother Contact Number</label><input className={input} value={value.motherContact||''} onChange={e=>update('motherContact',e.target.value)} /></div>
         <div><label className={label}>Mother WhatsApp Number</label><input className={input} value={value.motherWhatsApp||''} onChange={e=>update('motherWhatsApp',e.target.value)} /></div>
-        <div><label className={label}>Guardian Name (if father unavailable)</label><input className={input} value={guardianName} readOnly placeholder="Enter in guardian section" /></div>
+        <div><label className={label}>Guardian Name (if father unavailable)</label><input className={input} value={value.guardianName ?? guardianName} onChange={e=>update('guardianName',e.target.value)} /></div>
         <div><label className={label}>Guardian Contact / WhatsApp</label><input className={input} value={value.guardianWhatsApp||''} onChange={e=>update('guardianWhatsApp',e.target.value)} /></div>
+        <div><label className={label}>Emergency Contact Name</label><input className={input} value={value.emergencyContactName||''} onChange={e=>update('emergencyContactName',e.target.value)} /></div>
+        <div><label className={label}>Emergency Contact Relationship</label><input className={input} value={value.emergencyContactRelation||''} onChange={e=>update('emergencyContactRelation',e.target.value)} /></div>
+        <div><label className={label}>Emergency Contact Number</label><input className={input} value={value.emergencyContactPhone||''} onChange={e=>update('emergencyContactPhone',e.target.value)} /></div>
       </div>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
