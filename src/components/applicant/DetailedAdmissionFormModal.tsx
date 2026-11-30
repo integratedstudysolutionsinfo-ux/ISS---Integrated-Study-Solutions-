@@ -479,6 +479,7 @@ export default function DetailedAdmissionFormModal({
     if (step === 4) {
       if ((additionalDetails.fatherUnavailable || !fatherName.trim()) && !guardianName.trim()) { setFormError("Guardian's Name is mandatory when father is unavailable."); return false; }
       if (!guardianName.trim() && !fatherName.trim()) { setFormError("Please provide a parent or guardian name."); return false; }
+      if ((additionalDetails.fatherUnavailable || !fatherName.trim()) && !(guardianPhone.trim() || additionalDetails.guardianPhone?.trim() || additionalDetails.guardianWhatsApp?.trim())) { setFormError('A guardian contact number or WhatsApp number is required when father is unavailable.'); return false; }
       if (!emergencyContactName.trim() || !emergencyContactPhone.trim()) {
         setFormError("Emergency contact person name and telephone number are mandatory.");
         return false;
@@ -540,7 +541,7 @@ export default function DetailedAdmissionFormModal({
 
       const payload = {
         name: fullName.trim(),
-        fatherName: fatherName.trim(),
+        fatherName: additionalDetails.fatherUnavailable ? '' : fatherName.trim(),
         motherName: motherName.trim(),
         cnic: formatCnic(cnic),
         dob,
