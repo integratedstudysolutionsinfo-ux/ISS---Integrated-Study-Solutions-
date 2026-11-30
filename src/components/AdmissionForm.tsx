@@ -208,6 +208,12 @@ export default function AdmissionForm() {
     };
   }, [isRegularCoachingApplicant]);
 
+  useEffect(() => {
+    if (isRegularCoachingApplicant) {
+      setFormData(prev => ({ ...prev, course: '', programId: '' }));
+    }
+  }, [isRegularCoachingApplicant]);
+
   // Direct-to-Cloud Upload Handler with client compression and real-time progress
   const handleDocUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
