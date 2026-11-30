@@ -77,7 +77,6 @@ export interface AdminAccount {
   updatedAt?: any;
   status?: 'active' | 'suspended';
   department?: string;
-  pending_password?: string;
   forcePasswordChange?: boolean;
 }
 
@@ -109,7 +108,6 @@ export async function fetchAllAdminAccounts(): Promise<AdminAccount[]> {
         createdAt: data.createdAt || new Date().toISOString(),
         status: data.status || 'active',
         department: data.department || 'General Operations',
-        pending_password: data.pending_password,
         forcePasswordChange: !!data.forcePasswordChange
       };
     });
@@ -179,7 +177,6 @@ export async function createOrUpdateSubAdmin(
         permissions: adminData.permissions || DEFAULT_ALL_PERMISSIONS,
         createdByAdminEmail: creatorAdminEmail,
         createdAt: serverTimestamp(),
-        pending_password: generatedPassword,
         forcePasswordChange: true
       };
     } else {
