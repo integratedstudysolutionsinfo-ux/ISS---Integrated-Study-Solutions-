@@ -120,7 +120,7 @@ export default function LoginPage() {
     setIsSubmitting(true);
     try {
       // Authenticate & resolve user role from Firestore users/{uid}
-      const uData = await signIn(cleanEmail, password, selectedRole);
+      const uData = await signIn(cleanEmail, password);
       const actualRole = uData?.role || selectedRole;
       const target = getRedirectForUser(actualRole);
       navigate(target, { replace: true });
