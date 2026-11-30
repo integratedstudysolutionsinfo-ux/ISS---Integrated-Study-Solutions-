@@ -5,6 +5,27 @@ import { registerApplicantAndSubmitAdmission } from '../../services/applicantSer
 import { uploadFileToCloudinary, serializeCloudinaryAsset } from '../../services/cloudinaryUploadService';
 import { sanitizeFirestorePayload, validateDocumentUrls } from '../../utils/firestoreSanitizer';
 
+interface RegularProgrammeOption {
+  id: string;
+  title: string;
+  isCatalogueRecord: boolean;
+}
+
+const REGULAR_COACHING_DEFAULTS: string[] = [
+  ...Array.from({ length: 12 }, (_, index) => `School Tuition — Grade ${index + 1}`),
+  'Matric Science Coaching (Grades 9–10)',
+  'F.Sc Pre-Medical Coaching',
+  'F.Sc Pre-Engineering Coaching',
+  'MDCAT Preparation',
+  'KMUCAT Preparation',
+  'AFNS Preparation',
+  'IELTS Academic & General',
+  'TOEFL iBT Preparation',
+  'Duolingo English Test Preparation',
+  'Spoken English & Communication Skills',
+  'Other Coaching Programme'
+];
+
 interface RegularCoachingAdmissionModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -37,9 +58,25 @@ export default function RegularCoachingAdmissionModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const programmeOptions = useMemo<RegularProgrammeOption[]>(() => {
+    const sourceCourses = program && !courses.some(item => item.id === program.id) ? [program, ...courses] : courses;
+    const options: RegularProgrammeOption[] = sourceCourses.map(item => ({
+      id: item.id,
+      title: item.title || item.name || item.id,
+      isCatalogueRecord: true
+    }));
+    const existingTitles = new Set(options.map(item => item.title.trim().toLowerCase()));
+    REGULAR_COACHING_DEFAULTS.forEach((title, index) => {
+      if (!existingTitles.has(title.trim().toLowerCase())) {
+        options.push({ id: `__regular_default_${index + 1}`, title, isCatalogueRecord: false });
+      }
+    });
+    return options;
+  }, [courses, program]);
+
   const selectedProgram = useMemo(
-    () => courses.find(item => item.id === selectedProgramId) || program || null,
-    [courses, selectedProgramId, program]
+    () => programmeOptions.find(item => item.id === selectedProgramId) || null,
+    [programmeOptions, selectedProgramId]
   );
 
   useEffect(() => {
@@ -50,10 +87,10 @@ export default function RegularCoachingAdmissionModal({
     setDob(initialDraft?.dob || userData?.dob || '');
     setPhone(initialDraft?.phone || userData?.phone || '');
     setEmail(initialDraft?.email || user?.email || userData?.email || '');
-    setSelectedProgramId(program?.id || initialDraft?.programId || courses[0]?.id || '');
+    setSelectedProgramId(program?.id || initialDraft?.programId || programmeOptions[0]?.id || '');
     setPhotoAsset(initialDraft?.photoBase64 || userData?.photoBase64 || '');
     setPhotoPreview(null);
-  }, [isOpen, userData, user, program, initialDraft, courses]);
+  }, [isOpen, userData, user, program, initialDraft, programmeOptions]);
 
   if (!isOpen) return null;
 
@@ -130,7 +167,7 @@ export default function RegularCoachingAdmissionModal({
         lastCurrentSchool: previousSchool.trim(),
         lastCurrentClass: lastCurrentClass.trim(),
         course: selectedProgram.title || selectedProgram.name || 'Coaching Programme',
-        programId: selectedProgram.id,
+        programId: selectedProgram.isCatalogueRecord ? selectedProgram.id : '',
         shiftPreference,
         message: message.trim(),
         photoBase64: photoAsset,
@@ -174,7 +211,7 @@ export default function RegularCoachingAdmissionModal({
             <div><label className={labelClass}>Email Address *</label><input className={fieldClass} type="email" value={email} onChange={e => setEmail(e.target.value)} required /></div>
             <div><label className={labelClass}>Current / Previous School or College *</label><input className={fieldClass} value={previousSchool} onChange={e => setPreviousSchool(e.target.value)} required placeholder="Institution name" /></div>
             <div><label className={labelClass}>Current Class / Last Class Passed</label><input className={fieldClass} value={lastCurrentClass} onChange={e => setLastCurrentClass(e.target.value)} placeholder="e.g. Grade 10, F.Sc Part I" /></div>
-            <div className="sm:col-span-2"><label className={labelClass}>Select Coaching Class / Programme *</label><select className={fieldClass} value={selectedProgramId} onChange={e => setSelectedProgramId(e.target.value)} required><option value="">Choose a programme</option>{courses.map(item => <option key={item.id} value={item.id}>{item.title || item.name}</option>)}</select></div>
+            <div className="sm:col-span-2"><label className={labelClass}>Select Coaching Class / Programme *</label><select className={fieldClass} value={selectedProgramId} onChange={e => setSelectedProgramId(e.target.value)} required><option value="">Choose a programme</option>{programmeOptions.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></div>
             <div><label className={labelClass}>Preferred Class Shift *</label><select className={fieldClass} value={shiftPreference} onChange={e => setShiftPreference(e.target.value as any)}><option>Morning</option><option>Evening</option><option>Weekend</option></select></div>
             <div><label className={labelClass}>Additional Notes (Optional)</label><input className={fieldClass} value={message} onChange={e => setMessage(e.target.value)} placeholder="Any request for the admissions team" /></div>
           </div>
