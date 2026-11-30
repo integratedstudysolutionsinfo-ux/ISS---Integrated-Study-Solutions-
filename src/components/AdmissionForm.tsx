@@ -17,7 +17,7 @@ import {
   subscribeFormConfig
 } from '../services/formConfigService';
 import imageCompression from 'browser-image-compression';
-import { uploadFileDirectToStorage } from '../services/directUploadService';
+import { uploadFileToCloudinary, serializeCloudinaryAsset } from '../services/cloudinaryUploadService';
 import { sanitizeFirestorePayload, validateDocumentUrls } from '../utils/firestoreSanitizer';
 import { UploadProgressIndicator } from './common/UploadProgressIndicator';
 import { 
@@ -202,11 +202,12 @@ export default function AdmissionForm() {
     setCompressingSlot(slotTitle);
 
     try {
-      const folder = currentUser?.uid || cleanCnicDigits(formData.cnic) || 'candidate_' + Date.now();
-      const result = await uploadFileDirectToStorage(
+      const ownerUid = currentUser?.uid;
+      if (!ownerUid) throw new Error('Please sign in before uploading admission documents.');
+      const asset = await uploadFileToCloudinary(
         file,
-        slotId,
-        folder,
+        'admission',
+        ownerUid,
         (percent) => {
           setUploadProgress(prev => ({ ...prev, [slotId]: percent }));
           if (percent > 20) {
@@ -214,8 +215,8 @@ export default function AdmissionForm() {
           }
         }
       );
-      // Store persistent public HTTPS download URL
-      setUploadedDocs(prev => ({ ...prev, [slotId]: result.downloadUrl }));
+      // Store private Cloudinary metadata only; the document is never made public.
+      setUploadedDocs(prev => ({ ...prev, [slotId]: serializeCloudinaryAsset(asset) }));
     } catch (err: any) {
       console.error("Direct-to-cloud upload error:", err);
       setErrorMsg(err.message || `Failed to upload "${slotTitle}". Please check your internet connection.`);
