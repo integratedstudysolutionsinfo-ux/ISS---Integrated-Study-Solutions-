@@ -31,8 +31,8 @@ try {
 
   const initializedApps = getApps();
   if (initializedApps.length > 0) {
-    const dbId = process.env.FIRESTORE_DATABASE_ID;
-    adminDb = dbId ? getFirestore(initializedApps[0], dbId) : getFirestore(initializedApps[0]);
+    const dbId = process.env.FIRESTORE_DATABASE_ID || 'ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab';
+    adminDb = getFirestore(initializedApps[0], dbId);
     adminAuth = getAuth(initializedApps[0]);
   }
 } catch (error) {
