@@ -758,7 +758,8 @@ export default function DetailedAdmissionFormModal({
                   </div>
 
                   {/* Father's Name */}
-                  <div>
+                  <div className="sm:col-span-2">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-2"><input type="checkbox" checked={!!additionalDetails.fatherUnavailable} onChange={e=>setAdditionalDetails(prev=>({...prev,fatherUnavailable:e.target.checked}))} /> Father is not available / has passed away</label>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                       Father's Name (in Block Letters) *
                     </label>
@@ -768,7 +769,7 @@ export default function DetailedAdmissionFormModal({
                       onChange={e => setFatherName(e.target.value)}
                       placeholder="e.g. NIAZ MUHAMMAD"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold uppercase focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
-                      required
+                      required={!additionalDetails.fatherUnavailable}
                     />
                   </div>
 
