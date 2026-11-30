@@ -495,6 +495,7 @@ export default function ReviewApplicationModal({
                       onClick={() => setActiveViewerDoc({
                         title: 'Candidate Passport Photograph',
                         url: app.photoBase64,
+                        field: 'photoBase64',
                         date: app.submittedAtStr
                       })}
                       className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer"
@@ -747,6 +748,7 @@ export default function ReviewApplicationModal({
                             onClick={() => setActiveViewerDoc({
                               title: docItem.title,
                               url: docItem.url!,
+                              field: docItem.id,
                               date: docItem.uploadedAt || app.submittedAtStr
                             })}
                             className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 cursor-pointer hover:ring-2 hover:ring-blue-600 transition"
@@ -766,6 +768,7 @@ export default function ReviewApplicationModal({
                               onClick={() => setActiveViewerDoc({
                                 title: docItem.title,
                                 url: docItem.url!,
+                                field: docItem.id,
                                 date: docItem.uploadedAt || app.submittedAtStr
                               })}
                               className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold rounded-lg text-xs flex items-center gap-1 transition cursor-pointer"
