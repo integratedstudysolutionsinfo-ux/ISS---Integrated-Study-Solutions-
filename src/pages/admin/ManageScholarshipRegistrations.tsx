@@ -559,7 +559,7 @@ export default function ManageScholarshipRegistrations() {
                           className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 cursor-pointer hover:border-amber-400 transition-colors shrink-0"
                         >
                           {reg.applicantPhotoUrl ? (
-                            {reg.applicantPhotoUrl.startsWith('{') ? <span className="text-[8px] font-bold text-slate-500">PRIVATE</span> : <img src={reg.applicantPhotoUrl} alt={reg.studentName} className="w-full h-full object-cover" />}
+                            reg.applicantPhotoUrl.startsWith('{') ? <span className="text-[8px] font-bold text-slate-500">PRIVATE</span> : <img src={reg.applicantPhotoUrl} alt={reg.studentName} className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-slate-400">
                               <User className="w-5 h-5" />
