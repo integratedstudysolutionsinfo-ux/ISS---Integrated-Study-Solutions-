@@ -516,9 +516,10 @@ export default function DetailedAdmissionFormModal({
 
     if (step === 6) {
       if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) { setFormError('The parent / guardian must read and accept the undertaking and enter their full name.'); return false; }
+      const isRegularCoaching = (userData?.admissionPathway || userData?.admissionType || 'cadet_college') === 'regular_coaching';
       const requiredIdentityDocs = [fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc];
       const identityUploading = ['fatherCnicFrontDoc','fatherCnicBackDoc','motherCnicFrontDoc','motherCnicBackDoc','studentBFormDoc'].some(key => uploadingSlots[key]);
-      if (requiredIdentityDocs.some(value => !value) || identityUploading) {
+      if (!isRegularCoaching && (requiredIdentityDocs.some(value => !value) || identityUploading)) {
         setFormError('Please upload all five mandatory identity documents: Father CNIC front and back, Mother CNIC front and back, and Student B-Form / CRC.');
         return false;
       }
@@ -1630,6 +1631,7 @@ export default function DetailedAdmissionFormModal({
                   </span>
                 </div>
 
+                  {(userData?.admissionPathway || userData?.admissionType || 'cadet_college') !== 'regular_coaching' && (
                   <div className="sm:col-span-2 rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
                     <div><h4 className="text-xs font-black text-slate-900">Mandatory Identity Documents <span className="text-rose-600">*</span></h4><p className="text-[11px] text-slate-600 mt-1">Upload each side as a separate clear image or PDF. All five documents are required to submit your admission application.</p></div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1637,7 +1639,9 @@ export default function DetailedAdmissionFormModal({
                         <DocumentUploadCard key={key} title={title} description="Required • Clear image or PDF • Maximum 10 MB" docValue={({fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc} as Record<string,string>)[key]} isUploading={uploadingSlots[key]} uploadProgress={uploadProgress[key]} onFileSelected={(e) => handleFileUpload(e, ({fatherCnicFrontDoc:setFatherCnicFrontDoc, fatherCnicBackDoc:setFatherCnicBackDoc, motherCnicFrontDoc:setMotherCnicFrontDoc, motherCnicBackDoc:setMotherCnicBackDoc, studentBFormDoc:setStudentBFormDoc} as Record<string,(v:string)=>void>)[key], key, label)} onRemove={() => ({fatherCnicFrontDoc:setFatherCnicFrontDoc, fatherCnicBackDoc:setFatherCnicBackDoc, motherCnicFrontDoc:setMotherCnicFrontDoc, motherCnicBackDoc:setMotherCnicBackDoc, studentBFormDoc:setStudentBFormDoc} as Record<string,(v:string)=>void>)[key]('')} onPreview={() => setPreviewModalDoc({title, url: ({fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc} as Record<string,string>)[key]})} isRequired />
                       ))}
                     </div>
-                  </div>                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  </div>
+                  )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
 
                   {/* Doc 1: Passport Photo */}
                   <DocumentUploadCard
