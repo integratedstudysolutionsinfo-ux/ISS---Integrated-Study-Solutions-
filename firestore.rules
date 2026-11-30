@@ -352,8 +352,13 @@ service cloud.firestore {
 
     function admissionPathMatchesProfile(data) {
       return userRecordExists() &&
-        data.admissionPathway == userRecord().admissionPathway &&
-        data.admissionType == userRecord().admissionPathway;
+        (
+          (!('admissionPathway' in data) && !('admissionType' in data) &&
+           !('admissionPathway' in userRecord()) && !('admissionType' in userRecord())) ||
+          (('admissionPathway' in data) && ('admissionType' in data) &&
+           data.admissionPathway == userRecord().admissionPathway &&
+           data.admissionType == userRecord().admissionPathway)
+        );
     }
 
     function validApplicantAdmissionCreate() {
@@ -406,6 +411,7 @@ service cloud.firestore {
             request.resource.data.fullName.size() <= 120 &&
             request.resource.data.email is string &&
             request.resource.data.email.size() <= 254 &&
+            ('admissionPathway' in request.resource.data) &&
             hasRequiredAdmissionDocuments(request.resource.data))
         );
     }
