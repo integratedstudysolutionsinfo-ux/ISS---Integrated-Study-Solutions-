@@ -26,45 +26,15 @@ export default function ChangePasswordPage() {
       setLoading(true);
       setErrorMsg('');
 
-      // Attempt reauthentication with temporary password if available
-      if (userData?.pending_password && currentUser.email) {
-        try {
-          const credential = EmailAuthProvider.credential(currentUser.email, userData.pending_password);
-          await reauthenticateWithCredential(currentUser, credential);
-        } catch (reauthErr) {
-          console.warn("Re-auth notice (proceeding with session):", reauthErr);
-        }
-      }
-
+      // Never read, store, or reauthenticate with a plaintext temporary password.
       // Update password in Firebase Auth
       await updatePassword(currentUser, newPassword.trim());
 
       // Update current user document
       await setDoc(doc(db, 'users', currentUser.uid), {
         forcePasswordChange: false,
-        pending_password: null,
         updatedAt: new Date().toISOString()
       }, { merge: true });
-
-      // Clean up any legacy document matched by email
-      if (currentUser.email) {
-        try {
-          const cleanEmail = currentUser.email.toLowerCase().trim();
-          const q = query(collection(db, 'users'), where('email', '==', cleanEmail));
-          const snap = await getDocs(q);
-          for (const d of snap.docs) {
-            if (d.id !== currentUser.uid) {
-              await setDoc(doc(db, 'users', d.id), {
-                forcePasswordChange: false,
-                pending_password: null,
-                updatedAt: new Date().toISOString()
-              }, { merge: true });
-            }
-          }
-        } catch (cleanupErr) {
-          console.warn("Legacy user doc cleanup notice:", cleanupErr);
-        }
-      }
 
       // Refresh cached user data so forcePasswordChange is cleared immediately
       await refreshUserData();
