@@ -422,3 +422,92 @@ function drawPhotoPlaceholder(doc: jsPDF, x: number, y: number, size: number, na
   const initial = (name || 'S').charAt(0).toUpperCase();
   doc.text(initial, x + size / 2, y + size / 2 + 5, { align: 'center' });
 }
+
+
+/** Generates a complete application PDF for pending or admitted applicants. */
+export async function generateAdmissionApplicationPdf(application: any): Promise<void> {
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 16;
+  let y = 18;
+  const navy = [18, 42, 76] as [number, number, number];
+  const addSection = (title: string, rows: Array<[string, any]>) => {
+    if (y > 255) { doc.addPage(); y = 18; }
+    doc.setFillColor(...navy);
+    doc.roundedRect(margin, y, pageWidth - margin * 2, 8, 1.5, 1.5, 'F');
+    doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(9);
+    doc.text(title.toUpperCase(), margin + 3, y + 5.5); y += 11;
+    autoTable(doc, {
+      startY: y,
+      head: [['Particular', 'Submitted Information']],
+      body: rows.map(([label, value]) => [label, value === undefined || value === null || value === '' ? 'Not provided' : String(value)]),
+      theme: 'grid',
+      styles: { fontSize: 8, cellPadding: 2.4, overflow: 'linebreak', textColor: [35,45,60] },
+      headStyles: { fillColor: [235,241,248], textColor: navy, fontStyle: 'bold' },
+      columnStyles: { 0: { cellWidth: 55, fontStyle: 'bold' }, 1: { cellWidth: pageWidth - margin * 2 - 55 } },
+      margin: { left: margin, right: margin }
+    });
+    y = (doc as any).lastAutoTable.finalY + 8;
+  };
+  doc.setFillColor(...navy); doc.rect(0,0,pageWidth,35,'F');
+  doc.setTextColor(255,255,255); doc.setFont('helvetica','bold'); doc.setFontSize(17);
+  doc.text('INTEGRATED STUDY SOLUTIONS', margin, 15);
+  doc.setFontSize(10); doc.text('ADMISSION APPLICATION FORM', margin, 23);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8);
+  doc.text('Official applicant record · Confidential', margin, 29);
+  y = 43;
+  doc.setTextColor(...navy); doc.setFont('helvetica','bold'); doc.setFontSize(10);
+  doc.text(`Applicant: ${application.fullName || application.name || 'Applicant'}`, margin, y);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8);
+  doc.text(`Docket: ${application.docketNumber || application.id || 'N/A'}    Status: ${application.status || 'Pending'}`, margin, y+6);
+  y += 13;
+  addSection('A. Personal Information', [
+    ['Full Name', application.fullName || application.name], ['Father Name', application.fatherName],
+    ['Father unavailable / deceased', application.fatherUnavailable ? 'Yes' : 'No'], ['Mother Name', application.motherName],
+    ['Date of Birth', application.dob], ['CNIC / B-Form', application.cnic], ['Gender', application.gender],
+    ['Email', application.email], ['Applicant Phone', application.phone], ['Landline', application.landline],
+    ['Father Contact', application.fatherContact], ['Father WhatsApp', application.fatherWhatsApp],
+    ['Mother Contact', application.motherContact], ['Mother WhatsApp', application.motherWhatsApp],
+    ['Current Address', application.currentAddress], ['Permanent Address', application.permanentAddress]
+  ]);
+  addSection('B. Academic Information', [
+    ['Last / Current School or College', application.lastCurrentSchool || application.previousSchool || application.lastSchool],
+    ['Last / Current Class', application.lastCurrentClass || application.lastClassPassed],
+    ['Last Exam Percentage', application.lastExamPercentage], ['English Proficiency', application.englishProficiency],
+    ['Last Passing Year', application.lastPassingYear], ['Board / University', application.boardUniversity],
+    ['Academic Records', Array.isArray(application.academicRecords) ? application.academicRecords.map((r:any)=>`${r.exam}: ${r.obtainedMarks}/${r.totalMarks} (${r.passingYear})`).join('; ') : '']
+  ]);
+  addSection('C. Program and Guardian Information', [
+    ['Program', application.course || application.enrolledProgram], ['Campus / Division', application.campusDivision],
+    ['Shift', application.shiftPreference], ['Guardian Name', application.guardianName],
+    ['Guardian Relationship', application.relationToStudent], ['Guardian Contact', application.guardianPhone],
+    ['Guardian WhatsApp', application.guardianWhatsApp], ['Emergency Contact Name', application.emergencyContactName],
+    ['Emergency Relationship', application.emergencyContactRelation], ['Emergency Phone', application.emergencyContactPhone]
+  ]);
+  addSection('D. Personal and Health Details', [
+    ['Social Media Accounts', application.socialMediaAccounts], ['Hobbies', application.hobbies],
+    ['Allergies', application.allergies], ['Medical Condition', application.medicalCondition || application.medicalHistory],
+    ['Sibling Information', application.siblingInfo], ['Applicant Remarks', application.message]
+  ]);
+  if (y > 190) { doc.addPage(); y = 18; }
+  doc.setFillColor(255,247,225); doc.setDrawColor(220,170,65);
+  const undertaking = 'I, Mr. / Miss / Mrs. _____________________________ s/d/w of _____________________________; hereby, solemnly declare that I shall abide by all the rules and statutes of the institute. I understand that by signing this undertaking, I lawfully acknowledge the legitimate right of the institute to discipline my conduct as may be deemed mandatory by the institute for the discharge of better academic and ethical practices. I also acknowledge that the institute reserves the right of my expulsion in case of any mischief that stands contrary to the established code of conduct of the institute. I, hereby, pledge to abstain from using cell phone and smoking at the institute’s premises. I also pledge to comply by the set standards of the operating procedure of the institute. I understand that this undertaking can be used in a competent court of law as evidence if needed.';
+  const wrapped = doc.splitTextToSize(undertaking, pageWidth - margin * 2 - 10);
+  const boxHeight = Math.min(105, 28 + wrapped.length * 4);
+  doc.roundedRect(margin, y, pageWidth - margin*2, boxHeight, 2, 2, 'FD');
+  doc.setTextColor(120,75,10); doc.setFont('helvetica','bold'); doc.setFontSize(10);
+  doc.text('UNDERTAKING', margin+5, y+8);
+  doc.setTextColor(45,45,45); doc.setFont('helvetica','normal'); doc.setFontSize(8);
+  doc.text(wrapped, margin+5, y+15);
+  y += boxHeight + 8;
+  if (y > 260) { doc.addPage(); y = 18; }
+  doc.setFont('helvetica','bold'); doc.setFontSize(9);
+  doc.text(`Parent / Guardian Acceptance: ${application.parentUndertakingAccepted ? 'READ & ACCEPTED BY PARENT / GUARDIAN' : 'NOT ACCEPTED'}`, margin, y);
+  doc.setFont('helvetica','normal'); doc.setFontSize(8);
+  doc.text(`Parent / Guardian Name: ${application.parentUndertakingParentName || 'Not provided'}`, margin, y+7);
+  doc.text(`Acceptance Date (MM-DD-YYYY): ${application.parentUndertakingDate || 'Not accepted'}`, margin, y+14);
+  doc.text('Electronic acceptance is recorded by checkbox and is not a handwritten signature.', margin, y+21);
+  doc.setFontSize(7); doc.setTextColor(110,110,110);
+  doc.text(`Generated ${new Date().toLocaleString()}`, margin, 287);
+  doc.save(`ISS-Admission-${String(application.docketNumber || application.id || 'Application').replace(/[^a-zA-Z0-9_-]/g,'_')}.pdf`);
+}
