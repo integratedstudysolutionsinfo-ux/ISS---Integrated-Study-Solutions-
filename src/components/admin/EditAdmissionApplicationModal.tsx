@@ -4,6 +4,7 @@ import {
   GraduationCap, Building2, ShieldCheck, FileText, Plus, Trash2, Edit3 
 } from 'lucide-react';
 import { AdmissionApplication, AcademicRecordItem } from '../../types';
+import AdmissionAdditionalDetailsSection, { AdmissionAdditionalDetails } from '../applicant/AdmissionAdditionalDetailsSection';
 import { updateAdmissionApplication, formatCnic } from '../../services/applicantService';
 
 interface EditAdmissionApplicationModalProps {
@@ -84,6 +85,7 @@ export default function EditAdmissionApplicationModal({
   const [medicalHistory, setMedicalHistory] = useState(app.medicalHistory || 'None');
   const [siblingInfo, setSiblingInfo] = useState(app.siblingInfo || '');
   const [adminNotes, setAdminNotes] = useState(app.adminNotes || '');
+  const [additionalDetails, setAdditionalDetails] = useState<AdmissionAdditionalDetails>({ ...app });
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -166,6 +168,7 @@ export default function EditAdmissionApplicationModal({
         emergencyContactRelation: emergencyContactRelation.trim(),
         emergencyContactPhone: emergencyContactPhone.trim(),
 
+        ...additionalDetails,
         // Additional
         feeChallanNo: feeChallanNo.trim(),
         feeBankName,
@@ -758,6 +761,21 @@ export default function EditAdmissionApplicationModal({
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white"
                 />
               </div>
+            </div>
+          )}
+
+          {activeTab === 'additional' && (
+            <div className="mt-5 rounded-2xl border border-slate-200 p-4">
+              <AdmissionAdditionalDetailsSection
+                value={additionalDetails}
+                onChange={setAdditionalDetails}
+                fatherName={fatherName}
+                motherName={motherName}
+                guardianName={guardianName}
+                permanentAddress={permanentAddress}
+                currentAddress={currentAddress}
+                onAddressChange={(field, value) => field === 'permanentAddress' ? setPermanentAddress(value) : setCurrentAddress(value)}
+              />
             </div>
           )}
 
