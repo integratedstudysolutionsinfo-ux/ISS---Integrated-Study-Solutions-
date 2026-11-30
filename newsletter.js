@@ -18,10 +18,11 @@ async function requireAdmin(req, res, next) {
     const header = req.headers.authorization || '';
     const match = header.match(/^Bearer\s+(.+)$/i);
     if (!match) return res.status(401).json({ success: false, message: 'Authentication required.' });
-    const decoded = await adminAuth.verifyIdToken(match[1]);
+    const decoded = await adminAuth.verifyIdToken(match[1], true);
+    const profile = await adminDb?.collection('users').doc(decoded.uid).get();
     const owner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
       .includes(String(decoded.email || '').toLowerCase());
-    if (!owner && decoded.admin !== true) {
+    if (!owner && (decoded.admin !== true || !profile?.exists || profile.data()?.role !== 'admin' || profile.data()?.status === 'suspended')) {
       return res.status(403).json({ success: false, message: 'Administrator access required.' });
     }
     req.authUser = decoded;
