@@ -63,14 +63,6 @@ async function resolveAndHealUserRole(
   // 1. Check direct users/{uid} document or fallback to users by email
   try {
     let userDoc = await getDoc(userDocRef);
-    if (!userDoc.exists() && email) {
-      const q = query(collection(db, 'users'), where('email', '==', email));
-      const snap = await getDocs(q);
-      if (!snap.empty) {
-        userDoc = snap.docs[0];
-      }
-    }
-
     if (userDoc.exists()) {
       const data = userDoc.data();
       const role = data?.role;
@@ -106,10 +98,10 @@ async function resolveAndHealUserRole(
   }
 
   // 2. Identify if this is the master or known admin
-  const isDirector = email === 'niaz.muhammad758@gmail.com';
-  const isAdminEmail = 
-    isDirector ||
-    email === 'integratedstudysolutionsinfo@gmail.com';
+  const isDirector = user.emailVerified && email === 'niaz.muhammad758@gmail.com';
+  const isAdminEmail = user.emailVerified && (
+    isDirector || email === 'integratedstudysolutionsinfo@gmail.com'
+  );
 
   if (isAdminEmail) {
     const isMaster = email === 'integratedstudysolutionsinfo@gmail.com' || email === 'niaz.muhammad758@gmail.com';
@@ -148,7 +140,7 @@ async function resolveAndHealUserRole(
       return uData;
     }
 
-    if (email) {
+    if (email && user.emailVerified) {
       const studentQuery = query(collection(db, 'students'), where('email', '==', email));
       const studentSnap = await getDocs(studentQuery);
       if (!studentSnap.empty) {
@@ -182,7 +174,7 @@ async function resolveAndHealUserRole(
       return uData;
     }
 
-    if (email) {
+    if (email && user.emailVerified) {
       const teacherQuery = query(collection(db, 'teachers'), where('email', '==', email));
       const teacherSnap = await getDocs(teacherQuery);
       if (!teacherSnap.empty) {
