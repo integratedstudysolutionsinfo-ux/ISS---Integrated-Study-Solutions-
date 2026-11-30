@@ -4,6 +4,7 @@ export interface AdmissionAdditionalDetails {
   fatherUnavailable?: boolean;
   motherName?: string;
   guardianName?: string;
+  guardianPhone?: string;
   emergencyContactName?: string;
   emergencyContactRelation?: string;
   emergencyContactPhone?: string;
@@ -72,7 +73,8 @@ export default function AdmissionAdditionalDetailsSection({ value, onChange, fat
         <div><label className={label}>Mother Contact Number</label><input className={input} value={value.motherContact||''} onChange={e=>update('motherContact',e.target.value)} /></div>
         <div><label className={label}>Mother WhatsApp Number</label><input className={input} value={value.motherWhatsApp||''} onChange={e=>update('motherWhatsApp',e.target.value)} /></div>
         <div><label className={label}>Guardian Name (if father unavailable)</label><input className={input} value={value.guardianName ?? guardianName} onChange={e=>update('guardianName',e.target.value)} /></div>
-        <div><label className={label}>Guardian Contact / WhatsApp</label><input className={input} value={value.guardianWhatsApp||''} onChange={e=>update('guardianWhatsApp',e.target.value)} /></div>
+        <div><label className={label}>Guardian Contact Number</label><input className={input} value={value.guardianPhone||''} onChange={e=>update('guardianPhone',e.target.value)} /></div>
+        <div><label className={label}>Guardian WhatsApp Number</label><input className={input} value={value.guardianWhatsApp||''} onChange={e=>update('guardianWhatsApp',e.target.value)} /></div>
         <div><label className={label}>Emergency Contact Name</label><input className={input} value={value.emergencyContactName||''} onChange={e=>update('emergencyContactName',e.target.value)} /></div>
         <div><label className={label}>Emergency Contact Relationship</label><input className={input} value={value.emergencyContactRelation||''} onChange={e=>update('emergencyContactRelation',e.target.value)} /></div>
         <div><label className={label}>Emergency Contact Number</label><input className={input} value={value.emergencyContactPhone||''} onChange={e=>update('emergencyContactPhone',e.target.value)} /></div>
