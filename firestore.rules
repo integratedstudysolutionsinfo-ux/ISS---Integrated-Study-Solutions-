@@ -24,16 +24,12 @@ service cloud.firestore {
 
     function isAdmin() {
       return trustedOwnerEmail() ||
-        (userRecordExists() &&
-          userRecord().role == 'admin' &&
-          userRecord().status != 'suspended');
+        (signedIn() && request.auth.token.admin == true);
     }
 
     function isTeacher() {
       return isAdmin() ||
-        (userRecordExists() &&
-          userRecord().role == 'teacher' &&
-          userRecord().status != 'suspended');
+        (signedIn() && request.auth.token.teacher == true);
     }
 
     function isStaff() {
