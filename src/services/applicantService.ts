@@ -17,29 +17,38 @@ import {
   signInWithEmailAndPassword,
   updateProfile
 } from 'firebase/auth';
-import { ref, uploadString, getDownloadURL } from 'firebase/storage';
-import { auth, db, storage, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { uploadFileToCloudinary, serializeCloudinaryAsset, parseCloudinaryAsset } from './cloudinaryUploadService';
 import { AdmissionApplication } from '../types';
 import { ScholarshipRegistration } from './scholarshipTestService';
 import { sanitizeFirestorePayload, validateDocumentUrls } from '../utils/firestoreSanitizer';
 import { generateDocketNumber } from '../utils/docketIdFormatter';
 
 export async function uploadBase64IfNeeded(base64Str: string | undefined, pathPrefix: string, docName: string): Promise<string> {
-  if (!base64Str || !base64Str.startsWith('data:')) {
-    return base64Str || '';
-  }
+  if (!base64Str) return '';
+  if (parseCloudinaryAsset(base64Str)) return base64Str;
+  if (!base64Str.startsWith('data:')) return base64Str;
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in before uploading admission documents.');
+  if (pathPrefix !== user.uid) throw new Error('The signed-in account does not own this document upload.');
+
   try {
-    const storagePath = `admission_docs/${pathPrefix}/${docName}_${Date.now()}`;
-    const storageRef = ref(storage, storagePath);
-    await uploadString(storageRef, base64Str, 'data_url');
-    const downloadUrl = await getDownloadURL(storageRef);
-    return downloadUrl;
+    const response = await fetch(base64Str);
+    const blob = await response.blob();
+    const extension = blob.type === 'application/pdf' ? 'pdf'
+      : blob.type === 'image/png' ? 'png'
+      : blob.type === 'image/webp' ? 'webp'
+      : blob.type === 'application/msword' ? 'doc'
+      : blob.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ? 'docx'
+      : 'jpg';
+    const file = new File([blob], `${docName.replace(/[^a-zA-Z0-9_-]/g, '_')}.${extension}`, { type: blob.type || 'image/jpeg' });
+    const asset = await uploadFileToCloudinary(file, 'admission', user.uid, undefined, 10);
+    return serializeCloudinaryAsset(asset);
   } catch (err) {
-    console.error(`Failed to upload ${docName} to storage:`, err);
-    throw new Error(`Failed to upload document (${docName}) to Firebase Storage. Please ensure Firebase Storage is enabled or files are smaller.`);
+    console.error(`Failed to upload ${docName} to Cloudinary:`, err);
+    throw new Error(`Failed to upload document (${docName}). Please check your connection and try again.`);
   }
 }
-
 export function formatCnic(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 13);
   if (digits.length <= 5) return digits;
