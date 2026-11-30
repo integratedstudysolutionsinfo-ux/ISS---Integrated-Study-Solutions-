@@ -147,7 +147,9 @@ service cloud.firestore {
           !request.resource.data.diff(resource.data).affectedKeys().hasAny([
             'role', 'isSuperAdmin', 'canManageAdmins', 'permissions',
             'status', 'pending_password', 'forcePasswordChange',
-            'createdByAdminEmail', 'department', 'uid', 'email'
+            'createdByAdminEmail', 'department', 'uid', 'email',
+            'applicantStatus', 'enrollmentStatus', 'assignedCourseIds',
+            'admin', 'teacher', 'customClaims'
           ]));
       allow delete: if isAdmin();
     }
