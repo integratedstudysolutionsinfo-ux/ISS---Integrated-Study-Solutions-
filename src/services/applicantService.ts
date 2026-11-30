@@ -527,7 +527,21 @@ export async function registerApplicantAndSubmitScholarship(
     throw new Error('Failed to resolve applicant authentication.');
   }
 
-  // 2. Set/Update user profile in users/{uid} as applicant
+  // 2. Upload scholarship identity documents to private Cloudinary before writing Firestore.
+  const uploadedScholarshipData = { ...payload.scholarshipData };
+  const scholarshipFields = ['candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'incomeProofDoc'];
+  for (const field of scholarshipFields) {
+    const value = uploadedScholarshipData[field];
+    if (typeof value === 'string' && value.startsWith('data:')) {
+      uploadedScholarshipData[field] = await uploadBase64IfNeeded(value, uid, field);
+    }
+  }
+  const uploadedPhoto = await uploadBase64IfNeeded(payload.photoBase64 || uploadedScholarshipData.applicantPhotoUrl || '', uid, 'photo');
+  const supportingDocuments = scholarshipFields
+    .map((field) => uploadedScholarshipData[field])
+    .filter((value) => typeof value === 'string' && value.length > 0);
+
+  // 3. Set/Update user profile in users/{uid} as applicant
   const userRef = doc(db, 'users', uid);
   const existingUserDoc = await getDoc(userRef);
   const scholarshipProfileUpdate: Record<string, any> = {
@@ -537,7 +551,7 @@ export async function registerApplicantAndSubmitScholarship(
     cnic: cleanCnic,
     dob: payload.dob,
     phone: payload.phone.trim(),
-    photoBase64: payload.photoBase64 || '',
+    photoBase64: uploadedPhoto || '',
     updatedAt: serverTimestamp()
   };
   if (!existingUserDoc.exists()) {
@@ -552,13 +566,13 @@ export async function registerApplicantAndSubmitScholarship(
   }
   await setDoc(userRef, scholarshipProfileUpdate, { merge: true });
 
-  // 3. Create Scholarship Registration in scholarship_registrations
+  // 4. Create Scholarship Registration in scholarship_registrations
   const regRef = doc(collection(db, 'scholarship_registrations'));
   const randomTrackingSuffix = Math.floor(100000 + Math.random() * 900000);
   const trackingId = `ISS-SCH-${randomTrackingSuffix}`;
 
   const regData = {
-    ...payload.scholarshipData,
+    ...uploadedScholarshipData,
     id: regRef.id,
     applicantUid: uid,
     trackingId: payload.scholarshipData.trackingId || trackingId,
@@ -569,7 +583,8 @@ export async function registerApplicantAndSubmitScholarship(
     phone: payload.phone.trim(),
     email: cleanEmail,
     dob: payload.dob,
-    applicantPhotoUrl: payload.photoBase64 || payload.scholarshipData.applicantPhotoUrl || '',
+    applicantPhotoUrl: uploadedPhoto || '',
+    supportingDocumentsBase64: supportingDocuments,
     status: 'pending',
     isRollNumberPublished: false,
     appliedAt: serverTimestamp(),
