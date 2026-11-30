@@ -621,7 +621,8 @@ export default function DetailedAdmissionFormModal({
         slcDoc,
         feeChallanDoc,
         nocEquivalenceDoc,
-        fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc
+        fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc,
+        dynamicDocuments: { fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc }
       };
 
       // Guard clause: validate that documents only contain valid HTTPS URLs and never raw File/Blob objects
