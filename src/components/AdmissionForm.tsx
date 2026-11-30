@@ -336,6 +336,9 @@ export default function AdmissionForm() {
       }
     }
 
+    if (additionalDetails.fatherUnavailable && (!additionalDetails.guardianName?.trim() || !(additionalDetails.guardianPhone?.trim() || additionalDetails.guardianWhatsApp?.trim()))) {
+      setErrorMsg('When father is unavailable, please provide the guardian name and a guardian contact or WhatsApp number.'); return;
+    }
     if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) {
       setErrorMsg('A parent / guardian must read and accept the undertaking and enter their full name.');
       return;
