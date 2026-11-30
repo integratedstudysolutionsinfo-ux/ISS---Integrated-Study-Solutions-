@@ -5,6 +5,7 @@ import { defineConfig, Plugin } from 'vite';
 import { Resend } from 'resend';
 import fs from 'fs';
 import dotenv from 'dotenv';
+import { adminAuth } from './firebaseAdmin.js';
 
 dotenv.config();
 
@@ -26,13 +27,41 @@ function newsletterApiPlugin(): Plugin {
             if (body) parsedBody = JSON.parse(body);
           } catch (e) {}
 
-          const resendApiKey = process.env.RESEND_API_KEY || 're_b9nX99WY_HuhNQTyMBHft5TaFHuX8fmoe';
-          const resend = new Resend(resendApiKey);
+          const resendApiKey = process.env.RESEND_API_KEY;
+          const resend = resendApiKey ? new Resend(resendApiKey) : null;
+
+          // Only authenticated administrators may use newsletter publishing/preview APIs.
+          if (url.startsWith('/api/newsletter/send') || url.startsWith('/api/newsletter/preview-pdf')) {
+            try {
+              const header = req.headers.authorization || '';
+              const match = header.match(/^Bearer\s+(.+)$/i);
+              if (!match || !adminAuth) throw new Error('Authentication required.');
+              const decoded = await adminAuth.verifyIdToken(match[1]);
+              const owner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
+                .includes(String(decoded.email || '').toLowerCase());
+              if (!owner && decoded.admin !== true) {
+                res.statusCode = 403;
+                res.end(JSON.stringify({ success: false, message: 'Administrator access required.' }));
+                return;
+              }
+            } catch (authError) {
+              res.statusCode = 401;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, message: 'Valid administrator sign-in required.' }));
+              return;
+            }
+          }
           const fromEmail = 'Integrated Study Solutions <onboarding@resend.dev>';
           const adminEmail = process.env.ADMIN_EMAIL || 'integratedstudysolutionsinfo@gmail.com';
 
           // POST /api/newsletter/subscribe
           if (url.startsWith('/api/newsletter/subscribe') && req.method === 'POST') {
+            if (!resend) {
+              res.statusCode = 503;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, message: 'Newsletter email service is not configured.' }));
+              return;
+            }
             const { email } = parsedBody;
             if (!email || typeof email !== 'string' || !email.includes('@')) {
               res.statusCode = 400;
@@ -77,6 +106,12 @@ function newsletterApiPlugin(): Plugin {
 
           // POST /api/newsletter/send
           if (url.startsWith('/api/newsletter/send') && req.method === 'POST') {
+            if (!resend) {
+              res.statusCode = 503;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ success: false, message: 'Newsletter email service is not configured.' }));
+              return;
+            }
             let tempPdfPath = '';
             try {
               const { generateMonthlyPDF } = await import('./newsletter.js');
