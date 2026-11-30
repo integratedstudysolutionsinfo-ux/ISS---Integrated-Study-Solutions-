@@ -2,6 +2,8 @@ import React from 'react';
 
 export interface AdmissionAdditionalDetails {
   fatherUnavailable?: boolean;
+  currentAddress?: string;
+  permanentAddress?: string;
   fatherContact?: string;
   fatherWhatsApp?: string;
   motherContact?: string;
@@ -69,8 +71,8 @@ export default function AdmissionAdditionalDetailsSection({ value, onChange, fat
       </div>
     </div>
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-      <div><label className={label}>Current Address</label><textarea rows={2} className={input} value={currentAddress} onChange={e=>onAddressChange?.('currentAddress',e.target.value)} /></div>
-      <div><label className={label}>Permanent Address</label><textarea rows={2} className={input} value={permanentAddress} onChange={e=>onAddressChange?.('permanentAddress',e.target.value)} /></div>
+      <div><label className={label}>Current Address</label><textarea rows={2} className={input} value={value.currentAddress ?? currentAddress} onChange={e=>{update('currentAddress',e.target.value);onAddressChange?.('currentAddress',e.target.value)}} /></div>
+      <div><label className={label}>Permanent Address</label><textarea rows={2} className={input} value={value.permanentAddress ?? permanentAddress} onChange={e=>{update('permanentAddress',e.target.value);onAddressChange?.('permanentAddress',e.target.value)}} /></div>
       <div><label className={label}>Name of Last / Current School or College</label><input className={input} value={value.lastCurrentSchool||''} onChange={e=>update('lastCurrentSchool',e.target.value)} /></div>
       <div><label className={label}>Last / Current Class</label><input className={input} value={value.lastCurrentClass||''} onChange={e=>update('lastCurrentClass',e.target.value)} /></div>
       <div><label className={label}>Last Exam Percentage</label><input type="number" min="0" max="100" step="0.01" className={input} value={value.lastExamPercentage||''} onChange={e=>update('lastExamPercentage',e.target.value)} /></div>
