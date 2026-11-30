@@ -388,20 +388,15 @@ export async function fetchSubmissionById(submissionId: string): Promise<CbtSubm
 /**
  * Fetch all submissions for a student
  */
-export async function fetchStudentSubmissions(studentId: string): Promise<CbtSubmission[]> {
+export async function fetchStudentSubmissions(_studentId: string): Promise<CbtSubmission[]> {
   try {
+    const uid = getAuth().currentUser?.uid;
+    if (!uid) return [];
     const q = query(
       collection(db, 'test_submissions'),
-      where('studentId', '==', studentId)
+      where('studentUid', '==', uid)
     );
     const snap = await getDocs(q);
-    if (snap.empty) {
-      // Also check by userId
-      const allSnap = await getDocs(collection(db, 'test_submissions'));
-      const list = allSnap.docs.map(d => ({ id: d.id, ...d.data() } as CbtSubmission));
-      return list.filter(s => s.studentId === studentId);
-    }
-
     const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtSubmission));
     return list.sort((a, b) => {
       const tA = a.submittedAt?.toDate ? a.submittedAt.toDate().getTime() : 0;
