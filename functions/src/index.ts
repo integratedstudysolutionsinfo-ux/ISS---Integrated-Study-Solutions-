@@ -115,7 +115,7 @@ export const triggerStaleDraftCleanup = onRequest(async (req, res) => {
       return;
     }
     const decoded = await admin.auth().verifyIdToken(match[1], true);
-    const owner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
+    const owner = decoded.email_verified === true && ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
       .includes(String(decoded.email || '').toLowerCase());
     const adminProfile = await db.collection('users').doc(decoded.uid).get();
     if (!owner && (decoded.admin !== true || !adminProfile.exists ||
