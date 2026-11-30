@@ -14,7 +14,8 @@ const STANDARD_FIELDS = new Set([
   'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc',
 ]);
 
-// Short-lived access URLs are issued only after Firebase ownership/role checks.\nfunction signParams(params: Record<string, string | number>, secret: string): string {
+// Short-lived access URLs are issued only after Firebase ownership/role checks.
+function signParams(params: Record<string, string | number>, secret: string): string {
   const canonical = Object.keys(params).sort()
     .filter((key) => params[key] !== undefined && params[key] !== null && params[key] !== '')
     .map((key) => `${key}=${params[key]}`).join('&');
