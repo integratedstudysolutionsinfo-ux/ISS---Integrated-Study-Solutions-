@@ -103,6 +103,19 @@ export const cleanupStaleDraftsCron = onSchedule(
  */
 export const triggerStaleDraftCleanup = onRequest(async (req, res) => {
   try {
+    const header = req.headers.authorization || '';
+    const match = header.match(/^Bearer\\s+(.+)$/i);
+    if (!match) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+    const decoded = await admin.auth().verifyIdToken(match[1]);
+    const owner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
+      .includes(String(decoded.email || '').toLowerCase());
+    if (!owner && decoded.admin !== true) {
+      res.status(403).json({ success: false, error: 'Administrator access required.' });
+      return;
+    }
     const { processStaleDrafts } = await import('./staleDraftCleanupLogic');
     const result = await processStaleDrafts(db);
     res.status(200).json({ success: true, ...result });
