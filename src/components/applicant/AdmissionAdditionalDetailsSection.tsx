@@ -51,7 +51,7 @@ export default function AdmissionAdditionalDetailsSection({ value, onChange, fat
         const now = new Date();
         next.parentUndertakingAcceptedAt = now.toISOString();
         next.parentUndertakingDate = `${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}-${now.getFullYear()}`;
-        next.parentUndertakingParentName = next.parentUndertakingParentName || guardianName || fatherName || motherName;
+        next.parentUndertakingParentName = next.parentUndertakingParentName || next.guardianName || guardianName || fatherName || next.motherName || motherName;
       } else {
         next.parentUndertakingAcceptedAt = '';
         next.parentUndertakingDate = '';
