@@ -333,6 +333,23 @@ service cloud.firestore {
         request.resource.data.docketNumber.size() <= 50;
     }
 
+    // Enforce upload requirements at the database boundary, not only in the UI.
+    // Regular Coaching requires only the passport photograph; Cadet College requires
+    // the photograph plus all five identity documents. Missing pathway is legacy Cadet College.
+    function hasRequiredAdmissionDocuments(data) {
+      return data.photoBase64 is string && data.photoBase64.size() > 0 &&
+        (
+          (('admissionPathway' in data) && data.admissionPathway == 'regular_coaching') ||
+          (
+            data.fatherCnicFrontDoc is string && data.fatherCnicFrontDoc.size() > 0 &&
+            data.fatherCnicBackDoc is string && data.fatherCnicBackDoc.size() > 0 &&
+            data.motherCnicFrontDoc is string && data.motherCnicFrontDoc.size() > 0 &&
+            data.motherCnicBackDoc is string && data.motherCnicBackDoc.size() > 0 &&
+            data.studentBFormDoc is string && data.studentBFormDoc.size() > 0
+          )
+        );
+    }
+
     function validApplicantAdmissionCreate() {
       return signedIn() &&
         userRecordExists() &&
@@ -381,7 +398,8 @@ service cloud.firestore {
             request.resource.data.fullName.size() > 0 &&
             request.resource.data.fullName.size() <= 120 &&
             request.resource.data.email is string &&
-            request.resource.data.email.size() <= 254)
+            request.resource.data.email.size() <= 254 &&
+            hasRequiredAdmissionDocuments(request.resource.data))
         );
     }
 
@@ -394,6 +412,7 @@ service cloud.firestore {
         (
           (resource.data.status == 'draft' &&
             request.resource.data.status in ['draft', 'verification_pending'] &&
+            (request.resource.data.status != 'verification_pending' || hasRequiredAdmissionDocuments(request.resource.data)) &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
               'id', 'docketNumber', 'fullName', 'name', 'admissionPathway', 'admissionType',
               'fatherName', 'motherName', 'cnic', 'dob', 'phone', 'landline', 'email', 'gender', 'religion',
