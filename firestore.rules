@@ -331,7 +331,7 @@ service cloud.firestore {
       return signedIn() &&
         userRecordExists() &&
         userRecord().role in ['applicant', 'student'] &&
-        userRecord().status != 'suspended' &&
+        userNotSuspended() &&
         request.resource.data.applicantUid == request.auth.uid &&
         (!('admissionPathway' in request.resource.data) || request.resource.data.admissionPathway in ['cadet_college', 'regular_coaching']) &&
         (!('admissionType' in request.resource.data) || request.resource.data.admissionType in ['cadet_college', 'regular_coaching']) &&
