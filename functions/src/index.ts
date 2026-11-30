@@ -102,6 +102,10 @@ export const cleanupStaleDraftsCron = onSchedule(
  * HTTP endpoint to manually trigger stale draft cleanup for testing or admin dashboard
  */
 export const triggerStaleDraftCleanup = onRequest(async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).json({ success: false, error: 'Method not allowed.' });
+    return;
+  }
   try {
     const header = req.headers.authorization || '';
     const match = header.match(/^Bearer\s+(.+)$/i);
