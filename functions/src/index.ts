@@ -1,10 +1,11 @@
 import { onRequest } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import * as admin from 'firebase-admin';
+import { getFirestore } from 'firebase-admin/firestore';
 import * as nodemailer from 'nodemailer';
 
 admin.initializeApp();
-const db = admin.firestore();
+const db = getFirestore(admin.app(), process.env.FIRESTORE_DATABASE_ID || 'ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab');
 
 /**
  * Scheduled Cloud Function running weekly (every Sunday at 2:00 AM)
