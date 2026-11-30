@@ -6,7 +6,7 @@ import {
   assertFails,
   assertSucceeds
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 
 const PROJECT_ID = 'demo-iss-security';
 let testEnv;
@@ -33,6 +33,9 @@ beforeEach(async () => {
     });
     await setDoc(doc(db, 'users/student-b'), {
       uid: 'student-b', role: 'student', status: 'active'
+    });
+    await setDoc(doc(db, 'users/applicant-a'), {
+      uid: 'applicant-a', role: 'applicant', status: 'active'
     });
     await setDoc(doc(db, 'users/teacher-a'), {
       uid: 'teacher-a', role: 'teacher', status: 'active',
@@ -65,6 +68,12 @@ beforeEach(async () => {
     });
     await setDoc(doc(db, 'programs/public-program'), {
       name: 'Public programme'
+    });
+    await setDoc(doc(db, 'admission_applications/draft-a'), {
+      applicantUid: 'applicant-a', status: 'draft', fullName: 'Applicant A', currentStep: 1
+    });
+    await setDoc(doc(db, 'admission_applications/submitted-a'), {
+      applicantUid: 'applicant-a', status: 'verification_pending', fullName: 'Applicant A'
     });
   });
 });
@@ -127,5 +136,43 @@ test('public catalogue is readable but not writable by anonymous users', async (
   await assertSucceeds(getDoc(doc(db, 'programs/public-program')));
   await assertFails(setDoc(doc(db, 'programs/unauthorized-program'), {
     name: 'Injected programme'
+  }));
+});
+
+
+test('applicants can update their own draft but cannot approve themselves', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(updateDoc(doc(db, 'admission_applications/draft-a'), {
+    fullName: 'Updated Applicant A', currentStep: 2
+  }));
+  await assertFails(updateDoc(doc(db, 'admission_applications/draft-a'), {
+    status: 'admitted'
+  }));
+  await assertFails(updateDoc(doc(db, 'admission_applications/draft-a'), {
+    reviewedBy: 'Applicant A'
+  }));
+});
+
+test('applicants cannot alter a submitted admission decision or delete a submitted application', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertFails(updateDoc(doc(db, 'admission_applications/submitted-a'), {
+    status: 'admitted'
+  }));
+  await assertFails(updateDoc(doc(db, 'admission_applications/submitted-a'), {
+    assignedRollNo: 'ISS-2026-999'
+  }));
+  await assertFails(setDoc(doc(db, 'admission_applications/submitted-a'), {
+    status: 'rejected'
+  }, { merge: true }));
+  await assertFails(deleteDoc(doc(db, 'admission_applications/submitted-a')));
+});
+
+test('anonymous users cannot inject arbitrary admission application fields', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertFails(setDoc(doc(db, 'admission_applications/malicious'), {
+    status: 'admitted',
+    isSuperAdmin: true,
+    applicantUid: 'victim',
+    fullName: 'Injected'
   }));
 });
