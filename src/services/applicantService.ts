@@ -666,21 +666,29 @@ export async function submitProvisionDocuments(
   }
 
   const existingData = snap.data();
+  const ownerUid = String(existingData.applicantUid || '');
+  if (!ownerUid || auth.currentUser?.uid !== ownerUid) {
+    throw new Error('Only the applicant who owns this application can submit provision documents.');
+  }
+  const processedUploads: Record<string, string> = {};
+  for (const [key, value] of Object.entries(uploadedDocs)) {
+    processedUploads[key] = await uploadBase64IfNeeded(value, ownerUid, key);
+  }
   const currentRequested = Array.isArray(existingData.provisionRequestedDocs) 
     ? [...existingData.provisionRequestedDocs] 
     : [];
 
   const existingDynamic = existingData.dynamicDocuments || {};
-  const mergedDynamic = { ...existingDynamic, ...uploadedDocs };
+  const mergedDynamic = { ...existingDynamic, ...processedUploads };
 
   // Update requested docs statuses
   const nowIso = new Date().toISOString();
   const updatedRequested = currentRequested.map(req => {
-    if (uploadedDocs[req.id]) {
+    if (processedUploads[req.id]) {
       return {
         ...req,
         status: 'uploaded' as const,
-        fileUrl: uploadedDocs[req.id],
+        fileUrl: processedUploads[req.id],
         uploadedAt: nowIso
       };
     }
@@ -699,10 +707,10 @@ export async function submitProvisionDocuments(
   }
 
   // Also update standard top-level doc slots if applicable
-  if (uploadedDocs['photo']) updates.photoBase64 = uploadedDocs['photo'];
-  if (uploadedDocs['candidateCnicDoc']) updates.candidateCnicDoc = uploadedDocs['candidateCnicDoc'];
-  if (uploadedDocs['parentCnicDoc']) updates.parentCnicDoc = uploadedDocs['parentCnicDoc'];
-  if (uploadedDocs['lastExamDmcDoc']) updates.lastExamDmcDoc = uploadedDocs['lastExamDmcDoc'];
+  if (processedUploads['photo']) updates.photoBase64 = processedUploads['photo'];
+  if (processedUploads['candidateCnicDoc']) updates.candidateCnicDoc = processedUploads['candidateCnicDoc'];
+  if (processedUploads['parentCnicDoc']) updates.parentCnicDoc = processedUploads['parentCnicDoc'];
+  if (processedUploads['lastExamDmcDoc']) updates.lastExamDmcDoc = processedUploads['lastExamDmcDoc'];
 
   await setDoc(appRef, updates, { merge: true });
 
