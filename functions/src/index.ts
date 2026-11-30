@@ -123,3 +123,58 @@ export const triggerStaleDraftCleanup = onRequest(async (req, res) => {
     res.status(500).json({ success: false, error: error.message });
   }
 });
+
+
+/**
+ * Assign trusted staff custom claims after an owner verifies an account.
+ * Client-editable Firestore role fields alone never grant staff permissions.
+ */
+export const setStaffRoleClaims = onRequest({ cors: true }, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).json({ success: false, error: 'Method not allowed.' });
+    return;
+  }
+
+  try {
+    const header = req.headers.authorization || '';
+    const match = header.match(/^Bearer\\s+(.+)$/i);
+    if (!match) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+
+    const actor = await admin.auth().verifyIdToken(match[1]);
+    const ownerEmails = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com'];
+    if (!actor.email_verified || !ownerEmails.includes(String(actor.email || '').toLowerCase())) {
+      res.status(403).json({ success: false, error: 'Only a verified primary owner may change staff access.' });
+      return;
+    }
+
+    const uid = typeof req.body?.uid === 'string' ? req.body.uid.trim() : '';
+    const role = req.body?.role;
+    if (!uid || !['admin', 'teacher', 'revoke'].includes(role)) {
+      res.status(400).json({ success: false, error: 'A valid uid and role (admin, teacher, revoke) are required.' });
+      return;
+    }
+
+    const profile = await db.collection('users').doc(uid).get();
+    if (role !== 'revoke' && (!profile.exists || profile.data()?.role !== role || profile.data()?.status === 'suspended')) {
+      res.status(409).json({ success: false, error: 'The staff profile is missing, suspended, or has a mismatched role.' });
+      return;
+    }
+
+    const target = await admin.auth().getUser(uid);
+    const claims = { ...(target.customClaims || {}) };
+    delete claims.admin;
+    delete claims.teacher;
+    if (role === 'admin') claims.admin = true;
+    if (role === 'teacher') claims.teacher = true;
+
+    await admin.auth().setCustomUserClaims(uid, claims);
+    await admin.auth().revokeRefreshTokens(uid);
+    res.status(200).json({ success: true, uid, role });
+  } catch (error: any) {
+    console.error('[StaffClaims] Failed to update staff claims:', error.message);
+    res.status(401).json({ success: false, error: 'Could not verify the owner or update staff access.' });
+  }
+});
