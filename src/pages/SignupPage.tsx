@@ -183,13 +183,6 @@ export default function SignupPage() {
       // Record profile in Firestore users collection
       const userRef = doc(db, 'users', uid);
       const existingDoc = await getDoc(userRef);
-      const existingRole = existingDoc.data()?.role;
-
-      // Preserve role if already an elevated user, otherwise applicant
-      const roleToSet = (existingRole === 'student' || existingRole === 'admin' || existingRole === 'teacher')
-        ? existingRole
-        : 'applicant';
-
       const profileUpdate: Record<string, any> = {
         displayName: cleanName,
         fullName: cleanName,
