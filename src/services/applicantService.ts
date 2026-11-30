@@ -203,7 +203,7 @@ export async function registerApplicantAndSubmitAdmission(
     throw new Error('Failed to resolve applicant authentication.');
   }
 
-  // 1.5. Upload base64 documents and images to Firebase Storage in parallel
+  // 1.5. Upload base64 documents and images to authenticated Cloudinary storage in parallel
   const storageFolder = uid || cleanCnic || 'applicant_' + Date.now();
   const [
     photoUrl,
@@ -356,7 +356,7 @@ export async function registerApplicantAndSubmitAdmission(
     medicalHistory: payload.medicalHistory || 'None',
     siblingInfo: payload.siblingInfo || '',
 
-    // Uploaded Documents (Storage URLs)
+    // Uploaded Documents (authenticated Cloudinary asset references)
     photoBase64: photoUrl,
     candidateCnicDoc: candidateCnicUrl,
     parentCnicDoc: parentCnicUrl,
