@@ -866,12 +866,17 @@ export default function AdmissionForm() {
                     {/* Preview / Upload Box */}
                     <div className="space-y-2">
                       <div className="h-28 rounded-xl border border-slate-300 bg-white flex items-center justify-center overflow-hidden relative">
-                        {previewUrls[slot.id] || uploadedDocs[slot.id] ? (
+                        {previewUrls[slot.id] ? (
                           <img 
-                            src={previewUrls[slot.id] || uploadedDocs[slot.id]} 
+                            src={previewUrls[slot.id]} 
                             alt={slot.title} 
                             className="w-full h-full object-cover" 
                           />
+                        ) : isUploaded ? (
+                          <div className="flex flex-col items-center justify-center gap-2 text-emerald-700">
+                            <CheckCircle2 className="w-8 h-8" />
+                            <span className="text-xs font-bold">Privately uploaded</span>
+                          </div>
                         ) : (
                           <div className="flex flex-col items-center justify-center text-slate-400 text-center p-2">
                             <Camera className="w-7 h-7 mb-1 text-slate-300" />
