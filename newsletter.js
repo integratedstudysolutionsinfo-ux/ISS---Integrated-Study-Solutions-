@@ -7,11 +7,31 @@ import os from 'os';
 import http from 'http';
 import https from 'https';
 import dotenv from 'dotenv';
-import { adminDb } from './firebaseAdmin.js';
+import { adminDb, adminAuth } from './firebaseAdmin.js';
 
 dotenv.config();
 
 const router = express.Router();
+
+async function requireAdmin(req, res, next) {
+  try {
+    if (!adminAuth) return res.status(503).json({ success: false, message: 'Authentication service unavailable.' });
+    const header = req.headers.authorization || '';
+    const match = header.match(/^Bearer\s+(.+)$/i);
+    if (!match) return res.status(401).json({ success: false, message: 'Authentication required.' });
+    const decoded = await adminAuth.verifyIdToken(match[1]);
+    const owner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
+      .includes(String(decoded.email || '').toLowerCase());
+    if (!owner && decoded.admin !== true) {
+      return res.status(403).json({ success: false, message: 'Administrator access required.' });
+    }
+    req.authUser = decoded;
+    return next();
+  } catch (error) {
+    return res.status(401).json({ success: false, message: 'Invalid or expired authentication token.' });
+  }
+}
+
 
 /**
  * ----------------------------------------------------------------------------
@@ -19,7 +39,8 @@ const router = express.Router();
  * ----------------------------------------------------------------------------
  */
 const getResendClient = () => {
-  const apiKey = process.env.RESEND_API_KEY || 're_b9nX99WY_HuhNQTyMBHft5TaFHuX8fmoe';
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw new Error('Newsletter email service is not configured.');
   return new Resend(apiKey);
 };
 
@@ -888,7 +909,7 @@ router.post('/subscribe', async (req, res) => {
  * Uses Resend API with PDF attachment from /tmp/newsletter.pdf
  * ----------------------------------------------------------------------------
  */
-router.post('/send', async (req, res) => {
+router.post('/send', requireAdmin, async (req, res) => {
   const payload = req.body || {};
   const { targetEmail } = payload;
   let tempPdfPath = null;
@@ -1029,7 +1050,7 @@ router.post('/send', async (req, res) => {
  * 5. Direct PDF Preview / Download Endpoint: POST /api/newsletter/preview-pdf
  * ----------------------------------------------------------------------------
  */
-router.post('/preview-pdf', async (req, res) => {
+router.post('/preview-pdf', requireAdmin, async (req, res) => {
   let tempPdfPath = null;
   try {
     tempPdfPath = await generateMonthlyPDF(req.body || {});
@@ -1056,7 +1077,7 @@ router.post('/preview-pdf', async (req, res) => {
  * 6. Subscribers List Endpoint: GET /api/newsletter/subscribers
  * ----------------------------------------------------------------------------
  */
-router.get('/subscribers', async (req, res) => {
+router.get('/subscribers', requireAdmin, async (req, res) => {
   try {
     if (!adminDb) {
       return res.status(200).json({ subscribers: [] });
