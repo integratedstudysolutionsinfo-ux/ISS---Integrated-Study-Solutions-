@@ -41,6 +41,26 @@ service cloud.firestore {
       return isAdmin() || isTeacher();
     }
 
+    function teacherAssignedCourse(courseId) {
+      return isTeacher() && userRecordExists() &&
+        userRecord().assignedCourseIds is list &&
+        userRecord().assignedCourseIds.hasAny([courseId]);
+    }
+
+    function teacherAssignedStudent(data) {
+      return isTeacher() && userRecordExists() &&
+        userRecord().assignedCourseIds is list &&
+        data.courseIds is list &&
+        data.courseIds.hasAny(userRecord().assignedCourseIds);
+    }
+
+    function teacherOwnsTest(testId) {
+      return isTeacher() &&
+        exists(/databases/$(database)/documents/tests/$(testId)) &&
+        (get(/databases/$(database)/documents/tests/$(testId)).data.createdByTeacherId == request.auth.uid ||
+         get(/databases/$(database)/documents/tests/$(testId)).data.createdBy == request.auth.uid);
+    }
+
     function isRecordOwner(data) {
       return signedIn() && (
         data.uid == request.auth.uid ||
@@ -84,7 +104,13 @@ service cloud.firestore {
     match /courses/{id} { allow read: if true; allow write: if isAdmin(); }
     match /faculty/{id} { allow read: if true; allow write: if isAdmin(); }
     match /toppers/{id} { allow read: if true; allow write: if isAdmin(); }
-    match /announcements/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /announcements/{id} {
+      allow read: if true;
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.teacherId == request.auth.uid);
+      allow update: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid &&
+        request.resource.data.teacherId == request.auth.uid);
+      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid);
+    }
     match /gallery/{id} { allow read: if true; allow write: if isAdmin(); }
     match /faqs/{id} { allow read: if true; allow write: if isAdmin(); }
     match /news_ticker/{id} { allow read: if true; allow write: if isAdmin(); }
@@ -122,7 +148,8 @@ service cloud.firestore {
 
     // Student and teacher rosters are private; staff administers them.
     match /students/{id} {
-      allow read: if isAdmin() || (signedIn() && request.auth.uid == id) || isRecordOwner(resource.data);
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == id) ||
+        isRecordOwner(resource.data) || teacherAssignedStudent(resource.data);
       allow create, update, delete: if isAdmin();
     }
     match /teachers/{id} {
@@ -133,26 +160,41 @@ service cloud.firestore {
     // Exam metadata may be read by authenticated students only when published.
     // Question documents are staff-only because they currently contain answer keys.
     match /tests/{testId} {
-      allow read: if isStaff() ||
+      allow read: if isAdmin() || teacherOwnsTest(testId) ||
         (signedIn() && resource.data.status == 'PUBLISHED');
-      allow write: if isStaff();
+      allow create: if isAdmin() || (isTeacher() &&
+        (request.resource.data.createdByTeacherId == request.auth.uid ||
+         request.resource.data.createdBy == request.auth.uid));
+      allow update: if isAdmin() || (teacherOwnsTest(testId) &&
+        (request.resource.data.createdByTeacherId == request.auth.uid ||
+         request.resource.data.createdBy == request.auth.uid));
+      allow delete: if isAdmin() || teacherOwnsTest(testId);
     }
     match /tests/{testId}/questions/{questionId} {
-      allow read, write: if isStaff();
+      allow read, write: if isAdmin() || teacherOwnsTest(testId);
     }
     match /tests/{testId}/{nested=**} {
-      allow read, write: if isStaff();
+      allow read, write: if isAdmin() || teacherOwnsTest(testId);
     }
 
     // Submissions and result records are private. Student grading must move server-side
     // before student-created scores/answer keys can be accepted safely.
     match /test_submissions/{id} {
-      allow read: if isStaff() || isRecordOwner(resource.data);
-      allow create, update, delete: if isStaff();
+      allow read: if isAdmin() || isRecordOwner(resource.data) ||
+        (resource.data.testId is string && teacherOwnsTest(resource.data.testId));
+      allow create, update, delete: if isAdmin();
     }
     match /results/{id} {
-      allow read: if isStaff() || isRecordOwner(resource.data);
-      allow write: if isAdmin();
+      allow read: if isAdmin() || isRecordOwner(resource.data) ||
+        (resource.data.testId is string && teacherOwnsTest(resource.data.testId));
+      allow create: if isAdmin() || (resource.data.testId is string &&
+        teacherOwnsTest(resource.data.testId) &&
+        request.resource.data.uploadedByTeacherId == request.auth.uid);
+      allow update: if isAdmin() || (resource.data.testId is string &&
+        teacherOwnsTest(resource.data.testId) &&
+        resource.data.uploadedByTeacherId == request.auth.uid &&
+        request.resource.data.uploadedByTeacherId == request.auth.uid);
+      allow delete: if isAdmin();
     }
 
     // Private academic/financial records.
@@ -178,8 +220,17 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /attendance_records/{id} {
-      allow read: if isStaff() || isRecordOwner(resource.data);
-      allow write: if isStaff();
+      allow read: if isAdmin() || isRecordOwner(resource.data) ||
+        (resource.data.studentId is string &&
+          exists(/databases/$(database)/documents/students/$(resource.data.studentId)) &&
+          teacherAssignedStudent(get(/databases/$(database)/documents/students/$(resource.data.studentId)).data));
+      allow create: if isAdmin() || (request.resource.data.studentId is string &&
+        exists(/databases/$(database)/documents/students/$(request.resource.data.studentId)) &&
+        teacherAssignedStudent(get(/databases/$(database)/documents/students/$(request.resource.data.studentId)).data));
+      allow update: if isAdmin() || (resource.data.studentId is string &&
+        exists(/databases/$(database)/documents/students/$(resource.data.studentId)) &&
+        teacherAssignedStudent(get(/databases/$(database)/documents/students/$(resource.data.studentId)).data));
+      allow delete: if isAdmin();
     }
 
     // Private communication and notification records.
@@ -189,8 +240,11 @@ service cloud.firestore {
     }
     match /inquiries/{id} {
       allow create: if true;
-      allow read: if isAdmin() || isRecordOwner(resource.data);
-      allow update, delete: if isAdmin();
+      allow read: if isAdmin() || isRecordOwner(resource.data) ||
+        (isTeacher() && resource.data.teacherId == request.auth.uid);
+      allow update: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'response', 'updatedAt']));
+      allow delete: if isAdmin();
     }
     match /communication_dockets/{id} {
       allow read: if isAdmin() || isRecordOwner(resource.data);
@@ -263,7 +317,9 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     match /institutional_exams/{id} {
-      allow read: if isStaff() || (signedIn() && resource.data.isPublished == true);
+      allow read: if isAdmin() ||
+        (isTeacher() && resource.data.createdByTeacherId == request.auth.uid) ||
+        (signedIn() && resource.data.isPublished == true);
       allow write: if isAdmin();
     }
     match /institutional_admit_cards/{id} {
