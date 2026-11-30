@@ -20,6 +20,12 @@ jobs:
       - run: npm install
       - run: npm run lint
       - run: npm run build
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Firestore rules security tests
+        run: npx firebase-tools emulators:exec --only firestore --project demo-iss-security "npm run test:rules"
 
   functions-build:
     name: Cloud Functions TypeScript build
