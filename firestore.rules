@@ -449,9 +449,41 @@ service cloud.firestore {
       allow create: if signedIn();
       allow update, delete: if isAdmin();
     }
+    function validScholarshipRegistrationCreate() {
+      return request.resource.data.keys().hasNone([
+          'reviewedBy', 'reviewedAt', 'adminNotes', 'assignedRollNo',
+          'rollNumberAssignedBy', 'isAdmin', 'isSuperAdmin',
+          'scholarshipDecision', 'awardPercentage', 'awardNotes',
+          'decisionUpdatedAt', 'isRollNumberPublished', 'publishedAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'studentName', 'fatherName', 'cnic', 'phone', 'testId',
+          'testTitle', 'status', 'isRollNumberPublished'
+        ]) &&
+        request.resource.data.studentName is string &&
+        request.resource.data.studentName.size() > 0 &&
+        request.resource.data.studentName.size() <= 120 &&
+        request.resource.data.fatherName is string &&
+        request.resource.data.fatherName.size() <= 120 &&
+        request.resource.data.cnic is string &&
+        request.resource.data.cnic.size() <= 20 &&
+        request.resource.data.phone is string &&
+        request.resource.data.phone.size() <= 30 &&
+        request.resource.data.testId is string &&
+        request.resource.data.testId.size() <= 120 &&
+        request.resource.data.testTitle is string &&
+        request.resource.data.testTitle.size() <= 200 &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.isRollNumberPublished == false &&
+        (!('applicantUid' in request.resource.data) ||
+          (signedIn() && request.resource.data.applicantUid == request.auth.uid));
+    }
+
     match /scholarship_registrations/{id} {
       allow read: if isAdmin() || isRecordOwner(resource.data);
-      allow create: if true;
+      // Public scholarship forms remain available, but submissions cannot include
+      // staff decisions, assigned roll numbers, or publication privileges.
+      allow create: if validScholarshipRegistrationCreate();
       allow update, delete: if isAdmin();
     }
     match /institutional_exams/{id} {
