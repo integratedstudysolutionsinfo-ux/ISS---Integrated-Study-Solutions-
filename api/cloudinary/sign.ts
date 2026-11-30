@@ -56,22 +56,27 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     const decoded = await adminAuth.verifyIdToken(tokenMatch[1], true);
     const profileSnapshot = await adminDb.collection('users').doc(decoded.uid).get();
-    if (!profileSnapshot.exists) return reply(res, 403, { error: 'Applicant profile not found.' });
-
-    const profile = profileSnapshot.data() || {};
+    const profile = profileSnapshot.exists ? (profileSnapshot.data() || {}) : {};
     const email = String(decoded.email || '').toLowerCase();
     const isOwner = decoded.email_verified === true && OWNER_EMAILS.has(email);
     const isAdmin = isOwner || (profile.role === 'admin' && profile.status !== 'suspended');
     const role = String(profile.role || '').toLowerCase();
-    if (!isAdmin && !['applicant', 'student'].includes(role)) {
-      return reply(res, 403, { error: 'You are not allowed to upload applicant documents.' });
+
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const category = String(body.category || '');
+
+    // First-time applicants upload their admission documents before the
+    // application service creates users/{uid}. Permit only their own
+    // admission uploads in that bootstrap state. Existing profiles with
+    // unrelated roles remain restricted.
+    const isInitialAdmissionUpload = !profileSnapshot.exists && category === 'admission';
+    const isApplicantProfile = ['applicant', 'student'].includes(role);
+    if (!isAdmin && !isInitialAdmissionUpload && !isApplicantProfile) {
+      return reply(res, 403, { error: 'You are not allowed to upload these documents.' });
     }
     if (profile.status === 'suspended') {
       return reply(res, 403, { error: 'This account is suspended.' });
     }
-
-    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
-    const category = String(body.category || '');
     const resourceType = String(body.resourceType || '');
     const format = String(body.format || '').toLowerCase().replace(/^\./, '');
     if (!CATEGORIES.has(category)) return reply(res, 400, { error: 'Invalid document category.' });
