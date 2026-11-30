@@ -23,17 +23,20 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
+    // Admin authority is derived from the protected users/{uid} role record.
+    // This avoids denying legitimate admins whose Firebase custom claims have not
+    // been refreshed, while keeping role assignment server/admin controlled.
     function isAdmin() {
       return trustedOwnerEmail() ||
-        (signedIn() && request.auth.token.admin == true &&
-          userRecordExists() && userRecord().role == 'admin' &&
+        (signedIn() && userRecordExists() &&
+          userRecord().role == 'admin' &&
           userRecord().status != 'suspended');
     }
 
     function isTeacher() {
       return isAdmin() ||
-        (signedIn() && request.auth.token.teacher == true &&
-          userRecordExists() && userRecord().role == 'teacher' &&
+        (signedIn() && userRecordExists() &&
+          userRecord().role == 'teacher' &&
           userRecord().status != 'suspended');
     }
 
