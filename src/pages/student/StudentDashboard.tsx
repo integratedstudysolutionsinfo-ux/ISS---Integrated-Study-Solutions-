@@ -60,7 +60,6 @@ export default function StudentDashboard() {
         setProfile(p);
         const targetStudentId = p?.studentId || userData.uid;
 
-        // Helper matcher to verify student ownership across Firestore collections
         // Fetch courses, tests, announcements, and mock test submissions
         const [c, t, a, subs] = await Promise.all([
           fetchStudentCourses(p?.courseIds || []),
