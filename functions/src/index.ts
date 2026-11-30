@@ -186,7 +186,7 @@ export const setStaffRoleClaims = onRequest({ cors: true }, async (req, res) => 
 
 async function requireStudentFromRequest(req: any, res: any) {
   const header = req.headers.authorization || '';
-  const match = header.match(/^Bearer\\s+(.+)$/i);
+  const match = header.match(/^Bearer\s+(.+)$/i);
   if (!match) {
     res.status(401).json({ success: false, error: 'Authentication required.' });
     return null;
