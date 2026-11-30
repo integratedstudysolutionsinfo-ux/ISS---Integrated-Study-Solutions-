@@ -25,7 +25,7 @@ import ScienceResearchWorkbench from '../../components/science/ScienceResearchWo
 import DocketIdBadge from '../../components/common/DocketIdBadge';
 import { formatDocketId } from '../../utils/docketIdFormatter';
 import imageCompression from 'browser-image-compression';
-import { uploadFileDirectToStorage } from '../../services/directUploadService';
+import { uploadFileToCloudinary, serializeCloudinaryAsset } from '../../services/cloudinaryUploadService';
 import { validateImageFileSize } from '../../utils/imageValidation';
 import { 
   ShieldCheck, 
@@ -116,6 +116,8 @@ export default function ApplicantDashboard() {
   const [activeViewerDoc, setActiveViewerDoc] = useState<{
     title: string;
     url: string;
+    applicationId?: string;
+    field?: string;
     date?: string;
   } | null>(null);
 
@@ -231,13 +233,9 @@ export default function ApplicantDashboard() {
     setCompressing(slotName);
 
     try {
-      const folder = currentUser?.uid || 'applicant_' + Date.now();
-      const result = await uploadFileDirectToStorage(
-        file,
-        slotName.replace(/[^a-zA-Z0-9_-]/g, '_'),
-        folder
-      );
-      setter(result.downloadUrl);
+      if (!currentUser?.uid) throw new Error('Please sign in before uploading documents.');
+      const asset = await uploadFileToCloudinary(file, 'admission', currentUser.uid, undefined, 10);
+      setter(serializeCloudinaryAsset(asset));
     } catch (error: any) {
       console.error(`Error uploading ${slotName}:`, error);
       setAdmissionError(error.message || `Failed to process ${slotName}. Please try a smaller image.`);
@@ -274,12 +272,9 @@ export default function ApplicantDashboard() {
     setAdmissionError(null);
 
     try {
-      const result = await uploadFileDirectToStorage(
-        file,
-        docKey,
-        applicationId
-      );
-      await reuploadAdmissionDocument(applicationId, docKey, result.downloadUrl, currentUser?.uid);
+      if (!currentUser?.uid) throw new Error('Please sign in before replacing documents.');
+      const asset = await uploadFileToCloudinary(file, 'admission', currentUser.uid, undefined, 10);
+      await reuploadAdmissionDocument(applicationId, docKey, serializeCloudinaryAsset(asset), currentUser.uid);
       setReuploadSuccessMsg(`"${docTitle}" successfully uploaded to cloud storage!`);
       setTimeout(() => setReuploadSuccessMsg(null), 5000);
     } catch (err: any) {
@@ -1460,7 +1455,7 @@ export default function ApplicantDashboard() {
                                 {docSlot.url && (
                                   <button
                                     type="button"
-                                    onClick={() => setActiveViewerDoc({ title: docSlot.label, url: docSlot.url! })}
+                                    onClick={() => setActiveViewerDoc({ title: docSlot.label, url: docSlot.url!, applicationId: app.id, field: docSlot.key === 'photo' ? 'photoBase64' : docSlot.key })}
                                     className="p-1 text-slate-600 hover:text-blue-900 hover:bg-blue-50 rounded-md cursor-pointer transition"
                                     title={`View ${docSlot.label}`}
                                   >
@@ -1626,6 +1621,8 @@ export default function ApplicantDashboard() {
           onClose={() => setActiveViewerDoc(null)}
           documentTitle={activeViewerDoc.title}
           documentUrl={activeViewerDoc.url}
+          applicationId={activeViewerDoc.applicationId}
+          documentField={activeViewerDoc.field}
           applicantName={userData?.displayName || 'Candidate'}
           applicantCnic={userData?.cnic}
           documentDate={activeViewerDoc.date}
