@@ -27,7 +27,7 @@ import {
   markBatchAttendance, 
   fetchAttendanceHistory 
 } from '../../services/attendanceService';
-import { collection, getDocs } from 'firebase/firestore';
+import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../../firebase';
 
 export default function TeacherAttendance() {
@@ -79,8 +79,11 @@ export default function TeacherAttendance() {
     async function loadData() {
       setLoading(true);
       try {
-        const sSnap = await getDocs(collection(db, 'students'));
-        const sList = sSnap.docs.map(d => ({ id: d.id, studentId: d.id, ...d.data() } as StudentProfile));
+        const assignedCourseIds = userData?.assignedCourseIds || [];
+        const sSnap = assignedCourseIds.length
+          ? await getDocs(query(collection(db, 'students'), where('courseIds', 'array-contains-any', assignedCourseIds.slice(0, 30))))
+          : null;
+        const sList = sSnap ? sSnap.docs.map(d => ({ id: d.id, studentId: d.id, ...d.data() } as StudentProfile)) : [];
         setStudents(sList);
 
         const bSnap = await getDocs(collection(db, 'batches'));
@@ -96,7 +99,7 @@ export default function TeacherAttendance() {
       }
     }
     loadData();
-  }, []);
+  }, [userData]);
 
   // Filtered students for individual search
   const searchedStudents = useMemo(() => {
@@ -207,6 +210,7 @@ export default function TeacherAttendance() {
       const records = await fetchAttendanceHistory({
         date: historyFilterDate || undefined,
         batchId: historyFilterBatch !== 'ALL' ? historyFilterBatch : undefined,
+        markedBy: userData?.uid,
       });
       setHistoryRecords(records);
     } catch (err) {

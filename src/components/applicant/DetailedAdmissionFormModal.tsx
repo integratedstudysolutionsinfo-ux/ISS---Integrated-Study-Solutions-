@@ -13,12 +13,13 @@ import {
   cleanCnicDigits 
 } from '../../services/applicantService';
 import imageCompression from 'browser-image-compression';
-import { uploadFileDirectToStorage } from '../../services/directUploadService';
+import { uploadFileToCloudinary, serializeCloudinaryAsset } from '../../services/cloudinaryUploadService';
 import { validateImageFileSize } from '../../utils/imageValidation';
 import { sanitizeFirestorePayload, validateDocumentUrls } from '../../utils/firestoreSanitizer';
 import DocumentViewerModal from '../common/DocumentViewerModal';
 import { UploadProgressIndicator } from '../common/UploadProgressIndicator';
 import { AdmissionApplication } from '../../types';
+import AdmissionAdditionalDetailsSection, { AdmissionAdditionalDetails } from './AdmissionAdditionalDetailsSection';
 
 interface DetailedAdmissionFormModalProps {
   isOpen: boolean;
@@ -114,6 +115,7 @@ export default function DetailedAdmissionFormModal({
   const [declarationAgreed, setDeclarationAgreed] = useState(false);
   const [applicantSignature, setApplicantSignature] = useState('');
   const [parentSignature, setParentSignature] = useState('');
+  const [additionalDetails, setAdditionalDetails] = useState<AdmissionAdditionalDetails>({});
 
   // Section 6: 📎 Required Documents
   const [photoBase64, setPhotoBase64] = useState<string>('');
@@ -123,6 +125,11 @@ export default function DetailedAdmissionFormModal({
   const [slcDoc, setSlcDoc] = useState<string>('');
   const [feeChallanDoc, setFeeChallanDoc] = useState<string>('');
   const [nocEquivalenceDoc, setNocEquivalenceDoc] = useState<string>('');
+  const [fatherCnicFrontDoc, setFatherCnicFrontDoc] = useState<string>('');
+  const [fatherCnicBackDoc, setFatherCnicBackDoc] = useState<string>('');
+  const [motherCnicFrontDoc, setMotherCnicFrontDoc] = useState<string>('');
+  const [motherCnicBackDoc, setMotherCnicBackDoc] = useState<string>('');
+  const [studentBFormDoc, setStudentBFormDoc] = useState<string>('');
 
   // Document states, upload progress & compression
   const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});
@@ -204,6 +211,7 @@ export default function DetailedAdmissionFormModal({
       if (initialDraft.declarationAgreed !== undefined) setDeclarationAgreed(initialDraft.declarationAgreed);
       if (initialDraft.applicantSignature) setApplicantSignature(initialDraft.applicantSignature);
       if (initialDraft.parentSignature) setParentSignature(initialDraft.parentSignature);
+      setAdditionalDetails({ ...initialDraft });
       if (initialDraft.photoBase64) setPhotoBase64(initialDraft.photoBase64);
       if (initialDraft.candidateCnicDoc) setCandidateCnicDoc(initialDraft.candidateCnicDoc);
       if (initialDraft.parentCnicDoc) setParentCnicDoc(initialDraft.parentCnicDoc);
@@ -211,6 +219,11 @@ export default function DetailedAdmissionFormModal({
       if (initialDraft.slcDoc) setSlcDoc(initialDraft.slcDoc);
       if (initialDraft.feeChallanDoc) setFeeChallanDoc(initialDraft.feeChallanDoc);
       if (initialDraft.nocEquivalenceDoc) setNocEquivalenceDoc(initialDraft.nocEquivalenceDoc);
+      if (initialDraft.fatherCnicFrontDoc) setFatherCnicFrontDoc(initialDraft.fatherCnicFrontDoc);
+      if (initialDraft.fatherCnicBackDoc) setFatherCnicBackDoc(initialDraft.fatherCnicBackDoc);
+      if (initialDraft.motherCnicFrontDoc) setMotherCnicFrontDoc(initialDraft.motherCnicFrontDoc);
+      if (initialDraft.motherCnicBackDoc) setMotherCnicBackDoc(initialDraft.motherCnicBackDoc);
+      if (initialDraft.studentBFormDoc) setStudentBFormDoc(initialDraft.studentBFormDoc);
     } else if (userData || user) {
       const pName = userData?.displayName || userData?.fullName || user?.displayName || '';
       const fName = userData?.fatherName || '';
@@ -242,13 +255,14 @@ export default function DetailedAdmissionFormModal({
 
         // Ensure document references are strictly HTTPS URLs or empty strings, never raw File/Blob objects
         const docPayload = {
-          photoBase64: typeof photoBase64 === 'string' && photoBase64.startsWith('http') ? photoBase64 : '',
-          candidateCnicDoc: typeof candidateCnicDoc === 'string' && candidateCnicDoc.startsWith('http') ? candidateCnicDoc : '',
-          parentCnicDoc: typeof parentCnicDoc === 'string' && parentCnicDoc.startsWith('http') ? parentCnicDoc : '',
-          lastExamDmcDoc: typeof lastExamDmcDoc === 'string' && lastExamDmcDoc.startsWith('http') ? lastExamDmcDoc : '',
-          slcDoc: typeof slcDoc === 'string' && slcDoc.startsWith('http') ? slcDoc : '',
-          feeChallanDoc: typeof feeChallanDoc === 'string' && feeChallanDoc.startsWith('http') ? feeChallanDoc : '',
-          nocEquivalenceDoc: typeof nocEquivalenceDoc === 'string' && nocEquivalenceDoc.startsWith('http') ? nocEquivalenceDoc : ''
+          photoBase64: typeof photoBase64 === 'string' && (photoBase64.startsWith('http') || photoBase64.startsWith('{')) ? photoBase64 : '',
+          candidateCnicDoc: typeof candidateCnicDoc === 'string' && (candidateCnicDoc.startsWith('http') || candidateCnicDoc.startsWith('{')) ? candidateCnicDoc : '',
+          parentCnicDoc: typeof parentCnicDoc === 'string' && (parentCnicDoc.startsWith('http') || parentCnicDoc.startsWith('{')) ? parentCnicDoc : '',
+          lastExamDmcDoc: typeof lastExamDmcDoc === 'string' && (lastExamDmcDoc.startsWith('http') || lastExamDmcDoc.startsWith('{')) ? lastExamDmcDoc : '',
+          slcDoc: typeof slcDoc === 'string' && (slcDoc.startsWith('http') || slcDoc.startsWith('{')) ? slcDoc : '',
+          feeChallanDoc: typeof feeChallanDoc === 'string' && (feeChallanDoc.startsWith('http') || feeChallanDoc.startsWith('{')) ? feeChallanDoc : '',
+          nocEquivalenceDoc: typeof nocEquivalenceDoc === 'string' && (nocEquivalenceDoc.startsWith('http') || nocEquivalenceDoc.startsWith('{')) ? nocEquivalenceDoc : '',
+          fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc
         };
 
         // Guard against raw File or Blob objects
@@ -297,6 +311,7 @@ export default function DetailedAdmissionFormModal({
           declarationAgreed: Boolean(declarationAgreed),
           applicantSignature: applicantSignature || '',
           parentSignature: parentSignature || '',
+          ...additionalDetails,
           ...docPayload
         };
 
@@ -324,14 +339,14 @@ export default function DetailedAdmissionFormModal({
 
     return () => clearTimeout(handler);
   }, [
-    isOpen, activeStep, fullName, fatherName, motherName, dob, cnic, phone, landline, email,
+    isOpen, activeStep, fullName, fatherName, motherName, dob, cnic, phone, landline, email, additionalDetails,
     gender, religion, nationality, domicile, permanentAddress, currentAddress, previousSchool,
     lastClassPassed, lastPassingYear, academicRecords, campusDivision, degreeLevel, selectedProgramId,
     shiftPreference, guardianName, guardianCnic, relationToStudent, guardianOccupation, guardianIncome,
     guardianPhone, emergencyContactName, emergencyContactRelation, emergencyContactPhone, feeChallanNo,
     feeBankName, feeDepositDate, feeAmount, medicalHistory, siblingInfo, applicantMessage, declarationAgreed,
     applicantSignature, parentSignature, photoBase64, candidateCnicDoc, parentCnicDoc, lastExamDmcDoc,
-    slcDoc, feeChallanDoc, nocEquivalenceDoc
+    slcDoc, feeChallanDoc, nocEquivalenceDoc, fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc
   ]);
 
   // Set default selected program
@@ -360,6 +375,16 @@ export default function DetailedAdmissionFormModal({
     if (!file) return;
 
     setFormError(null);
+    if (slotKey === 'photo' && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setFormError('Please upload a JPG, PNG or WEBP passport-size photograph.');
+      e.target.value = '';
+      return;
+    }
+    if (slotKey === 'photo' && file.size > 5 * 1024 * 1024) {
+      setFormError('Passport photograph must be 5 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) {
       setFormError(`"${slotTitle}" exceeds 10MB limit. Please choose a smaller file.`);
       return;
@@ -370,18 +395,21 @@ export default function DetailedAdmissionFormModal({
     setCompressingSlot(slotTitle);
 
     try {
-      const folder = user?.uid || cleanCnicDigits(cnic) || 'candidate_' + (draftId || Date.now());
-      const result = await uploadFileDirectToStorage(
+      if (!user?.uid) {
+        throw new Error('Please sign in before uploading admission documents.');
+      }
+      const result = await uploadFileToCloudinary(
         file,
-        slotKey,
-        folder,
+        'admission',
+        user.uid,
         (percent) => {
           setUploadProgress(prev => ({ ...prev, [slotKey]: percent }));
           if (percent > 20) setCompressingSlot(null);
-        }
+        },
+        10
       );
-      // Directly persist secure download URL in state
-      setter(result.downloadUrl);
+      // Store only private Cloudinary metadata, never a public delivery URL.
+      setter(serializeCloudinaryAsset(result));
     } catch (err: any) {
       console.error(`Error uploading ${slotTitle}:`, err);
       setFormError(err.message || `Failed to upload ${slotTitle}. Please check your internet connection.`);
@@ -427,7 +455,8 @@ export default function DetailedAdmissionFormModal({
     setFormError(null);
     if (step === 1) {
       if (!fullName.trim()) { setFormError("Applicant's Full Name is mandatory."); return false; }
-      if (!fatherName.trim()) { setFormError("Father's Name is mandatory."); return false; }
+      if (!additionalDetails.fatherUnavailable && !fatherName.trim()) { setFormError("Father's Name is required unless father is marked unavailable."); return false; }
+      if (!motherName.trim()) { setFormError("Mother's Name is mandatory."); return false; }
       if (!dob) { setFormError("Date of Birth is mandatory."); return false; }
       const digits = cleanCnicDigits(cnic);
       if (digits.length !== 13) {
@@ -444,6 +473,9 @@ export default function DetailedAdmissionFormModal({
         setFormError("Previous School / College institution name is mandatory.");
         return false;
       }
+      if (additionalDetails.lastExamPercentage && (Number(additionalDetails.lastExamPercentage) < 0 || Number(additionalDetails.lastExamPercentage) > 100)) {
+        setFormError('Last exam percentage must be between 0 and 100.'); return false;
+      }
       return true;
     }
 
@@ -456,8 +488,14 @@ export default function DetailedAdmissionFormModal({
     }
 
     if (step === 4) {
-      if (!guardianName.trim()) { setFormError("Guardian's Name is mandatory."); return false; }
-      if (!emergencyContactName.trim() || !emergencyContactPhone.trim()) {
+      const effectiveGuardianName = (additionalDetails.guardianName || guardianName).trim();
+      const effectiveGuardianPhone = (additionalDetails.guardianPhone || guardianPhone).trim();
+      const effectiveEmergencyName = (additionalDetails.emergencyContactName || emergencyContactName).trim();
+      const effectiveEmergencyPhone = (additionalDetails.emergencyContactPhone || emergencyContactPhone).trim();
+      if ((additionalDetails.fatherUnavailable || !fatherName.trim()) && !effectiveGuardianName) { setFormError("Guardian's Name is mandatory when father is unavailable."); return false; }
+      if (!effectiveGuardianName && !fatherName.trim()) { setFormError("Please provide a parent or guardian name."); return false; }
+      if ((additionalDetails.fatherUnavailable || !fatherName.trim()) && !(effectiveGuardianPhone || additionalDetails.guardianWhatsApp?.trim())) { setFormError('A guardian contact number or WhatsApp number is required when father is unavailable.'); return false; }
+      if (!effectiveEmergencyName || !effectiveEmergencyPhone) {
         setFormError("Emergency contact person name and telephone number are mandatory.");
         return false;
       }
@@ -477,7 +515,17 @@ export default function DetailedAdmissionFormModal({
     }
 
     if (step === 6) {
-      // All document uploads are non-mandatory: admission application can be submitted without them
+      if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) { setFormError('The parent / guardian must read and accept the undertaking and enter their full name.'); return false; }
+      const requiredIdentityDocs = [fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc];
+      const identityUploading = ['fatherCnicFrontDoc','fatherCnicBackDoc','motherCnicFrontDoc','motherCnicBackDoc','studentBFormDoc'].some(key => uploadingSlots[key]);
+      if (requiredIdentityDocs.some(value => !value) || identityUploading) {
+        setFormError('Please upload all five mandatory identity documents: Father CNIC front and back, Mother CNIC front and back, and Student B-Form / CRC.');
+        return false;
+      }
+      if (!photoBase64 || uploadingSlots['photo']) {
+        setFormError('A passport-size photograph with a plain white background is required before submitting. Female applicants may wear niqab in their photograph.');
+        return false;
+      }
       return true;
     }
 
@@ -514,7 +562,7 @@ export default function DetailedAdmissionFormModal({
 
       const payload = {
         name: fullName.trim(),
-        fatherName: fatherName.trim(),
+        fatherName: additionalDetails.fatherUnavailable ? '' : fatherName.trim(),
         motherName: motherName.trim(),
         cnic: formatCnic(cnic),
         dob,
@@ -562,6 +610,7 @@ export default function DetailedAdmissionFormModal({
         declarationAgreed,
         applicantSignature: applicantSignature.trim(),
         parentSignature: parentSignature.trim(),
+        ...additionalDetails,
         message: applicantMessage.trim(),
 
         // Required Documents (HTTPS Cloud Storage URLs)
@@ -571,7 +620,9 @@ export default function DetailedAdmissionFormModal({
         lastExamDmcDoc,
         slcDoc,
         feeChallanDoc,
-        nocEquivalenceDoc
+        nocEquivalenceDoc,
+        fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc,
+        dynamicDocuments: { fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc }
       };
 
       // Guard clause: validate that documents only contain valid HTTPS URLs and never raw File/Blob objects
@@ -582,7 +633,9 @@ export default function DetailedAdmissionFormModal({
         lastExamDmc: lastExamDmcDoc,
         slc: slcDoc,
         feeChallan: feeChallanDoc,
-        nocEquivalence: nocEquivalenceDoc
+        nocEquivalence: nocEquivalenceDoc,
+        fatherCnicFront: fatherCnicFrontDoc, fatherCnicBack: fatherCnicBackDoc,
+        motherCnicFront: motherCnicFrontDoc, motherCnicBack: motherCnicBackDoc, studentBForm: studentBFormDoc
       }, 'Submission Document');
 
       // Sanitize payload to recursively remove any undefined fields before writing
@@ -717,6 +770,9 @@ export default function DetailedAdmissionFormModal({
                   </div>
                 </div>
 
+
+
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {/* Full Name */}
                   <div>
@@ -734,7 +790,8 @@ export default function DetailedAdmissionFormModal({
                   </div>
 
                   {/* Father's Name */}
-                  <div>
+                  <div className="sm:col-span-2">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 mb-2"><input type="checkbox" checked={!!additionalDetails.fatherUnavailable} onChange={e=>setAdditionalDetails(prev=>({...prev,fatherUnavailable:e.target.checked}))} /> Father is not available / has passed away</label>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
                       Father's Name (in Block Letters) *
                     </label>
@@ -744,7 +801,7 @@ export default function DetailedAdmissionFormModal({
                       onChange={e => setFatherName(e.target.value)}
                       placeholder="e.g. NIAZ MUHAMMAD"
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold uppercase focus:ring-2 focus:ring-blue-900 outline-hidden bg-slate-50 focus:bg-white"
-                      required
+                      required={!additionalDetails.fatherUnavailable}
                     />
                   </div>
 
@@ -1537,6 +1594,22 @@ export default function DetailedAdmissionFormModal({
               </div>
             )}
 
+            {/* Final-step family and parent undertaking details */}
+            {activeStep === 6 && (
+              <div className="mb-5 rounded-2xl border border-slate-200 bg-white p-4">
+                <AdmissionAdditionalDetailsSection
+                  value={additionalDetails}
+                  onChange={setAdditionalDetails}
+                  fatherName={fatherName}
+                  motherName={motherName}
+                  guardianName={guardianName}
+                  permanentAddress={permanentAddress}
+                  currentAddress={currentAddress}
+                  onAddressChange={(field, value) => field === 'permanentAddress' ? setPermanentAddress(value) : setCurrentAddress(value)}
+                />
+              </div>
+            )}
+
             {/* SECTION 6: DOCUMENT ATTACHMENTS (OPTIONAL) */}
             {activeStep === 6 && (
               <div className="space-y-4 animate-in fade-in duration-150">
@@ -1545,24 +1618,31 @@ export default function DetailedAdmissionFormModal({
                     <Upload className="w-5 h-5 text-amber-400 shrink-0" />
                     <div>
                       <h4 className="text-xs font-bold uppercase tracking-wider text-white">
-                        Section 6: Document Attachments (Optional)
+                        Section 6: Required Photograph & Supporting Documents
                       </h4>
                       <p className="text-[11px] text-slate-300">
-                        All document uploads are optional. You can attach scans/photos now or submit your application without them and provide physical copies later at the campus office.
+                        A passport-size photograph on a plain white background is mandatory. Female applicants may wear niqab. Other supporting documents may be provided later if permitted by the admissions office.
                       </p>
                     </div>
                   </div>
                   <span className="text-[10px] bg-slate-800 text-amber-300 px-3 py-1 rounded-full font-bold">
-                    All Documents Optional
+                    Photograph Required
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="sm:col-span-2 rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+                    <div><h4 className="text-xs font-black text-slate-900">Mandatory Identity Documents <span className="text-rose-600">*</span></h4><p className="text-[11px] text-slate-600 mt-1">Upload each side as a separate clear image or PDF. All five documents are required to submit your admission application.</p></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {[["fatherCnicFrontDoc","Father CNIC — Front Side","Father CNIC front"],["fatherCnicBackDoc","Father CNIC — Back Side","Father CNIC back"],["motherCnicFrontDoc","Mother CNIC — Front Side","Mother CNIC front"],["motherCnicBackDoc","Mother CNIC — Back Side","Mother CNIC back"],["studentBFormDoc","Student B-Form / CRC","Student B-Form / CRC"]].map(([key, title, label]) => (
+                        <DocumentUploadCard key={key} title={title} description="Required • Clear image or PDF • Maximum 10 MB" docValue={({fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc} as Record<string,string>)[key]} isUploading={uploadingSlots[key]} uploadProgress={uploadProgress[key]} onFileSelected={(e) => handleFileUpload(e, ({fatherCnicFrontDoc:setFatherCnicFrontDoc, fatherCnicBackDoc:setFatherCnicBackDoc, motherCnicFrontDoc:setMotherCnicFrontDoc, motherCnicBackDoc:setMotherCnicBackDoc, studentBFormDoc:setStudentBFormDoc} as Record<string,(v:string)=>void>)[key], key, label)} onRemove={() => ({fatherCnicFrontDoc:setFatherCnicFrontDoc, fatherCnicBackDoc:setFatherCnicBackDoc, motherCnicFrontDoc:setMotherCnicFrontDoc, motherCnicBackDoc:setMotherCnicBackDoc, studentBFormDoc:setStudentBFormDoc} as Record<string,(v:string)=>void>)[key]('')} onPreview={() => setPreviewModalDoc({title, url: ({fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc} as Record<string,string>)[key]})} isRequired />
+                      ))}
+                    </div>
+                  </div>                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
 
                   {/* Doc 1: Passport Photo */}
                   <DocumentUploadCard
-                    title="1. Passport-Size Photograph (Optional)"
-                    description="Recent photo with sky blue or white background"
+                    title="1. Passport-Size Photograph (Required)"
+                    description="Recent, clear passport-size photo on a plain white background. Female applicants may wear niqab. JPG/PNG/WEBP, maximum 5 MB."
                     docValue={photoBase64}
                     isCompressing={compressingSlot === 'Passport Photo'}
                     isUploading={uploadingSlots['photo']}
@@ -1570,7 +1650,7 @@ export default function DetailedAdmissionFormModal({
                     onFileSelected={(e) => handleFileUpload(e, setPhotoBase64, 'photo', 'Passport Photo')}
                     onRemove={() => setPhotoBase64('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Candidate Passport Photograph', url: photoBase64 })}
-                    isRequired={false}
+                    isRequired={true}
                     isPhoto
                   />
 

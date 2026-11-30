@@ -29,7 +29,7 @@ export default function TeacherDashboard() {
     async function loadDashboard() {
       try {
         const teacherId = userData?.uid || 'teacher-default';
-        const assignedIds = (userData as any)?.assignedCourseIds || ['c1', 'c2'];
+        const assignedIds = userData?.assignedCourseIds || [];
 
         const [courses, tests, inquiries, batches, progs] = await Promise.all([
           teacherFetchAssignedCourses(assignedIds),

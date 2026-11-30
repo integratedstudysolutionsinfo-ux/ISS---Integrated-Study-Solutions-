@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import newsletterRouter from './newsletter.js';
+import { adminAuth, adminDb } from './firebaseAdmin.js';
 
 dotenv.config();
 
@@ -21,6 +22,14 @@ async function startServer() {
 
   app.all('/api/admin/cleanup-stale-drafts', async (req, res) => {
     try {
+      const header = req.headers.authorization || '';
+      const match = header.match(/^Bearer\s+(.+)$/i);
+      if (!match || !adminAuth) return res.status(401).json({ success: false, error: 'Authentication required.' });
+      const decoded = await adminAuth.verifyIdToken(match[1], true);
+      const profile = await adminDb?.collection('users').doc(decoded.uid).get();
+      const owner = decoded.email_verified === true && ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
+        .includes(String(decoded.email || '').toLowerCase());
+      if (!owner && (decoded.admin !== true || !profile?.exists || profile.data()?.role !== 'admin' || profile.data()?.status === 'suspended')) return res.status(403).json({ success: false, error: 'Administrator access required.'});
       const { processStaleDrafts } = await import('./src/services/staleDraftCleanupService.js');
       const result = await processStaleDrafts();
       res.json({ success: true, ...result });

@@ -4,6 +4,7 @@ import {
   GraduationCap, Building2, ShieldCheck, FileText, Plus, Trash2, Edit3 
 } from 'lucide-react';
 import { AdmissionApplication, AcademicRecordItem } from '../../types';
+import AdmissionAdditionalDetailsSection, { AdmissionAdditionalDetails } from '../applicant/AdmissionAdditionalDetailsSection';
 import { updateAdmissionApplication, formatCnic } from '../../services/applicantService';
 
 interface EditAdmissionApplicationModalProps {
@@ -84,6 +85,7 @@ export default function EditAdmissionApplicationModal({
   const [medicalHistory, setMedicalHistory] = useState(app.medicalHistory || 'None');
   const [siblingInfo, setSiblingInfo] = useState(app.siblingInfo || '');
   const [adminNotes, setAdminNotes] = useState(app.adminNotes || '');
+  const [additionalDetails, setAdditionalDetails] = useState<AdmissionAdditionalDetails>({ ...app });
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -126,10 +128,12 @@ export default function EditAdmissionApplicationModal({
 
     try {
       const updatedFields: Partial<AdmissionApplication> = {
+        ...additionalDetails,
         fullName: fullName.trim(),
         name: fullName.trim(),
-        fatherName: fatherName.trim(),
-        motherName: motherName.trim(),
+        fatherName: additionalDetails.fatherUnavailable ? '' : fatherName.trim(),
+        fatherUnavailable: Boolean(additionalDetails.fatherUnavailable),
+        motherName: additionalDetails.motherName ?? motherName.trim(),
         dob,
         cnic: formatCnic(cnic),
         phone: phone.trim(),
@@ -156,15 +160,15 @@ export default function EditAdmissionApplicationModal({
         shiftPreference,
 
         // Guardian
-        guardianName: guardianName.trim(),
+        guardianName: (additionalDetails.guardianName ?? guardianName).trim(),
         guardianCnic: formatCnic(guardianCnic),
         relationToStudent,
         guardianOccupation: guardianOccupation.trim(),
         guardianIncome,
-        guardianPhone: guardianPhone.trim(),
-        emergencyContactName: emergencyContactName.trim(),
-        emergencyContactRelation: emergencyContactRelation.trim(),
-        emergencyContactPhone: emergencyContactPhone.trim(),
+        guardianPhone: (additionalDetails.guardianPhone ?? guardianPhone).trim(),
+        emergencyContactName: (additionalDetails.emergencyContactName ?? emergencyContactName).trim(),
+        emergencyContactRelation: (additionalDetails.emergencyContactRelation ?? emergencyContactRelation).trim(),
+        emergencyContactPhone: (additionalDetails.emergencyContactPhone ?? emergencyContactPhone).trim(),
 
         // Additional
         feeChallanNo: feeChallanNo.trim(),
@@ -688,6 +692,18 @@ export default function EditAdmissionApplicationModal({
           {/* TAB 5: ADDITIONAL & FEES */}
           {activeTab === 'additional' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 animate-in fade-in">
+              <div className="sm:col-span-2 rounded-2xl border border-slate-200 p-4">
+                <AdmissionAdditionalDetailsSection
+                  value={additionalDetails}
+                  onChange={setAdditionalDetails}
+                  fatherName={fatherName}
+                  motherName={motherName}
+                  guardianName={guardianName}
+                  permanentAddress={permanentAddress}
+                  currentAddress={currentAddress}
+                  onAddressChange={(field, value) => field === 'permanentAddress' ? setPermanentAddress(value) : setCurrentAddress(value)}
+                />
+              </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Bank Challan Number</label>
                 <input
@@ -758,6 +774,21 @@ export default function EditAdmissionApplicationModal({
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold bg-slate-50 focus:bg-white"
                 />
               </div>
+            </div>
+          )}
+
+          {activeTab === 'additional' && (
+            <div className="mt-5 rounded-2xl border border-slate-200 p-4">
+              <AdmissionAdditionalDetailsSection
+                value={additionalDetails}
+                onChange={setAdditionalDetails}
+                fatherName={fatherName}
+                motherName={motherName}
+                guardianName={guardianName}
+                permanentAddress={permanentAddress}
+                currentAddress={currentAddress}
+                onAddressChange={(field, value) => field === 'permanentAddress' ? setPermanentAddress(value) : setCurrentAddress(value)}
+              />
             </div>
           )}
 

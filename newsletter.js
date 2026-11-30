@@ -4,14 +4,34 @@ import PDFDocument from 'pdfkit';
 import fs from 'fs';
 import path from 'path';
 import os from 'os';
-import http from 'http';
 import https from 'https';
 import dotenv from 'dotenv';
-import { adminDb } from './firebaseAdmin.js';
+import { adminDb, adminAuth } from './firebaseAdmin.js';
 
 dotenv.config();
 
 const router = express.Router();
+
+async function requireAdmin(req, res, next) {
+  try {
+    if (!adminAuth) return res.status(503).json({ success: false, message: 'Authentication service unavailable.' });
+    const header = req.headers.authorization || '';
+    const match = header.match(/^Bearer\s+(.+)$/i);
+    if (!match) return res.status(401).json({ success: false, message: 'Authentication required.' });
+    const decoded = await adminAuth.verifyIdToken(match[1], true);
+    const profile = await adminDb?.collection('users').doc(decoded.uid).get();
+    const owner = decoded.email_verified === true && ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
+      .includes(String(decoded.email || '').toLowerCase());
+    if (!owner && (decoded.admin !== true || !profile?.exists || profile.data()?.role !== 'admin' || profile.data()?.status === 'suspended')) {
+      return res.status(403).json({ success: false, message: 'Administrator access required.' });
+    }
+    req.authUser = decoded;
+    return next();
+  } catch (error) {
+    return res.status(401).json({ success: false, message: 'Invalid or expired authentication token.' });
+  }
+}
+
 
 /**
  * ----------------------------------------------------------------------------
@@ -19,7 +39,8 @@ const router = express.Router();
  * ----------------------------------------------------------------------------
  */
 const getResendClient = () => {
-  const apiKey = process.env.RESEND_API_KEY || 're_b9nX99WY_HuhNQTyMBHft5TaFHuX8fmoe';
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) throw new Error('Newsletter email service is not configured.');
   return new Resend(apiKey);
 };
 
@@ -38,32 +59,59 @@ const isValidEmail = (email) => {
 /**
  * Helper: Asynchronously download an image buffer from a URL with timeout
  */
-const fetchImageBuffer = (url) => {
+const ALLOWED_NEWSLETTER_IMAGE_HOSTS = new Set([
+  'images.unsplash.com',
+  'images.pexels.com',
+  'res.cloudinary.com',
+  'storage.googleapis.com',
+  'firebasestorage.googleapis.com',
+  'lh3.googleusercontent.com'
+]);
+
+const fetchImageBuffer = (url, redirectCount = 0) => {
   return new Promise((resolve) => {
-    if (!url || typeof url !== 'string' || !url.startsWith('http')) {
+    if (!url || typeof url !== 'string' || redirectCount > 3) return resolve(null);
+
+    let parsed;
+    try {
+      parsed = new URL(url);
+    } catch (error) {
+      return resolve(null);
+    }
+
+    // Only fetch HTTPS images from known public image/CDN hosts. This blocks
+    // localhost, private-network, metadata-service and arbitrary redirect SSRF.
+    if (parsed.protocol !== 'https:' || !ALLOWED_NEWSLETTER_IMAGE_HOSTS.has(parsed.hostname)) {
       return resolve(null);
     }
 
     try {
-      const client = url.startsWith('https') ? https : http;
-      const request = client.get(url, { timeout: 4000 }, (response) => {
+      const request = https.get(parsed, { timeout: 4000 }, (response) => {
         if (response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-          return fetchImageBuffer(response.headers.location).then(resolve);
+          const nextUrl = new URL(response.headers.location, parsed).toString();
+          response.resume();
+          return fetchImageBuffer(nextUrl, redirectCount + 1).then(resolve);
         }
 
-        if (response.statusCode !== 200) {
+        if (response.statusCode !== 200 || !String(response.headers['content-type'] || '').toLowerCase().startsWith('image/')) {
+          response.resume();
           return resolve(null);
         }
 
         const chunks = [];
-        response.on('data', (chunk) => chunks.push(chunk));
+        let totalBytes = 0;
+        response.on('data', (chunk) => {
+          totalBytes += chunk.length;
+          if (totalBytes > 5 * 1024 * 1024) {
+            request.destroy();
+            resolve(null);
+            return;
+          }
+          chunks.push(chunk);
+        });
         response.on('end', () => {
           const buffer = Buffer.concat(chunks);
-          if (buffer && buffer.length > 100) {
-            resolve(buffer);
-          } else {
-            resolve(null);
-          }
+          resolve(buffer.length > 100 ? buffer : null);
         });
         response.on('error', () => resolve(null));
       });
@@ -72,9 +120,8 @@ const fetchImageBuffer = (url) => {
         request.destroy();
         resolve(null);
       });
-
       request.on('error', () => resolve(null));
-    } catch (e) {
+    } catch (error) {
       resolve(null);
     }
   });
@@ -888,15 +935,16 @@ router.post('/subscribe', async (req, res) => {
  * Uses Resend API with PDF attachment from /tmp/newsletter.pdf
  * ----------------------------------------------------------------------------
  */
-router.post('/send', async (req, res) => {
+router.post('/send', requireAdmin, async (req, res) => {
   const payload = req.body || {};
   const { targetEmail } = payload;
   let tempPdfPath = null;
-  const resend = getResendClient();
+  let resend;
   const fromEmail = getSenderEmail();
   const adminEmail = process.env.ADMIN_EMAIL || 'integratedstudysolutionsinfo@gmail.com';
 
   try {
+    resend = getResendClient();
     let recipientEmails = [];
 
     if (targetEmail && isValidEmail(targetEmail)) {
@@ -1029,7 +1077,7 @@ router.post('/send', async (req, res) => {
  * 5. Direct PDF Preview / Download Endpoint: POST /api/newsletter/preview-pdf
  * ----------------------------------------------------------------------------
  */
-router.post('/preview-pdf', async (req, res) => {
+router.post('/preview-pdf', requireAdmin, async (req, res) => {
   let tempPdfPath = null;
   try {
     tempPdfPath = await generateMonthlyPDF(req.body || {});
@@ -1056,7 +1104,7 @@ router.post('/preview-pdf', async (req, res) => {
  * 6. Subscribers List Endpoint: GET /api/newsletter/subscribers
  * ----------------------------------------------------------------------------
  */
-router.get('/subscribers', async (req, res) => {
+router.get('/subscribers', requireAdmin, async (req, res) => {
   try {
     if (!adminDb) {
       return res.status(200).json({ subscribers: [] });

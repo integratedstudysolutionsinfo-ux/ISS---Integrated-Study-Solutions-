@@ -1,0 +1,257 @@
+import { readFileSync } from 'node:fs';
+import { before, after, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  initializeTestEnvironment,
+  assertFails,
+  assertSucceeds
+} from '@firebase/rules-unit-testing';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+
+const PROJECT_ID = 'demo-iss-security';
+let testEnv;
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules: readFileSync('firestore.rules', 'utf8')
+    }
+  });
+});
+
+after(async () => {
+  await testEnv?.cleanup();
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    await setDoc(doc(db, 'users/student-a'), {
+      uid: 'student-a', role: 'student', status: 'active'
+    });
+    await setDoc(doc(db, 'users/student-b'), {
+      uid: 'student-b', role: 'student', status: 'active'
+    });
+    await setDoc(doc(db, 'users/applicant-a'), {
+      uid: 'applicant-a', role: 'applicant', status: 'active'
+    });
+    await setDoc(doc(db, 'users/teacher-a'), {
+      uid: 'teacher-a', role: 'teacher', status: 'active',
+      assignedCourseIds: ['course-a']
+    });
+    await setDoc(doc(db, 'users/admin-a'), {
+      uid: 'admin-a', role: 'admin', status: 'active'
+    });
+
+    await setDoc(doc(db, 'students/student-a'), {
+      uid: 'student-a', courseIds: ['course-a']
+    });
+    await setDoc(doc(db, 'students/student-b'), {
+      uid: 'student-b', courseIds: ['course-b']
+    });
+    await setDoc(doc(db, 'invoices/invoice-a'), {
+      uid: 'student-a', amount: 100
+    });
+    await setDoc(doc(db, 'invoices/invoice-b'), {
+      uid: 'student-b', amount: 200
+    });
+    await setDoc(doc(db, 'tests/published-test'), {
+      status: 'PUBLISHED'
+    });
+    await setDoc(doc(db, 'tests/draft-test'), {
+      status: 'DRAFT', createdByTeacherId: 'teacher-a'
+    });
+    await setDoc(doc(db, 'tests/published-test/questions/q1'), {
+      prompt: 'Question', correctOptionIndex: 1
+    });
+    await setDoc(doc(db, 'programs/public-program'), {
+      name: 'Public programme'
+    });
+    await setDoc(doc(db, 'admission_applications/draft-a'), {
+      applicantUid: 'applicant-a', status: 'draft', fullName: 'Applicant A', currentStep: 1
+    });
+    await setDoc(doc(db, 'admission_applications/submitted-a'), {
+      applicantUid: 'applicant-a', status: 'verification_pending', fullName: 'Applicant A'
+    });
+  });
+});
+
+test('unauthenticated users cannot read private invoices', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(db, 'invoices/invoice-a')));
+});
+
+test('a student can read their own invoice but not another student invoice', async () => {
+  const db = testEnv.authenticatedContext('student-a').firestore();
+  await assertSucceeds(getDoc(doc(db, 'invoices/invoice-a')));
+  await assertFails(getDoc(doc(db, 'invoices/invoice-b')));
+});
+
+test('students cannot promote themselves to administrator', async () => {
+  const db = testEnv.authenticatedContext('student-a').firestore();
+  await assertFails(updateDoc(doc(db, 'users/student-a'), {
+    role: 'admin'
+  }));
+  await assertFails(updateDoc(doc(db, 'users/student-a'), {
+    isSuperAdmin: true
+  }));
+  await assertFails(updateDoc(doc(db, 'users/student-a'), {
+    enrollmentStatus: 'admitted'
+  }));
+  await assertFails(updateDoc(doc(db, 'users/student-a'), {
+    assignedCourseIds: ['course-a']
+  }));
+});
+
+test('students can read published tests but not drafts or answer-key documents', async () => {
+  const db = testEnv.authenticatedContext('student-a').firestore();
+  await assertSucceeds(getDoc(doc(db, 'tests/published-test')));
+  await assertFails(getDoc(doc(db, 'tests/draft-test')));
+  await assertFails(getDoc(doc(db, 'tests/published-test/questions/q1')));
+});
+
+test('teachers can access students in assigned courses only', async () => {
+  const db = testEnv.authenticatedContext('teacher-a', {
+    teacher: true
+  }).firestore();
+  await assertSucceeds(getDoc(doc(db, 'students/student-a')));
+  await assertFails(getDoc(doc(db, 'students/student-b')));
+});
+
+test('teachers can manage only their own tests', async () => {
+  const db = testEnv.authenticatedContext('teacher-a', {
+    teacher: true
+  }).firestore();
+  await assertSucceeds(getDoc(doc(db, 'tests/draft-test')));
+  await assertFails(setDoc(doc(db, 'tests/other-teacher-test'), {
+    status: 'DRAFT', createdByTeacherId: 'teacher-b'
+  }));
+});
+
+test('administrators with trusted claims can read private records', async () => {
+  const db = testEnv.authenticatedContext('admin-a', {
+    admin: true
+  }).firestore();
+  await assertSucceeds(getDoc(doc(db, 'invoices/invoice-a')));
+});
+
+test('public catalogue is readable but not writable by anonymous users', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(db, 'programs/public-program')));
+  await assertFails(setDoc(doc(db, 'programs/unauthorized-program'), {
+    name: 'Injected programme'
+  }));
+});
+
+
+test('applicants can update their own draft but cannot approve themselves', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(updateDoc(doc(db, 'admission_applications/draft-a'), {
+    fullName: 'Updated Applicant A', currentStep: 2
+  }));
+  await assertFails(updateDoc(doc(db, 'admission_applications/draft-a'), {
+    status: 'admitted'
+  }));
+  await assertFails(updateDoc(doc(db, 'admission_applications/draft-a'), {
+    reviewedBy: 'Applicant A'
+  }));
+});
+
+test('applicants cannot alter a submitted admission decision or delete a submitted application', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertFails(updateDoc(doc(db, 'admission_applications/submitted-a'), {
+    status: 'admitted'
+  }));
+  await assertFails(updateDoc(doc(db, 'admission_applications/submitted-a'), {
+    assignedRollNo: 'ISS-2026-999'
+  }));
+  await assertFails(setDoc(doc(db, 'admission_applications/submitted-a'), {
+    status: 'rejected'
+  }, { merge: true }));
+  await assertFails(deleteDoc(doc(db, 'admission_applications/submitted-a')));
+});
+
+test('anonymous users cannot inject arbitrary admission application fields', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertFails(setDoc(doc(db, 'admission_applications/malicious'), {
+    status: 'admitted',
+    isSuperAdmin: true,
+    applicantUid: 'victim',
+    fullName: 'Injected'
+  }));
+});
+
+
+test('applicants can create a minimal owned draft but cannot create a privileged profile', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(setDoc(doc(db, 'admission_applications/new-draft'), {
+    applicantUid: 'applicant-a',
+    status: 'draft',
+    currentStep: 1,
+    updatedAt: new Date()
+  }));
+  await assertFails(setDoc(doc(db, 'admission_applications/forged-draft'), {
+    applicantUid: 'applicant-a',
+    status: 'admitted',
+    isSuperAdmin: true
+  }));
+});
+
+
+test('anonymous scholarship registrations cannot inject administrative decisions', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertSucceeds(setDoc(doc(db, 'scholarship_registrations/public-entry'), {
+    studentName: 'Public Candidate',
+    fatherName: 'Parent',
+    cnic: '12345-1234567-1',
+    phone: '03001234567',
+    testId: 'general-scholarship',
+    testTitle: 'General Scholarship',
+    status: 'pending',
+    isRollNumberPublished: false,
+    rollNumber: ''
+  }));
+  await assertFails(setDoc(doc(db, 'scholarship_registrations/forged-entry'), {
+    studentName: 'Attacker',
+    fatherName: 'Parent',
+    cnic: '12345-1234567-1',
+    phone: '03001234567',
+    testId: 'general-scholarship',
+    testTitle: 'General Scholarship',
+    status: 'approved',
+    isRollNumberPublished: true,
+    scholarshipDecision: 'SELECTED',
+    awardPercentage: 100,
+    assignedRollNo: 'ISS-001'
+  }));
+});
+
+test('authenticated applicants can create only registrations linked to their UID', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(setDoc(doc(db, 'scholarship_registrations/owned-entry'), {
+    applicantUid: 'applicant-a',
+    studentName: 'Applicant A',
+    fatherName: 'Parent',
+    cnic: '12345-1234567-1',
+    phone: '03001234567',
+    testId: 'general-scholarship',
+    testTitle: 'General Scholarship',
+    status: 'pending',
+    isRollNumberPublished: false,
+    rollNumber: ''
+  }));
+  await assertFails(setDoc(doc(db, 'scholarship_registrations/other-entry'), {
+    applicantUid: 'student-b',
+    studentName: 'Applicant A',
+    fatherName: 'Parent',
+    cnic: '12345-1234567-1',
+    phone: '03001234567',
+    testId: 'general-scholarship',
+    testTitle: 'General Scholarship',
+    status: 'pending',
+    isRollNumberPublished: false,
+    rollNumber: ''
+  }));
+});

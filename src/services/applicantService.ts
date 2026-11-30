@@ -17,29 +17,38 @@ import {
   signInWithEmailAndPassword,
   updateProfile
 } from 'firebase/auth';
-import { ref, uploadString, getDownloadURL } from 'firebase/storage';
-import { auth, db, storage, handleFirestoreError, OperationType } from '../firebase';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { uploadFileToCloudinary, serializeCloudinaryAsset, parseCloudinaryAsset } from './cloudinaryUploadService';
 import { AdmissionApplication } from '../types';
 import { ScholarshipRegistration } from './scholarshipTestService';
 import { sanitizeFirestorePayload, validateDocumentUrls } from '../utils/firestoreSanitizer';
 import { generateDocketNumber } from '../utils/docketIdFormatter';
 
 export async function uploadBase64IfNeeded(base64Str: string | undefined, pathPrefix: string, docName: string): Promise<string> {
-  if (!base64Str || !base64Str.startsWith('data:')) {
-    return base64Str || '';
-  }
+  if (!base64Str) return '';
+  if (parseCloudinaryAsset(base64Str)) return base64Str;
+  if (!base64Str.startsWith('data:')) return base64Str;
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in before uploading admission documents.');
+  if (pathPrefix !== user.uid) throw new Error('The signed-in account does not own this document upload.');
+
   try {
-    const storagePath = `admission_docs/${pathPrefix}/${docName}_${Date.now()}`;
-    const storageRef = ref(storage, storagePath);
-    await uploadString(storageRef, base64Str, 'data_url');
-    const downloadUrl = await getDownloadURL(storageRef);
-    return downloadUrl;
+    const response = await fetch(base64Str);
+    const blob = await response.blob();
+    const extension = blob.type === 'application/pdf' ? 'pdf'
+      : blob.type === 'image/png' ? 'png'
+      : blob.type === 'image/webp' ? 'webp'
+      : blob.type === 'application/msword' ? 'doc'
+      : blob.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ? 'docx'
+      : 'jpg';
+    const file = new File([blob], `${docName.replace(/[^a-zA-Z0-9_-]/g, '_')}.${extension}`, { type: blob.type || 'image/jpeg' });
+    const asset = await uploadFileToCloudinary(file, 'admission', user.uid, undefined, 10);
+    return serializeCloudinaryAsset(asset);
   } catch (err) {
-    console.error(`Failed to upload ${docName} to storage:`, err);
-    throw new Error(`Failed to upload document (${docName}) to Firebase Storage. Please ensure Firebase Storage is enabled or files are smaller.`);
+    console.error(`Failed to upload ${docName} to Cloudinary:`, err);
+    throw new Error(`Failed to upload document (${docName}). Please check your connection and try again.`);
   }
 }
-
 export function formatCnic(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 13);
   if (digits.length <= 5) return digits;
@@ -59,6 +68,24 @@ export interface ApplicantRegistrationPayload {
   dob: string;
   phone: string;
   landline?: string;
+  fatherUnavailable?: boolean;
+  fatherContact?: string;
+  fatherWhatsApp?: string;
+  motherContact?: string;
+  motherWhatsApp?: string;
+  guardianWhatsApp?: string;
+  lastCurrentSchool?: string;
+  lastCurrentClass?: string;
+  lastExamPercentage?: string;
+  englishProficiency?: string;
+  socialMediaAccounts?: string;
+  hobbies?: string;
+  allergies?: string;
+  medicalCondition?: string;
+  parentUndertakingAccepted?: boolean;
+  parentUndertakingParentName?: string;
+  parentUndertakingDate?: string;
+  parentUndertakingAcceptedAt?: string;
   email: string;
   password?: string;
   gender?: string;
@@ -119,6 +146,11 @@ export interface ApplicantRegistrationPayload {
   slcDoc?: string;
   feeChallanDoc?: string;
   nocEquivalenceDoc?: string;
+  fatherCnicFrontDoc?: string;
+  fatherCnicBackDoc?: string;
+  motherCnicFrontDoc?: string;
+  motherCnicBackDoc?: string;
+  studentBFormDoc?: string;
 
   docketNumber?: string;
   message?: string;
@@ -203,19 +235,7 @@ export async function registerApplicantAndSubmitAdmission(
   // 2. Set/Update user profile in users/{uid} as applicant
   const userRef = doc(db, 'users', uid);
   const existingUserDoc = await getDoc(userRef);
-  const existingRole = existingUserDoc.data()?.role;
-
-  // Preserve existing role if already admitted student or admin, else set applicant
-  const roleToSet = (existingRole === 'student' || existingRole === 'admin' || existingRole === 'teacher')
-    ? existingRole
-    : 'applicant';
-
-  await setDoc(userRef, {
-    uid,
-    email: cleanEmail,
-    role: roleToSet,
-    applicantStatus: 'verification_pending',
-    enrollmentStatus: roleToSet === 'student' ? 'admitted' : 'applicant',
+  const applicantProfileUpdate: Record<string, any> = {
     displayName: payload.name.trim(),
     fullName: payload.name.trim(),
     fatherName: payload.fatherName.trim(),
@@ -224,9 +244,23 @@ export async function registerApplicantAndSubmitAdmission(
     phone: payload.phone.trim(),
     photoBase64: photoUrl,
     programApplied: payload.course,
-    updatedAt: serverTimestamp(),
-    ...(existingUserDoc.exists() ? {} : { createdAt: serverTimestamp() })
-  }, { merge: true });
+    updatedAt: serverTimestamp()
+  };
+
+  // Role, email, UID, and application/enrollment status are immutable to the
+  // applicant after account creation. Only initialize them for a new profile.
+  if (!existingUserDoc.exists()) {
+    Object.assign(applicantProfileUpdate, {
+      uid,
+      email: cleanEmail,
+      role: 'applicant',
+      applicantStatus: 'verification_pending',
+      enrollmentStatus: 'applicant',
+      createdAt: serverTimestamp()
+    });
+  }
+
+  await setDoc(userRef, applicantProfileUpdate, { merge: true });
 
   // 3. Save official admission application (update existing draft doc or create new doc)
   const appRef = payload.draftId 
@@ -248,6 +282,24 @@ export async function registerApplicantAndSubmitAdmission(
     dob: payload.dob,
     phone: payload.phone.trim(),
     landline: payload.landline?.trim() || '',
+    fatherUnavailable: Boolean(payload.fatherUnavailable),
+    fatherContact: payload.fatherContact || '',
+    fatherWhatsApp: payload.fatherWhatsApp || '',
+    motherContact: payload.motherContact || '',
+    motherWhatsApp: payload.motherWhatsApp || '',
+    guardianWhatsApp: payload.guardianWhatsApp || '',
+    lastCurrentSchool: payload.lastCurrentSchool || '',
+    lastCurrentClass: payload.lastCurrentClass || '',
+    lastExamPercentage: payload.lastExamPercentage || '',
+    englishProficiency: payload.englishProficiency || '',
+    socialMediaAccounts: payload.socialMediaAccounts || '',
+    hobbies: payload.hobbies || '',
+    allergies: payload.allergies || '',
+    medicalCondition: payload.medicalCondition || '',
+    parentUndertakingAccepted: Boolean(payload.parentUndertakingAccepted),
+    parentUndertakingParentName: payload.parentUndertakingParentName || '',
+    parentUndertakingDate: payload.parentUndertakingDate || '',
+    parentUndertakingAcceptedAt: payload.parentUndertakingAcceptedAt || '',
     email: cleanEmail,
     gender: payload.gender || 'Male',
     religion: payload.religion || 'Islam',
@@ -300,6 +352,11 @@ export async function registerApplicantAndSubmitAdmission(
     slcDoc: slcUrl,
     feeChallanDoc: feeChallanUrl,
     nocEquivalenceDoc: nocEquivalenceUrl,
+    fatherCnicFrontDoc: processedDynamicDocs.fatherCnicFrontDoc || payload.fatherCnicFrontDoc || '',
+    fatherCnicBackDoc: processedDynamicDocs.fatherCnicBackDoc || payload.fatherCnicBackDoc || '',
+    motherCnicFrontDoc: processedDynamicDocs.motherCnicFrontDoc || payload.motherCnicFrontDoc || '',
+    motherCnicBackDoc: processedDynamicDocs.motherCnicBackDoc || payload.motherCnicBackDoc || '',
+    studentBFormDoc: processedDynamicDocs.studentBFormDoc || payload.studentBFormDoc || '',
 
     message: payload.message?.trim() || '',
     customFields: payload.customFields || {},
@@ -319,6 +376,11 @@ export async function registerApplicantAndSubmitAdmission(
     slc: slcUrl,
     feeChallan: feeChallanUrl,
     nocEquivalence: nocEquivalenceUrl,
+    fatherCnicFront: processedDynamicDocs.fatherCnicFrontDoc || payload.fatherCnicFrontDoc || '',
+    fatherCnicBack: processedDynamicDocs.fatherCnicBackDoc || payload.fatherCnicBackDoc || '',
+    motherCnicFront: processedDynamicDocs.motherCnicFrontDoc || payload.motherCnicFrontDoc || '',
+    motherCnicBack: processedDynamicDocs.motherCnicBackDoc || payload.motherCnicBackDoc || '',
+    studentBForm: processedDynamicDocs.studentBFormDoc || payload.studentBFormDoc || '',
     ...processedDynamicDocs
   }, 'Admission Document');
 
@@ -374,19 +436,6 @@ export async function registerApplicantAndSubmitAdmission(
         }
       }
     }
-    if (cleanEmail) {
-      const qDraftsEmail = query(
-        collection(db, 'admission_applications'),
-        where('email', '==', cleanEmail),
-        where('status', '==', 'draft')
-      );
-      const snapDraftsEmail = await getDocs(qDraftsEmail);
-      for (const d of snapDraftsEmail.docs) {
-        if (d.id !== appRef.id) {
-          await deleteDoc(d.ref);
-        }
-      }
-    }
   } catch (cleanErr) {
     console.warn("Draft cleanup warning:", cleanErr);
   }
@@ -403,36 +452,34 @@ export function subscribeToApplicantAdmissions(
   applicantCnic: string,
   callback: (apps: AdmissionApplication[]) => void
 ): () => void {
-  const colRef = collection(db, 'admission_applications');
-  const cleanEmail = (applicantEmail || '').toLowerCase().trim();
-  const cleanCnic = formatCnic(applicantCnic || '');
+  // Never subscribe to the entire private admissions collection and filter in the browser.
+  // Firestore rules cannot authorize client-side filtering of other applicants' records.
+  if (!applicantUid) {
+    callback([]);
+    return () => undefined;
+  }
+
+  const q = query(
+    collection(db, 'admission_applications'),
+    where('applicantUid', '==', applicantUid)
+  );
 
   return onSnapshot(
-    colRef,
+    q,
     (snapshot) => {
-      const all = snapshot.docs.map(d => ({
+      const applications = snapshot.docs.map(d => ({
         id: d.id,
         ...d.data()
       } as AdmissionApplication));
-
-      const filtered = all.filter(a => {
-        if (applicantUid && a.applicantUid === applicantUid) return true;
-        if (cleanEmail && a.email?.toLowerCase().trim() === cleanEmail) return true;
-        if (cleanCnic && a.cnic && cleanCnicDigits(a.cnic) === cleanCnicDigits(cleanCnic)) return true;
-        return false;
-      });
-
-      // Sort by submittedAt desc
-      filtered.sort((a, b) => {
+      applications.sort((a, b) => {
         const tA = a.submittedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0;
         const tB = b.submittedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0;
         return tB - tA;
       });
-
-      callback(filtered);
+      callback(applications);
     },
     (err) => {
-      console.error("Applicant admissions subscription error:", err);
+      console.error('Applicant admissions subscription error:', err);
       callback([]);
     }
   );
@@ -447,33 +494,31 @@ export function subscribeToApplicantScholarships(
   applicantCnic: string,
   callback: (regs: ScholarshipRegistration[]) => void
 ): () => void {
-  const colRef = collection(db, 'scholarship_registrations');
-  const cleanEmail = (applicantEmail || '').toLowerCase().trim();
-  const cleanCnic = formatCnic(applicantCnic || '');
+  // Scope the Firestore query itself to the authenticated applicant. Never download
+  // every applicant's private scholarship record and filter by email/CNIC in the browser.
+  if (!applicantUid) {
+    callback([]);
+    return () => undefined;
+  }
+
+  const q = query(
+    collection(db, 'scholarship_registrations'),
+    where('applicantUid', '==', applicantUid)
+  );
 
   return onSnapshot(
-    colRef,
+    q,
     (snapshot) => {
-      const all = snapshot.docs.map(d => ({
+      const registrations = snapshot.docs.map(d => ({
         id: d.id,
         ...d.data()
       } as ScholarshipRegistration));
-
-      const filtered = all.filter(r => {
-        if (applicantUid && (r as any).applicantUid === applicantUid) return true;
-        if (cleanEmail && r.email?.toLowerCase().trim() === cleanEmail) return true;
-        if (cleanCnic && r.cnic && cleanCnicDigits(r.cnic) === cleanCnicDigits(cleanCnic)) return true;
-        return false;
-      });
-
-      // Sort by appliedAt desc
-      filtered.sort((a, b) => {
-        const tA = a.appliedAt?.toMillis?.() || 0;
-        const tB = b.appliedAt?.toMillis?.() || 0;
+      registrations.sort((a, b) => {
+        const tA = a.appliedAt?.toMillis?.() || a.createdAt?.toMillis?.() || 0;
+        const tB = b.appliedAt?.toMillis?.() || b.createdAt?.toMillis?.() || 0;
         return tB - tA;
       });
-
-      callback(filtered);
+      callback(registrations);
     },
     (err) => {
       console.error("Applicant scholarships subscription error:", err);
@@ -533,39 +578,52 @@ export async function registerApplicantAndSubmitScholarship(
     throw new Error('Failed to resolve applicant authentication.');
   }
 
-  // 2. Set/Update user profile in users/{uid} as applicant
+  // 2. Upload scholarship identity documents to private Cloudinary before writing Firestore.
+  const uploadedScholarshipData = { ...payload.scholarshipData };
+  const scholarshipFields = ['candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'incomeProofDoc'];
+  for (const field of scholarshipFields) {
+    const value = uploadedScholarshipData[field];
+    if (typeof value === 'string' && value.startsWith('data:')) {
+      uploadedScholarshipData[field] = await uploadBase64IfNeeded(value, uid, field);
+    }
+  }
+  const uploadedPhoto = await uploadBase64IfNeeded(payload.photoBase64 || uploadedScholarshipData.applicantPhotoUrl || '', uid, 'photo');
+  const supportingDocuments = scholarshipFields
+    .map((field) => uploadedScholarshipData[field])
+    .filter((value) => typeof value === 'string' && value.length > 0);
+
+  // 3. Set/Update user profile in users/{uid} as applicant
   const userRef = doc(db, 'users', uid);
   const existingUserDoc = await getDoc(userRef);
-  const existingRole = existingUserDoc.data()?.role;
-
-  const roleToSet = (existingRole === 'student' || existingRole === 'admin' || existingRole === 'teacher')
-    ? existingRole
-    : 'applicant';
-
-  await setDoc(userRef, {
-    uid,
-    email: cleanEmail,
-    role: roleToSet,
-    applicantStatus: 'pending',
-    enrollmentStatus: roleToSet === 'student' ? 'admitted' : 'applicant',
+  const scholarshipProfileUpdate: Record<string, any> = {
     displayName: payload.studentName.trim(),
     fullName: payload.studentName.trim(),
     fatherName: payload.fatherName.trim(),
     cnic: cleanCnic,
     dob: payload.dob,
     phone: payload.phone.trim(),
-    photoBase64: payload.photoBase64 || '',
-    updatedAt: serverTimestamp(),
-    ...(existingUserDoc.exists() ? {} : { createdAt: serverTimestamp() })
-  }, { merge: true });
+    photoBase64: uploadedPhoto || '',
+    updatedAt: serverTimestamp()
+  };
+  if (!existingUserDoc.exists()) {
+    Object.assign(scholarshipProfileUpdate, {
+      uid,
+      email: cleanEmail,
+      role: 'applicant',
+      applicantStatus: 'pending',
+      enrollmentStatus: 'applicant',
+      createdAt: serverTimestamp()
+    });
+  }
+  await setDoc(userRef, scholarshipProfileUpdate, { merge: true });
 
-  // 3. Create Scholarship Registration in scholarship_registrations
+  // 4. Create Scholarship Registration in scholarship_registrations
   const regRef = doc(collection(db, 'scholarship_registrations'));
   const randomTrackingSuffix = Math.floor(100000 + Math.random() * 900000);
   const trackingId = `ISS-SCH-${randomTrackingSuffix}`;
 
   const regData = {
-    ...payload.scholarshipData,
+    ...uploadedScholarshipData,
     id: regRef.id,
     applicantUid: uid,
     trackingId: payload.scholarshipData.trackingId || trackingId,
@@ -576,7 +634,8 @@ export async function registerApplicantAndSubmitScholarship(
     phone: payload.phone.trim(),
     email: cleanEmail,
     dob: payload.dob,
-    applicantPhotoUrl: payload.photoBase64 || payload.scholarshipData.applicantPhotoUrl || '',
+    applicantPhotoUrl: uploadedPhoto || '',
+    supportingDocumentsBase64: supportingDocuments,
     status: 'pending',
     isRollNumberPublished: false,
     appliedAt: serverTimestamp(),
@@ -673,21 +732,29 @@ export async function submitProvisionDocuments(
   }
 
   const existingData = snap.data();
+  const ownerUid = String(existingData.applicantUid || '');
+  if (!ownerUid || auth.currentUser?.uid !== ownerUid) {
+    throw new Error('Only the applicant who owns this application can submit provision documents.');
+  }
+  const processedUploads: Record<string, string> = {};
+  for (const [key, value] of Object.entries(uploadedDocs)) {
+    processedUploads[key] = await uploadBase64IfNeeded(value, ownerUid, key);
+  }
   const currentRequested = Array.isArray(existingData.provisionRequestedDocs) 
     ? [...existingData.provisionRequestedDocs] 
     : [];
 
   const existingDynamic = existingData.dynamicDocuments || {};
-  const mergedDynamic = { ...existingDynamic, ...uploadedDocs };
+  const mergedDynamic = { ...existingDynamic, ...processedUploads };
 
   // Update requested docs statuses
   const nowIso = new Date().toISOString();
   const updatedRequested = currentRequested.map(req => {
-    if (uploadedDocs[req.id]) {
+    if (processedUploads[req.id]) {
       return {
         ...req,
         status: 'uploaded' as const,
-        fileUrl: uploadedDocs[req.id],
+        fileUrl: processedUploads[req.id],
         uploadedAt: nowIso
       };
     }
@@ -706,10 +773,10 @@ export async function submitProvisionDocuments(
   }
 
   // Also update standard top-level doc slots if applicable
-  if (uploadedDocs['photo']) updates.photoBase64 = uploadedDocs['photo'];
-  if (uploadedDocs['candidateCnicDoc']) updates.candidateCnicDoc = uploadedDocs['candidateCnicDoc'];
-  if (uploadedDocs['parentCnicDoc']) updates.parentCnicDoc = uploadedDocs['parentCnicDoc'];
-  if (uploadedDocs['lastExamDmcDoc']) updates.lastExamDmcDoc = uploadedDocs['lastExamDmcDoc'];
+  if (processedUploads['photo']) updates.photoBase64 = processedUploads['photo'];
+  if (processedUploads['candidateCnicDoc']) updates.candidateCnicDoc = processedUploads['candidateCnicDoc'];
+  if (processedUploads['parentCnicDoc']) updates.parentCnicDoc = processedUploads['parentCnicDoc'];
+  if (processedUploads['lastExamDmcDoc']) updates.lastExamDmcDoc = processedUploads['lastExamDmcDoc'];
 
   await setDoc(appRef, updates, { merge: true });
 
@@ -808,7 +875,6 @@ export async function reuploadAdmissionDocument(
   base64Url: string,
   applicantUid?: string
 ): Promise<void> {
-  const finalUrl = await uploadBase64IfNeeded(base64Url, applicationId, docKey);
   const appRef = doc(db, 'admission_applications', applicationId);
   const snap = await getDoc(appRef);
   if (!snap.exists()) {
@@ -816,6 +882,10 @@ export async function reuploadAdmissionDocument(
   }
 
   const existingData = snap.data();
+  const ownerUid = String(existingData.applicantUid || '');
+  if (!ownerUid) throw new Error('Application owner is missing; document upload was blocked.');
+  if (auth.currentUser?.uid !== ownerUid) throw new Error('Only the applicant who owns this application can replace its documents.');
+  const finalUrl = await uploadBase64IfNeeded(base64Url, ownerUid, docKey);
   const updatePayload: Record<string, any> = {
     updatedAt: serverTimestamp()
   };
@@ -932,7 +1002,7 @@ export async function saveAdmissionDraft(
   // Helper: only allow valid https/http URLs into Firestore to prevent 1MB document overflows
   const ensureCloudUrl = (val: string | undefined): string => {
     if (!val) return '';
-    if (val.startsWith('http://') || val.startsWith('https://')) return val;
+    if (val.startsWith('http://') || val.startsWith('https://') || parseCloudinaryAsset(val)) return val;
     return ''; // strip out large data: URLs if upload hasn't resolved
   };
 
@@ -943,18 +1013,19 @@ export async function saveAdmissionDraft(
     updatedAt: serverTimestamp(),
     ...(applicantUid ? { applicantUid } : {}),
     ...(payload.name ? { fullName: payload.name.trim(), name: payload.name.trim() } : {}),
-    ...(payload.fatherName ? { fatherName: payload.fatherName.trim() } : {}),
-    ...(payload.motherName ? { motherName: payload.motherName.trim() } : {}),
+    ...(payload.fatherName !== undefined ? { fatherName: payload.fatherName.trim() } : {}),
+    ...(payload.motherName !== undefined ? { motherName: payload.motherName.trim() } : {}),
     ...(cleanCnic ? { cnic: cleanCnic } : {}),
     ...(payload.dob ? { dob: payload.dob } : {}),
     ...(payload.phone ? { phone: payload.phone.trim() } : {}),
+    ...Object.fromEntries(['fatherUnavailable','fatherContact','fatherWhatsApp','motherContact','motherWhatsApp','guardianPhone','guardianWhatsApp','lastCurrentSchool','lastCurrentClass','lastExamPercentage','englishProficiency','socialMediaAccounts','hobbies','allergies','medicalCondition','parentUndertakingAccepted','parentUndertakingParentName','parentUndertakingDate','parentUndertakingAcceptedAt'].filter(key => payload[key as keyof typeof payload] !== undefined).map(key => [key, payload[key as keyof typeof payload]])),
     ...(cleanEmail ? { email: cleanEmail } : {}),
     ...(payload.gender ? { gender: payload.gender } : {}),
     ...(payload.religion ? { religion: payload.religion } : {}),
     ...(payload.nationality ? { nationality: payload.nationality } : {}),
     ...(payload.domicile ? { domicile: payload.domicile } : {}),
-    ...(payload.permanentAddress ? { permanentAddress: payload.permanentAddress } : {}),
-    ...(payload.currentAddress ? { currentAddress: payload.currentAddress } : {}),
+    ...(payload.permanentAddress !== undefined ? { permanentAddress: payload.permanentAddress } : {}),
+    ...(payload.currentAddress !== undefined ? { currentAddress: payload.currentAddress } : {}),
     ...(payload.previousSchool ? { previousSchool: payload.previousSchool } : {}),
     ...(payload.lastClassPassed ? { lastClassPassed: payload.lastClassPassed } : {}),
     ...(payload.lastPassingYear ? { lastPassingYear: payload.lastPassingYear } : {}),
@@ -964,15 +1035,15 @@ export async function saveAdmissionDraft(
     ...(payload.course ? { course: payload.course, enrolledProgram: payload.course } : {}),
     ...(payload.programId ? { programId: payload.programId } : {}),
     ...(payload.shiftPreference ? { shiftPreference: payload.shiftPreference } : {}),
-    ...(payload.guardianName ? { guardianName: payload.guardianName } : {}),
+    ...(payload.guardianName !== undefined ? { guardianName: payload.guardianName } : {}),
     ...(payload.guardianCnic ? { guardianCnic: formatCnic(payload.guardianCnic) } : {}),
     ...(payload.relationToStudent ? { relationToStudent: payload.relationToStudent } : {}),
     ...(payload.guardianOccupation ? { guardianOccupation: payload.guardianOccupation } : {}),
     ...(payload.guardianIncome ? { guardianIncome: payload.guardianIncome } : {}),
-    ...(payload.guardianPhone ? { guardianPhone: payload.guardianPhone } : {}),
-    ...(payload.emergencyContactName ? { emergencyContactName: payload.emergencyContactName } : {}),
-    ...(payload.emergencyContactRelation ? { emergencyContactRelation: payload.emergencyContactRelation } : {}),
-    ...(payload.emergencyContactPhone ? { emergencyContactPhone: payload.emergencyContactPhone } : {}),
+    ...(payload.guardianPhone !== undefined ? { guardianPhone: payload.guardianPhone } : {}),
+    ...(payload.emergencyContactName !== undefined ? { emergencyContactName: payload.emergencyContactName } : {}),
+    ...(payload.emergencyContactRelation !== undefined ? { emergencyContactRelation: payload.emergencyContactRelation } : {}),
+    ...(payload.emergencyContactPhone !== undefined ? { emergencyContactPhone: payload.emergencyContactPhone } : {}),
     ...(payload.feeChallanNo ? { feeChallanNo: payload.feeChallanNo } : {}),
     ...(payload.feeBankName ? { feeBankName: payload.feeBankName } : {}),
     ...(payload.feeDepositDate ? { feeDepositDate: payload.feeDepositDate } : {}),

@@ -1,3 +1,5 @@
+import { getAuth } from 'firebase/auth';
+import { firebaseConfig } from '../firebase';
 import { 
   collection, 
   doc, 
@@ -52,8 +54,8 @@ export interface CbtQuestion {
   id?: string;
   questionText: string;
   options: string[];
-  correctOptionIndex: number;
-  explanation: string;
+  correctOptionIndex?: number;
+  explanation?: string;
   order: number;
 }
 
@@ -266,8 +268,15 @@ export async function fetchCbtTests(filters?: {
   subject?: string;
 }): Promise<CbtTest[]> {
   try {
-    await ensureSeedTests();
-    const snap = await getDocs(collection(db, 'tests'));
+    // Student views must constrain the Firestore query itself to published tests.
+    // Draft and archived metadata remains staff-only.
+    if (filters?.status !== 'PUBLISHED') {
+      await ensureSeedTests();
+    }
+    const source = filters?.status === 'PUBLISHED'
+      ? query(collection(db, 'tests'), where('status', '==', 'PUBLISHED'))
+      : collection(db, 'tests');
+    const snap = await getDocs(source);
     if (snap.empty) return [];
 
     let tests = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtTest));
@@ -313,20 +322,31 @@ export async function fetchCbtTestById(testId: string): Promise<CbtTest | null> 
 /**
  * Fetch questions for a test from the subcollection tests/{testId}/questions
  */
-export async function fetchCbtQuestions(testId: string): Promise<CbtQuestion[]> {
+export async function fetchCbtQuestions(testId: string, includeAnswers = false): Promise<CbtQuestion[]> {
   try {
-    const snap = await getDocs(collection(db, `tests/${testId}/questions`));
-    if (snap.empty) {
-      // Check if it's one of the seed tests in memory
-      const seed = SEED_TESTS.find(s => s.test.id === testId);
-      if (seed) return seed.questions;
-      return [];
+    if (!includeAnswers) {
+      const user = getAuth().currentUser;
+      if (!user) return [];
+      const token = await user.getIdToken();
+      const endpoint = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net/getStudentTestQuestions`;
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ testId })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(result.questions)) {
+        throw new Error(result.error || 'Unable to securely load test questions.');
+      }
+      return result.questions as CbtQuestion[];
     }
 
+    // Staff preview only: answer keys remain in the protected questions subcollection.
+    const snap = await getDocs(collection(db, `tests/${testId}/questions`));
     const questions = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtQuestion));
     return questions.sort((a, b) => (a.order || 0) - (b.order || 0));
   } catch (err) {
-    console.error('Error fetching questions subcollection:', err);
+    console.error('Error fetching protected CBT questions:', err);
     return [];
   }
 }
@@ -337,40 +357,25 @@ export async function fetchCbtQuestions(testId: string): Promise<CbtQuestion[]> 
 export async function submitTestAnswers(
   submission: Omit<CbtSubmission, 'id'>
 ): Promise<string> {
-  const subRef = doc(collection(db, 'test_submissions'));
-  const submissionId = subRef.id;
-
-  const fullData: CbtSubmission = {
-    ...submission,
-    id: submissionId,
-    submittedAt: serverTimestamp()
-  };
-
-  await setDoc(subRef, fullData);
-
-  // Also create/update an entry in the existing student tests view so it seamlessly updates the dashboard
-  try {
-    await addDoc(collection(db, 'results'), {
-      testId: submission.testId,
-      studentId: submission.studentId,
-      studentName: submission.studentName,
-      rollNo: submission.rollNo,
-      subject: submission.subject,
-      testName: submission.testTitle,
-      marks: `${submission.score} / ${submission.totalMarks}`,
-      obtainedMarks: submission.score,
-      totalMarks: submission.totalMarks,
-      percentage: submission.percentage,
-      date: new Date().toISOString().split('T')[0],
-      createdAt: serverTimestamp()
-    });
-  } catch (e) {
-    console.warn('Could not mirror submission to results collection:', e);
+  const user = getAuth().currentUser;
+  if (!user) throw new Error('Please sign in before submitting the examination.');
+  const token = await user.getIdToken();
+  const endpoint = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net/submitCbtTest`;
+  const answers = (submission.answers || []).map(answer => ({
+    questionId: answer.questionId,
+    selectedOptionIndex: Number(answer.selectedOptionIndex)
+  }));
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ testId: submission.testId, answers })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.submissionId) {
+    throw new Error(result.error || 'Secure test submission failed.');
   }
-
-  return submissionId;
+  return result.submissionId as string;
 }
-
 /**
  * Fetch a test submission by ID
  */
@@ -390,20 +395,15 @@ export async function fetchSubmissionById(submissionId: string): Promise<CbtSubm
 /**
  * Fetch all submissions for a student
  */
-export async function fetchStudentSubmissions(studentId: string): Promise<CbtSubmission[]> {
+export async function fetchStudentSubmissions(_studentId: string): Promise<CbtSubmission[]> {
   try {
+    const uid = getAuth().currentUser?.uid;
+    if (!uid) return [];
     const q = query(
       collection(db, 'test_submissions'),
-      where('studentId', '==', studentId)
+      where('studentUid', '==', uid)
     );
     const snap = await getDocs(q);
-    if (snap.empty) {
-      // Also check by userId
-      const allSnap = await getDocs(collection(db, 'test_submissions'));
-      const list = allSnap.docs.map(d => ({ id: d.id, ...d.data() } as CbtSubmission));
-      return list.filter(s => s.studentId === studentId);
-    }
-
     const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtSubmission));
     return list.sort((a, b) => {
       const tA = a.submittedAt?.toDate ? a.submittedAt.toDate().getTime() : 0;
@@ -425,7 +425,34 @@ export async function fetchAllSubmissions(filters?: {
   batchId?: string;
 }): Promise<CbtSubmission[]> {
   try {
-    const snap = await getDocs(collection(db, 'test_submissions'));
+    const user = getAuth().currentUser;
+    if (!user) return [];
+    const tokenResult = await user.getIdTokenResult();
+    let snap;
+    const isPrimaryOwner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com'].includes((user.email || '').toLowerCase());
+    if (tokenResult.claims.admin === true || isPrimaryOwner) {
+      snap = await getDocs(collection(db, 'test_submissions'));
+    } else if (tokenResult.claims.teacher === true) {
+      const ownedTests = await getDocs(query(
+        collection(db, 'tests'),
+        where('createdByTeacherId', '==', user.uid)
+      ));
+      const perTest = await Promise.all(ownedTests.docs.map(testDoc =>
+        getDocs(query(collection(db, 'test_submissions'), where('testId', '==', testDoc.id)))
+      ));
+      const byId = new Map<string, CbtSubmission>();
+      perTest.forEach(resultSnap => resultSnap.docs.forEach(d =>
+        byId.set(d.id, { id: d.id, ...d.data() } as CbtSubmission)
+      ));
+      const teacherList = Array.from(byId.values());
+      return teacherList.sort((a, b) => {
+        const tA = a.submittedAt?.toDate ? a.submittedAt.toDate().getTime() : 0;
+        const tB = b.submittedAt?.toDate ? b.submittedAt.toDate().getTime() : 0;
+        return tB - tA;
+      });
+    } else {
+      return [];
+    }
     if (snap.empty) return [];
 
     let list = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtSubmission));

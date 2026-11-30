@@ -17,9 +17,10 @@ import {
   subscribeFormConfig
 } from '../services/formConfigService';
 import imageCompression from 'browser-image-compression';
-import { uploadFileDirectToStorage } from '../services/directUploadService';
+import { uploadFileToCloudinary, serializeCloudinaryAsset } from '../services/cloudinaryUploadService';
 import { sanitizeFirestorePayload, validateDocumentUrls } from '../utils/firestoreSanitizer';
 import { UploadProgressIndicator } from './common/UploadProgressIndicator';
+import AdmissionAdditionalDetailsSection, { AdmissionAdditionalDetails } from './applicant/AdmissionAdditionalDetailsSection';
 import { 
   CheckCircle2, 
   Loader2, 
@@ -73,6 +74,7 @@ export default function AdmissionForm() {
 
   // Dynamic / Custom Field Responses (including Yes/No choices)
   const [customValues, setCustomValues] = useState<Record<string, any>>({});
+  const [additionalDetails, setAdditionalDetails] = useState<AdmissionAdditionalDetails>({});
 
   // Dynamic Uploaded Documents (stores secure HTTPS download URLs)
   const [uploadedDocs, setUploadedDocs] = useState<Record<string, string>>({});
@@ -189,6 +191,16 @@ export default function AdmissionForm() {
     if (!file) return;
 
     setErrorMsg(null);
+    if (slotId === 'photo' && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setErrorMsg('Please upload a JPG, PNG or WEBP passport-size photograph.');
+      e.target.value = '';
+      return;
+    }
+    if (slotId === 'photo' && file.size > 5 * 1024 * 1024) {
+      setErrorMsg('Passport photograph must be 5 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) {
       setErrorMsg(`"${slotTitle}" exceeds the 10MB maximum limit. Please select a smaller document or photo.`);
       return;
@@ -202,11 +214,12 @@ export default function AdmissionForm() {
     setCompressingSlot(slotTitle);
 
     try {
-      const folder = currentUser?.uid || cleanCnicDigits(formData.cnic) || 'candidate_' + Date.now();
-      const result = await uploadFileDirectToStorage(
+      const ownerUid = currentUser?.uid;
+      if (!ownerUid) throw new Error('Please sign in before uploading admission documents.');
+      const asset = await uploadFileToCloudinary(
         file,
-        slotId,
-        folder,
+        'admission',
+        ownerUid,
         (percent) => {
           setUploadProgress(prev => ({ ...prev, [slotId]: percent }));
           if (percent > 20) {
@@ -214,8 +227,8 @@ export default function AdmissionForm() {
           }
         }
       );
-      // Store persistent public HTTPS download URL
-      setUploadedDocs(prev => ({ ...prev, [slotId]: result.downloadUrl }));
+      // Store private Cloudinary metadata only; the document is never made public.
+      setUploadedDocs(prev => ({ ...prev, [slotId]: serializeCloudinaryAsset(asset) }));
     } catch (err: any) {
       console.error("Direct-to-cloud upload error:", err);
       setErrorMsg(err.message || `Failed to upload "${slotTitle}". Please check your internet connection.`);
@@ -287,7 +300,7 @@ export default function AdmissionForm() {
           setErrorMsg(`"${field.label}" is required.`);
           return;
         }
-        if (field.id === 'fatherName' && !formData.fatherName.trim()) {
+        if (field.id === 'fatherName' && !additionalDetails.fatherUnavailable && !formData.fatherName.trim()) {
           setErrorMsg(`"${field.label}" is required.`);
           return;
         }
@@ -323,8 +336,28 @@ export default function AdmissionForm() {
       }
     }
 
-    // All document uploads are non-mandatory: applications can be submitted without them
-    // Uploaded documents are saved if provided, but omitted documents will not block submission.
+    if (additionalDetails.fatherUnavailable && (!additionalDetails.guardianName?.trim() || !(additionalDetails.guardianPhone?.trim() || additionalDetails.guardianWhatsApp?.trim()))) {
+      setErrorMsg('When father is unavailable, please provide the guardian name and a guardian contact or WhatsApp number.'); return;
+    }
+    if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) {
+      setErrorMsg('A parent / guardian must read and accept the undertaking and enter their full name.');
+      return;
+    }
+    if (additionalDetails.lastExamPercentage && (Number(additionalDetails.lastExamPercentage) < 0 || Number(additionalDetails.lastExamPercentage) > 100)) {
+      setErrorMsg('Last exam percentage must be between 0 and 100.'); return;
+    }
+    // A passport-size photograph is mandatory on every admission route.
+    if (!uploadedDocs['photo'] || uploadingSlots['photo']) {
+      setErrorMsg('Please upload your passport-size photograph on a plain white background before submitting. Female applicants may wear niqab in their photograph.');
+      return;
+    }
+    const requiredIdentityDocs = ["fatherCnicFrontDoc","fatherCnicBackDoc","motherCnicFrontDoc","motherCnicBackDoc","studentBFormDoc"];
+    const missingIdentityDoc = requiredIdentityDocs.find(id => !uploadedDocs[id] || uploadingSlots[id]);
+    if (missingIdentityDoc) {
+      const labels: Record<string, string> = { fatherCnicFrontDoc: 'Father CNIC front side', fatherCnicBackDoc: 'Father CNIC back side', motherCnicFrontDoc: 'Mother CNIC front side', motherCnicBackDoc: 'Mother CNIC back side', studentBFormDoc: 'Student B-Form / CRC' };
+      setErrorMsg(`Please upload the mandatory ${labels[missingIdentityDoc]}.`);
+      return;
+    }
 
     setSubmitting(true);
 
@@ -334,7 +367,10 @@ export default function AdmissionForm() {
 
       const rawPayload = {
         name: formData.name,
-        fatherName: formData.fatherName,
+        fatherName: additionalDetails.fatherUnavailable ? '' : formData.fatherName,
+        ...additionalDetails,
+        motherName: additionalDetails.motherName || customValues.motherName || '',
+        guardianName: additionalDetails.guardianName || customValues.guardianName || '',
         cnic: formData.cnic,
         dob: formData.dob,
         phone: formData.phone,
@@ -345,7 +381,7 @@ export default function AdmissionForm() {
         shiftPreference: formData.shiftPreference,
         message: formData.message,
         // Map legacy slots for backward compatibility
-        photoBase64: uploadedDocs['photo'] || Object.values(uploadedDocs)[0] || '',
+        photoBase64: uploadedDocs['photo'] || '',
         candidateCnicDoc: uploadedDocs['candidateCnicDoc'] || '',
         parentCnicDoc: uploadedDocs['parentCnicDoc'] || '',
         lastExamDmcDoc: uploadedDocs['lastExamDmcDoc'] || '',
@@ -398,7 +434,7 @@ export default function AdmissionForm() {
           </label>
           <input 
             type="text" 
-            required={isRequired}
+            required={isRequired && !additionalDetails.fatherUnavailable}
             value={formData.fatherName}
             onChange={e => setFormData({ ...formData, fatherName: e.target.value })}
             placeholder={field.placeholder || 'e.g. Niaz Muhammad'}
@@ -766,6 +802,17 @@ export default function AdmissionForm() {
             </div>
           </div>
 
+          {/* Family details and parent undertaking are required on every admission form */}
+          <AdmissionAdditionalDetailsSection
+            value={additionalDetails}
+            onChange={setAdditionalDetails}
+            fatherName={formData.fatherName}
+            motherName={String(customValues.motherName || '')}
+            guardianName={String(customValues.guardianName || '')}
+            permanentAddress={String(additionalDetails.permanentAddress || '')}
+            currentAddress={String(additionalDetails.currentAddress || '')}
+          />
+
           {/* Section: Candidate Account Credentials (Only shown if unauthenticated) */}
           {!currentUser && (
             <div className="space-y-4 pt-2 border-t border-slate-100">
@@ -823,19 +870,54 @@ export default function AdmissionForm() {
               <div>
                 <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2">
                   <Upload className="w-4 h-4 text-blue-900" />
-                  <span>{currentUser ? '2' : '3'}. Supporting Verification Documents (Optional)</span>
+                  <span>{currentUser ? '2' : '3'}. Passport Photograph & Supporting Documents</span>
                 </h4>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  All document uploads are optional. Your admission application can be submitted without them, and physical copies may be presented during campus verification.
+                  A passport-size photograph on a plain white background is mandatory. Female applicants may wear niqab. Other supporting documents may be submitted later if permitted by the admissions office.
                 </p>
               </div>
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 shrink-0 self-start sm:self-auto">
-                {docRequirements.length} Optional Slots
+                Passport Photograph Required
               </span>
             </div>
 
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h5 className="text-xs font-black text-slate-900">Passport-Size Photograph <span className="text-rose-600">*</span></h5>
+                  <p className="text-[11px] text-slate-600 mt-1">Recent, clear photograph on a plain white background. Female applicants may upload their photograph wearing niqab; niqab is permitted. JPG, PNG or WEBP, maximum 5 MB.</p>
+                </div>
+                <span className="text-[10px] font-extrabold rounded-full bg-rose-100 text-rose-700 px-2 py-1">Required</span>
+              </div>
+              {previewUrls['photo'] ? (
+                <div className="flex items-center gap-3">
+                  <img src={previewUrls['photo']} alt="Passport photograph preview" className="w-20 h-24 rounded-lg object-cover border border-slate-300 bg-white" />
+                  <button type="button" onClick={() => handleRemoveDoc('photo')} className="text-xs font-bold text-rose-700 underline">Replace photograph</button>
+                </div>
+              ) : uploadedDocs['photo'] ? (
+                <div className="flex items-center gap-2 text-emerald-700 text-xs font-bold"><CheckCircle2 className="w-4 h-4" /> Photograph uploaded privately</div>
+              ) : null}
+              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => handleDocUpload(e, 'photo', 'Passport Photograph')} className="block w-full text-xs text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-900 file:px-3 file:py-2 file:text-white" />
+              {uploadingSlots['photo'] && <p className="text-xs text-blue-800 font-semibold">Uploading photograph: {uploadProgress['photo'] || 0}%</p>}
+            </div>
+
+
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+              <div><h5 className="text-xs font-black text-slate-900">Mandatory Identity Documents <span className="text-rose-600">*</span></h5><p className="text-[11px] text-slate-600 mt-1">Upload clear front and back images separately. All five files are required before submission (JPG, PNG, WEBP or PDF; maximum 10 MB each).</p></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[["fatherCnicFrontDoc","Father CNIC — Front Side"],["fatherCnicBackDoc","Father CNIC — Back Side"],["motherCnicFrontDoc","Mother CNIC — Front Side"],["motherCnicBackDoc","Mother CNIC — Back Side"],["studentBFormDoc","Student B-Form / CRC"]].map(([id, title]) => (
+                  <div key={id} className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-800">{title}</span><span className="text-[9px] font-extrabold text-rose-700 bg-rose-50 px-2 py-1 rounded-full">Required</span></div>
+                    {previewUrls[id] ? <div className="flex items-center gap-2"><img src={previewUrls[id]} alt={title} className="w-16 h-14 object-cover rounded-lg border" /><button type="button" onClick={() => handleRemoveDoc(id)} className="text-xs font-bold text-rose-700 underline">Replace / remove</button></div> : uploadedDocs[id] ? <p className="text-xs font-bold text-emerald-700 flex items-center gap-1"><CheckCircle2 className="w-4 h-4"/> Uploaded privately</p> : <p className="text-[10px] text-slate-500">No file uploaded</p>}
+                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={uploadingSlots[id] || submitting} onChange={e => handleDocUpload(e, id, title)} className="block w-full text-[10px] file:mr-2 file:rounded-lg file:border-0 file:bg-blue-900 file:px-3 file:py-2 file:text-white" />
+                    {uploadingSlots[id] && <p className="text-[10px] text-blue-800 font-semibold">Uploading: {uploadProgress[id] || 0}%</p>}
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {docRequirements.map((slot, index) => {
+              {docRequirements.filter(slot => slot.id !== 'photo').map((slot, index) => {
                 const isUploaded = Boolean(uploadedDocs[slot.id]);
                 return (
                   <div 
@@ -865,12 +947,17 @@ export default function AdmissionForm() {
                     {/* Preview / Upload Box */}
                     <div className="space-y-2">
                       <div className="h-28 rounded-xl border border-slate-300 bg-white flex items-center justify-center overflow-hidden relative">
-                        {previewUrls[slot.id] || uploadedDocs[slot.id] ? (
+                        {previewUrls[slot.id] ? (
                           <img 
-                            src={previewUrls[slot.id] || uploadedDocs[slot.id]} 
+                            src={previewUrls[slot.id]} 
                             alt={slot.title} 
                             className="w-full h-full object-cover" 
                           />
+                        ) : isUploaded ? (
+                          <div className="flex flex-col items-center justify-center gap-2 text-emerald-700">
+                            <CheckCircle2 className="w-8 h-8" />
+                            <span className="text-xs font-bold">Privately uploaded</span>
+                          </div>
                         ) : (
                           <div className="flex flex-col items-center justify-center text-slate-400 text-center p-2">
                             <Camera className="w-7 h-7 mb-1 text-slate-300" />

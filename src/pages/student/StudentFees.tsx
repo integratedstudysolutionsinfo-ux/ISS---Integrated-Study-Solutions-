@@ -18,7 +18,7 @@ import {
   Building2, 
   FileText 
 } from 'lucide-react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../firebase';
 
 export default function StudentFees() {
@@ -39,29 +39,17 @@ export default function StudentFees() {
       try {
         const p = await fetchStudentProfile(userData.uid);
         setProfile(p);
-        const targetStudentId = p?.studentId || 'st-1';
-
-        // Universal student matcher function across Firestore collections
-        const isStudentMatch = (item: any) => {
-          if (!item) return false;
-          if (item.studentId === targetStudentId || item.studentId === userData.uid || item.studentId === 'st-1') return true;
-          const recRoll = item.studentRollNo || item.rollNo;
-          if (recRoll && p?.rollNo && (recRoll === p.rollNo || recRoll.includes(p.rollNo))) return true;
-          if (item.studentEmail && p?.email && item.studentEmail.toLowerCase() === p.email.toLowerCase()) return true;
-          return false;
-        };
+        const targetStudentId = p?.studentId || userData.uid;
 
         // Real-time listener for Invoices
-        unsubInvoices = onSnapshot(collection(db, 'invoices'), (snapshot) => {
-          const allInvoices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Invoice));
-          const myInvoices = allInvoices.filter(isStudentMatch);
+        unsubInvoices = onSnapshot(query(collection(db, 'invoices'), where('studentId', '==', targetStudentId)), (snapshot) => {
+          const myInvoices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Invoice));
           setInvoices(myInvoices);
         });
 
         // Real-time listener for Payments
-        unsubPayments = onSnapshot(collection(db, 'payments'), (snapshot) => {
-          const allPayments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PaymentRecord));
-          const myPayments = allPayments.filter(isStudentMatch);
+        unsubPayments = onSnapshot(query(collection(db, 'payments'), where('studentId', '==', targetStudentId)), (snapshot) => {
+          const myPayments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PaymentRecord));
 
           // Sort by paidAt descending (newest first)
           myPayments.sort((a, b) => {
@@ -74,10 +62,9 @@ export default function StudentFees() {
         });
 
         // Real-time listener for Exam Eligibility
-        unsubEligibility = onSnapshot(collection(db, 'exam_eligibility'), (snapshot) => {
-          const allElig = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ExamEligibility));
-          const myElig = allElig.find(isStudentMatch);
-          setEligibility(myElig || null);
+        unsubEligibility = onSnapshot(query(collection(db, 'exam_eligibility'), where('studentId', '==', targetStudentId)), (snapshot) => {
+          const myElig = snapshot.docs.length ? ({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as ExamEligibility) : null;
+          setEligibility(myElig);
         });
 
       } catch (err) {

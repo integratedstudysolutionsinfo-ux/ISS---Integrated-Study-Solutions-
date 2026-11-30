@@ -101,7 +101,7 @@ export default function TestPlayer({ isPreviewMode = false, returnUrl }: TestPla
         // Fetch Test & Questions for both live and preview
         const [testDoc, qList] = await Promise.all([
           fetchCbtTestById(testId),
-          fetchCbtQuestions(testId)
+          fetchCbtQuestions(testId, effectiveIsPreview)
         ]);
 
         if (!testDoc) {
@@ -267,7 +267,7 @@ export default function TestPlayer({ isPreviewMode = false, returnUrl }: TestPla
           isCorrect,
           questionText: q.questionText,
           options: q.options,
-          correctOptionIndex: q.correctOptionIndex,
+          correctOptionIndex: Number(q.correctOptionIndex ?? -1),
           explanation: q.explanation || ''
         };
       });

@@ -7,7 +7,7 @@ import CreateCredentialsModal from '../../components/admin/CreateCredentialsModa
 import EditAdmissionApplicationModal from '../../components/admin/EditAdmissionApplicationModal';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
 import { UserPlus, Eye, CheckCircle, XCircle, Loader2, User, FileDown, ShieldCheck, Edit3 } from 'lucide-react';
-import { generateStudentDossierPdf } from '../../utils/studentDossierPdfGenerator';
+import { generateStudentDossierPdf, generateAdmissionApplicationPdf } from '../../utils/studentDossierPdfGenerator';
 import DocketIdBadge from '../../components/common/DocketIdBadge';
 import { matchesDocketSearch } from '../../utils/docketIdFormatter';
 
@@ -64,6 +64,16 @@ export default function AdminAdmissions() {
     } catch (err) {
       console.error("Error rejecting application:", err);
       setToast({ type: 'error', text: 'Failed to reject application.' });
+    }
+  };
+
+  const handleDownloadFullApplication = async (row: any) => {
+    try {
+      await generateAdmissionApplicationPdf(row);
+      setToast({ type: 'success', text: 'Complete admission application PDF generated.' });
+    } catch (err) {
+      console.error('Error generating full application PDF:', err);
+      setToast({ type: 'error', text: 'Failed to generate complete application PDF.' });
     }
   };
 
@@ -133,7 +143,7 @@ export default function AdminAdmissions() {
       accessor: (row: any) => (
         <div className="w-10 h-10 rounded-full overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center flex-shrink-0">
           {row.photoBase64 ? (
-            <img src={row.photoBase64} alt="" className="w-full h-full object-cover" />
+            row.photoBase64.startsWith('{') ? <span className="text-[8px] font-bold text-slate-500">PRIVATE</span> : <img src={row.photoBase64} alt="" className="w-full h-full object-cover" />
           ) : (
             <User className="w-5 h-5 text-slate-400" />
           )}
@@ -205,6 +215,13 @@ export default function AdminAdmissions() {
             title="Review full application records, inspect documents, pass provision, or schedule office visit"
           >
             <Eye className="w-3.5 h-3.5" /> Review
+          </button>
+          <button
+            onClick={() => handleDownloadFullApplication(row)}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold rounded-xl text-xs transition-colors cursor-pointer border border-emerald-200"
+            title="Download complete submitted admission application and undertaking as PDF"
+          >
+            <FileDown className="w-3.5 h-3.5" /> Full PDF
           </button>
           <button 
             onClick={() => setEditingApp(row)}

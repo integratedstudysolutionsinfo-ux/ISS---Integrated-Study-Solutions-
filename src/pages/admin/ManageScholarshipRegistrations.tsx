@@ -15,6 +15,7 @@ import {
 import { CbtTest } from '../../services/testService';
 import { downloadRollNumberSlipPdf } from '../../utils/scholarshipRollNoPdfGenerator';
 import { downloadApplicationDossierPdf } from '../../utils/scholarshipApplicationDossierPdfGenerator';
+import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { 
   Award, 
   Ticket, 
@@ -73,7 +74,7 @@ export default function ManageScholarshipRegistrations() {
   const [viewCandidate, setViewCandidate] = useState<ScholarshipRegistration | null>(null);
 
   // Document Lightbox Preview
-  const [previewDocUrl, setPreviewDocUrl] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ url: string; field: string; registrationId: string } | null>(null);
 
   // Instructions Modal State
   const [isInstructionsModalOpen, setIsInstructionsModalOpen] = useState(false);
@@ -558,7 +559,7 @@ export default function ManageScholarshipRegistrations() {
                           className="w-10 h-10 rounded-lg overflow-hidden border border-slate-200 bg-slate-100 cursor-pointer hover:border-amber-400 transition-colors shrink-0"
                         >
                           {reg.applicantPhotoUrl ? (
-                            <img src={reg.applicantPhotoUrl} alt={reg.studentName} className="w-full h-full object-cover" />
+                            reg.applicantPhotoUrl.startsWith('{') ? <span className="text-[8px] font-bold text-slate-500">PRIVATE</span> : <img src={reg.applicantPhotoUrl} alt={reg.studentName} className="w-full h-full object-cover" />
                           ) : (
                             <div className="w-full h-full flex items-center justify-center text-slate-400">
                               <User className="w-5 h-5" />
@@ -856,13 +857,13 @@ export default function ManageScholarshipRegistrations() {
               {/* Profile Card & Photo */}
               <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col sm:flex-row items-center sm:items-start gap-5">
                 <div 
-                  onClick={() => viewCandidate.applicantPhotoUrl && setPreviewDocUrl(viewCandidate.applicantPhotoUrl)}
+                  onClick={() => viewCandidate.applicantPhotoUrl && setPreviewDoc({ url: viewCandidate.applicantPhotoUrl, field: 'applicantPhotoUrl', registrationId: viewCandidate.id })}
                   className="w-24 h-28 rounded-xl border border-slate-300 overflow-hidden bg-white shrink-0 cursor-pointer group relative shadow-inner"
                   title="Click to enlarge photo"
                 >
                   {viewCandidate.applicantPhotoUrl ? (
                     <>
-                      <img src={viewCandidate.applicantPhotoUrl} alt={viewCandidate.studentName} className="w-full h-full object-cover" />
+                      {viewCandidate.applicantPhotoUrl.startsWith('{') ? <span className="text-[9px] font-bold text-slate-500">PRIVATE PHOTO</span> : <img src={viewCandidate.applicantPhotoUrl} alt={viewCandidate.studentName} className="w-full h-full object-cover" />}
                       <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
                         <ZoomIn className="w-5 h-5" />
                       </div>
@@ -1006,10 +1007,10 @@ export default function ManageScholarshipRegistrations() {
                         </div>
                         {docUrl ? (
                           <div 
-                            onClick={() => setPreviewDocUrl(docUrl)}
+                            onClick={() => setPreviewDoc({ url: docUrl, field: 'candidateCnicDoc', registrationId: viewCandidate.id })}
                             className="group relative rounded-lg overflow-hidden border border-slate-200 bg-white cursor-pointer h-28 flex items-center justify-center"
                           >
-                            <img src={docUrl} alt="Candidate CNIC" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            {docUrl.startsWith('{') ? <span className="text-[10px] font-bold text-slate-500">PRIVATE DOCUMENT</span> : <img src={docUrl} alt="Candidate CNIC" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />}
                             <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1 text-[11px] font-bold">
                               <ZoomIn className="w-3.5 h-3.5" /> View High-Res
                             </div>
@@ -1038,10 +1039,10 @@ export default function ManageScholarshipRegistrations() {
                         </div>
                         {docUrl ? (
                           <div 
-                            onClick={() => setPreviewDocUrl(docUrl)}
+                            onClick={() => setPreviewDoc({ url: docUrl, field: 'parentCnicDoc', registrationId: viewCandidate.id })}
                             className="group relative rounded-lg overflow-hidden border border-slate-200 bg-white cursor-pointer h-28 flex items-center justify-center"
                           >
-                            <img src={docUrl} alt="Parents CNIC" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            {docUrl.startsWith('{') ? <span className="text-[10px] font-bold text-slate-500">PRIVATE DOCUMENT</span> : <img src={docUrl} alt="Parents CNIC" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />}
                             <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1 text-[11px] font-bold">
                               <ZoomIn className="w-3.5 h-3.5" /> View High-Res
                             </div>
@@ -1070,10 +1071,10 @@ export default function ManageScholarshipRegistrations() {
                         </div>
                         {docUrl ? (
                           <div 
-                            onClick={() => setPreviewDocUrl(docUrl)}
+                            onClick={() => setPreviewDoc({ url: docUrl, field: 'lastExamDmcDoc', registrationId: viewCandidate.id })}
                             className="group relative rounded-lg overflow-hidden border border-slate-200 bg-white cursor-pointer h-28 flex items-center justify-center"
                           >
-                            <img src={docUrl} alt="Last Exam DMC" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            {docUrl.startsWith('{') ? <span className="text-[10px] font-bold text-slate-500">PRIVATE DOCUMENT</span> : <img src={docUrl} alt="Last Exam DMC" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />}
                             <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1 text-[11px] font-bold">
                               <ZoomIn className="w-3.5 h-3.5" /> View High-Res
                             </div>
@@ -1102,10 +1103,10 @@ export default function ManageScholarshipRegistrations() {
                         </div>
                         {docUrl ? (
                           <div 
-                            onClick={() => setPreviewDocUrl(docUrl)}
+                            onClick={() => setPreviewDoc({ url: docUrl, field: 'incomeProofDoc', registrationId: viewCandidate.id })}
                             className="group relative rounded-lg overflow-hidden border border-slate-200 bg-white cursor-pointer h-28 flex items-center justify-center"
                           >
-                            <img src={docUrl} alt="Income Proof" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />
+                            {docUrl.startsWith('{') ? <span className="text-[10px] font-bold text-slate-500">PRIVATE DOCUMENT</span> : <img src={docUrl} alt="Income Proof" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />}
                             <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white gap-1 text-[11px] font-bold">
                               <ZoomIn className="w-3.5 h-3.5" /> View High-Res
                             </div>
@@ -1162,37 +1163,16 @@ export default function ManageScholarshipRegistrations() {
         </div>
       )}
 
-      {/* High-Resolution Document Inspection Lightbox Modal */}
-      {previewDocUrl && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-4 animate-in fade-in duration-150">
-          <div className="relative max-w-4xl max-h-[90vh] flex flex-col items-center">
-            <div className="absolute -top-12 right-0 flex items-center gap-3">
-              <a
-                href={previewDocUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 bg-white/20 hover:bg-white/30 text-white rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open in New Tab</span>
-              </a>
-              <button
-                onClick={() => setPreviewDocUrl(null)}
-                className="p-1.5 bg-white/20 hover:bg-white/30 text-white rounded-lg transition-colors cursor-pointer"
-                title="Close lightbox"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="rounded-2xl overflow-hidden border border-white/20 shadow-2xl bg-black">
-              <img
-                src={previewDocUrl}
-                alt="Enlarged Document"
-                className="max-h-[82vh] max-w-full object-contain"
-              />
-            </div>
-          </div>
-        </div>
+      {previewDoc && (
+        <DocumentViewerModal
+          isOpen={!!previewDoc}
+          onClose={() => setPreviewDoc(null)}
+          documentTitle={previewDoc.field}
+          documentUrl={previewDoc.url}
+          scholarshipRegistrationId={previewDoc.registrationId}
+          documentField={previewDoc.field}
+          applicantName={viewCandidate?.studentName || 'Scholarship applicant'}
+        />
       )}
 
       {/* Customize Roll Number Slip Instructions Modal */}

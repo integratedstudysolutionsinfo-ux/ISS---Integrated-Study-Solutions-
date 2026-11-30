@@ -304,16 +304,11 @@ export async function saveFeeStructure(data: FeeStructure): Promise<void> {
 // 2. Invoices
 export async function fetchInvoices(studentId?: string): Promise<Invoice[]> {
   try {
-    const snap = await getDocs(collection(db, 'invoices'));
-    let all: Invoice[] = [];
-    if (!snap.empty) {
-      all = snap.docs.map(d => ({ id: d.id, ...d.data() } as Invoice));
-    }
-
-    if (studentId) {
-      return all.filter(i => i.studentId === studentId);
-    }
-    return all;
+    const source = studentId
+      ? query(collection(db, 'invoices'), where('studentId', '==', studentId))
+      : collection(db, 'invoices');
+    const snap = await getDocs(source);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() } as Invoice));
   } catch (err) {
     console.warn('Error fetching invoices:', err);
     return [];
@@ -455,16 +450,11 @@ export async function createIndividualInvoice(params: {
 // 3. Payments
 export async function fetchPayments(studentId?: string): Promise<PaymentRecord[]> {
   try {
-    const snap = await getDocs(collection(db, 'payments'));
-    let all: PaymentRecord[] = [];
-    if (!snap.empty) {
-      all = snap.docs.map(d => ({ id: d.id, ...d.data() } as PaymentRecord));
-    }
-
-    if (studentId) {
-      return all.filter(p => p.studentId === studentId);
-    }
-    return all;
+    const source = studentId
+      ? query(collection(db, 'payments'), where('studentId', '==', studentId))
+      : collection(db, 'payments');
+    const snap = await getDocs(source);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() } as PaymentRecord));
   } catch (err) {
     console.warn('Error fetching payments:', err);
     return [];
@@ -530,12 +520,11 @@ export async function recordPayment(payment: PaymentRecord, linkedInvoice: Invoi
 // 4. Concessions
 export async function fetchConcessions(studentId?: string): Promise<Concession[]> {
   try {
-    const snap = await getDocs(collection(db, 'concessions'));
-    if (!snap.empty) {
-      const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as Concession));
-      return studentId ? all.filter(c => c.studentId === studentId) : all;
-    }
-    return [];
+    const source = studentId
+      ? query(collection(db, 'concessions'), where('studentId', '==', studentId))
+      : collection(db, 'concessions');
+    const snap = await getDocs(source);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() } as Concession));
   } catch (err) {
     return [];
   }
@@ -568,16 +557,11 @@ export async function applyConcession(concession: Concession, invoice?: Invoice)
 // 5. Exam Eligibility
 export async function fetchExamEligibility(studentId?: string): Promise<ExamEligibility[]> {
   try {
-    const snap = await getDocs(collection(db, 'exam_eligibility'));
-    let all: ExamEligibility[] = [];
-    if (!snap.empty) {
-      all = snap.docs.map(d => ({ id: d.id, ...d.data() } as ExamEligibility));
-    }
-
-    if (studentId) {
-      return all.filter(e => e.studentId === studentId);
-    }
-    return all;
+    const source = studentId
+      ? query(collection(db, 'exam_eligibility'), where('studentId', '==', studentId))
+      : collection(db, 'exam_eligibility');
+    const snap = await getDocs(source);
+    return snap.docs.map(d => ({ id: d.id, ...d.data() } as ExamEligibility));
   } catch (err) {
     console.warn('Error fetching exam eligibility:', err);
     return [];

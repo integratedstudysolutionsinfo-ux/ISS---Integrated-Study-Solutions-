@@ -313,41 +313,22 @@ export async function fetchAttendanceHistory(filters: {
   markedBy?: string;
 }): Promise<AttendanceRecord[]> {
   try {
+    const constraints: any[] = [];
+    if (filters.studentId) constraints.push(where('studentId', '==', filters.studentId));
+    if (filters.date) constraints.push(where('date', '==', filters.date));
+    if (filters.batchId && filters.batchId !== 'ALL') constraints.push(where('batchId', '==', filters.batchId));
+    if (filters.markedBy) constraints.push(where('markedBy', '==', filters.markedBy));
+
     const recordsRef = collection(db, 'attendance_records');
-    let snap;
-
-    if (filters.studentId) {
-      const q = query(recordsRef, where('studentId', '==', filters.studentId));
-      snap = await getDocs(q);
-    } else if (filters.date) {
-      const q = query(recordsRef, where('date', '==', filters.date));
-      snap = await getDocs(q);
-    } else if (filters.markedBy) {
-      const q = query(recordsRef, where('markedBy', '==', filters.markedBy));
-      snap = await getDocs(q);
-    } else {
-      snap = await getDocs(recordsRef);
-    }
-
-    let results = snap.docs.map(d => ({ id: d.id, ...d.data() } as AttendanceRecord));
-
-    if (filters.date) {
-      results = results.filter(r => r.date === filters.date);
-    }
-    if (filters.batchId && filters.batchId !== 'ALL') {
-      results = results.filter(r => r.batchId === filters.batchId);
-    }
-    if (filters.studentId) {
-      results = results.filter(r => r.studentId === filters.studentId);
-    }
-
-    return results.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    const source = constraints.length ? query(recordsRef, ...constraints) : recordsRef;
+    const snap = await getDocs(source);
+    const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as AttendanceRecord));
+    return list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   } catch (error) {
     console.error('Error fetching attendance history:', error);
     return [];
   }
 }
-
 /**
  * Calculates student attendance stats (Overall or for a specific YYYY-MM month)
  */

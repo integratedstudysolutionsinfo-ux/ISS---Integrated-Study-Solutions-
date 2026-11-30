@@ -40,6 +40,7 @@ export default function ReviewApplicationModal({
   const [activeViewerDoc, setActiveViewerDoc] = useState<{
     title: string;
     url: string;
+    field: string;
     date?: string;
   } | null>(null);
 
@@ -94,6 +95,19 @@ export default function ReviewApplicationModal({
       statusText: 'Verified Quality'
     });
   }
+
+  // Mandatory identity documents (new admission requirements)
+  const requiredIdentityDocuments = [
+    ['fatherCnicFrontDoc', 'Father CNIC — Front Side'],
+    ['fatherCnicBackDoc', 'Father CNIC — Back Side'],
+    ['motherCnicFrontDoc', 'Mother CNIC — Front Side'],
+    ['motherCnicBackDoc', 'Mother CNIC — Back Side'],
+    ['studentBFormDoc', 'Student B-Form / CRC']
+  ] as const;
+  requiredIdentityDocuments.forEach(([key, title]) => {
+    const url = (app as any)[key] || app.dynamicDocuments?.[key];
+    documents.push({ id: key, title, category: 'Mandatory Identity Documents', url, isMissing: !url, statusText: url ? 'Document Attached' : 'Missing — Required' });
+  });
 
   // 2. Candidate CNIC
   const candCnicUrl = app.candidateCnicDoc || app.dynamicDocuments?.candidateCnicDoc;
@@ -170,8 +184,8 @@ export default function ReviewApplicationModal({
   // 8. Dynamic / Form Builder Documents
   if (app.dynamicDocuments) {
     Object.entries(app.dynamicDocuments).forEach(([docKey, docVal]) => {
-      if (['photo', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc'].includes(docKey)) return;
-      if (typeof docVal === 'string' && docVal.startsWith('data:')) {
+      if (['photo', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc', 'fatherCnicFrontDoc', 'fatherCnicBackDoc', 'motherCnicFrontDoc', 'motherCnicBackDoc', 'studentBFormDoc'].includes(docKey)) return;
+      if (typeof docVal === 'string' && (docVal.startsWith('data:') || docVal.startsWith('{'))) {
         const readableTitle = docKey
           .replace(/^doc_|_doc$/gi, '')
           .replace(/([A-Z])/g, ' $1')
@@ -489,11 +503,12 @@ export default function ReviewApplicationModal({
               <div className="w-40 h-48 rounded-2xl overflow-hidden border-4 border-slate-200 shadow-md mx-auto bg-slate-100 relative group">
                 {app.photoBase64 ? (
                   <>
-                    <img src={app.photoBase64} alt={app.fullName} className="w-full h-full object-cover" />
+                    {app.photoBase64.startsWith('{') ? <div className="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">Private photo</div> : <img src={app.photoBase64} alt={app.fullName} className="w-full h-full object-cover" />}
                     <button
                       onClick={() => setActiveViewerDoc({
                         title: 'Candidate Passport Photograph',
                         url: app.photoBase64,
+                        field: 'photoBase64',
                         date: app.submittedAtStr
                       })}
                       className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer"
@@ -559,6 +574,15 @@ export default function ReviewApplicationModal({
                   {app.currentAddress && app.currentAddress !== app.permanentAddress && (
                     <div className="sm:col-span-2"><span className="text-slate-500 block text-xs">Present / Mailing Address</span> <strong className="text-slate-900">{app.currentAddress}</strong></div>
                   )}
+                </div>
+              </div>
+
+              {/* Family contacts, additional profile information and parent undertaking */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900">Family, Contact & Additional Details</h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80 text-xs">
+                  {([['Father unavailable', app.fatherUnavailable ? 'Yes' : 'No'], ['Father Contact', app.fatherContact], ['Father WhatsApp', app.fatherWhatsApp], ['Mother Contact', app.motherContact], ['Mother WhatsApp', app.motherWhatsApp], ['Guardian Contact', app.guardianPhone || app.guardianPhoneNumber], ['Guardian WhatsApp', app.guardianWhatsApp], ['Last / Current School', app.lastCurrentSchool], ['Last / Current Class', app.lastCurrentClass], ['Last Exam Percentage', app.lastExamPercentage], ['English Proficiency', app.englishProficiency], ['Social Media Accounts', app.socialMediaAccounts], ['Hobbies', app.hobbies], ['Allergies', app.allergies], ['Medical Condition', app.medicalCondition || app.medicalHistory]] as [string, any][]).map(([label, value]) => <div key={label}><span className="text-slate-500 block">{label}</span><strong className="text-slate-900 whitespace-pre-wrap">{value || 'N/A'}</strong></div>)}
+                  <div className="sm:col-span-2 border-t border-slate-200 pt-3"><span className="text-slate-500 block">Parent / Guardian Undertaking</span><strong className={app.parentUndertakingAccepted ? 'text-emerald-700' : 'text-rose-700'}>{app.parentUndertakingAccepted ? 'READ & ACCEPTED BY PARENT / GUARDIAN' : 'NOT ACCEPTED'}</strong><div>Parent / Guardian: {app.parentUndertakingParentName || 'N/A'} · Date: {app.parentUndertakingDate || 'N/A'}</div></div>
                 </div>
               </div>
 
@@ -746,12 +770,13 @@ export default function ReviewApplicationModal({
                             onClick={() => setActiveViewerDoc({
                               title: docItem.title,
                               url: docItem.url!,
+                              field: docItem.id,
                               date: docItem.uploadedAt || app.submittedAtStr
                             })}
                             className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 cursor-pointer hover:ring-2 hover:ring-blue-600 transition"
                             title="Click to zoom in"
                           >
-                            <img src={docItem.url} alt="" className="w-full h-full object-cover" />
+                            {docItem.url!.startsWith('{') ? <div className="w-full h-full flex items-center justify-center text-[8px] font-bold text-slate-500">PRIVATE</div> : <img src={docItem.url} alt="" className="w-full h-full object-cover" />}
                           </div>
                         )}
                       </div>
@@ -765,6 +790,7 @@ export default function ReviewApplicationModal({
                               onClick={() => setActiveViewerDoc({
                                 title: docItem.title,
                                 url: docItem.url!,
+                                field: docItem.id,
                                 date: docItem.uploadedAt || app.submittedAtStr
                               })}
                               className="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-900 font-bold rounded-lg text-xs flex items-center gap-1 transition cursor-pointer"
@@ -776,7 +802,7 @@ export default function ReviewApplicationModal({
 
                             <button
                               type="button"
-                              onClick={() => handleQuickDownload(docItem)}
+                              onClick={() => setActiveViewerDoc({ title: docItem.title, url: docItem.url!, field: docItem.id, date: docItem.uploadedAt || app.submittedAtStr })}
                               className="p-1.5 text-slate-500 hover:text-slate-800 hover:bg-slate-100 rounded-lg transition cursor-pointer"
                               title="Download document"
                             >
@@ -1144,6 +1170,8 @@ export default function ReviewApplicationModal({
           onClose={() => setActiveViewerDoc(null)}
           documentTitle={activeViewerDoc.title}
           documentUrl={activeViewerDoc.url}
+          applicationId={app.id}
+          documentField={activeViewerDoc.field}
           applicantName={app.fullName}
           applicantCnic={app.cnic}
           documentDate={activeViewerDoc.date}

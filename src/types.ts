@@ -197,6 +197,24 @@ export interface AdmissionApplication {
   dob: string;
   phone: string;
   landline?: string;
+  fatherUnavailable?: boolean;
+  fatherContact?: string;
+  fatherWhatsApp?: string;
+  motherContact?: string;
+  motherWhatsApp?: string;
+  guardianWhatsApp?: string;
+  lastCurrentSchool?: string;
+  lastCurrentClass?: string;
+  lastExamPercentage?: string;
+  englishProficiency?: string;
+  socialMediaAccounts?: string;
+  hobbies?: string;
+  allergies?: string;
+  medicalCondition?: string;
+  parentUndertakingAccepted?: boolean;
+  parentUndertakingParentName?: string;
+  parentUndertakingDate?: string;
+  parentUndertakingAcceptedAt?: string;
   email: string;
   gender?: string;
   religion?: string;
@@ -263,6 +281,11 @@ export interface AdmissionApplication {
   slcDoc?: string;
   feeChallanDoc?: string;
   nocEquivalenceDoc?: string;
+  fatherCnicFrontDoc?: string;
+  fatherCnicBackDoc?: string;
+  motherCnicFrontDoc?: string;
+  motherCnicBackDoc?: string;
+  studentBFormDoc?: string;
   customFields?: Record<string, any>;
   dynamicDocuments?: Record<string, string>;
 
