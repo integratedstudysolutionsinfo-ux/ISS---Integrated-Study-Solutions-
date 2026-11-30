@@ -155,8 +155,7 @@ service cloud.firestore {
             'status', 'pending_password', 'forcePasswordChange',
             'createdByAdminEmail', 'department', 'uid', 'email',
             'applicantStatus', 'enrollmentStatus', 'assignedCourseIds',
-            'admissionPathway', 'admissionType',
-            'admin', 'teacher', 'customClaims
+            'admin', 'teacher', 'customClaims'
           ]) &&
           (
             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admissionPathway', 'admissionType']) ||
