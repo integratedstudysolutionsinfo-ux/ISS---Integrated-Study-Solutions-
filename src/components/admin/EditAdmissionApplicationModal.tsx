@@ -134,7 +134,6 @@ export default function EditAdmissionApplicationModal({
         fatherName: additionalDetails.fatherUnavailable ? '' : fatherName.trim(),
         fatherUnavailable: Boolean(additionalDetails.fatherUnavailable),
         motherName: additionalDetails.motherName ?? motherName.trim(),
-        fatherUnavailable: Boolean(additionalDetails.fatherUnavailable),
         dob,
         cnic: formatCnic(cnic),
         phone: phone.trim(),
