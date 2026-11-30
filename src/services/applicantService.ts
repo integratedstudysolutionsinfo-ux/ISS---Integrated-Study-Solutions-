@@ -61,6 +61,7 @@ export function cleanCnicDigits(value: string): string {
 }
 
 export interface ApplicantRegistrationPayload {
+  admissionPathway?: 'cadet_college' | 'regular_coaching';
   name: string;
   fatherName: string;
   motherName?: string;
