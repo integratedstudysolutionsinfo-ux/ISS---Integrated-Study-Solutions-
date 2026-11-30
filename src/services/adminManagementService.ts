@@ -23,6 +23,26 @@ function generateSecureTempPassword(): string {
 
 import { DYNAMIC_ALL_PERMISSIONS } from './adminNavigationConfig';
 
+async function syncAdminClaims(uid: string, role: 'admin' | 'revoke'): Promise<void> {
+  const actor = getAuth().currentUser;
+  if (!actor) throw new Error('Please sign in again before changing administrator access.');
+  const token = await actor.getIdToken();
+  const endpoint = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net/setStaffRoleClaims`;
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ uid, role })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(result.error || 'Could not apply trusted administrator permissions. Deploy the staff-claims Cloud Function first.');
+  }
+}
+
+
 export interface AdminPermissions {
   [key: string]: boolean | undefined;
   // Academy Operations
@@ -153,7 +173,7 @@ export async function createOrUpdateSubAdmin(
     }
 
     if (!targetUid) {
-      targetUid = `admin_${cleanEmail.replace(/[^a-z0-9]/g, '_')}`;
+      throw new Error('Administrator Firebase Auth account could not be created. No Firestore admin profile was written.');
     }
 
     const userDocRef = doc(db, 'users', targetUid);
@@ -191,11 +211,7 @@ export async function createOrUpdateSubAdmin(
 
     await setDoc(userDocRef, payloadUpdate, { merge: true });
 
-    // Also write a copy to users/admin_{email} if targetUid is a Firebase Auth UID, ensuring queries find it easily
-    if (targetUid && !targetUid.startsWith('admin_')) {
-      const aliasDocRef = doc(db, 'users', `admin_${cleanEmail.replace(/[^a-z0-9]/g, '_')}`);
-      await setDoc(aliasDocRef, payloadUpdate, { merge: true });
-    }
+    await syncAdminClaims(targetUid, adminData.status === 'suspended' ? 'revoke' : 'admin');
 
     return { uid: targetUid, tempPassword: generatedPassword };
   } catch (err) {
@@ -212,6 +228,7 @@ export async function deleteSubAdminAccount(targetUid: string, targetEmail: stri
   }
 
   try {
+    await syncAdminClaims(targetUid, 'revoke');
     await deleteDoc(doc(db, 'users', targetUid));
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `users/${targetUid}`);
