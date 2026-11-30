@@ -360,6 +360,16 @@ export default function DetailedAdmissionFormModal({
     if (!file) return;
 
     setFormError(null);
+    if (slotKey === 'photo' && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setFormError('Please upload a JPG, PNG or WEBP passport-size photograph.');
+      e.target.value = '';
+      return;
+    }
+    if (slotKey === 'photo' && file.size > 5 * 1024 * 1024) {
+      setFormError('Passport photograph must be 5 MB or smaller.');
+      e.target.value = '';
+      return;
+    }
     if (file.size > 10 * 1024 * 1024) {
       setFormError(`"${slotTitle}" exceeds 10MB limit. Please choose a smaller file.`);
       return;
@@ -480,7 +490,10 @@ export default function DetailedAdmissionFormModal({
     }
 
     if (step === 6) {
-      // All document uploads are non-mandatory: admission application can be submitted without them
+      if (!photoBase64 || uploadingSlots['photo']) {
+        setFormError('A passport-size photograph with a plain white background is required before submitting. Female applicants may wear niqab in their photograph.');
+        return false;
+      }
       return true;
     }
 
@@ -1548,15 +1561,15 @@ export default function DetailedAdmissionFormModal({
                     <Upload className="w-5 h-5 text-amber-400 shrink-0" />
                     <div>
                       <h4 className="text-xs font-bold uppercase tracking-wider text-white">
-                        Section 6: Document Attachments (Optional)
+                        Section 6: Required Photograph & Supporting Documents
                       </h4>
                       <p className="text-[11px] text-slate-300">
-                        All document uploads are optional. You can attach scans/photos now or submit your application without them and provide physical copies later at the campus office.
+                        A passport-size photograph on a plain white background is mandatory. Female applicants may wear niqab. Other supporting documents may be provided later if permitted by the admissions office.
                       </p>
                     </div>
                   </div>
                   <span className="text-[10px] bg-slate-800 text-amber-300 px-3 py-1 rounded-full font-bold">
-                    All Documents Optional
+                    Photograph Required
                   </span>
                 </div>
 
@@ -1564,8 +1577,8 @@ export default function DetailedAdmissionFormModal({
 
                   {/* Doc 1: Passport Photo */}
                   <DocumentUploadCard
-                    title="1. Passport-Size Photograph (Optional)"
-                    description="Recent photo with sky blue or white background"
+                    title="1. Passport-Size Photograph (Required)"
+                    description="Recent, clear passport-size photo on a plain white background. Female applicants may wear niqab. JPG/PNG/WEBP, maximum 5 MB."
                     docValue={photoBase64}
                     isCompressing={compressingSlot === 'Passport Photo'}
                     isUploading={uploadingSlots['photo']}
@@ -1573,7 +1586,7 @@ export default function DetailedAdmissionFormModal({
                     onFileSelected={(e) => handleFileUpload(e, setPhotoBase64, 'photo', 'Passport Photo')}
                     onRemove={() => setPhotoBase64('')}
                     onPreview={() => setPreviewModalDoc({ title: 'Candidate Passport Photograph', url: photoBase64 })}
-                    isRequired={false}
+                    isRequired={true}
                     isPhoto
                   />
 
