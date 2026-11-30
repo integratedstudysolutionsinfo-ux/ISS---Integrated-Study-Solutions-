@@ -351,7 +351,13 @@ export default function AdmissionForm() {
       setErrorMsg('Please upload your passport-size photograph on a plain white background before submitting. Female applicants may wear niqab in their photograph.');
       return;
     }
-    // Other supporting documents remain optional.
+    const requiredIdentityDocs = ["fatherCnicFrontDoc","fatherCnicBackDoc","motherCnicFrontDoc","motherCnicBackDoc","studentBFormDoc"];
+    const missingIdentityDoc = requiredIdentityDocs.find(id => !uploadedDocs[id] || uploadingSlots[id]);
+    if (missingIdentityDoc) {
+      const labels: Record<string, string> = { fatherCnicFrontDoc: 'Father CNIC front side', fatherCnicBackDoc: 'Father CNIC back side', motherCnicFrontDoc: 'Mother CNIC front side', motherCnicBackDoc: 'Mother CNIC back side', studentBFormDoc: 'Student B-Form / CRC' };
+      setErrorMsg(`Please upload the mandatory ${labels[missingIdentityDoc]}.`);
+      return;
+    }
 
     setSubmitting(true);
 
@@ -893,6 +899,21 @@ export default function AdmissionForm() {
               ) : null}
               <input type="file" accept="image/jpeg,image/png,image/webp" onChange={e => handleDocUpload(e, 'photo', 'Passport Photograph')} className="block w-full text-xs text-slate-700 file:mr-3 file:rounded-lg file:border-0 file:bg-blue-900 file:px-3 file:py-2 file:text-white" />
               {uploadingSlots['photo'] && <p className="text-xs text-blue-800 font-semibold">Uploading photograph: {uploadProgress['photo'] || 0}%</p>}
+            </div>
+
+
+            <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+              <div><h5 className="text-xs font-black text-slate-900">Mandatory Identity Documents <span className="text-rose-600">*</span></h5><p className="text-[11px] text-slate-600 mt-1">Upload clear front and back images separately. All five files are required before submission (JPG, PNG, WEBP or PDF; maximum 10 MB each).</p></div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {[["fatherCnicFrontDoc","Father CNIC — Front Side"],["fatherCnicBackDoc","Father CNIC — Back Side"],["motherCnicFrontDoc","Mother CNIC — Front Side"],["motherCnicBackDoc","Mother CNIC — Back Side"],["studentBFormDoc","Student B-Form / CRC"]].map(([id, title]) => (
+                  <div key={id} className="rounded-xl border border-slate-200 bg-white p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2"><span className="text-xs font-bold text-slate-800">{title}</span><span className="text-[9px] font-extrabold text-rose-700 bg-rose-50 px-2 py-1 rounded-full">Required</span></div>
+                    {previewUrls[id] ? <div className="flex items-center gap-2"><img src={previewUrls[id]} alt={title} className="w-16 h-14 object-cover rounded-lg border" /><button type="button" onClick={() => handleRemoveDoc(id)} className="text-xs font-bold text-rose-700 underline">Replace / remove</button></div> : uploadedDocs[id] ? <p className="text-xs font-bold text-emerald-700 flex items-center gap-1"><CheckCircle2 className="w-4 h-4"/> Uploaded privately</p> : <p className="text-[10px] text-slate-500">No file uploaded</p>}
+                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={uploadingSlots[id] || submitting} onChange={e => handleDocUpload(e, id, title)} className="block w-full text-[10px] file:mr-2 file:rounded-lg file:border-0 file:bg-blue-900 file:px-3 file:py-2 file:text-white" />
+                    {uploadingSlots[id] && <p className="text-[10px] text-blue-800 font-semibold">Uploading: {uploadProgress[id] || 0}%</p>}
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
