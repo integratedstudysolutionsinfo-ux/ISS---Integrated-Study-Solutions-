@@ -429,7 +429,8 @@ export async function fetchAllSubmissions(filters?: {
     if (!user) return [];
     const tokenResult = await user.getIdTokenResult();
     let snap;
-    if (tokenResult.claims.admin === true) {
+    const isPrimaryOwner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com'].includes((user.email || '').toLowerCase());
+    if (tokenResult.claims.admin === true || isPrimaryOwner) {
       snap = await getDocs(collection(db, 'test_submissions'));
     } else if (tokenResult.claims.teacher === true) {
       const ownedTests = await getDocs(query(
