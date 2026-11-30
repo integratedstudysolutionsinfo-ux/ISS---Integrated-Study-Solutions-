@@ -92,11 +92,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
-    const publicId = `doc_${timestamp}_${randomBytes(12).toString('hex')}${resourceType === 'raw' ? `.${format}` : ''}`;
     const folder = `iss/private/${ownerUid}/${category}`;
+    const publicId = `${folder}/doc_${timestamp}_${randomBytes(12).toString('hex')}${resourceType === 'raw' ? `.${format}` : ''}`;
     const params: Record<string, string | number> = {
       allowed_formats: allowedFormats.join(','),
-      folder,
       overwrite: 'false',
       public_id: publicId,
       timestamp,
