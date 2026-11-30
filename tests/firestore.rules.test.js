@@ -334,3 +334,22 @@ test('Cadet College submission is rejected unless all five identity documents ar
     studentBFormDoc: 'cloudinary-student-bform'
   }));
 });
+
+
+test('applicant cannot submit an application for a pathway different from their profile', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(updateDoc(doc(db, 'users/applicant-a'), {
+    admissionPathway: 'cadet_college',
+    admissionType: 'cadet_college'
+  }));
+  await assertFails(setDoc(doc(db, 'admission_applications/pathway-mismatch'), {
+    applicantUid: 'applicant-a',
+    status: 'verification_pending',
+    fullName: 'Applicant A',
+    email: 'applicant@example.com',
+    course: 'IELTS Preparation',
+    admissionPathway: 'regular_coaching',
+    admissionType: 'regular_coaching',
+    photoBase64: 'cloudinary-photo'
+  }));
+});
