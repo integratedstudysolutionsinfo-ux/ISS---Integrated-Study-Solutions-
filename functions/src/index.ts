@@ -195,7 +195,7 @@ async function requireStudentFromRequest(req: any, res: any) {
     return null;
   }
 
-  const decoded = await admin.auth().verifyIdToken(match[1]);
+  const decoded = await admin.auth().verifyIdToken(match[1], true);
   if (!decoded.email_verified || !decoded.uid) {
     res.status(403).json({ success: false, error: 'A verified student account is required.' });
     return null;
@@ -257,7 +257,7 @@ async function authorizeStudentForTest(student: any, studentDocumentId: string, 
 
   const studentId = String(student.studentId || student.id || studentDocumentId);
   const eligibility = await db.collection('exam_eligibility').where('studentId', '==', studentId).limit(20).get();
-  if (!eligibility.empty && !eligibility.docs.some((record) => record.data().isEligible === true)) {
+  if (!eligibility.empty && eligibility.docs.some((record) => record.data().isEligible !== true)) {
     res.status(403).json({ success: false, error: 'Exam eligibility is restricted. Please contact the accounts office.' });
     return false;
   }
@@ -494,10 +494,16 @@ export const submitCbtTest = onRequest({ cors: true }, async (req, res) => {
 
     res.status(200).json({ success: true, submissionId: submissionRef.id });
   } catch (error: any) {
-    const conflict = String(error.message || '').includes('already exists');
-    res.status(conflict ? 409 : 400).json({
+    const message = String(error?.message || '');
+    const conflict = message.includes('already exists');
+    const invalidAnswer = message === 'Invalid or duplicate question response.' ||
+      message === 'Invalid selected answer option.';
+    console.error('[CBT] Submission failed:', message);
+    res.status(conflict ? 409 : (invalidAnswer ? 400 : 500)).json({
       success: false,
-      error: conflict ? 'You have already submitted this test.' : (error.message || 'Test submission failed.')
+      error: conflict
+        ? 'You have already submitted this test.'
+        : (invalidAnswer ? message : 'Test submission failed. Please try again or contact support.')
     });
   }
 });
