@@ -275,11 +275,127 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // Public enquiry/application intake: create only. Applicants cannot read other records.
+    // Applicant-owned admission records: applicants may edit drafts and submit requested
+    // documents, but can never approve themselves or alter administrative decisions.
+    function validPublicAdmissionSubmission() {
+      return request.resource.data.keys().hasOnly([
+          'rollNo', 'fullName', 'fatherName', 'dob', 'gender', 'cnic',
+          'bloodGroup', 'nationality', 'domicile', 'permanentAddress',
+          'currentAddress', 'sameAddress', 'email', 'phone', 'photoBase64',
+          'previousSchool', 'lastExamPassed', 'obtainedMarks', 'marksObtained',
+          'totalMarks', 'passingYear', 'yearOfPassing', 'boardUniversity', 'group',
+          'programId', 'enrolledProgram', 'batchId', 'academicBatch',
+          'guardianName', 'relationToStudent', 'guardianPhone', 'guardianCnic',
+          'emergencyContactName', 'emergencyContactPhone', 'docketNumber',
+          'status', 'rejectionReason', 'submittedAt', 'reviewedBy', 'reviewedAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'rollNo', 'fullName', 'fatherName', 'dob', 'gender', 'cnic',
+          'email', 'phone', 'photoBase64', 'programId', 'status',
+          'docketNumber', 'submittedAt'
+        ]) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.submittedAt is timestamp &&
+        request.resource.data.reviewedBy == null &&
+        request.resource.data.reviewedAt == null &&
+        request.resource.data.rejectionReason == null &&
+        request.resource.data.fullName is string &&
+        request.resource.data.fullName.size() > 0 &&
+        request.resource.data.fullName.size() <= 120 &&
+        request.resource.data.fatherName is string &&
+        request.resource.data.fatherName.size() > 0 &&
+        request.resource.data.fatherName.size() <= 120 &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() <= 254 &&
+        request.resource.data.phone is string &&
+        request.resource.data.phone.size() <= 30 &&
+        request.resource.data.cnic is string &&
+        request.resource.data.cnic.size() <= 20 &&
+        request.resource.data.photoBase64 is string &&
+        request.resource.data.photoBase64.size() <= 400000 &&
+        request.resource.data.rollNo is string &&
+        request.resource.data.rollNo.size() <= 40 &&
+        request.resource.data.docketNumber is string &&
+        request.resource.data.docketNumber.size() <= 50;
+    }
+
+    function validApplicantAdmissionCreate() {
+      return signedIn() &&
+        userRecordExists() &&
+        userRecord().role in ['applicant', 'student'] &&
+        userRecord().status != 'suspended' &&
+        request.resource.data.applicantUid == request.auth.uid &&
+        request.resource.data.status in ['draft', 'verification_pending'] &&
+        request.resource.data.keys().hasOnly([
+          'id', 'docketNumber', 'applicantUid', 'fullName', 'name',
+          'fatherName', 'motherName', 'cnic', 'dob', 'phone', 'landline',
+          'email', 'gender', 'religion', 'nationality', 'domicile',
+          'permanentAddress', 'currentAddress', 'previousSchool',
+          'lastClassPassed', 'lastPassingYear', 'academicRecords',
+          'campusDivision', 'degreeLevel', 'course', 'enrolledProgram',
+          'programId', 'shiftPreference', 'guardianName', 'guardianCnic',
+          'relationToStudent', 'guardianOccupation', 'guardianIncome',
+          'guardianPhone', 'emergencyContactName', 'emergencyContactRelation',
+          'emergencyContactPhone', 'declarationAgreed', 'applicantSignature',
+          'parentSignature', 'feeChallanNo', 'feeBankName', 'feeDepositDate',
+          'feeAmount', 'medicalHistory', 'siblingInfo', 'photoBase64',
+          'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc',
+          'feeChallanDoc', 'nocEquivalenceDoc', 'message', 'customFields',
+          'dynamicDocuments', 'status', 'submittedAt', 'createdAt', 'updatedAt',
+          'currentStep', 'course', 'name'
+        ]) &&
+        request.resource.data.fullName is string &&
+        request.resource.data.fullName.size() <= 120 &&
+        request.resource.data.email is string &&
+        request.resource.data.email.size() <= 254;
+    }
+
+    function applicantMayUpdateAdmission() {
+      return signedIn() &&
+        resource.data.applicantUid == request.auth.uid &&
+        request.resource.data.applicantUid == resource.data.applicantUid &&
+        (
+          (resource.data.status == 'draft' &&
+            request.resource.data.status in ['draft', 'verification_pending'] &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'id', 'docketNumber', 'fullName', 'name', 'fatherName', 'motherName',
+              'cnic', 'dob', 'phone', 'landline', 'email', 'gender', 'religion',
+              'nationality', 'domicile', 'permanentAddress', 'currentAddress',
+              'previousSchool', 'lastClassPassed', 'lastPassingYear', 'academicRecords',
+              'campusDivision', 'degreeLevel', 'course', 'enrolledProgram', 'programId',
+              'shiftPreference', 'guardianName', 'guardianCnic', 'relationToStudent',
+              'guardianOccupation', 'guardianIncome', 'guardianPhone',
+              'emergencyContactName', 'emergencyContactRelation', 'emergencyContactPhone',
+              'declarationAgreed', 'applicantSignature', 'parentSignature', 'feeChallanNo',
+              'feeBankName', 'feeDepositDate', 'feeAmount', 'medicalHistory', 'siblingInfo',
+              'photoBase64', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc',
+              'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc', 'message', 'customFields',
+              'dynamicDocuments', 'status', 'submittedAt', 'createdAt', 'updatedAt',
+              'currentStep'
+            ])) ||
+          (resource.data.status == 'provision' &&
+            request.resource.data.status == 'verification_pending' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'dynamicDocuments', 'provisionRequestedDocs', 'studentProvisionReply',
+              'status', 'updatedAt', 'photoBase64', 'candidateCnicDoc',
+              'parentCnicDoc', 'lastExamDmcDoc'
+            ])) ||
+          (request.resource.data.status == resource.data.status &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'dynamicDocuments', 'provisionRequestedDocs', 'updatedAt',
+              'photoBase64', 'candidateCnicDoc', 'parentCnicDoc',
+              'lastExamDmcDoc', 'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc'
+            ]))
+        );
+    }
+
     match /admission_applications/{id} {
-      allow create: if true;
+      allow create: if validPublicAdmissionSubmission() || validApplicantAdmissionCreate();
       allow get, list: if isAdmin() || isRecordOwner(resource.data);
-      allow update, delete: if isAdmin() || isRecordOwner(resource.data);
+      allow update: if isAdmin() || applicantMayUpdateAdmission();
+      allow delete: if isAdmin() ||
+        (signedIn() && resource.data.applicantUid == request.auth.uid &&
+          resource.data.status == 'draft');
     }
     match /admission_enquiries/{id} {
       allow create: if true;
