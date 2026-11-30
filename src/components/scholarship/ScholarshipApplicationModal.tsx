@@ -235,7 +235,7 @@ export default function ScholarshipApplicationModal({
         return false;
       }
       if (!formData.applicantPhotoUrl) {
-        setErrorMsg('A passport-size candidate photograph is mandatory for exam registration.');
+        setErrorMsg('A passport-size photograph with a plain white background is mandatory. Female applicants may wear niqab in their photograph.');
         return false;
       }
 
@@ -649,14 +649,14 @@ export default function ScholarshipApplicationModal({
                         Candidate Photograph <span className="text-red-500">*</span>
                       </div>
                       <p className="text-[11px] text-slate-500">
-                        Upload a clear passport-sized photo on blue/white background. This photo will be embedded into your official roll number slip.
+                        Upload a recent, clear passport-size photograph with a plain white background (JPG/PNG/WEBP, maximum 5 MB). Female applicants may upload their photograph wearing niqab; face covering is permitted. This photo will be used for application identification and official records.
                       </p>
                       <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold rounded-lg border border-sky-200 cursor-pointer transition-colors">
                         {uploadingPhoto ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
                         <span>{formData.applicantPhotoUrl ? 'Change Photo' : 'Upload Photo'}</span>
                         <input
                           type="file"
-                          accept="image/*"
+                          accept="image/jpeg,image/png,image/webp"
                           onChange={handlePhotoUpload}
                           disabled={uploadingPhoto}
                           className="hidden"
