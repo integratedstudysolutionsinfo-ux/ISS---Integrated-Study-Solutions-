@@ -771,14 +771,7 @@ export default function DetailedAdmissionFormModal({
                 </div>
 
 
-                  <div className="sm:col-span-2 rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
-                    <div><h4 className="text-xs font-black text-slate-900">Mandatory Identity Documents <span className="text-rose-600">*</span></h4><p className="text-[11px] text-slate-600 mt-1">Upload each side as a separate clear image or PDF. All five documents are required to submit your admission application.</p></div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {[["fatherCnicFrontDoc","Father CNIC — Front Side","Father CNIC front"],["fatherCnicBackDoc","Father CNIC — Back Side","Father CNIC back"],["motherCnicFrontDoc","Mother CNIC — Front Side","Mother CNIC front"],["motherCnicBackDoc","Mother CNIC — Back Side","Mother CNIC back"],["studentBFormDoc","Student B-Form / CRC","Student B-Form / CRC"]].map(([key, title, label]) => (
-                        <DocumentUploadCard key={key} title={title} description="Required • Clear image or PDF • Maximum 10 MB" docValue={({fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc} as Record<string,string>)[key]} isUploading={uploadingSlots[key]} uploadProgress={uploadProgress[key]} onFileSelected={(e) => handleFileUpload(e, ({fatherCnicFrontDoc:setFatherCnicFrontDoc, fatherCnicBackDoc:setFatherCnicBackDoc, motherCnicFrontDoc:setMotherCnicFrontDoc, motherCnicBackDoc:setMotherCnicBackDoc, studentBFormDoc:setStudentBFormDoc} as Record<string,(v:string)=>void>)[key], key, label)} onRemove={() => ({fatherCnicFrontDoc:setFatherCnicFrontDoc, fatherCnicBackDoc:setFatherCnicBackDoc, motherCnicFrontDoc:setMotherCnicFrontDoc, motherCnicBackDoc:setMotherCnicBackDoc, studentBFormDoc:setStudentBFormDoc} as Record<string,(v:string)=>void>)[key]('')} onPreview={() => setPreviewModalDoc({title, url: ({fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc} as Record<string,string>)[key]})} isRequired />
-                      ))}
-                    </div>
-                  </div>
+
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {/* Full Name */}
@@ -1637,7 +1630,14 @@ export default function DetailedAdmissionFormModal({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="sm:col-span-2 rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+                    <div><h4 className="text-xs font-black text-slate-900">Mandatory Identity Documents <span className="text-rose-600">*</span></h4><p className="text-[11px] text-slate-600 mt-1">Upload each side as a separate clear image or PDF. All five documents are required to submit your admission application.</p></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {[["fatherCnicFrontDoc","Father CNIC — Front Side","Father CNIC front"],["fatherCnicBackDoc","Father CNIC — Back Side","Father CNIC back"],["motherCnicFrontDoc","Mother CNIC — Front Side","Mother CNIC front"],["motherCnicBackDoc","Mother CNIC — Back Side","Mother CNIC back"],["studentBFormDoc","Student B-Form / CRC","Student B-Form / CRC"]].map(([key, title, label]) => (
+                        <DocumentUploadCard key={key} title={title} description="Required • Clear image or PDF • Maximum 10 MB" docValue={({fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc} as Record<string,string>)[key]} isUploading={uploadingSlots[key]} uploadProgress={uploadProgress[key]} onFileSelected={(e) => handleFileUpload(e, ({fatherCnicFrontDoc:setFatherCnicFrontDoc, fatherCnicBackDoc:setFatherCnicBackDoc, motherCnicFrontDoc:setMotherCnicFrontDoc, motherCnicBackDoc:setMotherCnicBackDoc, studentBFormDoc:setStudentBFormDoc} as Record<string,(v:string)=>void>)[key], key, label)} onRemove={() => ({fatherCnicFrontDoc:setFatherCnicFrontDoc, fatherCnicBackDoc:setFatherCnicBackDoc, motherCnicFrontDoc:setMotherCnicFrontDoc, motherCnicBackDoc:setMotherCnicBackDoc, studentBFormDoc:setStudentBFormDoc} as Record<string,(v:string)=>void>)[key]('')} onPreview={() => setPreviewModalDoc({title, url: ({fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc} as Record<string,string>)[key]})} isRequired />
+                      ))}
+                    </div>
+                  </div>                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
 
                   {/* Doc 1: Passport Photo */}
                   <DocumentUploadCard
