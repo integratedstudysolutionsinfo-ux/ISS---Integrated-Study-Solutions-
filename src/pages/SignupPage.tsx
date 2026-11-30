@@ -205,6 +205,13 @@ export default function SignupPage() {
           createdAt: serverTimestamp(),
           ...(intent === 'admission' ? { admissionPathway, admissionType: admissionPathway } : {})
         });
+      } else if (intent === 'admission' && existingDoc.data()?.role === 'applicant') {
+        // Existing applicants may choose a pathway only if their profile has none yet.
+        const existingPathway = existingDoc.data()?.admissionPathway || existingDoc.data()?.admissionType;
+        if (!existingPathway) {
+          profileUpdate.admissionPathway = admissionPathway;
+          profileUpdate.admissionType = admissionPathway;
+        }
       }
 
       await setDoc(userRef, profileUpdate, { merge: true });
