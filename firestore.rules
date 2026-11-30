@@ -350,14 +350,20 @@ service cloud.firestore {
         );
     }
 
+    function profileAdmissionPathway() {
+      return 'admissionPathway' in userRecord()
+        ? userRecord().admissionPathway
+        : userRecord().admissionType;
+    }
+
     function admissionPathMatchesProfile(data) {
       return userRecordExists() &&
         (
           (!('admissionPathway' in data) && !('admissionType' in data) &&
            !('admissionPathway' in userRecord()) && !('admissionType' in userRecord())) ||
           (('admissionPathway' in data) && ('admissionType' in data) &&
-           data.admissionPathway == userRecord().admissionPathway &&
-           data.admissionType == userRecord().admissionPathway)
+           data.admissionPathway == profileAdmissionPathway() &&
+           data.admissionType == profileAdmissionPathway())
         );
     }
 
