@@ -68,6 +68,24 @@ export interface ApplicantRegistrationPayload {
   dob: string;
   phone: string;
   landline?: string;
+  fatherUnavailable?: boolean;
+  fatherContact?: string;
+  fatherWhatsApp?: string;
+  motherContact?: string;
+  motherWhatsApp?: string;
+  guardianWhatsApp?: string;
+  lastCurrentSchool?: string;
+  lastCurrentClass?: string;
+  lastExamPercentage?: string;
+  englishProficiency?: string;
+  socialMediaAccounts?: string;
+  hobbies?: string;
+  allergies?: string;
+  medicalCondition?: string;
+  parentUndertakingAccepted?: boolean;
+  parentUndertakingParentName?: string;
+  parentUndertakingDate?: string;
+  parentUndertakingAcceptedAt?: string;
   email: string;
   password?: string;
   gender?: string;
@@ -259,6 +277,24 @@ export async function registerApplicantAndSubmitAdmission(
     dob: payload.dob,
     phone: payload.phone.trim(),
     landline: payload.landline?.trim() || '',
+    fatherUnavailable: Boolean(payload.fatherUnavailable),
+    fatherContact: payload.fatherContact || '',
+    fatherWhatsApp: payload.fatherWhatsApp || '',
+    motherContact: payload.motherContact || '',
+    motherWhatsApp: payload.motherWhatsApp || '',
+    guardianWhatsApp: payload.guardianWhatsApp || '',
+    lastCurrentSchool: payload.lastCurrentSchool || '',
+    lastCurrentClass: payload.lastCurrentClass || '',
+    lastExamPercentage: payload.lastExamPercentage || '',
+    englishProficiency: payload.englishProficiency || '',
+    socialMediaAccounts: payload.socialMediaAccounts || '',
+    hobbies: payload.hobbies || '',
+    allergies: payload.allergies || '',
+    medicalCondition: payload.medicalCondition || '',
+    parentUndertakingAccepted: Boolean(payload.parentUndertakingAccepted),
+    parentUndertakingParentName: payload.parentUndertakingParentName || '',
+    parentUndertakingDate: payload.parentUndertakingDate || '',
+    parentUndertakingAcceptedAt: payload.parentUndertakingAcceptedAt || '',
     email: cleanEmail,
     gender: payload.gender || 'Male',
     religion: payload.religion || 'Islam',
@@ -967,6 +1003,7 @@ export async function saveAdmissionDraft(
     ...(cleanCnic ? { cnic: cleanCnic } : {}),
     ...(payload.dob ? { dob: payload.dob } : {}),
     ...(payload.phone ? { phone: payload.phone.trim() } : {}),
+    ...Object.fromEntries(['fatherUnavailable','fatherContact','fatherWhatsApp','motherContact','motherWhatsApp','guardianWhatsApp','lastCurrentSchool','lastCurrentClass','lastExamPercentage','englishProficiency','socialMediaAccounts','hobbies','allergies','medicalCondition','parentUndertakingAccepted','parentUndertakingParentName','parentUndertakingDate','parentUndertakingAcceptedAt'].filter(key => payload[key as keyof typeof payload] !== undefined).map(key => [key, payload[key as keyof typeof payload]])),
     ...(cleanEmail ? { email: cleanEmail } : {}),
     ...(payload.gender ? { gender: payload.gender } : {}),
     ...(payload.religion ? { religion: payload.religion } : {}),
