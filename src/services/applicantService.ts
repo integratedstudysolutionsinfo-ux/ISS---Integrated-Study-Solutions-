@@ -237,7 +237,6 @@ export async function registerApplicantAndSubmitAdmission(
   const userRef = doc(db, 'users', uid);
   const existingUserDoc = await getDoc(userRef);
   const applicantProfileUpdate: Record<string, any> = {
-    ...(payload.admissionPathway || payload.admissionType ? { admissionPathway: payload.admissionPathway || payload.admissionType, admissionType: payload.admissionPathway || payload.admissionType } : {}),
     displayName: payload.name.trim(),
     fullName: payload.name.trim(),
     fatherName: payload.fatherName.trim(),
@@ -258,8 +257,16 @@ export async function registerApplicantAndSubmitAdmission(
       role: 'applicant',
       applicantStatus: 'verification_pending',
       enrollmentStatus: 'applicant',
-      createdAt: serverTimestamp()
+      createdAt: serverTimestamp(),
+      admissionPathway: payload.admissionPathway || payload.admissionType || 'cadet_college',
+      admissionType: payload.admissionPathway || payload.admissionType || 'cadet_college'
     });
+  } else {
+    const existingProfile = existingUserDoc.data();
+    if (!existingProfile.admissionPathway && !existingProfile.admissionType) {
+      applicantProfileUpdate.admissionPathway = payload.admissionPathway || payload.admissionType || 'cadet_college';
+      applicantProfileUpdate.admissionType = applicantProfileUpdate.admissionPathway;
+    }
   }
 
   await setDoc(userRef, applicantProfileUpdate, { merge: true });
