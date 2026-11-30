@@ -515,8 +515,8 @@ export default function DetailedAdmissionFormModal({
     }
 
     if (step === 6) {
-      if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) { setFormError('The parent / guardian must read and accept the undertaking and enter their full name.'); return false; }
       const isRegularCoaching = (userData?.admissionPathway || userData?.admissionType || 'cadet_college') === 'regular_coaching';
+      if (!isRegularCoaching && (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim())) { setFormError('The parent / guardian must read and accept the undertaking and enter their full name.'); return false; }
       const requiredIdentityDocs = [fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc];
       const identityUploading = ['fatherCnicFrontDoc','fatherCnicBackDoc','motherCnicFrontDoc','motherCnicBackDoc','studentBFormDoc'].some(key => uploadingSlots[key]);
       if (!isRegularCoaching && (requiredIdentityDocs.some(value => !value) || identityUploading)) {
