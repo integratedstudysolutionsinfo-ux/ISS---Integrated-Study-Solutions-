@@ -72,6 +72,10 @@ export default function AdmissionForm() {
     message: ''
   });
 
+  const isRegularCoachingApplicant = (userData?.admissionPathway || userData?.admissionType) === 'regular_coaching';
+  const regularCoachingFieldIds = ['name', 'fatherName', 'phone', 'email', 'previousSchool', 'program', 'shiftPreference', 'message'];
+  const visibleFormFields = isRegularCoachingApplicant ? formFields.filter(field => regularCoachingFieldIds.includes(field.id)) : formFields;
+
   // Dynamic / Custom Field Responses (including Yes/No choices)
   const [customValues, setCustomValues] = useState<Record<string, any>>({});
   const [additionalDetails, setAdditionalDetails] = useState<AdmissionAdditionalDetails>({});
@@ -294,7 +298,7 @@ export default function AdmissionForm() {
     }
 
     // Validate all required fields in the dynamically configured order
-    for (const field of formFields) {
+    for (const field of visibleFormFields) {
       if (field.required) {
         if (field.id === 'name' && !formData.name.trim()) {
           setErrorMsg(`"${field.label}" is required.`);
@@ -336,10 +340,10 @@ export default function AdmissionForm() {
       }
     }
 
-    if (additionalDetails.fatherUnavailable && (!additionalDetails.guardianName?.trim() || !(additionalDetails.guardianPhone?.trim() || additionalDetails.guardianWhatsApp?.trim()))) {
+    if (!isRegularCoachingApplicant && additionalDetails.fatherUnavailable && (!additionalDetails.guardianName?.trim() || !(additionalDetails.guardianPhone?.trim() || additionalDetails.guardianWhatsApp?.trim()))) {
       setErrorMsg('When father is unavailable, please provide the guardian name and a guardian contact or WhatsApp number.'); return;
     }
-    if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) {
+    if (!isRegularCoachingApplicant && (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim())) {
       setErrorMsg('A parent / guardian must read and accept the undertaking and enter their full name.');
       return;
     }
@@ -796,16 +800,17 @@ export default function AdmissionForm() {
                 <span>1. Candidate Profile &amp; Form Particulars</span>
               </h4>
               <span className="text-[11px] font-bold text-slate-400">
-                {formFields.length} Form Fields
+                {visibleFormFields.length} Form Fields
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {formFields.map(field => renderField(field))}
+              {visibleFormFields.map(field => renderField(field))}
             </div>
           </div>
 
-          {/* Family details and parent undertaking are required on every admission form */}
+          {/* Cadet College applicants complete the extended family and parent undertaking section. */}
+          {!isRegularCoachingApplicant && (
           <AdmissionAdditionalDetailsSection
             value={additionalDetails}
             onChange={setAdditionalDetails}
@@ -815,6 +820,7 @@ export default function AdmissionForm() {
             permanentAddress={String(additionalDetails.permanentAddress || '')}
             currentAddress={String(additionalDetails.currentAddress || '')}
           />
+          )}
 
           {/* Section: Candidate Account Credentials (Only shown if unauthenticated) */}
           {!currentUser && (
