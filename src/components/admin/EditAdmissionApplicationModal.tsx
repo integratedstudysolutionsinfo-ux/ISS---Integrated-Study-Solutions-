@@ -130,8 +130,9 @@ export default function EditAdmissionApplicationModal({
       const updatedFields: Partial<AdmissionApplication> = {
         fullName: fullName.trim(),
         name: fullName.trim(),
-        fatherName: fatherName.trim(),
-        motherName: motherName.trim(),
+        fatherName: additionalDetails.fatherUnavailable ? '' : fatherName.trim(),
+        motherName: additionalDetails.motherName ?? motherName.trim(),
+        fatherUnavailable: Boolean(additionalDetails.fatherUnavailable),
         dob,
         cnic: formatCnic(cnic),
         phone: phone.trim(),
@@ -158,15 +159,15 @@ export default function EditAdmissionApplicationModal({
         shiftPreference,
 
         // Guardian
-        guardianName: guardianName.trim(),
+        guardianName: (additionalDetails.guardianName ?? guardianName).trim(),
         guardianCnic: formatCnic(guardianCnic),
         relationToStudent,
         guardianOccupation: guardianOccupation.trim(),
         guardianIncome,
-        guardianPhone: guardianPhone.trim(),
-        emergencyContactName: emergencyContactName.trim(),
-        emergencyContactRelation: emergencyContactRelation.trim(),
-        emergencyContactPhone: emergencyContactPhone.trim(),
+        guardianPhone: (additionalDetails.guardianPhone ?? guardianPhone).trim(),
+        emergencyContactName: (additionalDetails.emergencyContactName ?? emergencyContactName).trim(),
+        emergencyContactRelation: (additionalDetails.emergencyContactRelation ?? emergencyContactRelation).trim(),
+        emergencyContactPhone: (additionalDetails.emergencyContactPhone ?? emergencyContactPhone).trim(),
 
         ...additionalDetails,
         // Additional
@@ -691,6 +692,18 @@ export default function EditAdmissionApplicationModal({
           {/* TAB 5: ADDITIONAL & FEES */}
           {activeTab === 'additional' && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 animate-in fade-in">
+              <div className="sm:col-span-2 rounded-2xl border border-slate-200 p-4">
+                <AdmissionAdditionalDetailsSection
+                  value={additionalDetails}
+                  onChange={setAdditionalDetails}
+                  fatherName={fatherName}
+                  motherName={motherName}
+                  guardianName={guardianName}
+                  permanentAddress={permanentAddress}
+                  currentAddress={currentAddress}
+                  onAddressChange={(field, value) => field === 'permanentAddress' ? setPermanentAddress(value) : setCurrentAddress(value)}
+                />
+              </div>
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Bank Challan Number</label>
                 <input
