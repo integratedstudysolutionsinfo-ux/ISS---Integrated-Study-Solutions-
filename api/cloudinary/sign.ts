@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { adminAuth, adminDb } from '../firebaseAdmin.js';
+import { adminAuth, adminDb } from '../../firebaseAdmin.js';
 
 type ApiRequest = IncomingMessage & {
   method?: string;
@@ -100,7 +100,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       overwrite: 'false',
       public_id: publicId,
       timestamp,
-      type: 'authenticated',
       unique_filename: 'false',
     };
     const signature = signCloudinaryParams(params, apiSecret);
@@ -114,6 +113,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       params,
       // Store public_id + resource_type + format in Firestore, never the API secret.
       deliveryType: 'authenticated',
+      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/authenticated/upload`,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Request failed.';
