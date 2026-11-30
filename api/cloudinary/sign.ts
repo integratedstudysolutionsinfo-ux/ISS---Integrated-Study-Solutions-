@@ -92,7 +92,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
-    const publicId = `doc_${timestamp}_${randomBytes(12).toString('hex')}`;
+    const publicId = `doc_${timestamp}_${randomBytes(12).toString('hex')}${resourceType === 'raw' ? `.${format}` : ''}`;
     const folder = `iss/private/${ownerUid}/${category}`;
     const params: Record<string, string | number> = {
       allowed_formats: allowedFormats.join(','),
@@ -100,7 +100,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       overwrite: 'false',
       public_id: publicId,
       timestamp,
-      type: 'authenticated',
       unique_filename: 'false',
     };
     const signature = signCloudinaryParams(params, apiSecret);
@@ -114,7 +113,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       params,
       // Store public_id + resource_type + format in Firestore, never the API secret.
       deliveryType: 'authenticated',
-      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
+      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/authenticated`,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Request failed.';
