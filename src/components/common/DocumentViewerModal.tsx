@@ -77,7 +77,8 @@ export default function DocumentViewerModal({
 
   if (!isOpen || !documentUrl) return null;
 
-  const isPdf = resolvedDocumentUrl.startsWith('data:application/pdf') || resolvedDocumentUrl.toLowerCase().includes('.pdf');
+  const storedAsset = parseCloudinaryAsset(documentUrl);
+  const isPdf = storedAsset?.format.toLowerCase() === 'pdf' || resolvedDocumentUrl.startsWith('data:application/pdf') || resolvedDocumentUrl.toLowerCase().includes('.pdf');
 
   const handleZoomIn = () => setZoom(prev => Math.min(prev + 25, 250));
   const handleZoomOut = () => setZoom(prev => Math.max(prev - 25, 50));
