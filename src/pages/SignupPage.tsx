@@ -190,21 +190,29 @@ export default function SignupPage() {
         ? existingRole
         : 'applicant';
 
-      await setDoc(userRef, {
-        uid,
-        email: cleanEmail,
-        role: roleToSet,
-        applicantStatus: 'pending',
-        enrollmentStatus: roleToSet === 'student' ? 'admitted' : 'applicant',
+      const profileUpdate: Record<string, any> = {
         displayName: cleanName,
         fullName: cleanName,
         fatherName: cleanFather,
         cnic: cleanCnic,
         dob: formData.dob,
         phone: cleanPhone,
-        updatedAt: serverTimestamp(),
-        ...(existingDoc.exists() ? {} : { createdAt: serverTimestamp() })
-      }, { merge: true });
+        updatedAt: serverTimestamp()
+      };
+
+      // Never overwrite a pre-existing role or admission decision from signup.
+      if (!existingDoc.exists()) {
+        Object.assign(profileUpdate, {
+          uid,
+          email: cleanEmail,
+          role: 'applicant',
+          applicantStatus: 'pending',
+          enrollmentStatus: 'applicant',
+          createdAt: serverTimestamp()
+        });
+      }
+
+      await setDoc(userRef, profileUpdate, { merge: true });
 
       await refreshUserData();
       const targetUrl = getTargetUrlAfterSignup();
