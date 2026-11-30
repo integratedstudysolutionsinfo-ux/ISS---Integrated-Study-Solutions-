@@ -261,7 +261,8 @@ service cloud.firestore {
       allow update, delete: if isAdmin() || isRecordOwner(resource.data);
     }
     match /communication_dockets/{id}/{nested=**} {
-      allow read, write: if isAdmin();
+      allow read, write: if isAdmin() ||
+        isRecordOwner(get(/databases/$(database)/documents/communication_dockets/$(id)).data);
     }
     match /parent_meeting_requests/{id} {
       allow create: if true;
