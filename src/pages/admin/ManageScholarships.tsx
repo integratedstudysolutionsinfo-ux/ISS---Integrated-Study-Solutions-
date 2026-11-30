@@ -350,6 +350,51 @@ export default function ManageScholarships() {
               </div>
             </div>
 
+            {/* Detailed household financial assessment */}
+            <section className="rounded-2xl border border-amber-200 bg-amber-50/40 p-4 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h4 className="font-bold text-slate-900 text-sm">Household & Financial Assessment</h4>
+                <span className="text-[10px] font-bold uppercase tracking-wide text-amber-800 bg-amber-100 border border-amber-200 rounded-full px-2 py-1">Confidential</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {[
+                  ["Father's occupation", selectedApp.fatherOccupation],
+                  ["Father's employment", selectedApp.fatherEmploymentStatus],
+                  ["Mother's occupation", selectedApp.motherOccupation],
+                  ["Mother's employment", selectedApp.motherEmploymentStatus],
+                  ["Total family members", selectedApp.familySize],
+                  ["Earning members", selectedApp.earningMembers],
+                  ["Financial dependents", selectedApp.dependentsCount],
+                  ["Siblings studying", selectedApp.siblingsInEducation],
+                  ["Monthly household income", selectedApp.monthlyIncomeAmount != null ? `PKR ${Number(selectedApp.monthlyIncomeAmount).toLocaleString()}` : undefined],
+                  ["Monthly household expenses", selectedApp.monthlyExpenses != null ? `PKR ${Number(selectedApp.monthlyExpenses).toLocaleString()}` : undefined],
+                  ["Housing", selectedApp.housingStatus],
+                  ["Monthly rent", selectedApp.monthlyRent != null ? `PKR ${Number(selectedApp.monthlyRent).toLocaleString()}` : undefined],
+                  ["Income bracket", selectedApp.householdIncome],
+                  ["Scholarship requested", selectedApp.requestedScholarship],
+                  ["Requested duration", selectedApp.scholarshipDuration],
+                  ["Other financial support", selectedApp.existingFinancialSupport]
+                ].map(([label, value]) => (
+                  <div key={String(label)} className="rounded-xl bg-white/80 border border-amber-100 p-2.5">
+                    <span className="block text-slate-500 mb-1">{label}</span>
+                    <strong className="text-slate-900">{value == null || value === '' ? 'Not provided' : String(value)}</strong>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <span className="text-xs font-bold text-slate-700 block mb-1">Family members & their occupations</span>
+                <p className="whitespace-pre-wrap rounded-xl bg-white border border-amber-100 p-3 text-xs text-slate-800">{selectedApp.familyMembersDetails || 'Not provided'}</p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><span className="text-xs font-bold text-slate-700 block mb-1">Family assets / property</span><p className="whitespace-pre-wrap rounded-xl bg-white border border-amber-100 p-3 text-xs text-slate-800">{selectedApp.familyAssets || 'Not provided'}</p></div>
+                <div><span className="text-xs font-bold text-slate-700 block mb-1">Loans / debts</span><p className="whitespace-pre-wrap rounded-xl bg-white border border-amber-100 p-3 text-xs text-slate-800">{selectedApp.outstandingDebts || 'Not provided'}</p></div>
+              </div>
+              <div>
+                <span className="text-xs font-bold text-slate-700 block mb-1">Financial hardship explanation</span>
+                <p className="whitespace-pre-wrap rounded-xl bg-white border border-amber-100 p-3 text-xs leading-relaxed text-slate-800">{selectedApp.financialHardship || 'Not provided'}</p>
+              </div>
+            </section>
+
             {/* Statement of Purpose */}
             <div>
               <span className="text-xs font-bold text-slate-700 block mb-1">
