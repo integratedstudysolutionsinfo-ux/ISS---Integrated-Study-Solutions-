@@ -182,3 +182,241 @@ export const setStaffRoleClaims = onRequest({ cors: true }, async (req, res) => 
     res.status(401).json({ success: false, error: 'Could not verify the owner or update staff access.' });
   }
 });
+
+
+async function requireStudentFromRequest(req: any, res: any) {
+  const header = req.headers.authorization || '';
+  const match = header.match(/^Bearer\\s+(.+)$/i);
+  if (!match) {
+    res.status(401).json({ success: false, error: 'Authentication required.' });
+    return null;
+  }
+
+  const decoded = await admin.auth().verifyIdToken(match[1]);
+  if (!decoded.email_verified || !decoded.uid) {
+    res.status(403).json({ success: false, error: 'A verified student account is required.' });
+    return null;
+  }
+
+  const userDoc = await db.collection('users').doc(decoded.uid).get();
+  if (userDoc.exists && userDoc.data()?.role !== 'student') {
+    res.status(403).json({ success: false, error: 'Student access required.' });
+    return null;
+  }
+
+  let studentDoc = await db.collection('students').doc(decoded.uid).get();
+  if (!studentDoc.exists && decoded.email) {
+    const matchByEmail = await db.collection('students')
+      .where('email', '==', String(decoded.email).toLowerCase())
+      .limit(1)
+      .get();
+    if (!matchByEmail.empty) studentDoc = matchByEmail.docs[0];
+  }
+
+  if (!studentDoc.exists) {
+    res.status(403).json({ success: false, error: 'No student profile is linked to this account.' });
+    return null;
+  }
+
+  return { decoded, student: studentDoc.data() || {}, studentDocumentId: studentDoc.id };
+}
+
+/**
+ * Returns CBT questions without answer keys or explanations to authenticated students.
+ */
+export const getStudentTestQuestions = onRequest({ cors: true }, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).json({ success: false, error: 'Method not allowed.' });
+    return;
+  }
+  try {
+    const studentContext = await requireStudentFromRequest(req, res);
+    if (!studentContext) return;
+
+    const testId = typeof req.body?.testId === 'string' ? req.body.testId.trim() : '';
+    if (!testId) {
+      res.status(400).json({ success: false, error: 'Test ID is required.' });
+      return;
+    }
+
+    const testDoc = await db.collection('tests').doc(testId).get();
+    if (!testDoc.exists || testDoc.data()?.status !== 'PUBLISHED') {
+      res.status(404).json({ success: false, error: 'Published test not found.' });
+      return;
+    }
+
+    const questionSnap = await db.collection('tests').doc(testId).collection('questions').orderBy('order').get();
+    const questions = questionSnap.docs.map((question) => {
+      const data = question.data();
+      return {
+        id: question.id,
+        questionText: data.questionText || '',
+        options: Array.isArray(data.options) ? data.options : [],
+        order: data.order || 0
+      };
+    });
+
+    res.status(200).json({ success: true, questions });
+  } catch (error: any) {
+    console.error('[CBT] Failed to load sanitized questions:', error.message);
+    res.status(500).json({ success: false, error: 'Could not load test questions.' });
+  }
+});
+
+/**
+ * Grades CBT answers on the server. The client never receives or submits answer keys/scores.
+ */
+export const submitCbtTest = onRequest({ cors: true }, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).json({ success: false, error: 'Method not allowed.' });
+    return;
+  }
+  try {
+    const studentContext = await requireStudentFromRequest(req, res);
+    if (!studentContext) return;
+
+    const testId = typeof req.body?.testId === 'string' ? req.body.testId.trim() : '';
+    const submittedAnswers = req.body?.answers;
+    if (!testId || !Array.isArray(submittedAnswers) || submittedAnswers.length > 500) {
+      res.status(400).json({ success: false, error: 'A valid test ID and answer list are required.' });
+      return;
+    }
+
+    const testDoc = await db.collection('tests').doc(testId).get();
+    if (!testDoc.exists || testDoc.data()?.status !== 'PUBLISHED') {
+      res.status(404).json({ success: false, error: 'Published test not found.' });
+      return;
+    }
+
+    const test = testDoc.data() || {};
+    const now = Date.now();
+    if (test.isScheduled && test.scheduledStartDateTime) {
+      const start = Date.parse(test.scheduledStartDateTime);
+      const end = test.scheduledEndDateTime ? Date.parse(test.scheduledEndDateTime) : null;
+      if (Number.isFinite(start) && now < start) {
+        res.status(403).json({ success: false, error: 'This test has not started yet.' });
+        return;
+      }
+      if (end !== null && Number.isFinite(end) && now > end) {
+        res.status(403).json({ success: false, error: 'The test submission window has closed.' });
+        return;
+      }
+    }
+
+    const studentId = String(studentContext.student.studentId || studentContext.student.id || studentContext.studentDocumentId);
+    const eligibility = await db.collection('exam_eligibility').where('studentId', '==', studentId).limit(5).get();
+    if (!eligibility.empty && eligibility.docs.some((d) => d.data().isEligible === false)) {
+      res.status(403).json({ success: false, error: 'Exam eligibility is restricted. Please contact the accounts office.' });
+      return;
+    }
+
+    const questionSnap = await db.collection('tests').doc(testId).collection('questions').orderBy('order').get();
+    if (questionSnap.empty) {
+      res.status(409).json({ success: false, error: 'This test has no configured questions.' });
+      return;
+    }
+
+    const questionMap = new Map(questionSnap.docs.map((d) => [d.id, d.data()]));
+    const seen = new Set<string>();
+    let correct = 0;
+    let incorrect = 0;
+    let skipped = 0;
+
+    const detailedAnswers = submittedAnswers.map((answer: any) => {
+      const questionId = typeof answer?.questionId === 'string' ? answer.questionId : '';
+      const selected = Number(answer?.selectedOptionIndex);
+      if (!questionId || seen.has(questionId) || !questionMap.has(questionId)) {
+        throw new Error('Invalid or duplicate question response.');
+      }
+      seen.add(questionId);
+      const question: any = questionMap.get(questionId);
+      const options = Array.isArray(question.options) ? question.options : [];
+      if (!Number.isInteger(selected) || selected < -1 || selected >= options.length) {
+        throw new Error('Invalid selected answer option.');
+      }
+      const isSkipped = selected === -1;
+      const isCorrect = !isSkipped && selected === Number(question.correctOptionIndex);
+      if (isSkipped) skipped++;
+      else if (isCorrect) correct++;
+      else incorrect++;
+      return {
+        questionId,
+        selectedOptionIndex: selected,
+        isCorrect,
+        questionText: question.questionText || '',
+        options,
+        correctOptionIndex: Number(question.correctOptionIndex),
+        explanation: question.explanation || ''
+      };
+    });
+
+    // Count omitted questions as skipped and ensure every question is represented.
+    for (const question of questionSnap.docs) {
+      if (!seen.has(question.id)) {
+        skipped++;
+        const data = question.data();
+        detailedAnswers.push({
+          questionId: question.id,
+          selectedOptionIndex: -1,
+          isCorrect: false,
+          questionText: data.questionText || '',
+          options: Array.isArray(data.options) ? data.options : [],
+          correctOptionIndex: Number(data.correctOptionIndex),
+          explanation: data.explanation || ''
+        });
+      }
+    }
+
+    const marksPerQuestion = Number(test.marksPerQuestion) || (Number(test.totalMarks) / questionSnap.size) || 1;
+    const score = Math.round(correct * marksPerQuestion);
+    const totalMarks = Number(test.totalMarks) || questionSnap.size * marksPerQuestion;
+    const percentage = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
+    const studentName = String(studentContext.student.fullName || studentContext.student.name || studentContext.decoded.name || 'Student');
+    const rollNo = String(studentContext.student.rollNo || '');
+    const batchId = String(studentContext.student.batchId || studentContext.student.academicBatch || studentContext.student.batch || '');
+
+    const submissionRef = db.collection('test_submissions').doc(`${encodeURIComponent(testId)}_${studentContext.decoded.uid}`);
+    await submissionRef.create({
+      testId,
+      testTitle: String(test.title || 'CBT Examination'),
+      studentUid: studentContext.decoded.uid,
+      studentId,
+      studentName,
+      rollNo,
+      batchId,
+      subject: String(test.subject || ''),
+      score,
+      totalMarks,
+      percentage,
+      correctAnswers: correct,
+      incorrectAnswers: incorrect,
+      skippedAnswers: skipped,
+      answers: detailedAnswers,
+      submittedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+
+    await db.collection('results').add({
+      testId,
+      studentUid: studentContext.decoded.uid,
+      studentId,
+      studentName,
+      rollNo,
+      subject: String(test.subject || ''),
+      testName: String(test.title || 'CBT Examination'),
+      marks: `${score} / ${totalMarks}`,
+      obtainedMarks: score,
+      totalMarks,
+      percentage,
+      date: new Date().toISOString().split('T')[0],
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+
+    res.status(200).json({ success: true, submissionId: submissionRef.id });
+  } catch (error: any) {
+    const conflict = String(error.message || '').includes('already exists');
+    res.status(conflict ? 409 : 400).json({
+      success: false,
+      error: conflict ? 'You have already submitted this test.' : (error.message || 'Test submission failed.')
+    });
+  }
+});
