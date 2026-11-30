@@ -73,7 +73,6 @@ export interface ApplicantRegistrationPayload {
   fatherWhatsApp?: string;
   motherContact?: string;
   motherWhatsApp?: string;
-  guardianPhone?: string;
   guardianWhatsApp?: string;
   lastCurrentSchool?: string;
   lastCurrentClass?: string;
@@ -283,7 +282,6 @@ export async function registerApplicantAndSubmitAdmission(
     fatherWhatsApp: payload.fatherWhatsApp || '',
     motherContact: payload.motherContact || '',
     motherWhatsApp: payload.motherWhatsApp || '',
-    guardianPhone: payload.guardianPhone || payload.guardianPhone || '',
     guardianWhatsApp: payload.guardianWhatsApp || '',
     lastCurrentSchool: payload.lastCurrentSchool || '',
     lastCurrentClass: payload.lastCurrentClass || '',
