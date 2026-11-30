@@ -44,14 +44,15 @@ export default function RegularCoachingAdmissionModal({
 
   useEffect(() => {
     if (!isOpen) return;
-    setFullName(userData?.fullName || userData?.displayName || user?.displayName || '');
-    setFatherName(userData?.fatherName || '');
-    setCnic(userData?.cnic || '');
-    setDob(userData?.dob || '');
-    setPhone(userData?.phone || '');
-    setEmail(user?.email || userData?.email || '');
+    setFullName(initialDraft?.fullName || initialDraft?.name || userData?.fullName || userData?.displayName || user?.displayName || '');
+    setFatherName(initialDraft?.fatherName || userData?.fatherName || '');
+    setCnic(initialDraft?.cnic || userData?.cnic || '');
+    setDob(initialDraft?.dob || userData?.dob || '');
+    setPhone(initialDraft?.phone || userData?.phone || '');
+    setEmail(initialDraft?.email || user?.email || userData?.email || '');
     setSelectedProgramId(program?.id || initialDraft?.programId || courses[0]?.id || '');
     setPhotoAsset(initialDraft?.photoBase64 || userData?.photoBase64 || '');
+    setPhotoPreview(null);
   }, [isOpen, userData, user, program, initialDraft, courses]);
 
   if (!isOpen) return null;
@@ -94,6 +95,10 @@ export default function RegularCoachingAdmissionModal({
     setError(null);
     if (!fullName.trim() || !fatherName.trim() || !cnic.trim() || !dob || !phone.trim() || !email.trim()) {
       setError('Please complete all required personal and contact details.');
+      return;
+    }
+    if (cnic.replace(/\\D/g, '').length !== 13) {
+      setError('Please enter a valid 13-digit CNIC / B-Form number.');
       return;
     }
     if (!previousSchool.trim()) {
@@ -169,7 +174,7 @@ export default function RegularCoachingAdmissionModal({
             <div><label className={labelClass}>Email Address *</label><input className={fieldClass} type="email" value={email} onChange={e => setEmail(e.target.value)} required /></div>
             <div><label className={labelClass}>Current / Previous School or College *</label><input className={fieldClass} value={previousSchool} onChange={e => setPreviousSchool(e.target.value)} required placeholder="Institution name" /></div>
             <div><label className={labelClass}>Current Class / Last Class Passed</label><input className={fieldClass} value={lastCurrentClass} onChange={e => setLastCurrentClass(e.target.value)} placeholder="e.g. Grade 10, F.Sc Part I" /></div>
-            <div className="sm:col-span-2"><label className={labelClass}>Select Coaching Class / Programme *</label><select className={fieldClass} value={selectedProgramId} onChange={e => setSelectedProgramId(e.target.value)} required><option value="">Choose a programme</option>{courses.filter(item => item.isActive !== false).map(item => <option key={item.id} value={item.id}>{item.title || item.name}</option>)}</select></div>
+            <div className="sm:col-span-2"><label className={labelClass}>Select Coaching Class / Programme *</label><select className={fieldClass} value={selectedProgramId} onChange={e => setSelectedProgramId(e.target.value)} required><option value="">Choose a programme</option>{courses.map(item => <option key={item.id} value={item.id}>{item.title || item.name}</option>)}</select></div>
             <div><label className={labelClass}>Preferred Class Shift *</label><select className={fieldClass} value={shiftPreference} onChange={e => setShiftPreference(e.target.value as any)}><option>Morning</option><option>Evening</option><option>Weekend</option></select></div>
             <div><label className={labelClass}>Additional Notes (Optional)</label><input className={fieldClass} value={message} onChange={e => setMessage(e.target.value)} placeholder="Any request for the admissions team" /></div>
           </div>
