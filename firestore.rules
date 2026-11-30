@@ -7,6 +7,7 @@ service cloud.firestore {
 
     function trustedOwnerEmail() {
       return signedIn() &&
+        request.auth.token.email_verified == true &&
         request.auth.token.email in [
           'integratedstudysolutionsinfo@gmail.com',
           'niaz.muhammad758@gmail.com'
@@ -24,12 +25,16 @@ service cloud.firestore {
 
     function isAdmin() {
       return trustedOwnerEmail() ||
-        (signedIn() && request.auth.token.admin == true);
+        (signedIn() && request.auth.token.admin == true &&
+          userRecordExists() && userRecord().role == 'admin' &&
+          userRecord().status != 'suspended');
     }
 
     function isTeacher() {
       return isAdmin() ||
-        (signedIn() && request.auth.token.teacher == true);
+        (signedIn() && request.auth.token.teacher == true &&
+          userRecordExists() && userRecord().role == 'teacher' &&
+          userRecord().status != 'suspended');
     }
 
     function isStaff() {
