@@ -344,12 +344,22 @@ service cloud.firestore {
           'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc',
           'feeChallanDoc', 'nocEquivalenceDoc', 'message', 'customFields',
           'dynamicDocuments', 'status', 'submittedAt', 'createdAt', 'updatedAt',
-          'currentStep', 'course', 'name'
+          'currentStep'
         ]) &&
-        request.resource.data.fullName is string &&
-        request.resource.data.fullName.size() <= 120 &&
-        request.resource.data.email is string &&
-        request.resource.data.email.size() <= 254;
+        (
+          (request.resource.data.status == 'draft' &&
+            (!('fullName' in request.resource.data) ||
+              (request.resource.data.fullName is string && request.resource.data.fullName.size() <= 120)) &&
+            (!('email' in request.resource.data) ||
+              (request.resource.data.email is string && request.resource.data.email.size() <= 254))) ||
+          (request.resource.data.status == 'verification_pending' &&
+            request.resource.data.keys().hasAll(['fullName', 'email', 'course']) &&
+            request.resource.data.fullName is string &&
+            request.resource.data.fullName.size() > 0 &&
+            request.resource.data.fullName.size() <= 120 &&
+            request.resource.data.email is string &&
+            request.resource.data.email.size() <= 254)
+        );
     }
 
     function applicantMayUpdateAdmission() {
