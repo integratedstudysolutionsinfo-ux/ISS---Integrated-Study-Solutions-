@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
+import { getAuth } from 'firebase/auth';
 import { collection, getDocs, doc, setDoc, deleteDoc, onSnapshot } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { 
@@ -302,9 +303,11 @@ export default function ManageNewsletter() {
     setDispatchNotice(null);
 
     try {
+      const token = await getAuth().currentUser?.getIdToken();
+      if (!token) throw new Error('Please sign in again before sending the newsletter.');
       const res = await fetch('/api/newsletter/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           customTitle: newsletterTitle,
           monthYear: editionMonth,
