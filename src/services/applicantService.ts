@@ -146,6 +146,11 @@ export interface ApplicantRegistrationPayload {
   slcDoc?: string;
   feeChallanDoc?: string;
   nocEquivalenceDoc?: string;
+  fatherCnicFrontDoc?: string;
+  fatherCnicBackDoc?: string;
+  motherCnicFrontDoc?: string;
+  motherCnicBackDoc?: string;
+  studentBFormDoc?: string;
 
   docketNumber?: string;
   message?: string;
@@ -347,6 +352,11 @@ export async function registerApplicantAndSubmitAdmission(
     slcDoc: slcUrl,
     feeChallanDoc: feeChallanUrl,
     nocEquivalenceDoc: nocEquivalenceUrl,
+    fatherCnicFrontDoc: processedDynamicDocs.fatherCnicFrontDoc || payload.fatherCnicFrontDoc || '',
+    fatherCnicBackDoc: processedDynamicDocs.fatherCnicBackDoc || payload.fatherCnicBackDoc || '',
+    motherCnicFrontDoc: processedDynamicDocs.motherCnicFrontDoc || payload.motherCnicFrontDoc || '',
+    motherCnicBackDoc: processedDynamicDocs.motherCnicBackDoc || payload.motherCnicBackDoc || '',
+    studentBFormDoc: processedDynamicDocs.studentBFormDoc || payload.studentBFormDoc || '',
 
     message: payload.message?.trim() || '',
     customFields: payload.customFields || {},
@@ -366,6 +376,11 @@ export async function registerApplicantAndSubmitAdmission(
     slc: slcUrl,
     feeChallan: feeChallanUrl,
     nocEquivalence: nocEquivalenceUrl,
+    fatherCnicFront: processedDynamicDocs.fatherCnicFrontDoc || payload.fatherCnicFrontDoc || '',
+    fatherCnicBack: processedDynamicDocs.fatherCnicBackDoc || payload.fatherCnicBackDoc || '',
+    motherCnicFront: processedDynamicDocs.motherCnicFrontDoc || payload.motherCnicFrontDoc || '',
+    motherCnicBack: processedDynamicDocs.motherCnicBackDoc || payload.motherCnicBackDoc || '',
+    studentBForm: processedDynamicDocs.studentBFormDoc || payload.studentBFormDoc || '',
     ...processedDynamicDocs
   }, 'Admission Document');
 
