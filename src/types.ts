@@ -187,8 +187,6 @@ export interface AcademicRecordItem {
 }
 
 export interface AdmissionApplication {
-  admissionPathway?: 'cadet_college' | 'regular_coaching';
-  admissionType?: 'cadet_college' | 'regular_coaching';
   id?: string;
   /** Existing records without a pathway are treated as Cadet College applications. */
   admissionPathway?: 'cadet_college' | 'regular_coaching';
