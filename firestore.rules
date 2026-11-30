@@ -187,8 +187,8 @@ service cloud.firestore {
     match /results/{id} {
       allow read: if isAdmin() || isRecordOwner(resource.data) ||
         (resource.data.testId is string && teacherOwnsTest(resource.data.testId));
-      allow create: if isAdmin() || (resource.data.testId is string &&
-        teacherOwnsTest(resource.data.testId) &&
+      allow create: if isAdmin() || (request.resource.data.testId is string &&
+        teacherOwnsTest(request.resource.data.testId) &&
         request.resource.data.uploadedByTeacherId == request.auth.uid);
       allow update: if isAdmin() || (resource.data.testId is string &&
         teacherOwnsTest(resource.data.testId) &&
@@ -241,8 +241,9 @@ service cloud.firestore {
     match /inquiries/{id} {
       allow create: if true;
       allow read: if isAdmin() || isRecordOwner(resource.data) ||
-        (isTeacher() && resource.data.teacherId == request.auth.uid);
-      allow update: if isAdmin() || (isTeacher() && resource.data.teacherId == request.auth.uid &&
+        (isTeacher() && resource.data.courseId is string && teacherAssignedCourse(resource.data.courseId));
+      allow update: if isAdmin() || (isTeacher() &&
+        resource.data.courseId is string && teacherAssignedCourse(resource.data.courseId) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'response', 'updatedAt']));
       allow delete: if isAdmin();
     }
