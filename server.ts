@@ -23,7 +23,7 @@ async function startServer() {
   app.all('/api/admin/cleanup-stale-drafts', async (req, res) => {
     try {
       const header = req.headers.authorization || '';
-      const match = header.match(/^Bearer\\s+(.+)$/i);
+      const match = header.match(/^Bearer\s+(.+)$/i);
       if (!match || !adminAuth) return res.status(401).json({ success: false, error: 'Authentication required.' });
       const decoded = await adminAuth.verifyIdToken(match[1]);
       const owner = ['integratedstudysolutionsinfo@gmail.com', 'niaz.muhammad758@gmail.com']
