@@ -97,7 +97,7 @@ export default function RegularCoachingAdmissionModal({
       setError('Please complete all required personal and contact details.');
       return;
     }
-    if (cnic.replace(/\\D/g, '').length !== 13) {
+    if (cnic.replace(/\D/g, '').length !== 13) {
       setError('Please enter a valid 13-digit CNIC / B-Form number.');
       return;
     }
