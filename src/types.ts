@@ -281,6 +281,11 @@ export interface AdmissionApplication {
   slcDoc?: string;
   feeChallanDoc?: string;
   nocEquivalenceDoc?: string;
+  fatherCnicFrontDoc?: string;
+  fatherCnicBackDoc?: string;
+  motherCnicFrontDoc?: string;
+  motherCnicBackDoc?: string;
+  studentBFormDoc?: string;
   customFields?: Record<string, any>;
   dynamicDocuments?: Record<string, string>;
 
