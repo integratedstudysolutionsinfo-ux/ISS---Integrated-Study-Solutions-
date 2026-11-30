@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { auth } from '../../firebase';
+import { parseCloudinaryAsset } from '../../services/cloudinaryUploadService';
 import { 
   X, ZoomIn, ZoomOut, RotateCw, Download, Printer, 
   Maximize2, Minimize2, FileText, ExternalLink, Image as ImageIcon 
@@ -26,10 +28,50 @@ export default function DocumentViewerModal({
   const [zoom, setZoom] = useState<number>(100);
   const [rotation, setRotation] = useState<number>(0);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [resolvedDocumentUrl, setResolvedDocumentUrl] = useState<string>('');
+  const [accessError, setAccessError] = useState<string>('');
+  const [isResolving, setIsResolving] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    setAccessError('');
+    setResolvedDocumentUrl('');
+    if (!isOpen || !documentUrl) return () => { active = false; };
+    const asset = parseCloudinaryAsset(documentUrl);
+    if (!asset) {
+      setResolvedDocumentUrl(documentUrl);
+      return () => { active = false; };
+    }
+    const resolve = async () => {
+      const user = auth.currentUser;
+      if (!user || user.uid !== asset.ownerUid) {
+        if (active) setAccessError('Sign in with the account that uploaded this document to view it.');
+        return;
+      }
+      setIsResolving(true);
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch('/api/cloudinary/access', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ asset }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Unable to open this private document.');
+        if (active) setResolvedDocumentUrl(String(result.url || ''));
+      } catch (error) {
+        if (active) setAccessError(error instanceof Error ? error.message : 'Unable to open this document.');
+      } finally {
+        if (active) setIsResolving(false);
+      }
+    };
+    void resolve();
+    return () => { active = false; };
+  }, [isOpen, documentUrl]);
 
   if (!isOpen || !documentUrl) return null;
 
-  const isPdf = documentUrl.startsWith('data:application/pdf') || documentUrl.toLowerCase().includes('.pdf');
+  const isPdf = resolvedDocumentUrl.startsWith('data:application/pdf') || resolvedDocumentUrl.toLowerCase().includes('.pdf');
 
   const handleZoomIn = () => setZoom(prev => Math.min(prev + 25, 250));
   const handleZoomOut = () => setZoom(prev => Math.max(prev - 25, 50));
@@ -44,18 +86,18 @@ export default function DocumentViewerModal({
     try {
       const sanitizedName = (applicantName || 'Applicant').replace(/[^a-zA-Z0-9_-]/g, '_');
       const sanitizedTitle = documentTitle.replace(/[^a-zA-Z0-9_-]/g, '_');
-      const ext = isPdf ? 'pdf' : (documentUrl.startsWith('data:image/png') ? 'png' : 'jpg');
+      const ext = isPdf ? 'pdf' : (resolvedDocumentUrl.startsWith('data:image/png') || resolvedDocumentUrl.toLowerCase().includes('.png') ? 'png' : 'jpg');
       const fileName = `${sanitizedName}_${sanitizedTitle}.${ext}`;
 
       const link = document.createElement('a');
-      link.href = documentUrl;
+      link.href = resolvedDocumentUrl;
       link.download = fileName;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
     } catch (err) {
       console.error('Failed to trigger download:', err);
-      window.open(documentUrl, '_blank');
+      window.open(resolvedDocumentUrl, '_blank');
     }
   };
 
@@ -76,7 +118,7 @@ export default function DocumentViewerModal({
             <title>${documentTitle} - ${applicantName || 'Applicant'}</title>
           </head>
           <body style="margin:0;padding:0;">
-            <iframe src="${documentUrl}" width="100%" height="100%" style="border:none;min-height:100vh;"></iframe>
+            <iframe src="${resolvedDocumentUrl}" width="100%" height="100%" style="border:none;min-height:100vh;"></iframe>
             <script>
               window.onload = function() {
                 setTimeout(function() { window.print(); }, 500);
@@ -114,7 +156,7 @@ export default function DocumentViewerModal({
               </div>
             </div>
             <div class="doc-container">
-              <img src="${documentUrl}" alt="${documentTitle}" />
+              <img src="${resolvedDocumentUrl}" alt="${documentTitle}" />
             </div>
             <div class="footer">
               Official Admissions &amp; Verification Repository • Charsadda Campus
@@ -141,6 +183,14 @@ export default function DocumentViewerModal({
         isFullscreen ? 'w-full h-full rounded-none' : 'max-w-5xl w-full max-h-[92vh] h-[85vh]'
       }`}>
         
+        {isResolving || accessError || !resolvedDocumentUrl ? (
+          <div className="flex-1 flex items-center justify-center p-8 text-center text-white">
+            <div className="max-w-md space-y-3">
+              {isResolving ? <div className="text-sm text-slate-300">Securely opening private document…</div> : <div className="text-sm text-amber-200">{accessError || 'Preparing secure document preview…'}</div>}
+              <button onClick={onClose} className="px-4 py-2 rounded-xl bg-slate-700 text-white text-sm">Close</button>
+            </div>
+          </div>
+        ) : <>
         {/* Top Header Bar */}
         <div className="p-4 sm:px-6 bg-slate-950 border-b border-slate-800 flex items-center justify-between text-white shrink-0">
           <div className="flex items-center gap-3 min-w-0">
@@ -255,7 +305,7 @@ export default function DocumentViewerModal({
           {isPdf ? (
             <div className="w-full h-full flex flex-col items-center justify-center">
               <iframe
-                src={documentUrl}
+                src={resolvedDocumentUrl}
                 title={documentTitle}
                 className="w-full h-full rounded-xl bg-white border border-slate-800"
               />
@@ -278,7 +328,7 @@ export default function DocumentViewerModal({
               }}
             >
               <img
-                src={documentUrl}
+                src={resolvedDocumentUrl}
                 alt={documentTitle}
                 className="max-h-[70vh] max-w-[85vw] object-contain rounded-xl border border-slate-700 shadow-2xl bg-slate-900"
               />
@@ -303,6 +353,7 @@ export default function DocumentViewerModal({
           </div>
         </div>
 
+        </>}
       </div>
     </div>
   );
