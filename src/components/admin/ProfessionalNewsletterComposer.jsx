@@ -1,3 +1,4 @@
+import { getAuth } from 'firebase/auth';
 import React, { useState } from 'react';
 import { 
   FileText, Image as ImageIcon, Send, Sparkles, User, Calendar, Plus, Trash2, 
@@ -182,9 +183,11 @@ export default function ProfessionalNewsletterComposer({ activeSubscribersCount 
     setNotice(null);
 
     try {
+      const token = await getAuth().currentUser?.getIdToken();
+      if (!token) throw new Error('Please sign in again before sending the newsletter.');
       const res = await fetch('/api/newsletter/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(data)
       });
 
@@ -221,9 +224,11 @@ export default function ProfessionalNewsletterComposer({ activeSubscribersCount 
     setNotice(null);
 
     try {
+      const token = await getAuth().currentUser?.getIdToken();
+      if (!token) throw new Error('Please sign in again before sending the newsletter.');
       const res = await fetch('/api/newsletter/send', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           ...data,
           targetEmail: testEmailAddress.trim()
