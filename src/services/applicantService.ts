@@ -210,12 +210,7 @@ export async function registerApplicantAndSubmitAdmission(
     ? existingRole
     : 'applicant';
 
-  await setDoc(userRef, {
-    uid,
-    email: cleanEmail,
-    role: roleToSet,
-    applicantStatus: 'verification_pending',
-    enrollmentStatus: roleToSet === 'student' ? 'admitted' : 'applicant',
+  const applicantProfileUpdate: Record<string, any> = {
     displayName: payload.name.trim(),
     fullName: payload.name.trim(),
     fatherName: payload.fatherName.trim(),
@@ -224,9 +219,23 @@ export async function registerApplicantAndSubmitAdmission(
     phone: payload.phone.trim(),
     photoBase64: photoUrl,
     programApplied: payload.course,
-    updatedAt: serverTimestamp(),
-    ...(existingUserDoc.exists() ? {} : { createdAt: serverTimestamp() })
-  }, { merge: true });
+    updatedAt: serverTimestamp()
+  };
+
+  // Role, email, UID, and application/enrollment status are immutable to the
+  // applicant after account creation. Only initialize them for a new profile.
+  if (!existingUserDoc.exists()) {
+    Object.assign(applicantProfileUpdate, {
+      uid,
+      email: cleanEmail,
+      role: 'applicant',
+      applicantStatus: 'verification_pending',
+      enrollmentStatus: 'applicant',
+      createdAt: serverTimestamp()
+    });
+  }
+
+  await setDoc(userRef, applicantProfileUpdate, { merge: true });
 
   // 3. Save official admission application (update existing draft doc or create new doc)
   const appRef = payload.draftId 
