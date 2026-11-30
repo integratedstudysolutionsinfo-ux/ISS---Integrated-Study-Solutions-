@@ -179,7 +179,7 @@ export async function fetchStudentCourses(courseIds: string[] = []): Promise<Cou
 
 export async function fetchStudentTests(studentId: string): Promise<TestItem[]> {
   try {
-    const testSnap = await getDocs(collection(db, 'tests'));
+    const testSnap = await getDocs(query(collection(db, 'tests'), where('status', '==', 'PUBLISHED')));
     if (testSnap.empty) return [];
 
     const tests = testSnap.docs.map(d => {
@@ -188,7 +188,7 @@ export async function fetchStudentTests(studentId: string): Promise<TestItem[]> 
         id: d.id,
         testName: data.testName || data.name || 'Academy Exam',
         subject: data.subject || 'Curriculum',
-        date: data.date || '2026-10-15',
+        date: data.testDate || data.date || '2026-10-15',
         status: (new Date(data.date).getTime() < Date.now() ? 'Completed' : 'Upcoming') as 'Upcoming' | 'Completed',
         totalMarks: Number(data.totalMarks) || 100
       } as TestItem;
