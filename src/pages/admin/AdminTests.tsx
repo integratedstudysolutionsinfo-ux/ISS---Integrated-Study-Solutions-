@@ -190,7 +190,7 @@ export default function AdminTests() {
           <button
             onClick={async () => {
               try {
-                const questions = await fetchCbtQuestions(row.id);
+                const questions = await fetchCbtQuestions(row.id, true);
                 await generateTestPdf(row, questions);
                 setToast({ type: 'success', text: `Downloaded PDF for "${row.title}"` });
               } catch (e) {
