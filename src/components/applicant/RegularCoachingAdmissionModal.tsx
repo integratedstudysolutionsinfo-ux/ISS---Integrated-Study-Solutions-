@@ -50,6 +50,7 @@ export default function RegularCoachingAdmissionModal({
   const [previousSchool, setPreviousSchool] = useState(initialDraft?.previousSchool || '');
   const [lastCurrentClass, setLastCurrentClass] = useState(initialDraft?.lastCurrentClass || '');
   const [selectedProgramId, setSelectedProgramId] = useState(initialProgramId);
+  const [otherProgramme, setOtherProgramme] = useState('');
   const [shiftPreference, setShiftPreference] = useState<'Morning' | 'Evening' | 'Weekend'>(initialDraft?.shiftPreference || 'Morning');
   const [message, setMessage] = useState(initialDraft?.message || '');
   const [photoAsset, setPhotoAsset] = useState(initialDraft?.photoBase64 || userData?.photoBase64 || '');
@@ -146,6 +147,10 @@ export default function RegularCoachingAdmissionModal({
       setError('Please select the coaching class or programme you want to join.');
       return;
     }
+    if (selectedProgram.title === 'Other Coaching Programme' && !otherProgramme.trim()) {
+      setError('Please specify the coaching programme you want to join.');
+      return;
+    }
     if (!photoAsset || uploadingPhoto) {
       setError('Please upload your passport-size photograph. This is the only mandatory document for Regular Coaching.');
       return;
@@ -166,7 +171,7 @@ export default function RegularCoachingAdmissionModal({
         previousSchool: previousSchool.trim(),
         lastCurrentSchool: previousSchool.trim(),
         lastCurrentClass: lastCurrentClass.trim(),
-        course: selectedProgram.title || selectedProgram.name || 'Coaching Programme',
+        course: selectedProgram.title === 'Other Coaching Programme' ? otherProgramme.trim() : selectedProgram.title,
         programId: selectedProgram.isCatalogueRecord ? selectedProgram.id : '',
         shiftPreference,
         message: message.trim(),
@@ -212,6 +217,7 @@ export default function RegularCoachingAdmissionModal({
             <div><label className={labelClass}>Current / Previous School or College *</label><input className={fieldClass} value={previousSchool} onChange={e => setPreviousSchool(e.target.value)} required placeholder="Institution name" /></div>
             <div><label className={labelClass}>Current Class / Last Class Passed</label><input className={fieldClass} value={lastCurrentClass} onChange={e => setLastCurrentClass(e.target.value)} placeholder="e.g. Grade 10, F.Sc Part I" /></div>
             <div className="sm:col-span-2"><label className={labelClass}>Select Coaching Class / Programme *</label><select className={fieldClass} value={selectedProgramId} onChange={e => setSelectedProgramId(e.target.value)} required><option value="">Choose a programme</option>{programmeOptions.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></div>
+            {selectedProgram?.title === 'Other Coaching Programme' && <div className="sm:col-span-2"><label className={labelClass}>Specify Your Programme *</label><input className={fieldClass} value={otherProgramme} onChange={e => setOtherProgramme(e.target.value)} placeholder="Enter the course or coaching programme" required /></div>}
             <div><label className={labelClass}>Preferred Class Shift *</label><select className={fieldClass} value={shiftPreference} onChange={e => setShiftPreference(e.target.value as any)}><option>Morning</option><option>Evening</option><option>Weekend</option></select></div>
             <div><label className={labelClass}>Additional Notes (Optional)</label><input className={fieldClass} value={message} onChange={e => setMessage(e.target.value)} placeholder="Any request for the admissions team" /></div>
           </div>
