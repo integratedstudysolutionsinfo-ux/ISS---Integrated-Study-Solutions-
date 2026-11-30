@@ -268,8 +268,15 @@ export async function fetchCbtTests(filters?: {
   subject?: string;
 }): Promise<CbtTest[]> {
   try {
-    await ensureSeedTests();
-    const snap = await getDocs(collection(db, 'tests'));
+    // Student views must constrain the Firestore query itself to published tests.
+    // Draft and archived metadata remains staff-only.
+    if (filters?.status !== 'PUBLISHED') {
+      await ensureSeedTests();
+    }
+    const source = filters?.status === 'PUBLISHED'
+      ? query(collection(db, 'tests'), where('status', '==', 'PUBLISHED'))
+      : collection(db, 'tests');
+    const snap = await getDocs(source);
     if (snap.empty) return [];
 
     let tests = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtTest));
