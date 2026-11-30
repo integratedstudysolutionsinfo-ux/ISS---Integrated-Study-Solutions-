@@ -992,7 +992,27 @@ export async function saveAdmissionDraft(
 
   const storageFolder = applicantUid || cleanCnic || 'draft_' + draftId;
 
-  // Upload any base64 documents to storage so we don't exceed Firestore 1MB doc size limit
+  // Keep draft pathway aligned with the applicant's immutable profile selection.
+  let draftPathway = payload.admissionPathway || payload.admissionType || 'cadet_college';
+  if (applicantUid) {
+    const profileRef = doc(db, 'users', applicantUid);
+    const profileSnap = await getDoc(profileRef);
+    if (profileSnap.exists()) {
+      const profile = profileSnap.data();
+      const savedPathway = profile.admissionPathway || profile.admissionType;
+      if (savedPathway === 'cadet_college' || savedPathway === 'regular_coaching') {
+        draftPathway = savedPathway;
+      } else {
+        await setDoc(profileRef, {
+          admissionPathway: draftPathway,
+          admissionType: draftPathway,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      }
+    }
+  }
+
+  // Upload any base64 documents to Cloudinary so we don't exceed Firestore 1MB document size limit
   const [
     photoUrl,
     candidateCnicUrl,
@@ -1020,6 +1040,8 @@ export async function saveAdmissionDraft(
 
   const draftData: Record<string, any> = {
     id: draftId,
+    admissionPathway: draftPathway,
+    admissionType: draftPathway,
     status: 'draft',
     currentStep,
     updatedAt: serverTimestamp(),
