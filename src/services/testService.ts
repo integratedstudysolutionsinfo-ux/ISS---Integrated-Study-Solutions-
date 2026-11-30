@@ -1,3 +1,5 @@
+import { getAuth } from 'firebase/auth';
+import { firebaseConfig } from '../firebase';
 import { 
   collection, 
   doc, 
@@ -52,8 +54,8 @@ export interface CbtQuestion {
   id?: string;
   questionText: string;
   options: string[];
-  correctOptionIndex: number;
-  explanation: string;
+  correctOptionIndex?: number;
+  explanation?: string;
   order: number;
 }
 
@@ -313,20 +315,31 @@ export async function fetchCbtTestById(testId: string): Promise<CbtTest | null> 
 /**
  * Fetch questions for a test from the subcollection tests/{testId}/questions
  */
-export async function fetchCbtQuestions(testId: string): Promise<CbtQuestion[]> {
+export async function fetchCbtQuestions(testId: string, includeAnswers = false): Promise<CbtQuestion[]> {
   try {
-    const snap = await getDocs(collection(db, `tests/${testId}/questions`));
-    if (snap.empty) {
-      // Check if it's one of the seed tests in memory
-      const seed = SEED_TESTS.find(s => s.test.id === testId);
-      if (seed) return seed.questions;
-      return [];
+    if (!includeAnswers) {
+      const user = getAuth().currentUser;
+      if (!user) return [];
+      const token = await user.getIdToken();
+      const endpoint = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net/getStudentTestQuestions`;
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ testId })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(result.questions)) {
+        throw new Error(result.error || 'Unable to securely load test questions.');
+      }
+      return result.questions as CbtQuestion[];
     }
 
+    // Staff preview only: answer keys remain in the protected questions subcollection.
+    const snap = await getDocs(collection(db, `tests/${testId}/questions`));
     const questions = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtQuestion));
     return questions.sort((a, b) => (a.order || 0) - (b.order || 0));
   } catch (err) {
-    console.error('Error fetching questions subcollection:', err);
+    console.error('Error fetching protected CBT questions:', err);
     return [];
   }
 }
@@ -337,40 +350,25 @@ export async function fetchCbtQuestions(testId: string): Promise<CbtQuestion[]> 
 export async function submitTestAnswers(
   submission: Omit<CbtSubmission, 'id'>
 ): Promise<string> {
-  const subRef = doc(collection(db, 'test_submissions'));
-  const submissionId = subRef.id;
-
-  const fullData: CbtSubmission = {
-    ...submission,
-    id: submissionId,
-    submittedAt: serverTimestamp()
-  };
-
-  await setDoc(subRef, fullData);
-
-  // Also create/update an entry in the existing student tests view so it seamlessly updates the dashboard
-  try {
-    await addDoc(collection(db, 'results'), {
-      testId: submission.testId,
-      studentId: submission.studentId,
-      studentName: submission.studentName,
-      rollNo: submission.rollNo,
-      subject: submission.subject,
-      testName: submission.testTitle,
-      marks: `${submission.score} / ${submission.totalMarks}`,
-      obtainedMarks: submission.score,
-      totalMarks: submission.totalMarks,
-      percentage: submission.percentage,
-      date: new Date().toISOString().split('T')[0],
-      createdAt: serverTimestamp()
-    });
-  } catch (e) {
-    console.warn('Could not mirror submission to results collection:', e);
+  const user = getAuth().currentUser;
+  if (!user) throw new Error('Please sign in before submitting the examination.');
+  const token = await user.getIdToken();
+  const endpoint = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net/submitCbtTest`;
+  const answers = (submission.answers || []).map(answer => ({
+    questionId: answer.questionId,
+    selectedOptionIndex: Number(answer.selectedOptionIndex)
+  }));
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ testId: submission.testId, answers })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.submissionId) {
+    throw new Error(result.error || 'Secure test submission failed.');
   }
-
-  return submissionId;
+  return result.submissionId as string;
 }
-
 /**
  * Fetch a test submission by ID
  */
