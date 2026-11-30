@@ -462,6 +462,9 @@ export default function DetailedAdmissionFormModal({
         setFormError("Previous School / College institution name is mandatory.");
         return false;
       }
+      if (additionalDetails.lastExamPercentage && (Number(additionalDetails.lastExamPercentage) < 0 || Number(additionalDetails.lastExamPercentage) > 100)) {
+        setFormError('Last exam percentage must be between 0 and 100.'); return false;
+      }
       return true;
     }
 
