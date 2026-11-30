@@ -1007,7 +1007,7 @@ export default function ManageScholarshipRegistrations() {
                         </div>
                         {docUrl ? (
                           <div 
-                            onClick={() => setPreviewDoc({ url: docUrl, field: 'candidateCnicDoc', registrationId: viewCandidate.id })
+                            onClick={() => setPreviewDoc({ url: docUrl, field: 'candidateCnicDoc', registrationId: viewCandidate.id })}
                             className="group relative rounded-lg overflow-hidden border border-slate-200 bg-white cursor-pointer h-28 flex items-center justify-center"
                           >
                             {docUrl.startsWith('{') ? <span className="text-[10px] font-bold text-slate-500">PRIVATE DOCUMENT</span> : <img src={docUrl} alt="Candidate CNIC" className="w-full h-full object-cover group-hover:scale-105 transition-transform" />}
