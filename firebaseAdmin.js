@@ -5,7 +5,9 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+/** @type {import('firebase-admin/firestore').Firestore | null} */
 let adminDb = null;
+/** @type {import('firebase-admin/auth').Auth | null} */
 let adminAuth = null;
 
 try {
