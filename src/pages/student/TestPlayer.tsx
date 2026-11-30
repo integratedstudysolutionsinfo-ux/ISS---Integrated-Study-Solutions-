@@ -101,7 +101,7 @@ export default function TestPlayer({ isPreviewMode = false, returnUrl }: TestPla
         // Fetch Test & Questions for both live and preview
         const [testDoc, qList] = await Promise.all([
           fetchCbtTestById(testId),
-          fetchCbtQuestions(testId)
+          fetchCbtQuestions(testId, effectiveIsPreview)
         ]);
 
         if (!testDoc) {
