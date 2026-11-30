@@ -130,7 +130,7 @@ export async function generateApplicationDossierPdf(reg: ScholarshipRegistration
   doc.setFillColor(241, 245, 249);
   doc.rect(margin + infoW + 5, curY, photoW, photoH, 'FD');
 
-  if (reg.applicantPhotoUrl) {
+  if (reg.applicantPhotoUrl && !reg.applicantPhotoUrl.startsWith('{')) {
     try {
       doc.addImage(reg.applicantPhotoUrl, 'JPEG', margin + infoW + 6, curY + 1, photoW - 2, photoH - 2);
     } catch {
