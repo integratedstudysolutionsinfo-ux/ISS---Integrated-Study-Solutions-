@@ -110,7 +110,7 @@ export async function fetchAllAdminAccounts(): Promise<AdminAccount[]> {
     const snap = await getDocs(q);
     if (snap.empty) return [];
 
-    return snap.docs.map(d => {
+    return snap.docs.filter(d => !d.id.startsWith('admin_')).map(d => {
       const data = d.data();
       const email = (data.email || '').toLowerCase();
       const isMaster = email === 'integratedstudysolutionsinfo@gmail.com' || email === 'niaz.muhammad758@gmail.com';
