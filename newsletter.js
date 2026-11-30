@@ -913,11 +913,12 @@ router.post('/send', requireAdmin, async (req, res) => {
   const payload = req.body || {};
   const { targetEmail } = payload;
   let tempPdfPath = null;
-  const resend = getResendClient();
+  let resend;
   const fromEmail = getSenderEmail();
   const adminEmail = process.env.ADMIN_EMAIL || 'integratedstudysolutionsinfo@gmail.com';
 
   try {
+    resend = getResendClient();
     let recipientEmails = [];
 
     if (targetEmail && isValidEmail(targetEmail)) {
