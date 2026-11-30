@@ -230,8 +230,8 @@ export default function AdmissionForm() {
       // Store private Cloudinary metadata only; the document is never made public.
       setUploadedDocs(prev => ({ ...prev, [slotId]: serializeCloudinaryAsset(asset) }));
     } catch (err: any) {
-      console.error("Direct-to-cloud upload error:", err);
-      setErrorMsg(err.message || `Failed to upload "${slotTitle}". Please check your internet connection.`);
+      // Do not log provider response details or document metadata in the browser console.
+      setErrorMsg(err.message || `We could not securely upload "${slotTitle}". Please try again.`);
       // Rollback preview
       setPreviewUrls(prev => {
         const next = { ...prev };
@@ -917,7 +917,7 @@ export default function AdmissionForm() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {docRequirements.filter(slot => slot.id !== 'photo').map((slot, index) => {
+              {docRequirements.filter(slot => !['photo', 'candidateCnicDoc', 'parentCnicDoc'].includes(slot.id)).map((slot, index) => {
                 const isUploaded = Boolean(uploadedDocs[slot.id]);
                 return (
                   <div 
@@ -956,7 +956,7 @@ export default function AdmissionForm() {
                         ) : isUploaded ? (
                           <div className="flex flex-col items-center justify-center gap-2 text-emerald-700">
                             <CheckCircle2 className="w-8 h-8" />
-                            <span className="text-xs font-bold">Privately uploaded</span>
+                            <span className="text-xs font-bold">Uploaded securely</span>
                           </div>
                         ) : (
                           <div className="flex flex-col items-center justify-center text-slate-400 text-center p-2">
@@ -966,7 +966,7 @@ export default function AdmissionForm() {
                         )}
                         {isUploaded && !uploadingSlots[slot.id] && (
                           <span className="absolute top-1.5 right-1.5 bg-emerald-600/90 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-xs">
-                            <Check className="w-2.5 h-2.5" /> Cloud Stored
+                            <Check className="w-2.5 h-2.5" /> Securely stored
                           </span>
                         )}
                       </div>
@@ -977,7 +977,7 @@ export default function AdmissionForm() {
                           <div className="flex justify-between text-[10px] font-bold text-blue-900">
                             <span className="flex items-center gap-1">
                               <Loader2 className="w-3 h-3 animate-spin text-blue-600" />
-                              <span>Uploading to Cloud...</span>
+                              <span>Uploading securely...</span>
                             </span>
                             <span>{uploadProgress[slot.id] || 15}%</span>
                           </div>
