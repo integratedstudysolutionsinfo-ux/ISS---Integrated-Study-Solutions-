@@ -480,7 +480,7 @@ export async function generateAdmissionApplicationPdf(application: any): Promise
   addSection('C. Program and Guardian Information', [
     ['Program', application.course || application.enrolledProgram], ['Campus / Division', application.campusDivision],
     ['Shift', application.shiftPreference], ['Guardian Name', application.guardianName],
-    ['Guardian Relationship', application.relationToStudent], ['Guardian Contact', application.guardianPhone],
+    ['Guardian Relationship', application.relationToStudent], ['Guardian Contact', application.guardianPhone], ['Guardian WhatsApp', application.guardianWhatsApp],
     ['Guardian WhatsApp', application.guardianWhatsApp], ['Emergency Contact Name', application.emergencyContactName],
     ['Emergency Relationship', application.emergencyContactRelation], ['Emergency Phone', application.emergencyContactPhone]
   ]);
