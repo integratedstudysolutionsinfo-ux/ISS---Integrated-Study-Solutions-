@@ -360,8 +360,8 @@ export default function AdmissionForm() {
         name: formData.name,
         fatherName: additionalDetails.fatherUnavailable ? '' : formData.fatherName,
         ...additionalDetails,
-        motherName: customValues.motherName || '',
-        guardianName: customValues.guardianName || '',
+        motherName: additionalDetails.motherName || customValues.motherName || '',
+        guardianName: additionalDetails.guardianName || customValues.guardianName || '',
         cnic: formData.cnic,
         dob: formData.dob,
         phone: formData.phone,
@@ -425,7 +425,7 @@ export default function AdmissionForm() {
           </label>
           <input 
             type="text" 
-            required={isRequired}
+            required={isRequired && !additionalDetails.fatherUnavailable}
             value={formData.fatherName}
             onChange={e => setFormData({ ...formData, fatherName: e.target.value })}
             placeholder={field.placeholder || 'e.g. Niaz Muhammad'}
