@@ -96,6 +96,19 @@ export default function ReviewApplicationModal({
     });
   }
 
+  // Mandatory identity documents (new admission requirements)
+  const requiredIdentityDocuments = [
+    ['fatherCnicFrontDoc', 'Father CNIC — Front Side'],
+    ['fatherCnicBackDoc', 'Father CNIC — Back Side'],
+    ['motherCnicFrontDoc', 'Mother CNIC — Front Side'],
+    ['motherCnicBackDoc', 'Mother CNIC — Back Side'],
+    ['studentBFormDoc', 'Student B-Form / CRC']
+  ] as const;
+  requiredIdentityDocuments.forEach(([key, title]) => {
+    const url = (app as any)[key] || app.dynamicDocuments?.[key];
+    documents.push({ id: key, title, category: 'Mandatory Identity Documents', url, isMissing: !url, statusText: url ? 'Document Attached' : 'Missing — Required' });
+  });
+
   // 2. Candidate CNIC
   const candCnicUrl = app.candidateCnicDoc || app.dynamicDocuments?.candidateCnicDoc;
   documents.push({
