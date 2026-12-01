@@ -65,7 +65,7 @@ export default function SignupPage() {
       if (intent === 'scholarship' || redirectParam === '/scholarships' || redirectParam === '/scholarship') {
         navigate('/applicant', { replace: true });
       } else if (intent === 'admission' || redirectParam === '/apply' || redirectParam === '/admission-form') {
-        navigate('/apply', { replace: true });
+        navigate('/applicant', { replace: true });
       } else if (intent === 'scholarship-test') {
         navigate(testId ? `/scholarship-test-runner/${testId}` : '/scholarship-tests', { replace: true });
       } else if (redirectParam) {
@@ -96,7 +96,7 @@ export default function SignupPage() {
       return '/applicant';
     }
     if (intent === 'admission' || redirectParam === '/apply' || redirectParam === '/admission-form') {
-      return '/apply';
+      return '/applicant';
     }
     if (intent === 'scholarship-test') {
       return testId ? `/scholarship-test-runner/${testId}` : '/scholarship-tests';
