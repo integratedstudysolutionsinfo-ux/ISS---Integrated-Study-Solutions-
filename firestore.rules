@@ -548,7 +548,7 @@ service cloud.firestore {
               data.documents.keys().hasAll(['identityScan', 'profilePhotos'])) ||
             (data.applicationKind == 'scholarship' &&
               data.documents.keys().hasAll([
-                'applicantIdentity', 'guardianCnic', 'academicResults', 'profilePhoto', 'signedUndertaking'
+                'applicantIdentity', 'guardianCnic', 'academicResults', 'profilePhoto', 'feeReceipt', 'signedUndertaking'
               ]))
           )
         );
