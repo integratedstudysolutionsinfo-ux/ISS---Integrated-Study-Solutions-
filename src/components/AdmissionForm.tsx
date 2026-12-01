@@ -365,6 +365,7 @@ export default function AdmissionForm() {
     for (const field of formFields) {
       if (!field.required) continue;
       if (field.id === 'fatherName' && additionalDetails.fatherUnavailable) continue;
+      if (field.id === 'guardianName' && !additionalDetails.fatherUnavailable) continue;
       let value: any;
       if (field.id === 'name') value = formData.name;
       else if (field.id === 'fatherName') value = formData.fatherName;
