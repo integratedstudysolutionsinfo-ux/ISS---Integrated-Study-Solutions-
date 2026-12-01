@@ -11,6 +11,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 import { auth, db } from '../../firebase';
+import imageCompression from 'browser-image-compression';
 import { uploadFileToCloudinary, serializeCloudinaryAsset } from '../../services/cloudinaryUploadService';
 import type { ApplicationKind } from './applicationTypes';
 
@@ -87,7 +88,8 @@ export async function uploadApplicationDocument(file: File, applicationKind: App
   if (!allowed.includes(file.type)) throw new Error('Upload a JPG, PNG, WEBP or PDF file.');
   if (file.size > 10 * 1024 * 1024) throw new Error('Each document must be 10 MB or smaller.');
   const category = applicationKind === 'scholarship' ? 'scholarship' : 'admission';
-  const asset = await uploadFileToCloudinary(file, category, uid, undefined, 10);
+  const uploadFile = file.type.startsWith('image/') ? await imageCompression(file, { maxSizeMB: 0.22, maxWidthOrHeight: 1600, useWebWorker: false }) : file;
+  const asset = await uploadFileToCloudinary(uploadFile, category, uid, undefined, 10);
   return serializeCloudinaryAsset(asset);
 }
 
