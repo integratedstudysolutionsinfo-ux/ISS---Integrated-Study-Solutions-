@@ -905,8 +905,8 @@ export default function AdmissionForm() {
 
           {activeSection === 2 && <section className="space-y-5"><AdmissionAdditionalDetailsSection value={additionalDetails} onChange={setAdditionalDetails} fatherName={formData.fatherName} motherName={String(customValues.motherName || '')} guardianName={String(customValues.guardianName || '')} permanentAddress={String(additionalDetails.permanentAddress || '')} currentAddress={String(additionalDetails.currentAddress || '')} />{familyCustomFields.length > 0 && <div className="space-y-3"><h4 className="text-xs font-black uppercase tracking-wider text-slate-800">Additional configured questions</h4><div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{familyCustomFields.map(field => renderField(field))}</div></div>}</section>}
 
-          {/* Section: Candidate Account Credentials (Only shown if unauthenticated) */}
-          {!currentUser && (
+          {/* Section: Candidate Account Credentials (shown with the personal profile) */}
+          {activeSection === 0 && !currentUser && (
             <div className="space-y-4 pt-2 border-t border-slate-100">
               <h4 className="text-xs font-black uppercase tracking-wider text-slate-800 flex items-center gap-2 border-b border-slate-100 pb-2">
                 <Lock className="w-4 h-4 text-blue-900" />
