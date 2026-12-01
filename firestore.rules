@@ -469,6 +469,57 @@ service cloud.firestore {
         );
     }
 
+    // New five-pathway application workspace. A profile is not locked to one
+    // application type: each submission stores its own kind and owner.
+    function validApplicationWorkspaceRecord() {
+      return signedIn() &&
+        userRecordExists() &&
+        userNotSuspended() &&
+        userRecord().role in ['applicant', 'student'] &&
+        request.resource.data.applicantUid == request.auth.uid &&
+        request.resource.data.applicationKind in [
+          'cadet_college', 'regular_coaching', 'competitive_exam',
+          'english_language', 'scholarship'
+        ] &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() > 0 &&
+        request.resource.data.title.size() <= 120 &&
+        request.resource.data.fields is map &&
+        request.resource.data.fields.size() <= 100 &&
+        request.resource.data.documents is map &&
+        request.resource.data.documents.size() <= 30 &&
+        request.resource.data.status in ['draft', 'submitted'] &&
+        request.resource.data.keys().hasOnly([
+          'applicantUid', 'applicationKind', 'title', 'fields', 'documents',
+          'status', 'createdAt', 'updatedAt', 'submittedAt'
+        ]);
+    }
+
+    match /applications/{id} {
+      allow create: if validApplicationWorkspaceRecord();
+      allow get, list: if isAdmin() ||
+        (signedIn() && resource.data.applicantUid == request.auth.uid);
+      allow update: if isAdmin() ||
+        (signedIn() &&
+         userNotSuspended() &&
+         userRecord().role in ['applicant', 'student'] &&
+         resource.data.applicantUid == request.auth.uid &&
+         resource.data.status == 'draft' &&
+         request.resource.data.applicantUid == resource.data.applicantUid &&
+         request.resource.data.applicationKind == resource.data.applicationKind &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+           'title', 'fields', 'documents', 'status', 'updatedAt', 'submittedAt'
+         ]) &&
+         request.resource.data.status in ['draft', 'submitted'] &&
+         request.resource.data.fields is map &&
+         request.resource.data.fields.size() <= 100 &&
+         request.resource.data.documents is map &&
+         request.resource.data.documents.size() <= 30);
+      allow delete: if isAdmin() ||
+        (signedIn() && resource.data.applicantUid == request.auth.uid &&
+         resource.data.status == 'draft');
+    }
+
     match /admission_applications/{id} {
       // Applicant draft discovery uses a query constrained by applicantUid.
       // Keep list authorization on that exact field so Firestore can prove query safety.
