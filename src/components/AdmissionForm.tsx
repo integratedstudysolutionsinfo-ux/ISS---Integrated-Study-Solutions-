@@ -344,6 +344,7 @@ export default function AdmissionForm() {
     if (cnicConfig && cnicConfig.required) {
       const cnicDigits = cleanCnicDigits(formData.cnic);
       if (cnicDigits.length !== 13) {
+        setActiveSection(0);
         setErrorMsg('Please enter a valid 13-digit CNIC or B-Form Number (e.g. 17301-1234567-1).');
         return;
       }
@@ -352,10 +353,12 @@ export default function AdmissionForm() {
     // Validate Password if unauthenticated
     if (!currentUser) {
       if (!formData.password || formData.password.length < 6) {
+        setActiveSection(0);
         setErrorMsg('Password must be at least 6 characters long.');
         return;
       }
       if (formData.password !== formData.confirmPassword) {
+        setActiveSection(0);
         setErrorMsg('Passwords do not match. Please verify your password.');
         return;
       }
@@ -380,27 +383,33 @@ export default function AdmissionForm() {
       else if (field.id === 'emergencyContact') value = additionalDetails.emergencyContactPhone || customValues.emergencyContact;
       else value = customValues[field.id] ?? (additionalDetails as any)[field.id];
       if (field.type === 'yes_no' && value !== 'Yes' && value !== 'No') {
+        setActiveSection(['name','fatherName','cnic','dob','gender','phone','email','religion','nationality','domicile'].includes(field.id) ? 0 : ['previousSchool','lastClassPassed','lastPassingYear','program','shiftPreference'].includes(field.id) ? 1 : 2);
         setErrorMsg(`Please select Yes or No for "${field.label}".`);
         return;
       }
       if (value === undefined || value === null || String(value).trim() === '') {
+        setActiveSection(['name','fatherName','cnic','dob','gender','phone','email','religion','nationality','domicile'].includes(field.id) ? 0 : ['previousSchool','lastClassPassed','lastPassingYear','program','shiftPreference'].includes(field.id) ? 1 : 2);
         setErrorMsg(`"${field.label}" is required.`);
         return;
       }
     }
 
     if (additionalDetails.fatherUnavailable && (!additionalDetails.guardianName?.trim() || !(additionalDetails.guardianPhone?.trim() || additionalDetails.guardianWhatsApp?.trim()))) {
+      setActiveSection(2);
       setErrorMsg('When father is unavailable, please provide the guardian name and a guardian contact or WhatsApp number.'); return;
     }
     if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) {
+      setActiveSection(2);
       setErrorMsg('A parent / guardian must read and accept the undertaking and enter their full name.');
       return;
     }
     if (additionalDetails.lastExamPercentage && (Number(additionalDetails.lastExamPercentage) < 0 || Number(additionalDetails.lastExamPercentage) > 100)) {
+      setActiveSection(2);
       setErrorMsg('Last exam percentage must be between 0 and 100.'); return;
     }
     // A passport-size photograph is mandatory on every admission route.
     if (!uploadedDocs['photo'] || uploadingSlots['photo']) {
+      setActiveSection(3);
       setErrorMsg('Please upload your passport-size photograph on a plain white background before submitting. Female applicants may wear niqab in their photograph.');
       return;
     }
@@ -408,6 +417,7 @@ export default function AdmissionForm() {
     const missingIdentityDoc = requiredIdentityDocs.find(id => !uploadedDocs[id] || uploadingSlots[id]);
     if (missingIdentityDoc) {
       const labels: Record<string, string> = { fatherCnicFrontDoc: 'Father CNIC front side', fatherCnicBackDoc: 'Father CNIC back side', motherCnicFrontDoc: 'Mother CNIC front side', motherCnicBackDoc: 'Mother CNIC back side', studentBFormDoc: 'Student B-Form / CRC' };
+      setActiveSection(3);
       setErrorMsg(`Please upload the mandatory ${labels[missingIdentityDoc]}.`);
       return;
     }
