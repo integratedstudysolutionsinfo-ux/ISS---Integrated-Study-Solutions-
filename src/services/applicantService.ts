@@ -1057,7 +1057,18 @@ export async function saveAdmissionDraft(
     ...(ensureCloudUrl(slcUrl) ? { slcDoc: ensureCloudUrl(slcUrl) } : {}),
     ...(ensureCloudUrl(feeChallanUrl) ? { feeChallanDoc: ensureCloudUrl(feeChallanUrl) } : {}),
     ...(ensureCloudUrl(nocEquivalenceUrl) ? { nocEquivalenceDoc: ensureCloudUrl(nocEquivalenceUrl) } : {}),
-    ...(payload.message ? { message: payload.message } : {}),
+    ...(payload.message !== undefined ? { message: payload.message } : {}),
+    ...(payload.customFields ? { customFields: payload.customFields } : {}),
+    ...(payload.dynamicDocuments ? { dynamicDocuments: Object.fromEntries(Object.entries(payload.dynamicDocuments).filter(([, value]) => typeof value === 'string' && (value.startsWith('https://') || parseCloudinaryAsset(value)))) } : {}),
+    ...(payload.landline !== undefined ? { landline: payload.landline } : {}),
+    ...(payload.bloodGroup !== undefined ? { bloodGroup: payload.bloodGroup } : {}),
+    ...(payload.sameAddress !== undefined ? { sameAddress: payload.sameAddress } : {}),
+    ...(payload.lastExamPassed !== undefined ? { lastExamPassed: payload.lastExamPassed } : {}),
+    ...(payload.obtainedMarks !== undefined ? { obtainedMarks: payload.obtainedMarks } : {}),
+    ...(payload.totalMarks !== undefined ? { totalMarks: payload.totalMarks } : {}),
+    ...(payload.passingYear !== undefined ? { passingYear: payload.passingYear } : {}),
+    ...(payload.boardUniversity !== undefined ? { boardUniversity: payload.boardUniversity } : {}),
+    ...(payload.group !== undefined ? { group: payload.group } : {}),
   };
 
   // Guard: validate that no raw File or Blob objects leaked into draft documents
@@ -1076,7 +1087,8 @@ export async function saveAdmissionDraft(
   try {
     await setDoc(appRef, sanitizedDraftData, { merge: true });
   } catch (err: any) {
-    console.warn("Save draft warning:", err);
+    console.error("Save draft failed:", err);
+    throw err;
   }
 
   return draftId || '';
