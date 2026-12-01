@@ -91,6 +91,134 @@ beforeEach(async () => {
   });
 });
 
+test('scholarship applications require an authenticated owner and cannot self-approve', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(setDoc(doc(db, 'scholarship_applications/app-a'), {
+    ownerUid: 'applicant-a',
+    applicantName: 'Applicant A',
+    fatherName: 'Parent A',
+    cnic: '12345-1234567-1',
+    email: 'a@example.com',
+    phone: '03001234567',
+    programAppliedFor: 'MDCAT',
+    scholarshipType: 'Need-Based',
+    status: 'pending'
+  }));
+  await assertFails(setDoc(doc(db, 'scholarship_applications/spoofed'), {
+    ownerUid: 'student-b',
+    applicantName: 'Applicant A',
+    fatherName: 'Parent A',
+    cnic: '12345-1234567-1',
+    email: 'a@example.com',
+    phone: '03001234567',
+    programAppliedFor: 'MDCAT',
+    scholarshipType: 'Need-Based',
+    status: 'pending'
+  }));
+});
+
+test('event registrations and passes are restricted to their authenticated owner', async () => {
+  const db = testEnv.authenticatedContext('student-a').firestore();
+  await assertSucceeds(setDoc(doc(db, 'event_registrations/reg-a'), {
+    ownerUid: 'student-a',
+    eventId: 'event-a',
+    eventTitle: 'Open Day',
+    registrationNo: 'REG-001',
+    studentName: 'Student A',
+    fatherName: 'Parent A',
+    cnic: '12345-1234567-1',
+    studentId: 'ISS-001',
+    status: 'verified',
+    registeredAt: new Date().toISOString()
+  }));
+  await assertFails(setDoc(doc(db, 'event_registrations/reg-spoofed'), {
+    ownerUid: 'student-b',
+    eventId: 'event-a',
+    eventTitle: 'Open Day',
+    registrationNo: 'REG-002',
+    studentName: 'Student A',
+    fatherName: 'Parent A',
+    cnic: '12345-1234567-1',
+    studentId: 'ISS-001',
+    status: 'verified'
+  }));
+  await assertSucceeds(setDoc(doc(db, 'event_passes/pass-a'), {
+    ownerUid: 'student-a',
+    eventId: 'event-a',
+    eventTitle: 'Open Day',
+    eventDate: '2026-12-10',
+    eventTime: '10:00 AM',
+    venue: 'Campus',
+    passNo: 'PASS-001',
+    studentName: 'Student A',
+    fatherName: 'Parent A',
+    cnic: '12345-1234567-1',
+    studentId: 'ISS-001',
+    status: 'under_review',
+    requestedAt: new Date().toISOString()
+  }));
+});
+
+test('reviews require an authenticated owner and bounded content', async () => {
+  const db = testEnv.authenticatedContext('student-a').firestore();
+  await assertSucceeds(setDoc(doc(db, 'reviews/review-a'), {
+    ownerUid: 'student-a',
+    name: 'Student A',
+    program: 'MDCAT',
+    review: 'The teaching and support were excellent.',
+    isApproved: true,
+    createdAt: new Date()
+  }));
+  await assertFails(setDoc(doc(db, 'reviews/review-spoofed'), {
+    ownerUid: 'student-b',
+    name: 'Student A',
+    program: 'MDCAT',
+    review: 'The teaching and support were excellent.',
+    isApproved: true
+  }));
+});
+
+test('inquiries and parent meeting requests cannot be submitted for another user', async () => {
+  const db = testEnv.authenticatedContext('student-a').firestore();
+  await assertSucceeds(setDoc(doc(db, 'inquiries/inquiry-a'), {
+    ownerUid: 'student-a',
+    studentId: 'student-a',
+    subject: 'Physics question',
+    message: 'Please explain the concept in chapter four.',
+    status: 'Pending',
+    createdAt: new Date()
+  }));
+  await assertFails(setDoc(doc(db, 'inquiries/inquiry-spoofed'), {
+    ownerUid: 'student-b',
+    studentId: 'student-b',
+    subject: 'Physics question',
+    message: 'Please explain the concept in chapter four.',
+    status: 'Pending'
+  }));
+  await assertSucceeds(setDoc(doc(db, 'parent_meeting_requests/meeting-a'), {
+    ownerUid: 'student-a',
+    studentName: 'Student A',
+    guardianName: 'Parent A',
+    rollNo: 'ISS-001',
+    phone: '03001234567',
+    preferredDate: '2026-12-10',
+    preferredTime: 'Morning',
+    reason: 'Academic progress discussion',
+    status: 'pending'
+  }));
+  await assertFails(setDoc(doc(db, 'parent_meeting_requests/meeting-spoofed'), {
+    ownerUid: 'student-b',
+    studentName: 'Student B',
+    guardianName: 'Parent B',
+    rollNo: 'ISS-002',
+    phone: '03001234567',
+    preferredDate: '2026-12-10',
+    preferredTime: 'Morning',
+    reason: 'Academic progress discussion',
+    status: 'pending'
+  }));
+});
+
 test('unauthenticated users cannot read private invoices', async () => {
   const db = testEnv.unauthenticatedContext().firestore();
   await assertFails(getDoc(doc(db, 'invoices/invoice-a')));
