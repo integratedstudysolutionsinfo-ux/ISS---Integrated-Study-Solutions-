@@ -252,7 +252,8 @@ export default function AdmissionForm() {
     slotId: string,
     slotTitle: string
   ) => {
-    const file = e.target.files?.[0];
+    const inputElement = e.currentTarget;
+    const file = inputElement.files?.[0];
     if (!file) return;
 
     setErrorMsg(null);
@@ -268,6 +269,7 @@ export default function AdmissionForm() {
     }
     if (file.size > 10 * 1024 * 1024) {
       setErrorMsg(`"${slotTitle}" exceeds the 10MB maximum limit. Please select a smaller document or photo.`);
+      inputElement.value = '';
       return;
     }
 
@@ -304,6 +306,7 @@ export default function AdmissionForm() {
         return next;
       });
     } finally {
+      inputElement.value = '';
       setCompressingSlot(null);
       setUploadingSlots(prev => ({ ...prev, [slotId]: false }));
     }
