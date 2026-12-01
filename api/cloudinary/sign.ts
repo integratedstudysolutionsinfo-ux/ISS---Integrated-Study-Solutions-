@@ -56,22 +56,33 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     const decoded = await adminAuth.verifyIdToken(tokenMatch[1], true);
     const profileSnapshot = await adminDb.collection('users').doc(decoded.uid).get();
-    if (!profileSnapshot.exists) return reply(res, 403, { error: 'Applicant profile not found.' });
-
-    const profile = profileSnapshot.data() || {};
+    const profile = profileSnapshot.exists ? (profileSnapshot.data() || {}) : {};
     const email = String(decoded.email || '').toLowerCase();
     const isOwner = decoded.email_verified === true && OWNER_EMAILS.has(email);
     const isAdmin = isOwner || (profile.role === 'admin' && profile.status !== 'suspended');
     const role = String(profile.role || '').toLowerCase();
-    if (!isAdmin && !['applicant', 'student'].includes(role)) {
-      return reply(res, 403, { error: 'You are not allowed to upload applicant documents.' });
+
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
+    const category = String(body.category || '');
+
+    // First-time applicants upload their admission documents before the
+    // application service creates users/{uid}. Permit only their own
+    // admission uploads in that bootstrap state. Existing profiles with
+    // unrelated roles remain restricted.
+    const requestedOwnerUid = typeof body.ownerUid === 'string' ? body.ownerUid.trim() : '';
+    const isSelfServiceAdmissionUpload =
+      category === 'admission' && (!requestedOwnerUid || requestedOwnerUid === decoded.uid);
+    const isApplicantProfile = ['applicant', 'student', 'candidate', 'admission_applicant'].includes(role);
+
+    // Authenticated, non-suspended users may upload their OWN admission files,
+    // even before their existing profile is converted to the applicant role.
+    // All other upload categories remain role-restricted.
+    if (!isAdmin && !isSelfServiceAdmissionUpload && !isApplicantProfile) {
+      return reply(res, 403, { error: 'You are not allowed to upload these documents.' });
     }
     if (profile.status === 'suspended') {
       return reply(res, 403, { error: 'This account is suspended.' });
     }
-
-    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
-    const category = String(body.category || '');
     const resourceType = String(body.resourceType || '');
     const format = String(body.format || '').toLowerCase().replace(/^\./, '');
     if (!CATEGORIES.has(category)) return reply(res, 400, { error: 'Invalid document category.' });
@@ -82,7 +93,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return reply(res, 400, { error: 'This file format is not permitted.' });
     }
 
-    const requestedOwnerUid = typeof body.ownerUid === 'string' ? body.ownerUid.trim() : '';
     if (requestedOwnerUid && requestedOwnerUid !== decoded.uid && !isAdmin) {
       return reply(res, 403, { error: 'You cannot upload documents for another account.' });
     }
@@ -100,6 +110,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       public_id: publicId,
       timestamp,
       unique_filename: 'false',
+      type: 'authenticated',
     };
     const signature = signCloudinaryParams(params, apiSecret);
 
@@ -112,7 +123,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       params,
       // Store public_id + resource_type + format in Firestore, never the API secret.
       deliveryType: 'authenticated',
-      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/authenticated`,
+      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Request failed.';

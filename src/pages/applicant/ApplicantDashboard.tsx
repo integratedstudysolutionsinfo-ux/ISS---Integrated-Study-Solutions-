@@ -21,6 +21,7 @@ import { AdmissionApplication, Course } from '../../types';
 import ScholarshipApplicationModal from '../../components/scholarship/ScholarshipApplicationModal';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import DetailedAdmissionFormModal from '../../components/applicant/DetailedAdmissionFormModal';
+import RegularCoachingAdmissionModal from '../../components/applicant/RegularCoachingAdmissionModal';
 import ScienceResearchWorkbench from '../../components/science/ScienceResearchWorkbench';
 import DocketIdBadge from '../../components/common/DocketIdBadge';
 import { formatDocketId } from '../../utils/docketIdFormatter';
@@ -1582,26 +1583,48 @@ export default function ApplicantDashboard() {
 
       </main>
 
-      {/* DETAILED MULTI-SECTION ADMISSION FORM MODAL */}
-      <DetailedAdmissionFormModal
-        isOpen={isAdmissionModalOpen}
-        onClose={() => {
-          setIsAdmissionModalOpen(false);
-          setResumingDraft(null);
-        }}
-        program={selectedAdmissionProgram}
-        courses={programs}
-        user={currentUser}
-        userData={userData}
-        initialDraft={resumingDraft}
-        onSuccess={(appId) => {
-          setIsAdmissionModalOpen(false);
-          setResumingDraft(null);
-          setDraftApplications([]);
-          setAdmissionSuccess(`Admission application submitted successfully! Tracking ID: ${appId}`);
-          setActiveTab('submissions');
-        }}
-      />
+      {/* Admission form is selected from the applicant's registered pathway. */}
+      {userData?.admissionPathway === 'regular_coaching' || userData?.admissionType === 'regular_coaching' ? (
+        <RegularCoachingAdmissionModal
+          isOpen={isAdmissionModalOpen}
+          onClose={() => {
+            setIsAdmissionModalOpen(false);
+            setResumingDraft(null);
+          }}
+          program={selectedAdmissionProgram}
+          courses={programs}
+          user={currentUser}
+          userData={userData}
+          initialDraft={resumingDraft}
+          onSuccess={(appId) => {
+            setIsAdmissionModalOpen(false);
+            setResumingDraft(null);
+            setDraftApplications([]);
+            setAdmissionSuccess(`Admission application submitted successfully! Tracking ID: ${appId}`);
+            setActiveTab('submissions');
+          }}
+        />
+      ) : (
+        <DetailedAdmissionFormModal
+          isOpen={isAdmissionModalOpen}
+          onClose={() => {
+            setIsAdmissionModalOpen(false);
+            setResumingDraft(null);
+          }}
+          program={selectedAdmissionProgram}
+          courses={programs}
+          user={currentUser}
+          userData={userData}
+          initialDraft={resumingDraft}
+          onSuccess={(appId) => {
+            setIsAdmissionModalOpen(false);
+            setResumingDraft(null);
+            setDraftApplications([]);
+            setAdmissionSuccess(`Admission application submitted successfully! Tracking ID: ${appId}`);
+            setActiveTab('submissions');
+          }}
+        />
+      )}
 
       {/* MODAL 2: SCHOLARSHIP APPLICATION MODAL */}
       <ScholarshipApplicationModal

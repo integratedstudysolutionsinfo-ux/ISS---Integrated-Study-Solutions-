@@ -61,6 +61,8 @@ export function cleanCnicDigits(value: string): string {
 }
 
 export interface ApplicantRegistrationPayload {
+  admissionPathway?: 'cadet_college' | 'regular_coaching';
+  admissionType?: 'cadet_college' | 'regular_coaching';
   name: string;
   fatherName: string;
   motherName?: string;
@@ -201,7 +203,7 @@ export async function registerApplicantAndSubmitAdmission(
     throw new Error('Failed to resolve applicant authentication.');
   }
 
-  // 1.5. Upload base64 documents and images to Firebase Storage in parallel
+  // 1.5. Upload base64 documents and images to authenticated Cloudinary storage in parallel
   const storageFolder = uid || cleanCnic || 'applicant_' + Date.now();
   const [
     photoUrl,
@@ -256,8 +258,16 @@ export async function registerApplicantAndSubmitAdmission(
       role: 'applicant',
       applicantStatus: 'verification_pending',
       enrollmentStatus: 'applicant',
-      createdAt: serverTimestamp()
+      createdAt: serverTimestamp(),
+      admissionPathway: payload.admissionPathway || payload.admissionType || 'cadet_college',
+      admissionType: payload.admissionPathway || payload.admissionType || 'cadet_college'
     });
+  } else {
+    const existingProfile = existingUserDoc.data();
+    if (!existingProfile.admissionPathway && !existingProfile.admissionType) {
+      applicantProfileUpdate.admissionPathway = payload.admissionPathway || payload.admissionType || 'cadet_college';
+      applicantProfileUpdate.admissionType = applicantProfileUpdate.admissionPathway;
+    }
   }
 
   await setDoc(userRef, applicantProfileUpdate, { merge: true });
@@ -272,6 +282,8 @@ export async function registerApplicantAndSubmitAdmission(
 
   const applicationData: AdmissionApplication = {
     id: appRef.id,
+    admissionPathway: payload.admissionPathway || payload.admissionType || 'cadet_college',
+    admissionType: payload.admissionPathway || payload.admissionType || 'cadet_college',
     docketNumber: docketNumber,
     applicantUid: uid,
     fullName: payload.name.trim(),
@@ -344,7 +356,7 @@ export async function registerApplicantAndSubmitAdmission(
     medicalHistory: payload.medicalHistory || 'None',
     siblingInfo: payload.siblingInfo || '',
 
-    // Uploaded Documents (Storage URLs)
+    // Uploaded Documents (authenticated Cloudinary asset references)
     photoBase64: photoUrl,
     candidateCnicDoc: candidateCnicUrl,
     parentCnicDoc: parentCnicUrl,
@@ -980,7 +992,27 @@ export async function saveAdmissionDraft(
 
   const storageFolder = applicantUid || cleanCnic || 'draft_' + draftId;
 
-  // Upload any base64 documents to storage so we don't exceed Firestore 1MB doc size limit
+  // Keep draft pathway aligned with the applicant's immutable profile selection.
+  let draftPathway = payload.admissionPathway || payload.admissionType || 'cadet_college';
+  if (applicantUid) {
+    const profileRef = doc(db, 'users', applicantUid);
+    const profileSnap = await getDoc(profileRef);
+    if (profileSnap.exists()) {
+      const profile = profileSnap.data();
+      const savedPathway = profile.admissionPathway || profile.admissionType;
+      if (savedPathway === 'cadet_college' || savedPathway === 'regular_coaching') {
+        draftPathway = savedPathway;
+      } else {
+        await setDoc(profileRef, {
+          admissionPathway: draftPathway,
+          admissionType: draftPathway,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+      }
+    }
+  }
+
+  // Upload any base64 documents to Cloudinary so we don't exceed Firestore 1MB document size limit
   const [
     photoUrl,
     candidateCnicUrl,
@@ -1008,6 +1040,8 @@ export async function saveAdmissionDraft(
 
   const draftData: Record<string, any> = {
     id: draftId,
+    admissionPathway: draftPathway,
+    admissionType: draftPathway,
     status: 'draft',
     currentStep,
     updatedAt: serverTimestamp(),

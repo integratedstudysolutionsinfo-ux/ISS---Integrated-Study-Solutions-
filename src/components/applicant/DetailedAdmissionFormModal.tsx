@@ -411,8 +411,8 @@ export default function DetailedAdmissionFormModal({
       // Store only private Cloudinary metadata, never a public delivery URL.
       setter(serializeCloudinaryAsset(result));
     } catch (err: any) {
-      console.error(`Error uploading ${slotTitle}:`, err);
-      setFormError(err.message || `Failed to upload ${slotTitle}. Please check your internet connection.`);
+      // Avoid exposing provider diagnostics or document metadata in browser logs.
+      setFormError(err.message || `We could not securely upload ${slotTitle}. Please try again.`);
     } finally {
       setCompressingSlot(null);
       setUploadingSlots(prev => ({ ...prev, [slotKey]: false }));
@@ -515,10 +515,11 @@ export default function DetailedAdmissionFormModal({
     }
 
     if (step === 6) {
-      if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) { setFormError('The parent / guardian must read and accept the undertaking and enter their full name.'); return false; }
+      const isRegularCoaching = (userData?.admissionPathway || userData?.admissionType || 'cadet_college') === 'regular_coaching';
+      if (!isRegularCoaching && (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim())) { setFormError('The parent / guardian must read and accept the undertaking and enter their full name.'); return false; }
       const requiredIdentityDocs = [fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc];
       const identityUploading = ['fatherCnicFrontDoc','fatherCnicBackDoc','motherCnicFrontDoc','motherCnicBackDoc','studentBFormDoc'].some(key => uploadingSlots[key]);
-      if (requiredIdentityDocs.some(value => !value) || identityUploading) {
+      if (!isRegularCoaching && (requiredIdentityDocs.some(value => !value) || identityUploading)) {
         setFormError('Please upload all five mandatory identity documents: Father CNIC front and back, Mother CNIC front and back, and Student B-Form / CRC.');
         return false;
       }
@@ -613,7 +614,7 @@ export default function DetailedAdmissionFormModal({
         ...additionalDetails,
         message: applicantMessage.trim(),
 
-        // Required Documents (HTTPS Cloud Storage URLs)
+        // Required Documents (HTTPS secure storage URLs)
         photoBase64,
         candidateCnicDoc,
         parentCnicDoc,
@@ -1630,6 +1631,7 @@ export default function DetailedAdmissionFormModal({
                   </span>
                 </div>
 
+                  {(userData?.admissionPathway || userData?.admissionType || 'cadet_college') !== 'regular_coaching' && (
                   <div className="sm:col-span-2 rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
                     <div><h4 className="text-xs font-black text-slate-900">Mandatory Identity Documents <span className="text-rose-600">*</span></h4><p className="text-[11px] text-slate-600 mt-1">Upload each side as a separate clear image or PDF. All five documents are required to submit your admission application.</p></div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1637,7 +1639,9 @@ export default function DetailedAdmissionFormModal({
                         <DocumentUploadCard key={key} title={title} description="Required • Clear image or PDF • Maximum 10 MB" docValue={({fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc} as Record<string,string>)[key]} isUploading={uploadingSlots[key]} uploadProgress={uploadProgress[key]} onFileSelected={(e) => handleFileUpload(e, ({fatherCnicFrontDoc:setFatherCnicFrontDoc, fatherCnicBackDoc:setFatherCnicBackDoc, motherCnicFrontDoc:setMotherCnicFrontDoc, motherCnicBackDoc:setMotherCnicBackDoc, studentBFormDoc:setStudentBFormDoc} as Record<string,(v:string)=>void>)[key], key, label)} onRemove={() => ({fatherCnicFrontDoc:setFatherCnicFrontDoc, fatherCnicBackDoc:setFatherCnicBackDoc, motherCnicFrontDoc:setMotherCnicFrontDoc, motherCnicBackDoc:setMotherCnicBackDoc, studentBFormDoc:setStudentBFormDoc} as Record<string,(v:string)=>void>)[key]('')} onPreview={() => setPreviewModalDoc({title, url: ({fatherCnicFrontDoc, fatherCnicBackDoc, motherCnicFrontDoc, motherCnicBackDoc, studentBFormDoc} as Record<string,string>)[key]})} isRequired />
                       ))}
                     </div>
-                  </div>                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  </div>
+                  )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
 
                   {/* Doc 1: Passport Photo */}
                   <DocumentUploadCard
@@ -1654,37 +1658,9 @@ export default function DetailedAdmissionFormModal({
                     isPhoto
                   />
 
-                  {/* Doc 2: Candidate CNIC / B-Form */}
-                  <DocumentUploadCard
-                    title="2. Candidate CNIC / B-Form Scan (Optional)"
-                    description="Clear scan/photo of NADRA Smart Card or B-Form"
-                    docValue={candidateCnicDoc}
-                    isCompressing={compressingSlot === 'Candidate CNIC'}
-                    isUploading={uploadingSlots['candidateCnic']}
-                    uploadProgress={uploadProgress['candidateCnic']}
-                    onFileSelected={(e) => handleFileUpload(e, setCandidateCnicDoc, 'candidateCnic', 'Candidate CNIC')}
-                    onRemove={() => setCandidateCnicDoc('')}
-                    onPreview={() => setPreviewModalDoc({ title: 'Candidate CNIC / B-Form Document', url: candidateCnicDoc })}
-                    isRequired={false}
-                  />
-
-                  {/* Doc 3: Parent / Guardian CNIC */}
-                  <DocumentUploadCard
-                    title="3. Father / Guardian CNIC Scan (Optional)"
-                    description="Clear copy of Father or Guardian CNIC card"
-                    docValue={parentCnicDoc}
-                    isCompressing={compressingSlot === 'Parent CNIC'}
-                    isUploading={uploadingSlots['parentCnic']}
-                    uploadProgress={uploadProgress['parentCnic']}
-                    onFileSelected={(e) => handleFileUpload(e, setParentCnicDoc, 'parentCnic', 'Parent CNIC')}
-                    onRemove={() => setParentCnicDoc('')}
-                    onPreview={() => setPreviewModalDoc({ title: 'Father / Guardian CNIC', url: parentCnicDoc })}
-                    isRequired={false}
-                  />
-
                   {/* Doc 4: Last Exam DMC */}
                   <DocumentUploadCard
-                    title="4. Attested Matric / F.Sc DMC / Transcript (Optional)"
+                    title="2. Attested Matric / F.Sc DMC / Transcript (Optional)"
                     description="Attested marksheet, result card, or degree certificate"
                     docValue={lastExamDmcDoc}
                     isCompressing={compressingSlot === 'Last Exam DMC'}
@@ -1698,7 +1674,7 @@ export default function DetailedAdmissionFormModal({
 
                   {/* Doc 5: School Leaving Certificate */}
                   <DocumentUploadCard
-                    title="5. School Leaving / Character Certificate"
+                    title="3. School Leaving / Character Certificate"
                     description="Character certificate from previous school/college"
                     docValue={slcDoc}
                     isCompressing={compressingSlot === 'SLC'}
@@ -1712,7 +1688,7 @@ export default function DetailedAdmissionFormModal({
 
                   {/* Doc 6: Fee Challan Deposit Receipt */}
                   <DocumentUploadCard
-                    title="6. Bank Challan Deposit Receipt Scan"
+                    title="4. Bank Challan Deposit Receipt Scan"
                     description="Stamped deposit slip or online transfer receipt"
                     docValue={feeChallanDoc}
                     isCompressing={compressingSlot === 'Fee Challan'}
@@ -1726,7 +1702,7 @@ export default function DetailedAdmissionFormModal({
 
                   {/* Doc 7: NOC or Equivalence */}
                   <DocumentUploadCard
-                    title="7. NOC / Equivalence Certificate (Optional)"
+                    title="5. NOC / Equivalence Certificate (Optional)"
                     description="IBCC Equivalence (for O/A Levels) or Employer NOC"
                     docValue={nocEquivalenceDoc}
                     isCompressing={compressingSlot === 'NOC Equivalence'}
@@ -1862,7 +1838,7 @@ function DocumentUploadCard({
         {docValue && (
           <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1 shrink-0">
             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-            <span>Ready in Cloud</span>
+            <span>Ready</span>
           </span>
         )}
       </div>
@@ -1879,7 +1855,7 @@ function DocumentUploadCard({
                 Document Attached
               </span>
               <span className="text-[10px] text-emerald-700 font-semibold block">
-                Saved to Cloud Storage
+                Saved securely
               </span>
             </div>
           </div>
@@ -1920,7 +1896,7 @@ function DocumentUploadCard({
           <div className="flex justify-between text-xs font-bold text-blue-900">
             <span className="flex items-center gap-1.5">
               <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700" />
-              <span>Uploading directly to Cloud Storage...</span>
+              <span>Uploading securely...</span>
             </span>
             <span>{uploadProgress || 15}%</span>
           </div>

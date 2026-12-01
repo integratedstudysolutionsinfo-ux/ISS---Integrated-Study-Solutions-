@@ -80,7 +80,10 @@ async function requestUploadSignature(
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(result.error || 'The server could not authorize this upload.');
+    // Keep infrastructure/provider details out of applicant-facing messages.
+    if (response.status === 401) throw new Error('Your session has expired. Please sign in again.');
+    if (response.status === 403) throw new Error('Your account is not currently authorized to upload these documents. Please sign out and sign in again, then retry.');
+    throw new Error('We could not securely prepare this upload. Please try again in a moment.');
   }
   return result as SigningResponse;
 }

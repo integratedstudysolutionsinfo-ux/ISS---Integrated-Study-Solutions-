@@ -46,6 +46,21 @@ import {
   ChevronRight
 } from 'lucide-react';
 
+const REGULAR_COACHING_DEFAULT_PROGRAMS = [
+  ...Array.from({ length: 12 }, (_, index) => `School Tuition — Grade ${index + 1}`),
+  'Matric Science Coaching (Grades 9–10)',
+  'F.Sc Pre-Medical Coaching',
+  'F.Sc Pre-Engineering Coaching',
+  'MDCAT Preparation',
+  'KMUCAT Preparation',
+  'AFNS Preparation',
+  'IELTS Academic & General',
+  'TOEFL iBT Preparation',
+  'Duolingo English Test Preparation',
+  'Spoken English & Communication Skills',
+  'Other Coaching Programme'
+];
+
 export default function AdmissionForm() {
   const navigate = useNavigate();
   const { currentUser, userData } = useAuth();
@@ -71,6 +86,18 @@ export default function AdmissionForm() {
     shiftPreference: 'Morning' as 'Morning' | 'Evening' | 'Weekend',
     message: ''
   });
+
+  const isRegularCoachingApplicant = (userData?.admissionPathway || userData?.admissionType) === 'regular_coaching';
+  const regularCoachingFieldIds = ['name', 'fatherName', 'phone', 'email', 'previousSchool', 'program', 'shiftPreference', 'message'];
+  const visibleFormFields = isRegularCoachingApplicant ? formFields.filter(field => regularCoachingFieldIds.includes(field.id)) : formFields;
+  const programSelectOptions = isRegularCoachingApplicant
+    ? [
+        ...courses,
+        ...REGULAR_COACHING_DEFAULT_PROGRAMS
+          .filter(title => !courses.some(course => (course.title || course.name || '').trim().toLowerCase() === title.toLowerCase()))
+          .map((title, index) => ({ id: `regular-default-${index + 1}`, title, name: title, slug: `regular-default-${index + 1}`, category: 'Regular Coaching', duration: 'As per programme schedule', fee: 0, description: 'Regular Coaching programme' } as Course))
+      ]
+    : courses;
 
   // Dynamic / Custom Field Responses (including Yes/No choices)
   const [customValues, setCustomValues] = useState<Record<string, any>>({});
@@ -140,7 +167,7 @@ export default function AdmissionForm() {
           setCourses(list);
           const urlParams = new URLSearchParams(window.location.search);
           const requestedProgram = urlParams.get('program') || urlParams.get('course');
-          let matched = list[0];
+          let matched = isRegularCoachingApplicant ? undefined : list[0];
           if (requestedProgram) {
             const found = list.find(c => 
               (c.title && c.title.toLowerCase() === requestedProgram.toLowerCase()) ||
@@ -162,7 +189,7 @@ export default function AdmissionForm() {
             (cSnap) => {
               const cList = cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
               setCourses(cList);
-              if (cList.length > 0) {
+              if (cList.length > 0 && !isRegularCoachingApplicant) {
                 setFormData(prev => ({ 
                   ...prev, 
                   course: prev.course || cList[0]?.title || cList[0]?.name || '',
@@ -179,7 +206,13 @@ export default function AdmissionForm() {
       unsubPrograms();
       unsubCourses();
     };
-  }, []);
+  }, [isRegularCoachingApplicant]);
+
+  useEffect(() => {
+    if (isRegularCoachingApplicant) {
+      setFormData(prev => ({ ...prev, course: '', programId: '' }));
+    }
+  }, [isRegularCoachingApplicant]);
 
   // Direct-to-Cloud Upload Handler with client compression and real-time progress
   const handleDocUpload = async (
@@ -230,8 +263,10 @@ export default function AdmissionForm() {
       // Store private Cloudinary metadata only; the document is never made public.
       setUploadedDocs(prev => ({ ...prev, [slotId]: serializeCloudinaryAsset(asset) }));
     } catch (err: any) {
-      console.error("Direct-to-cloud upload error:", err);
-      setErrorMsg(err.message || `Failed to upload "${slotTitle}". Please check your internet connection.`);
+      // Do not log provider response details or document metadata in the browser console.
+      setErrorMsg(err.message || `We could not securely upload "${slotTitle}". Please try again.`);
+      // Reset the native input so the same file can be selected again.
+      e.target.value = '';
       // Rollback preview
       setPreviewUrls(prev => {
         const next = { ...prev };
@@ -294,7 +329,7 @@ export default function AdmissionForm() {
     }
 
     // Validate all required fields in the dynamically configured order
-    for (const field of formFields) {
+    for (const field of visibleFormFields) {
       if (field.required) {
         if (field.id === 'name' && !formData.name.trim()) {
           setErrorMsg(`"${field.label}" is required.`);
@@ -336,10 +371,10 @@ export default function AdmissionForm() {
       }
     }
 
-    if (additionalDetails.fatherUnavailable && (!additionalDetails.guardianName?.trim() || !(additionalDetails.guardianPhone?.trim() || additionalDetails.guardianWhatsApp?.trim()))) {
+    if (!isRegularCoachingApplicant && additionalDetails.fatherUnavailable && (!additionalDetails.guardianName?.trim() || !(additionalDetails.guardianPhone?.trim() || additionalDetails.guardianWhatsApp?.trim()))) {
       setErrorMsg('When father is unavailable, please provide the guardian name and a guardian contact or WhatsApp number.'); return;
     }
-    if (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim()) {
+    if (!isRegularCoachingApplicant && (!additionalDetails.parentUndertakingAccepted || !additionalDetails.parentUndertakingParentName?.trim())) {
       setErrorMsg('A parent / guardian must read and accept the undertaking and enter their full name.');
       return;
     }
@@ -351,8 +386,9 @@ export default function AdmissionForm() {
       setErrorMsg('Please upload your passport-size photograph on a plain white background before submitting. Female applicants may wear niqab in their photograph.');
       return;
     }
+    const requiresCadetIdentityDocs = (userData?.admissionPathway || userData?.admissionType || 'cadet_college') !== 'regular_coaching';
     const requiredIdentityDocs = ["fatherCnicFrontDoc","fatherCnicBackDoc","motherCnicFrontDoc","motherCnicBackDoc","studentBFormDoc"];
-    const missingIdentityDoc = requiredIdentityDocs.find(id => !uploadedDocs[id] || uploadingSlots[id]);
+    const missingIdentityDoc = requiresCadetIdentityDocs ? requiredIdentityDocs.find(id => !uploadedDocs[id] || uploadingSlots[id]) : undefined;
     if (missingIdentityDoc) {
       const labels: Record<string, string> = { fatherCnicFrontDoc: 'Father CNIC front side', fatherCnicBackDoc: 'Father CNIC back side', motherCnicFrontDoc: 'Mother CNIC front side', motherCnicBackDoc: 'Mother CNIC back side', studentBFormDoc: 'Student B-Form / CRC' };
       setErrorMsg(`Please upload the mandatory ${labels[missingIdentityDoc]}.`);
@@ -366,8 +402,13 @@ export default function AdmissionForm() {
       validateDocumentUrls(uploadedDocs, 'Admission Document');
 
       const rawPayload = {
+        admissionPathway: userData?.admissionPathway || userData?.admissionType || 'cadet_college',
+        admissionType: userData?.admissionPathway || userData?.admissionType || 'cadet_college',
         name: formData.name,
         fatherName: additionalDetails.fatherUnavailable ? '' : formData.fatherName,
+        previousSchool: customValues.previousSchool || additionalDetails.lastCurrentSchool || '',
+        lastCurrentSchool: customValues.previousSchool || additionalDetails.lastCurrentSchool || '',
+        lastCurrentClass: customValues.lastCurrentClass || additionalDetails.lastCurrentClass || '',
         ...additionalDetails,
         motherName: additionalDetails.motherName || customValues.motherName || '',
         guardianName: additionalDetails.guardianName || customValues.guardianName || '',
@@ -532,16 +573,16 @@ export default function AdmissionForm() {
             required={isRequired}
             value={formData.course}
             onChange={e => {
-              const selCourse = courses.find(c => (c.title || c.name) === e.target.value);
+              const selCourse = programSelectOptions.find(c => (c.title || c.name) === e.target.value);
               setFormData({ 
                 ...formData, 
                 course: e.target.value,
-                programId: selCourse?.id || ''
+                programId: selCourse?.id?.startsWith('regular-default-') ? '' : (selCourse?.id || '')
               });
             }}
             className="w-full px-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 text-xs font-semibold focus:outline-hidden focus:border-blue-900 focus:bg-white transition"
           >
-            {courses.map(c => {
+            {programSelectOptions.map(c => {
               const freqMeta = getPaymentFrequencyMeta(c.paymentFrequency);
               const feeStr = c.fee ? ` · PKR ${Number(c.fee).toLocaleString()} ${freqMeta.key !== 'total-course' ? freqMeta.suffix : '(Full Course)'}` : '';
               return (
@@ -793,16 +834,17 @@ export default function AdmissionForm() {
                 <span>1. Candidate Profile &amp; Form Particulars</span>
               </h4>
               <span className="text-[11px] font-bold text-slate-400">
-                {formFields.length} Form Fields
+                {visibleFormFields.length} Form Fields
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {formFields.map(field => renderField(field))}
+              {visibleFormFields.map(field => renderField(field))}
             </div>
           </div>
 
-          {/* Family details and parent undertaking are required on every admission form */}
+          {/* Cadet College applicants complete the extended family and parent undertaking section. */}
+          {!isRegularCoachingApplicant && (
           <AdmissionAdditionalDetailsSection
             value={additionalDetails}
             onChange={setAdditionalDetails}
@@ -812,6 +854,7 @@ export default function AdmissionForm() {
             permanentAddress={String(additionalDetails.permanentAddress || '')}
             currentAddress={String(additionalDetails.currentAddress || '')}
           />
+          )}
 
           {/* Section: Candidate Account Credentials (Only shown if unauthenticated) */}
           {!currentUser && (
@@ -902,6 +945,7 @@ export default function AdmissionForm() {
             </div>
 
 
+            {(userData?.admissionPathway || userData?.admissionType || 'cadet_college') !== 'regular_coaching' && (
             <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
               <div><h5 className="text-xs font-black text-slate-900">Mandatory Identity Documents <span className="text-rose-600">*</span></h5><p className="text-[11px] text-slate-600 mt-1">Upload clear front and back images separately. All five files are required before submission (JPG, PNG, WEBP or PDF; maximum 10 MB each).</p></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -915,9 +959,11 @@ export default function AdmissionForm() {
                 ))}
               </div>
             </div>
+            )}
+
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {docRequirements.filter(slot => slot.id !== 'photo').map((slot, index) => {
+              {docRequirements.filter(slot => !['photo', 'candidateCnicDoc', 'parentCnicDoc'].includes(slot.id)).map((slot, index) => {
                 const isUploaded = Boolean(uploadedDocs[slot.id]);
                 return (
                   <div 
@@ -956,7 +1002,7 @@ export default function AdmissionForm() {
                         ) : isUploaded ? (
                           <div className="flex flex-col items-center justify-center gap-2 text-emerald-700">
                             <CheckCircle2 className="w-8 h-8" />
-                            <span className="text-xs font-bold">Privately uploaded</span>
+                            <span className="text-xs font-bold">Uploaded securely</span>
                           </div>
                         ) : (
                           <div className="flex flex-col items-center justify-center text-slate-400 text-center p-2">
@@ -966,7 +1012,7 @@ export default function AdmissionForm() {
                         )}
                         {isUploaded && !uploadingSlots[slot.id] && (
                           <span className="absolute top-1.5 right-1.5 bg-emerald-600/90 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-md flex items-center gap-0.5 shadow-xs">
-                            <Check className="w-2.5 h-2.5" /> Cloud Stored
+                            <Check className="w-2.5 h-2.5" /> Securely stored
                           </span>
                         )}
                       </div>
@@ -977,7 +1023,7 @@ export default function AdmissionForm() {
                           <div className="flex justify-between text-[10px] font-bold text-blue-900">
                             <span className="flex items-center gap-1">
                               <Loader2 className="w-3 h-3 animate-spin text-blue-600" />
-                              <span>Uploading to Cloud...</span>
+                              <span>Uploading securely...</span>
                             </span>
                             <span>{uploadProgress[slot.id] || 15}%</span>
                           </div>

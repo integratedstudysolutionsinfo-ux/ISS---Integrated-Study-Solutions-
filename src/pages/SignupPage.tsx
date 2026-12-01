@@ -42,6 +42,7 @@ export default function SignupPage() {
   const redirectParam = searchParams.get('redirect') || '';
   const programId = searchParams.get('programId') || '';
   const testId = searchParams.get('testId') || '';
+  const [admissionPathway, setAdmissionPathway] = useState<'cadet_college' | 'regular_coaching'>(searchParams.get('pathway') === 'regular_coaching' ? 'regular_coaching' : 'cadet_college');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -201,8 +202,16 @@ export default function SignupPage() {
           role: 'applicant',
           applicantStatus: 'pending',
           enrollmentStatus: 'applicant',
-          createdAt: serverTimestamp()
+          createdAt: serverTimestamp(),
+          ...(intent === 'admission' ? { admissionPathway, admissionType: admissionPathway } : {})
         });
+      } else if (intent === 'admission' && existingDoc.data()?.role === 'applicant') {
+        // Existing applicants may choose a pathway only if their profile has none yet.
+        const existingPathway = existingDoc.data()?.admissionPathway || existingDoc.data()?.admissionType;
+        if (!existingPathway) {
+          profileUpdate.admissionPathway = admissionPathway;
+          profileUpdate.admissionType = admissionPathway;
+        }
       }
 
       await setDoc(userRef, profileUpdate, { merge: true });
@@ -380,6 +389,21 @@ export default function SignupPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            {intent === 'admission' && (
+              <section className="rounded-2xl border border-blue-200 bg-blue-50 p-4 space-y-3">
+                <div><h3 className="text-sm font-extrabold text-blue-950">Choose Your Admission Pathway</h3><p className="text-xs text-slate-600 mt-1">Your selection determines the admission form and required documents.</p></div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className={`flex items-start gap-3 rounded-xl border-2 p-3 cursor-pointer bg-white ${admissionPathway === 'cadet_college' ? 'border-blue-900 ring-2 ring-blue-100' : 'border-slate-200'}`}>
+                    <input type="radio" name="admissionPathway" checked={admissionPathway === 'cadet_college'} onChange={() => setAdmissionPathway('cadet_college')} className="mt-1" />
+                    <span><strong className="block text-xs text-slate-900">Cadet College Admission</strong><span className="block text-[11px] text-slate-600 mt-1">Detailed application with five mandatory identity documents.</span></span>
+                  </label>
+                  <label className={`flex items-start gap-3 rounded-xl border-2 p-3 cursor-pointer bg-white ${admissionPathway === 'regular_coaching' ? 'border-blue-900 ring-2 ring-blue-100' : 'border-slate-200'}`}>
+                    <input type="radio" name="admissionPathway" checked={admissionPathway === 'regular_coaching'} onChange={() => setAdmissionPathway('regular_coaching')} className="mt-1" />
+                    <span><strong className="block text-xs text-slate-900">Regular Coaching Classes</strong><span className="block text-[11px] text-slate-600 mt-1">Grades 1–12, MDCAT, KMUCAT, AFNS, IELTS, TOEFL, Duolingo and more. Only a passport-size photo is mandatory.</span></span>
+                  </label>
+                </div>
+              </section>
+            )}
             
             {/* Row 1: Name & Father's Name */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

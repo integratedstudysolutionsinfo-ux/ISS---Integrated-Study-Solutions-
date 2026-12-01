@@ -83,8 +83,27 @@ export default function ScholarshipApplicationModal({
     totalMarks: '1100',
 
     // Step 3: Category & Financial
-    scholarshipType: 'Merit' as 'Merit' | 'Need-Based' | 'Sports' | 'Special Talent',
-    householdIncome: 'PKR 35,000 - 60,000 / month',
+    scholarshipType: 'Need-Based' as 'Merit' | 'Need-Based' | 'Sports' | 'Special Talent',
+    householdIncome: '',
+    fatherOccupation: '',
+    fatherEmploymentStatus: '',
+    motherOccupation: '',
+    motherEmploymentStatus: '',
+    familySize: '',
+    earningMembers: '',
+    familyMembersDetails: '',
+    monthlyIncomeAmount: '',
+    monthlyExpenses: '',
+    dependentsCount: '',
+    siblingsInEducation: '',
+    housingStatus: '',
+    monthlyRent: '',
+    familyAssets: '',
+    outstandingDebts: '',
+    financialHardship: '',
+    existingFinancialSupport: '',
+    requestedScholarship: 'Full scholarship (100%)',
+    scholarshipDuration: 'Full academic session',
 
     // Step 4: Statement of Purpose
     reason: '',
@@ -276,8 +295,39 @@ export default function ScholarshipApplicationModal({
         setErrorMsg('Please select a scholarship category.');
         return false;
       }
-      if (!formData.householdIncome) {
-        setErrorMsg('Please specify your monthly household income bracket.');
+      const requiredFinancialFields: Array<[string, string]> = [
+        [formData.fatherOccupation, "Please provide your father's occupation."],
+        [formData.fatherEmploymentStatus, "Please select your father's employment status."],
+        [formData.motherOccupation, "Please provide your mother's occupation."],
+        [formData.motherEmploymentStatus, "Please select your mother's employment status."],
+        [formData.familySize, "Please enter the total number of family members."],
+        [formData.earningMembers, "Please enter the number of earning family members."],
+        [formData.dependentsCount, "Please enter the number of financial dependents."],
+        [formData.familyMembersDetails, "Please list the family members and what they do."],
+        [formData.monthlyIncomeAmount, "Please enter total monthly household income."],
+        [formData.monthlyExpenses, "Please enter estimated monthly household expenses."],
+        [formData.housingStatus, "Please select your housing arrangement."],
+        [formData.householdIncome, "Please select your monthly household income bracket."],
+        [formData.financialHardship, "Please explain your financial circumstances."]
+      ];
+      const missingFinancialField = requiredFinancialFields.find(([value]) => !String(value).trim());
+      if (missingFinancialField) {
+        setErrorMsg(missingFinancialField[1]);
+        return false;
+      }
+      const familyCount = Number(formData.familySize);
+      const earners = Number(formData.earningMembers);
+      const dependents = Number(formData.dependentsCount);
+      if (![familyCount, earners, dependents].every(Number.isInteger) || familyCount < 1 || earners < 0 || dependents < 0 || earners > familyCount || dependents > familyCount) {
+        setErrorMsg('Please enter valid household member counts. Earners and dependents cannot exceed total family members.');
+        return false;
+      }
+      if (Number(formData.monthlyIncomeAmount) < 0 || Number(formData.monthlyExpenses) < 0) {
+        setErrorMsg('Monthly income and expenses must be zero or greater.');
+        return false;
+      }
+      if (formData.housingStatus === 'Rented home' && !formData.monthlyRent.trim()) {
+        setErrorMsg('Please enter the monthly rent amount.');
         return false;
       }
     }
@@ -381,6 +431,25 @@ export default function ScholarshipApplicationModal({
           programAppliedFor: testTitle,
           scholarshipType: formData.scholarshipType,
           householdIncome: formData.householdIncome,
+          fatherOccupation: formData.fatherOccupation,
+          fatherEmploymentStatus: formData.fatherEmploymentStatus,
+          motherOccupation: formData.motherOccupation,
+          motherEmploymentStatus: formData.motherEmploymentStatus,
+          familySize: Number(formData.familySize),
+          earningMembers: Number(formData.earningMembers),
+          familyMembersDetails: formData.familyMembersDetails,
+          monthlyIncomeAmount: Number(formData.monthlyIncomeAmount),
+          monthlyExpenses: Number(formData.monthlyExpenses),
+          dependentsCount: Number(formData.dependentsCount),
+          siblingsInEducation: Number(formData.siblingsInEducation || 0),
+          housingStatus: formData.housingStatus,
+          monthlyRent: Number(formData.monthlyRent || 0),
+          familyAssets: formData.familyAssets,
+          outstandingDebts: formData.outstandingDebts,
+          financialHardship: formData.financialHardship,
+          existingFinancialSupport: formData.existingFinancialSupport,
+          requestedScholarship: formData.requestedScholarship,
+          scholarshipDuration: formData.scholarshipDuration,
           reason: formData.reason,
           achievements: formData.achievements,
           candidateCnicDoc: formData.candidateCnicDoc,
@@ -421,6 +490,25 @@ export default function ScholarshipApplicationModal({
         programAppliedFor: testTitle,
         scholarshipType: formData.scholarshipType,
         householdIncome: formData.householdIncome,
+        fatherOccupation: formData.fatherOccupation,
+        fatherEmploymentStatus: formData.fatherEmploymentStatus,
+        motherOccupation: formData.motherOccupation,
+        motherEmploymentStatus: formData.motherEmploymentStatus,
+        familySize: Number(formData.familySize),
+        earningMembers: Number(formData.earningMembers),
+        familyMembersDetails: formData.familyMembersDetails,
+        monthlyIncomeAmount: Number(formData.monthlyIncomeAmount),
+        monthlyExpenses: Number(formData.monthlyExpenses),
+        dependentsCount: Number(formData.dependentsCount),
+        siblingsInEducation: Number(formData.siblingsInEducation || 0),
+        housingStatus: formData.housingStatus,
+        monthlyRent: Number(formData.monthlyRent || 0),
+        familyAssets: formData.familyAssets,
+        outstandingDebts: formData.outstandingDebts,
+        financialHardship: formData.financialHardship,
+        existingFinancialSupport: formData.existingFinancialSupport,
+        requestedScholarship: formData.requestedScholarship,
+        scholarshipDuration: formData.scholarshipDuration,
         reason: formData.reason,
         achievements: formData.achievements,
         candidateCnicDoc: formData.candidateCnicDoc,
@@ -950,64 +1038,105 @@ export default function ScholarshipApplicationModal({
                 </div>
               )}
 
-              {/* STEP 3: CATEGORY & HOUSEHOLD FINANCIALS */}
+              {/* STEP 3: SCHOLARSHIP CATEGORY & DETAILED HOUSEHOLD FINANCIAL PROFILE */}
               {currentStep === 3 && (
-                <div className="space-y-4">
-                  <div className="border-b border-slate-100 pb-2">
+                <div className="space-y-5">
+                  <div className="border-b border-slate-100 pb-3">
                     <h4 className="font-bold text-slate-900 text-sm flex items-center gap-2">
-                      <DollarSign className="w-4 h-4 text-sky-600" />
-                      <span>Section 3: Scholarship Category & Household Income</span>
+                      <Building2 className="w-4 h-4 text-sky-600" />
+                      <span>Section 3: Scholarship Selection & Family Financial Assessment</span>
                     </h4>
-                    <p className="text-[11px] text-slate-500">
-                      Scholarships are classified to ensure equitable assessment.
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      This confidential information helps the Scholarship Committee assess financial need fairly. Provide accurate figures in Pakistani Rupees (PKR).
                     </p>
                   </div>
 
-                  <div className="space-y-3.5 text-xs">
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">
-                        Scholarship Category <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        name="scholarshipType"
-                        value={formData.scholarshipType}
-                        onChange={handleInputChange}
-                        className="w-full p-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-sky-500 bg-white"
-                      >
-                        <option value="Merit">Merit-Based (High Academic Distinction &amp; Test Score)</option>
-                        <option value="Need-Based">Need-Based (Deserving Students with Financial Constraints)</option>
-                        <option value="Sports">Sports / Athletics Excellence</option>
-                        <option value="Special Talent">Special Talent / Hafiz-e-Quran / Defense Martyrs Kin</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1">
-                        Monthly Household Income Bracket <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        name="householdIncome"
-                        value={formData.householdIncome}
-                        onChange={handleInputChange}
-                        className="w-full p-2.5 rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-sky-500 bg-white"
-                      >
-                        <option value="Under PKR 35,000 / month">Under PKR 35,000 / month</option>
-                        <option value="PKR 35,000 - 60,000 / month">PKR 35,000 - 60,000 / month</option>
-                        <option value="PKR 60,000 - 100,000 / month">PKR 60,000 - 100,000 / month</option>
-                        <option value="PKR 100,000 - 150,000 / month">PKR 100,000 - 150,000 / month</option>
-                        <option value="Above PKR 150,000 / month">Above PKR 150,000 / month</option>
-                      </select>
-                    </div>
-
-                    {targetTest && (
-                      <div className="p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs space-y-1">
-                        <div className="font-bold text-blue-950">Applied Assessment:</div>
-                        <div className="text-blue-800">{targetTest.title} ({targetTest.subject})</div>
-                        <div className="text-[11px] text-slate-500">
-                          Venue: {targetTest.examVenue || 'ISS Main Campus, Yousaf Plaza, Charsadda'}
-                        </div>
+                  <div className="rounded-2xl border border-sky-100 bg-sky-50/70 p-4 space-y-3">
+                    <div className="font-bold text-xs text-slate-900">Scholarship category</div>
+                    <select name="scholarshipType" value={formData.scholarshipType} onChange={handleInputChange}
+                      className="w-full p-3 rounded-xl border border-slate-200 bg-white text-xs focus:ring-2 focus:ring-sky-500">
+                      <option value="Need-Based">Need-Based Financial Assistance</option>
+                      <option value="Merit">Merit-Based Academic Scholarship</option>
+                      <option value="Sports">Sports / Athletics Excellence</option>
+                      <option value="Special Talent">Special Talent / Special Circumstances</option>
+                    </select>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">Scholarship coverage requested *</label>
+                        <select name="requestedScholarship" value={formData.requestedScholarship} onChange={handleInputChange}
+                          className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs">
+                          <option>Full scholarship (100%)</option><option>75% fee waiver</option><option>50% fee waiver</option><option>25% fee waiver</option><option>Any assistance considered by the committee</option>
+                        </select>
                       </div>
-                    )}
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1">Requested duration *</label>
+                        <select name="scholarshipDuration" value={formData.scholarshipDuration} onChange={handleInputChange}
+                          className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs">
+                          <option>Full academic session</option><option>One academic term</option><option>Until completion of course</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h5 className="text-xs font-extrabold uppercase tracking-wide text-slate-800">A. Parents' occupation & employment</h5>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div><label className="block font-bold text-slate-700 mb-1">Father's occupation / profession *</label>
+                        <input name="fatherOccupation" value={formData.fatherOccupation} onChange={handleInputChange} placeholder="e.g. Teacher, farmer, shopkeeper, labourer" className="w-full p-2.5 rounded-xl border border-slate-200" /></div>
+                      <div><label className="block font-bold text-slate-700 mb-1">Father's employment status *</label>
+                        <select name="fatherEmploymentStatus" value={formData.fatherEmploymentStatus} onChange={handleInputChange} className="w-full p-2.5 rounded-xl border border-slate-200 bg-white">
+                          <option value="">Select status</option><option>Government employee</option><option>Private employee</option><option>Self-employed / business</option><option>Daily wage / labour</option><option>Farmer</option><option>Retired / pensioner</option><option>Unemployed</option><option>Deceased</option><option>Other</option>
+                        </select></div>
+                      <div><label className="block font-bold text-slate-700 mb-1">Mother's occupation *</label>
+                        <input name="motherOccupation" value={formData.motherOccupation} onChange={handleInputChange} placeholder="e.g. Homemaker, teacher, nurse, business" className="w-full p-2.5 rounded-xl border border-slate-200" /></div>
+                      <div><label className="block font-bold text-slate-700 mb-1">Mother's employment status *</label>
+                        <select name="motherEmploymentStatus" value={formData.motherEmploymentStatus} onChange={handleInputChange} className="w-full p-2.5 rounded-xl border border-slate-200 bg-white">
+                          <option value="">Select status</option><option>Homemaker / unpaid care work</option><option>Government employee</option><option>Private employee</option><option>Self-employed / business</option><option>Daily wage / labour</option><option>Retired / pensioner</option><option>Unemployed / seeking work</option><option>Deceased</option><option>Other</option>
+                        </select></div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h5 className="text-xs font-extrabold uppercase tracking-wide text-slate-800">B. Household composition</h5>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div><label className="block font-bold text-slate-700 mb-1">Total family members *</label><input type="number" min="1" max="40" name="familySize" value={formData.familySize} onChange={handleInputChange} placeholder="e.g. 7" className="w-full p-2.5 rounded-xl border border-slate-200" /></div>
+                      <div><label className="block font-bold text-slate-700 mb-1">Earning family members *</label><input type="number" min="0" max="40" name="earningMembers" value={formData.earningMembers} onChange={handleInputChange} placeholder="e.g. 2" className="w-full p-2.5 rounded-xl border border-slate-200" /></div>
+                      <div><label className="block font-bold text-slate-700 mb-1">Financial dependents *</label><input type="number" min="0" max="40" name="dependentsCount" value={formData.dependentsCount} onChange={handleInputChange} placeholder="e.g. 5" className="w-full p-2.5 rounded-xl border border-slate-200" /></div>
+                    </div>
+                    <div><label className="block font-bold text-xs text-slate-700 mb-1">List each family member, relationship, occupation and whether they earn *</label>
+                      <textarea name="familyMembersDetails" rows={4} value={formData.familyMembersDetails} onChange={handleInputChange} placeholder={"Example:\n1. Father – shopkeeper – earns monthly\n2. Mother – homemaker – no income\n3. Brother – university student – dependent\n4. Sister – school student – dependent"} className="w-full p-3 rounded-xl border border-slate-200 text-xs leading-relaxed" /></div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div><label className="block font-bold text-slate-700 mb-1">Siblings currently studying</label><input type="number" min="0" name="siblingsInEducation" value={formData.siblingsInEducation} onChange={handleInputChange} placeholder="Number of siblings" className="w-full p-2.5 rounded-xl border border-slate-200" /></div>
+                      <div><label className="block font-bold text-slate-700 mb-1">Other sources of family support</label><input name="existingFinancialSupport" value={formData.existingFinancialSupport} onChange={handleInputChange} placeholder="e.g. relatives, pension, assistance or None" className="w-full p-2.5 rounded-xl border border-slate-200" /></div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h5 className="text-xs font-extrabold uppercase tracking-wide text-slate-800">C. Monthly household finances (PKR)</h5>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div><label className="block font-bold text-slate-700 mb-1">Total monthly household income *</label><input type="number" min="0" name="monthlyIncomeAmount" value={formData.monthlyIncomeAmount} onChange={handleInputChange} placeholder="Total income from all earners" className="w-full p-2.5 rounded-xl border border-slate-200" /></div>
+                      <div><label className="block font-bold text-slate-700 mb-1">Estimated monthly household expenses *</label><input type="number" min="0" name="monthlyExpenses" value={formData.monthlyExpenses} onChange={handleInputChange} placeholder="Food, utilities, transport, education etc." className="w-full p-2.5 rounded-xl border border-slate-200" /></div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div><label className="block font-bold text-slate-700 mb-1">Housing arrangement *</label>
+                        <select name="housingStatus" value={formData.housingStatus} onChange={handleInputChange} className="w-full p-2.5 rounded-xl border border-slate-200 bg-white">
+                          <option value="">Select housing</option><option>Owned home</option><option>Rented home</option><option>Living with relatives</option><option>Employer-provided accommodation</option><option>Other</option>
+                        </select></div>
+                      <div><label className="block font-bold text-slate-700 mb-1">Monthly rent (if applicable)</label><input type="number" min="0" name="monthlyRent" value={formData.monthlyRent} onChange={handleInputChange} placeholder="PKR" className="w-full p-2.5 rounded-xl border border-slate-200" /></div>
+                    </div>
+                    <div><label className="block font-bold text-xs text-slate-700 mb-1">Family assets / property / agricultural land (if any)</label><textarea name="familyAssets" rows={2} value={formData.familyAssets} onChange={handleInputChange} placeholder="Describe briefly or write None" className="w-full p-2.5 rounded-xl border border-slate-200 text-xs" /></div>
+                    <div><label className="block font-bold text-xs text-slate-700 mb-1">Loans, debts or outstanding financial obligations</label><textarea name="outstandingDebts" rows={2} value={formData.outstandingDebts} onChange={handleInputChange} placeholder="Mention approximate amount and monthly instalment, or None" className="w-full p-2.5 rounded-xl border border-slate-200 text-xs" /></div>
+                    <div><label className="block font-bold text-xs text-slate-700 mb-1">Monthly household income bracket *</label>
+                      <select name="householdIncome" value={formData.householdIncome} onChange={handleInputChange} className="w-full p-2.5 rounded-xl border border-slate-200 bg-white text-xs">
+                        <option value="">Select income bracket</option><option>Under PKR 35,000 / month</option><option>PKR 35,000 - 60,000 / month</option><option>PKR 60,001 - 100,000 / month</option><option>PKR 100,001 - 150,000 / month</option><option>Above PKR 150,000 / month</option>
+                      </select></div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <h5 className="text-xs font-extrabold uppercase tracking-wide text-slate-800">D. Financial circumstances</h5>
+                    <label className="block font-bold text-xs text-slate-700">Explain the circumstances that make financial assistance necessary *</label>
+                    <textarea name="financialHardship" rows={4} value={formData.financialHardship} onChange={handleInputChange} placeholder="Describe any unemployment, single-income household, medical expenses, loss of income, multiple students in education, disability-related costs, debt or other circumstances. Include relevant dates and approximate amounts where possible." className="w-full p-3 rounded-xl border border-slate-200 text-xs leading-relaxed" />
+                    <p className="text-[10px] text-slate-500">Please disclose only information relevant to assessing your request. Supporting income evidence may be provided in the document section.</p>
                   </div>
                 </div>
               )}

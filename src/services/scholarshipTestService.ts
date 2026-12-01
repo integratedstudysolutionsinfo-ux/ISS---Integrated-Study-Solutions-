@@ -67,6 +67,25 @@ export interface ScholarshipRegistration {
   programAppliedFor?: string;
   scholarshipType?: 'Merit' | 'Need-Based' | 'Sports' | 'Special Talent';
   householdIncome?: string;
+  fatherOccupation?: string;
+  fatherEmploymentStatus?: string;
+  motherOccupation?: string;
+  motherEmploymentStatus?: string;
+  familySize?: number;
+  earningMembers?: number;
+  familyMembersDetails?: string;
+  monthlyIncomeAmount?: number;
+  monthlyExpenses?: number;
+  dependentsCount?: number;
+  siblingsInEducation?: number;
+  housingStatus?: string;
+  monthlyRent?: number;
+  familyAssets?: string;
+  outstandingDebts?: string;
+  financialHardship?: string;
+  existingFinancialSupport?: string;
+  requestedScholarship?: string;
+  scholarshipDuration?: string;
   reason?: string;
   achievements?: string;
   // Specific 3/4 Verification Documents

@@ -22,6 +22,8 @@ export interface UserData {
   role: 'applicant' | 'student' | 'teacher' | 'admin';
   displayName: string;
   fullName?: string;
+  admissionPathway?: 'cadet_college' | 'regular_coaching';
+  admissionType?: 'cadet_college' | 'regular_coaching';
   photoBase64?: string;
   createdAt: any;
   fatherName?: string;
@@ -77,7 +79,10 @@ async function resolveAndHealUserRole(
           email: user.email || data.email || '',
           role: role as 'admin' | 'teacher' | 'student' | 'applicant',
           displayName: data.displayName || data.fullName || data.name || user.displayName || 'ISS User',
+          photoBase64: data.photoBase64,
           createdAt: data.createdAt || new Date(),
+          admissionPathway: data.admissionPathway || data.admissionType,
+          admissionType: data.admissionType || data.admissionPathway,
           fatherName: data.fatherName,
           cnic: data.cnic,
           dob: data.dob,

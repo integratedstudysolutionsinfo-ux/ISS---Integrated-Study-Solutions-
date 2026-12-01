@@ -44,6 +44,9 @@ beforeEach(async () => {
     await setDoc(doc(db, 'users/admin-a'), {
       uid: 'admin-a', role: 'admin', status: 'active'
     });
+    await setDoc(doc(db, 'users/admin-legacy'), {
+      uid: 'admin-legacy', role: 'admin'
+    });
 
     await setDoc(doc(db, 'students/student-a'), {
       uid: 'student-a', courseIds: ['course-a']
@@ -253,5 +256,100 @@ test('authenticated applicants can create only registrations linked to their UID
     status: 'pending',
     isRollNumberPublished: false,
     rollNumber: ''
+  }));
+});
+
+
+test('legacy administrators without a status field can manage program catalogue records', async () => {
+  const adminDb = testEnv.authenticatedContext('admin-legacy').firestore();
+  await assertSucceeds(setDoc(doc(adminDb, 'program_categories/category-a'), {
+    name: 'Test Preparation'
+  }));
+  await assertSucceeds(setDoc(doc(adminDb, 'programs/program-a'), {
+    title: 'MDCAT Preparation'
+  }));
+
+  const applicantDb = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertFails(setDoc(doc(applicantDb, 'program_categories/forbidden'), {
+    name: 'Injected category'
+  }));
+  await assertFails(setDoc(doc(applicantDb, 'programs/forbidden'), {
+    title: 'Injected programme'
+  }));
+});
+
+test('applicant can select an admission pathway once, but cannot switch it later', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(updateDoc(doc(db, 'users/applicant-a'), {
+    admissionPathway: 'regular_coaching',
+    admissionType: 'regular_coaching'
+  }));
+  await assertFails(updateDoc(doc(db, 'users/applicant-a'), {
+    admissionPathway: 'cadet_college',
+    admissionType: 'cadet_college'
+  }));
+});
+
+test('Regular Coaching submission requires only a passport photograph', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(updateDoc(doc(db, 'users/applicant-a'), {
+    admissionPathway: 'regular_coaching',
+    admissionType: 'regular_coaching'
+  }));
+  await assertSucceeds(setDoc(doc(db, 'admission_applications/regular-coaching'), {
+    applicantUid: 'applicant-a',
+    status: 'verification_pending',
+    fullName: 'Regular Applicant',
+    email: 'regular@example.com',
+    course: 'IELTS Preparation',
+    admissionPathway: 'regular_coaching',
+    admissionType: 'regular_coaching',
+    photoBase64: 'cloudinary-private-asset'
+  }));
+});
+
+test('Cadet College submission is rejected unless all five identity documents are attached', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(updateDoc(doc(db, 'users/applicant-a'), {
+    admissionPathway: 'cadet_college',
+    admissionType: 'cadet_college'
+  }));
+  const base = {
+    applicantUid: 'applicant-a',
+    status: 'verification_pending',
+    fullName: 'Cadet Applicant',
+    email: 'cadet@example.com',
+    course: 'Cadet College Entry Preparation',
+    admissionPathway: 'cadet_college',
+    admissionType: 'cadet_college',
+    photoBase64: 'cloudinary-private-photo'
+  };
+  await assertFails(setDoc(doc(db, 'admission_applications/cadet-missing-docs'), base));
+  await assertSucceeds(setDoc(doc(db, 'admission_applications/cadet-complete'), {
+    ...base,
+    fatherCnicFrontDoc: 'cloudinary-father-front',
+    fatherCnicBackDoc: 'cloudinary-father-back',
+    motherCnicFrontDoc: 'cloudinary-mother-front',
+    motherCnicBackDoc: 'cloudinary-mother-back',
+    studentBFormDoc: 'cloudinary-student-bform'
+  }));
+});
+
+
+test('applicant cannot submit an application for a pathway different from their profile', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertSucceeds(updateDoc(doc(db, 'users/applicant-a'), {
+    admissionPathway: 'cadet_college',
+    admissionType: 'cadet_college'
+  }));
+  await assertFails(setDoc(doc(db, 'admission_applications/pathway-mismatch'), {
+    applicantUid: 'applicant-a',
+    status: 'verification_pending',
+    fullName: 'Applicant A',
+    email: 'applicant@example.com',
+    course: 'IELTS Preparation',
+    admissionPathway: 'regular_coaching',
+    admissionType: 'regular_coaching',
+    photoBase64: 'cloudinary-photo'
   }));
 });
