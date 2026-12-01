@@ -186,7 +186,7 @@ export default function AdmissionForm() {
           shiftPreference: formData.shiftPreference, message: formData.message,
           ...additionalDetails,
           admissionPathway: (isRegularCoachingApplicant ? 'regular_coaching' : 'cadet_college') as 'regular_coaching' | 'cadet_college',
-          admissionType: (isRegularCoachingApplicant ? 'regular_coaching' : 'cadet_college') as const,
+          admissionType: (isRegularCoachingApplicant ? 'regular_coaching' : 'cadet_college') as 'regular_coaching' | 'cadet_college',
           customFields: customValues, dynamicDocuments: uploadedDocs,
           photoBase64: uploadedDocs.photo || '', candidateCnicDoc: uploadedDocs.candidateCnicDoc || '',
           parentCnicDoc: uploadedDocs.parentCnicDoc || '', lastExamDmcDoc: uploadedDocs.lastExamDmcDoc || '',
