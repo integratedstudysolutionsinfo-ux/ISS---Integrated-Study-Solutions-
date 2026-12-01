@@ -469,9 +469,18 @@ service cloud.firestore {
         );
     }
 
+    function isWorkspaceCloudinaryAsset(value) {
+      return signedIn() &&
+        value is string &&
+        value.size() <= 8192 &&
+        value.matches('^\\\\{"provider":"cloudinary".*"publicId":"iss/private/' +
+          request.auth.uid + '/.*"ownerUid":"' + request.auth.uid +
+          '".*"deliveryType":"authenticated".*');
+    }
+
     function validOptionalApplicationAsset(data, field) {
       return data.get(field, '') == '' ||
-        isCloudinaryAssetForApplicant(data.get(field, ''));
+        isWorkspaceCloudinaryAsset(data.get(field, ''));
     }
 
     function validApplicationDocuments(data) {
@@ -487,15 +496,33 @@ service cloud.firestore {
           'applicantIdentity', 'academicResults', 'incomeProof', 'feeReceipt',
           'specialCertificate', 'signedUndertaking'
         ]) &&
-        // Only optional upload slots need checking here. Required slots are
-        // validated for each form type at submission time below.
+        validOptionalApplicationAsset(data, 'studentIdentity') &&
+        validOptionalApplicationAsset(data, 'fatherCnicFront') &&
+        validOptionalApplicationAsset(data, 'fatherCnicBack') &&
+        validOptionalApplicationAsset(data, 'motherCnicFront') &&
+        validOptionalApplicationAsset(data, 'motherCnicBack') &&
+        validOptionalApplicationAsset(data, 'academicResult') &&
+        validOptionalApplicationAsset(data, 'schoolLeaving') &&
+        validOptionalApplicationAsset(data, 'characterCertificate') &&
         validOptionalApplicationAsset(data, 'medicalFitness') &&
+        validOptionalApplicationAsset(data, 'profilePhoto') &&
         validOptionalApplicationAsset(data, 'registrationFee') &&
+        validOptionalApplicationAsset(data, 'guardianCnic') &&
+        validOptionalApplicationAsset(data, 'resultCard') &&
+        validOptionalApplicationAsset(data, 'undertaking') &&
+        validOptionalApplicationAsset(data, 'candidateIdentity') &&
+        validOptionalApplicationAsset(data, 'hsscMarks') &&
+        validOptionalApplicationAsset(data, 'domicile') &&
+        validOptionalApplicationAsset(data, 'identityScan') &&
+        validOptionalApplicationAsset(data, 'profilePhotos') &&
         validOptionalApplicationAsset(data, 'guardianConsent') &&
         validOptionalApplicationAsset(data, 'previousTrf') &&
+        validOptionalApplicationAsset(data, 'applicantIdentity') &&
+        validOptionalApplicationAsset(data, 'academicResults') &&
         validOptionalApplicationAsset(data, 'incomeProof') &&
         validOptionalApplicationAsset(data, 'feeReceipt') &&
-        validOptionalApplicationAsset(data, 'specialCertificate');
+        validOptionalApplicationAsset(data, 'specialCertificate') &&
+        validOptionalApplicationAsset(data, 'signedUndertaking');
     }
 
     function validApplicationSubmission(data) {
@@ -508,47 +535,21 @@ service cloud.firestore {
                 'studentIdentity', 'fatherCnicFront', 'fatherCnicBack',
                 'motherCnicFront', 'motherCnicBack', 'academicResult',
                 'schoolLeaving', 'characterCertificate', 'profilePhoto'
-              ]) &&
-              isCloudinaryAssetForApplicant(data.documents.studentIdentity) &&
-              isCloudinaryAssetForApplicant(data.documents.fatherCnicFront) &&
-              isCloudinaryAssetForApplicant(data.documents.fatherCnicBack) &&
-              isCloudinaryAssetForApplicant(data.documents.motherCnicFront) &&
-              isCloudinaryAssetForApplicant(data.documents.motherCnicBack) &&
-              isCloudinaryAssetForApplicant(data.documents.academicResult) &&
-              isCloudinaryAssetForApplicant(data.documents.schoolLeaving) &&
-              isCloudinaryAssetForApplicant(data.documents.characterCertificate) &&
-              isCloudinaryAssetForApplicant(data.documents.profilePhoto)) ||
+              ])) ||
             (data.applicationKind == 'regular_coaching' &&
               data.documents.keys().hasAll([
                 'studentIdentity', 'guardianCnic', 'resultCard', 'profilePhoto', 'undertaking'
-              ]) &&
-              isCloudinaryAssetForApplicant(data.documents.studentIdentity) &&
-              isCloudinaryAssetForApplicant(data.documents.guardianCnic) &&
-              isCloudinaryAssetForApplicant(data.documents.resultCard) &&
-              isCloudinaryAssetForApplicant(data.documents.profilePhoto) &&
-              isCloudinaryAssetForApplicant(data.documents.undertaking)) ||
+              ])) ||
             (data.applicationKind == 'competitive_exam' &&
               data.documents.keys().hasAll([
                 'candidateIdentity', 'guardianCnic', 'hsscMarks', 'domicile', 'profilePhoto'
-              ]) &&
-              isCloudinaryAssetForApplicant(data.documents.candidateIdentity) &&
-              isCloudinaryAssetForApplicant(data.documents.guardianCnic) &&
-              isCloudinaryAssetForApplicant(data.documents.hsscMarks) &&
-              isCloudinaryAssetForApplicant(data.documents.domicile) &&
-              isCloudinaryAssetForApplicant(data.documents.profilePhoto)) ||
+              ])) ||
             (data.applicationKind == 'english_language' &&
-              data.documents.keys().hasAll(['identityScan', 'profilePhotos']) &&
-              isCloudinaryAssetForApplicant(data.documents.identityScan) &&
-              isCloudinaryAssetForApplicant(data.documents.profilePhotos)) ||
+              data.documents.keys().hasAll(['identityScan', 'profilePhotos'])) ||
             (data.applicationKind == 'scholarship' &&
               data.documents.keys().hasAll([
                 'applicantIdentity', 'guardianCnic', 'academicResults', 'profilePhoto', 'signedUndertaking'
-              ]) &&
-              isCloudinaryAssetForApplicant(data.documents.applicantIdentity) &&
-              isCloudinaryAssetForApplicant(data.documents.guardianCnic) &&
-              isCloudinaryAssetForApplicant(data.documents.academicResults) &&
-              isCloudinaryAssetForApplicant(data.documents.profilePhoto) &&
-              isCloudinaryAssetForApplicant(data.documents.signedUndertaking))
+              ]))
           )
         );
     }
