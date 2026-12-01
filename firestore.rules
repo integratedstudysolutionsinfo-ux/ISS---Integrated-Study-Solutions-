@@ -476,6 +476,7 @@ service cloud.firestore {
 
     function validApplicationDocuments(data) {
       return data is map &&
+        data.size() <= 30 &&
         data.keys().hasOnly([
           'studentIdentity', 'fatherCnicFront', 'fatherCnicBack',
           'motherCnicFront', 'motherCnicBack', 'academicResult',
@@ -486,33 +487,15 @@ service cloud.firestore {
           'applicantIdentity', 'academicResults', 'incomeProof', 'feeReceipt',
           'specialCertificate', 'signedUndertaking'
         ]) &&
-        validOptionalApplicationAsset(data, 'studentIdentity') &&
-        validOptionalApplicationAsset(data, 'fatherCnicFront') &&
-        validOptionalApplicationAsset(data, 'fatherCnicBack') &&
-        validOptionalApplicationAsset(data, 'motherCnicFront') &&
-        validOptionalApplicationAsset(data, 'motherCnicBack') &&
-        validOptionalApplicationAsset(data, 'academicResult') &&
-        validOptionalApplicationAsset(data, 'schoolLeaving') &&
-        validOptionalApplicationAsset(data, 'characterCertificate') &&
+        // Only optional upload slots need checking here. Required slots are
+        // validated for each form type at submission time below.
         validOptionalApplicationAsset(data, 'medicalFitness') &&
-        validOptionalApplicationAsset(data, 'profilePhoto') &&
         validOptionalApplicationAsset(data, 'registrationFee') &&
-        validOptionalApplicationAsset(data, 'guardianCnic') &&
-        validOptionalApplicationAsset(data, 'resultCard') &&
-        validOptionalApplicationAsset(data, 'undertaking') &&
-        validOptionalApplicationAsset(data, 'candidateIdentity') &&
-        validOptionalApplicationAsset(data, 'hsscMarks') &&
-        validOptionalApplicationAsset(data, 'domicile') &&
-        validOptionalApplicationAsset(data, 'identityScan') &&
-        validOptionalApplicationAsset(data, 'profilePhotos') &&
         validOptionalApplicationAsset(data, 'guardianConsent') &&
         validOptionalApplicationAsset(data, 'previousTrf') &&
-        validOptionalApplicationAsset(data, 'applicantIdentity') &&
-        validOptionalApplicationAsset(data, 'academicResults') &&
         validOptionalApplicationAsset(data, 'incomeProof') &&
         validOptionalApplicationAsset(data, 'feeReceipt') &&
-        validOptionalApplicationAsset(data, 'specialCertificate') &&
-        validOptionalApplicationAsset(data, 'signedUndertaking');
+        validOptionalApplicationAsset(data, 'specialCertificate');
     }
 
     function validApplicationSubmission(data) {
