@@ -343,8 +343,15 @@ service cloud.firestore {
           'feeAmount', 'medicalHistory', 'siblingInfo', 'photoBase64',
           'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc',
           'feeChallanDoc', 'nocEquivalenceDoc', 'message', 'customFields',
-          'dynamicDocuments', 'status', 'submittedAt', 'createdAt', 'updatedAt',
-          'currentStep'
+          'dynamicDocuments', 'fatherUnavailable', 'fatherContact', 'fatherWhatsApp',
+          'motherContact', 'motherWhatsApp', 'guardianWhatsApp', 'lastCurrentSchool',
+          'lastCurrentClass', 'lastExamPercentage', 'englishProficiency',
+          'socialMediaAccounts', 'hobbies', 'allergies', 'medicalCondition',
+          'parentUndertakingAccepted', 'parentUndertakingParentName',
+          'parentUndertakingDate', 'parentUndertakingAcceptedAt',
+          'landline', 'bloodGroup', 'sameAddress', 'lastExamPassed',
+          'obtainedMarks', 'totalMarks', 'passingYear', 'boardUniversity', 'group',
+          'status', 'submittedAt', 'createdAt', 'updatedAt', 'currentStep'
         ]) &&
         (
           (request.resource.data.status == 'draft' &&
@@ -382,8 +389,15 @@ service cloud.firestore {
               'feeBankName', 'feeDepositDate', 'feeAmount', 'medicalHistory', 'siblingInfo',
               'photoBase64', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc',
               'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc', 'message', 'customFields',
-              'dynamicDocuments', 'status', 'submittedAt', 'createdAt', 'updatedAt',
-              'currentStep'
+              'dynamicDocuments', 'fatherUnavailable', 'fatherContact', 'fatherWhatsApp',
+              'motherContact', 'motherWhatsApp', 'guardianWhatsApp', 'lastCurrentSchool',
+              'lastCurrentClass', 'lastExamPercentage', 'englishProficiency',
+              'socialMediaAccounts', 'hobbies', 'allergies', 'medicalCondition',
+              'parentUndertakingAccepted', 'parentUndertakingParentName',
+              'parentUndertakingDate', 'parentUndertakingAcceptedAt',
+              'landline', 'bloodGroup', 'sameAddress', 'lastExamPassed',
+              'obtainedMarks', 'totalMarks', 'passingYear', 'boardUniversity', 'group',
+              'status', 'submittedAt', 'createdAt', 'updatedAt', 'currentStep'
             ])) ||
           (resource.data.status == 'provision' &&
             request.resource.data.status == 'verification_pending' &&
