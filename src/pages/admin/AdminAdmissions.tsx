@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { collection, onSnapshot, doc, updateDoc, getDoc, query, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc, getDoc, query, orderBy, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../firebase';
 import DataTable from '../../components/DataTable';
 import ReviewApplicationModal from '../../components/admin/ReviewApplicationModal';
@@ -13,6 +13,8 @@ import { matchesDocketSearch } from '../../utils/docketIdFormatter';
 
 export default function AdminAdmissions() {
   const [applications, setApplications] = useState<any[]>([]);
+  const [workspaceApplications, setWorkspaceApplications] = useState<any[]>([]);
+  const [workspaceDetail, setWorkspaceDetail] = useState<any | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [pathwayFilter, setPathwayFilter] = useState<'all' | 'cadet_college' | 'regular_coaching'>('all');
@@ -53,6 +55,32 @@ export default function AdminAdmissions() {
 
     return () => unsub();
   }, []);
+
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, 'applications'), snapshot => {
+      const records = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
+      records.sort((a: any, b: any) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
+      setWorkspaceApplications(records);
+    }, error => {
+      console.error('Error loading five-pathway applications:', error);
+      setToast({ type: 'error', text: 'Could not load the new application queue. Check Firestore permissions.' });
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const updateWorkspaceStatus = async (record: any, status: string) => {
+    try {
+      await updateDoc(doc(db, 'applications', record.id), {
+        status,
+        reviewedAt: serverTimestamp(),
+      });
+      setToast({ type: 'success', text: 'Application status updated.' });
+      setWorkspaceDetail(null);
+    } catch (error) {
+      console.error('Application status update failed:', error);
+      setToast({ type: 'error', text: 'Unable to update this application status.' });
+    }
+  };
 
   const handleReject = async (appId: string, reason: string) => {
     try {
@@ -332,6 +360,17 @@ export default function AdminAdmissions() {
         searchPlaceholder="Search by Docket ID, name, or CNIC..."
         pageSize={8}
       />
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-100 px-5 py-4"><h2 className="text-base font-extrabold text-slate-900">New Application Workspace</h2><p className="mt-1 text-xs text-slate-500">Cadet College, Regular Coaching, Competitive Exams, English Language and Scholarship applications.</p></div>
+        {workspaceApplications.length===0?<p className="p-6 text-xs text-slate-500">No applications have been submitted through the new forms yet.</p>:<div className="divide-y divide-slate-100">{workspaceApplications.map(record=>{
+          const kindLabel=record.applicationKind?.replaceAll('_',' ')||'Application';
+          const applicantName=record.fields?.fullName||record.fields?.studentName||'Applicant';
+          return <div key={record.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-bold capitalize text-slate-900">{record.title||kindLabel}</p><p className="mt-1 text-xs text-slate-600">{applicantName} · {record.applicantUid}</p><p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{record.status||'draft'}</p></div><div className="flex gap-2"><button onClick={()=>setWorkspaceDetail(record)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">View details</button>{record.status!=='approved'&&record.status!=='rejected'&&<button onClick={()=>updateWorkspaceStatus(record,'approved')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600">Approve</button>}{record.status!=='rejected'&&<button onClick={()=>updateWorkspaceStatus(record,'rejected')} className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100">Reject</button>}</div></div>;
+        })}</div>}
+      </section>
+
+      {workspaceDetail&&<div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-3"><div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-extrabold text-slate-900">{workspaceDetail.title}</h3><p className="mt-1 text-xs text-slate-500">Applicant UID: {workspaceDetail.applicantUid}</p></div><button onClick={()=>setWorkspaceDetail(null)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold">Close</button></div><div className="mt-5 space-y-4"><section><h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500">Submitted information</h4><div className="grid gap-2 sm:grid-cols-2">{Object.entries(workspaceDetail.fields||{}).map(([key,value])=><div key={key} className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase text-slate-500">{key.replaceAll(/([A-Z])/g,' $1')}</p><p className="mt-1 break-words text-xs text-slate-800">{typeof value==='object'?JSON.stringify(value):String(value??'—')}</p></div>)}</div></section><section><h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500">Documents</h4><div className="space-y-2">{Object.entries(workspaceDetail.documents||{}).map(([key,value])=><div key={key} className="flex items-center justify-between rounded-lg border border-slate-200 p-3"><span className="text-xs font-semibold text-slate-700">{key}</span><span className="text-[10px] text-emerald-700">{String(value).startsWith('{')?'Secure Cloudinary file reference':'Uploaded'}</span></div>)}</div></section></div><div className="mt-5 flex flex-wrap justify-end gap-2"><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'under_review')} className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-900">Mark Under Review</button><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'approved')} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white">Approve</button><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'rejected')} className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white">Reject</button></div></div></div>}
 
       {/* Review Modal */}
       {reviewApp && (
