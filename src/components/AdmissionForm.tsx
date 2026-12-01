@@ -797,7 +797,7 @@ export default function AdmissionForm() {
 
   const personalFieldIds = ['name', 'fatherName', 'cnic', 'dob', 'gender', 'phone', 'email', 'religion', 'nationality', 'domicile'];
   const academicFieldIds = ['previousSchool', 'lastClassPassed', 'lastPassingYear', 'program', 'shiftPreference'];
-  const familyFieldIds = ['motherName', 'guardianName'];
+  const familyFieldIds = ['motherName', 'guardianName', 'emergencyContact'];
   const personalFields = formFields.filter(field => personalFieldIds.includes(field.id));
   const academicFields = formFields.filter(field => academicFieldIds.includes(field.id));
   const familyCustomFields = formFields.filter(field => !personalFieldIds.includes(field.id) && !academicFieldIds.includes(field.id) && !familyFieldIds.includes(field.id));
