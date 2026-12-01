@@ -130,7 +130,7 @@ function ScrollToTop() {
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <ScrollToTop />
         <ErrorBoundary>
           <Suspense fallback={<LoadingScreen />}>
