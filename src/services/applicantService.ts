@@ -99,6 +99,14 @@ export interface ApplicantRegistrationPayload {
   previousSchool?: string;
   lastClassPassed?: string;
   lastPassingYear?: string;
+  lastExamPassed?: string;
+  obtainedMarks?: number | string;
+  totalMarks?: number | string;
+  passingYear?: string;
+  boardUniversity?: string;
+  group?: string;
+  bloodGroup?: string;
+  sameAddress?: boolean;
   academicRecords?: Array<{
     exam: string;
     boardUniversity: string;
@@ -1128,6 +1136,7 @@ export function subscribeToApplicantDrafts(
     callback(list);
   }, (err) => {
     console.warn("Drafts subscription warning:", err);
+    callback([]);
   });
 
   return () => {
