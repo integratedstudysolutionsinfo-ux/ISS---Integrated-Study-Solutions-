@@ -420,8 +420,11 @@ export default function AdmissionForm() {
       const rawPayload = {
         name: formData.name,
         fatherName: additionalDetails.fatherUnavailable ? '' : formData.fatherName,
-        ...additionalDetails,
-        motherName: additionalDetails.motherName || customValues.motherName || '',
+        ...{
+          ...additionalDetails,
+          motherName: additionalDetails.motherName || customValues.motherName || '',
+          guardianName: additionalDetails.guardianName || customValues.guardianName || ''
+        },
         cnic: formData.cnic,
         dob: formData.dob,
         phone: formData.phone,
@@ -434,10 +437,6 @@ export default function AdmissionForm() {
         previousSchool: customValues.previousSchool || additionalDetails.lastCurrentSchool || '',
         lastClassPassed: customValues.lastClassPassed || additionalDetails.lastCurrentClass || '',
         lastPassingYear: customValues.lastPassingYear || '',
-        guardianName: additionalDetails.guardianName || customValues.guardianName || '',
-        emergencyContactName: additionalDetails.emergencyContactName || '',
-        emergencyContactRelation: additionalDetails.emergencyContactRelation || '',
-        emergencyContactPhone: additionalDetails.emergencyContactPhone || '',
         course: formData.course,
         programId: formData.programId,
         shiftPreference: formData.shiftPreference,
