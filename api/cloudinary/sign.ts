@@ -127,10 +127,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Request failed.';
-    if (/token|credential|expired|revoked/i.test(message)) {
+    if (/token.*(expired|revoked|invalid)|id token/i.test(message)) {
       return reply(res, 401, { error: 'Your session has expired. Please sign in again.' });
     }
+    if (/default credentials|could not load.*credential|service account|credential.*not found/i.test(message)) {
+      console.error('[Cloudinary signing] Firebase Admin credentials are unavailable:', message);
+      return reply(res, 503, { error: 'Server authentication is not configured. Please contact the academy administrator.' });
+    }
     console.error('[Cloudinary signing] Request failed:', message);
-    return reply(res, 500, { error: 'Unable to authorize this upload.' });
+    return reply(res, 500, { error: 'Unable to authorize this upload. Please try again or contact the academy administrator.' });
   }
 }
