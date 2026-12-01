@@ -469,6 +469,81 @@ service cloud.firestore {
         );
     }
 
+    function validOptionalApplicationAsset(data, field) {
+      return data.get(field, '') == '' ||
+        isCloudinaryAssetForApplicant(data.get(field, ''));
+    }
+
+    function validApplicationDocuments(data) {
+      return data is map &&
+        data.keys().hasOnly([
+          'studentIdentity', 'fatherCnicFront', 'fatherCnicBack',
+          'motherCnicFront', 'motherCnicBack', 'academicResult',
+          'schoolLeaving', 'characterCertificate', 'medicalFitness',
+          'profilePhoto', 'registrationFee', 'guardianCnic', 'resultCard',
+          'undertaking', 'candidateIdentity', 'hsscMarks', 'domicile',
+          'identityScan', 'profilePhotos', 'guardianConsent', 'previousTrf',
+          'applicantIdentity', 'academicResults', 'incomeProof', 'feeReceipt',
+          'specialCertificate', 'signedUndertaking'
+        ]) &&
+        validOptionalApplicationAsset(data, 'studentIdentity') &&
+        validOptionalApplicationAsset(data, 'fatherCnicFront') &&
+        validOptionalApplicationAsset(data, 'fatherCnicBack') &&
+        validOptionalApplicationAsset(data, 'motherCnicFront') &&
+        validOptionalApplicationAsset(data, 'motherCnicBack') &&
+        validOptionalApplicationAsset(data, 'academicResult') &&
+        validOptionalApplicationAsset(data, 'schoolLeaving') &&
+        validOptionalApplicationAsset(data, 'characterCertificate') &&
+        validOptionalApplicationAsset(data, 'medicalFitness') &&
+        validOptionalApplicationAsset(data, 'profilePhoto') &&
+        validOptionalApplicationAsset(data, 'registrationFee') &&
+        validOptionalApplicationAsset(data, 'guardianCnic') &&
+        validOptionalApplicationAsset(data, 'resultCard') &&
+        validOptionalApplicationAsset(data, 'undertaking') &&
+        validOptionalApplicationAsset(data, 'candidateIdentity') &&
+        validOptionalApplicationAsset(data, 'hsscMarks') &&
+        validOptionalApplicationAsset(data, 'domicile') &&
+        validOptionalApplicationAsset(data, 'identityScan') &&
+        validOptionalApplicationAsset(data, 'profilePhotos') &&
+        validOptionalApplicationAsset(data, 'guardianConsent') &&
+        validOptionalApplicationAsset(data, 'previousTrf') &&
+        validOptionalApplicationAsset(data, 'applicantIdentity') &&
+        validOptionalApplicationAsset(data, 'academicResults') &&
+        validOptionalApplicationAsset(data, 'incomeProof') &&
+        validOptionalApplicationAsset(data, 'feeReceipt') &&
+        validOptionalApplicationAsset(data, 'specialCertificate') &&
+        validOptionalApplicationAsset(data, 'signedUndertaking');
+    }
+
+    function validApplicationSubmission(data) {
+      return data.status != 'submitted' ||
+        (
+          data.documents is map &&
+          (
+            (data.applicationKind == 'cadet_college' &&
+              data.documents.keys().hasAll([
+                'studentIdentity', 'fatherCnicFront', 'fatherCnicBack',
+                'motherCnicFront', 'motherCnicBack', 'academicResult',
+                'schoolLeaving', 'characterCertificate', 'profilePhoto'
+              ])) ||
+            (data.applicationKind == 'regular_coaching' &&
+              data.documents.keys().hasAll([
+                'studentIdentity', 'guardianCnic', 'resultCard', 'profilePhoto', 'undertaking'
+              ])) ||
+            (data.applicationKind == 'competitive_exam' &&
+              data.documents.keys().hasAll([
+                'candidateIdentity', 'guardianCnic', 'hsscMarks', 'domicile', 'profilePhoto'
+              ])) ||
+            (data.applicationKind == 'english_language' &&
+              data.documents.keys().hasAll(['identityScan', 'profilePhotos'])) ||
+            (data.applicationKind == 'scholarship' &&
+              data.documents.keys().hasAll([
+                'applicantIdentity', 'guardianCnic', 'academicResults', 'profilePhoto', 'signedUndertaking'
+              ]))
+          )
+        );
+    }
+
     // New five-pathway application workspace. A profile is not locked to one
     // application type: each submission stores its own kind and owner.
     function validApplicationWorkspaceRecord() {
@@ -488,7 +563,9 @@ service cloud.firestore {
         request.resource.data.fields.size() <= 100 &&
         request.resource.data.documents is map &&
         request.resource.data.documents.size() <= 30 &&
+        validApplicationDocuments(request.resource.data.documents) &&
         request.resource.data.status in ['draft', 'submitted'] &&
+        validApplicationSubmission(request.resource.data) &&
         request.resource.data.keys().hasOnly([
           'applicantUid', 'applicationKind', 'title', 'fields', 'documents',
           'status', 'createdAt', 'updatedAt', 'submittedAt'
@@ -514,7 +591,9 @@ service cloud.firestore {
          request.resource.data.fields is map &&
          request.resource.data.fields.size() <= 100 &&
          request.resource.data.documents is map &&
-         request.resource.data.documents.size() <= 30);
+         request.resource.data.documents.size() <= 30 &&
+         validApplicationDocuments(request.resource.data.documents) &&
+         validApplicationSubmission(request.resource.data));
       allow delete: if isAdmin() ||
         (signedIn() && resource.data.applicantUid == request.auth.uid &&
          resource.data.status == 'draft');
