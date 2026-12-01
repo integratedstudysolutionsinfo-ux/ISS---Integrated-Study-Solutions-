@@ -562,6 +562,8 @@ service cloud.firestore {
         userNotSuspended() &&
         userRecord().role in ['applicant', 'student'] &&
         request.resource.data.applicantUid == request.auth.uid &&
+        (!('applicantEmail' in request.resource.data) || request.resource.data.applicantEmail is string) &&
+        (!('applicantDisplayName' in request.resource.data) || request.resource.data.applicantDisplayName is string) &&
         request.resource.data.applicationKind in [
           'cadet_college', 'regular_coaching', 'competitive_exam',
           'english_language', 'scholarship'
@@ -577,7 +579,7 @@ service cloud.firestore {
         request.resource.data.status in ['draft', 'submitted'] &&
         validApplicationSubmission(request.resource.data) &&
         request.resource.data.keys().hasOnly([
-          'applicantUid', 'applicationKind', 'title', 'fields', 'documents',
+          'applicantUid', 'applicantEmail', 'applicantDisplayName', 'applicationKind', 'title', 'fields', 'documents',
           'status', 'createdAt', 'updatedAt', 'submittedAt'
         ]);
     }
