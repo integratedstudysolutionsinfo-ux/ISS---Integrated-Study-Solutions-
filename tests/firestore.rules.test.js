@@ -183,6 +183,7 @@ test('inquiries and parent meeting requests cannot be submitted for another user
   await assertSucceeds(setDoc(doc(db, 'inquiries/inquiry-a'), {
     ownerUid: 'student-a',
     studentId: 'student-a',
+    courseId: 'course-a',
     subject: 'Physics question',
     message: 'Please explain the concept in chapter four.',
     status: 'Pending',
