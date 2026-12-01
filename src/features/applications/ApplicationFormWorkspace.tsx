@@ -66,8 +66,28 @@ export default function ApplicationFormWorkspace({kind,onClose,onSaved,initialDr
  const save=async(submit:boolean):Promise<boolean>=>{
   setError('');setSuccess('');
   const missing=formSections.flatMap(s=>s.fields.filter(x=>x.required&&(x.type==='checkbox' ? values[x.key]!==true : !(String(values[x.key]??'').trim()))).map(x=>x.label));
-  if(submit&&kind==='scholarship'&&!academicRows.some((row:any)=>Object.values(row).some(value=>String(value||'').trim())))missing.push('Academic record for the last three years');
+  if(submit&&kind==='scholarship'){
+    const enteredRows=academicRows.filter((row:any)=>Object.values(row).some(value=>String(value||'').trim()));
+    if(!enteredRows.length)missing.push('Academic record for the last three years');
+    enteredRows.forEach((row:any,index:number)=>{
+      if(Object.values(row).some(value=>!String(value||'').trim()))missing.push('Complete every field in academic record '+(index+1));
+      const obtained=Number(row.obtainedMarks),total=Number(row.totalMarks);
+      if(Number.isFinite(obtained)&&Number.isFinite(total)&&total>0&&obtained>total)missing.push('Academic record '+(index+1)+' has obtained marks greater than total marks');
+    });
+    householdRows.forEach((row:any,index:number)=>{
+      if(Object.values(row).some(value=>String(value||'').trim())&&Object.values(row).some(value=>!String(value||'').trim()))missing.push('Complete every field in household education expense '+(index+1));
+    });
+  }
   const missingDocs=submit?requiredDocs.filter(x=>x[2]==='true'&&!uploaded[x[0]]).map(x=>x[1]):[];
+  if(submit&&kind==='english_language'){
+    const birth=values.dateOfBirth?new Date(values.dateOfBirth):null;
+    if(birth&&!Number.isFinite(birth.getTime()))missing.push('A valid Date of Birth');
+    const age=birth&&Number.isFinite(birth.getTime())?Math.floor((Date.now()-birth.getTime())/31557600000):18;
+    if(age<18){
+      if(!values.guardianName||!values.guardianCnic||!values.guardianContact||values.guardianConsentAccepted!==true)missing.push('Parent / Guardian details and consent (under 18)');
+      if(!uploaded.guardianConsent)missingDocs.push('Parent / Guardian Consent Letter');
+    }
+  }
   if(submit&&kind==='cadet_college'&&values.fatherAlive==='No'){['guardianName','guardianRelationship','guardianOccupation','guardianContact','guardianWhatsapp'].forEach(key=>{if(!String(values[key]||'').trim())missing.push(key);});}
   if(submit&&kind==='competitive_exam'){
     if(values.targetExam==='MDCAT'&&!String(values.smartCardNumber||'').trim())missing.push('Smart Card Number');
@@ -86,6 +106,15 @@ export default function ApplicationFormWorkspace({kind,onClose,onSaved,initialDr
   if(submit&&kind==='english_language'){const birth=values.dateOfBirth?new Date(values.dateOfBirth):null;const age=birth?Math.floor((Date.now()-birth.getTime())/31557600000):18;if(age<18&&(!values.guardianName||!values.guardianCnic||!values.guardianContact||values.guardianConsentAccepted!==true))missing.push('Parent / Guardian details and consent (under 18)');}
   if(submit&&(missing.length||missingDocs.length)){setError('Please complete required fields and documents: '+[...missing,...missingDocs].slice(0,5).join(', ')+(missing.length+missingDocs.length>5?' and other required items.':'.'));return false;}
   if(submit&&kind==='scholarship'){const count=String(values.statementOfPurpose||'').trim().split(/\s+/).filter(Boolean).length;if(count<100||count>200){setError('Your scholarship statement of purpose must contain 100–200 words.');return false;}}
+  if(submit&&kind==='cadet_college'){
+    const percentage=Number(values.percentage||((Number(values.obtainedMarks)/Math.max(1,Number(values.totalMarks)))*100));
+    if(Number.isFinite(percentage)&&percentage>0&&percentage<60)values.eligibilityReviewNote='Below the typical 60% academic guideline; academy must verify the current Cadet College policy.';
+    const birth=values.dateOfBirth?new Date(values.dateOfBirth):null;
+    if(birth&&Number.isFinite(birth.getTime()))values.ageAtSubmission=Math.floor((Date.now()-birth.getTime())/31557600000);
+  }
+  if(submit&&kind==='cadet_college'&&values.fatherAlive==='Yes'){
+    ['guardianName','guardianRelationship','guardianOccupation','guardianContact','guardianWhatsapp'].forEach(key=>{delete values[key];});
+  }
   setBusy(true);
   try{const savedId=await saveApplicantApplication({id:draftId,applicationKind:kind,title:definition.title,fields:values,documents:uploaded,submit});setDraftId(savedId);setSuccess(submit?'Application submitted successfully.':'Draft saved securely.');onSaved?.();if(submit)setTimeout(onClose,700);return true;}
   catch(e:any){setError(e?.message||'Unable to save this application.');return false;}finally{setBusy(false);}
