@@ -111,6 +111,8 @@ export interface Inquiry {
   studentId: string;
   studentName?: string;
   courseTitle?: string;
+  courseId?: string;
+  ownerUid?: string;
   subject: string;
   message: string;
   status: 'Pending' | 'Resolved';
