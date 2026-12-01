@@ -122,10 +122,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return reply(res, 200, { url, expiresAt });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Request failed.';
-    if (/token|credential|expired|revoked/i.test(message)) {
+    if (/token.*(expired|revoked|invalid)|id token/i.test(message)) {
       return reply(res, 401, { error: 'Your session has expired. Please sign in again.' });
     }
+    if (/default credentials|could not load.*credential|service account|credential.*not found/i.test(message)) {
+      console.error('[Cloudinary access] Firebase Admin credentials are unavailable:', message);
+      return reply(res, 503, { error: 'Server authentication is not configured. Please contact the academy administrator.' });
+    }
     console.error('[Cloudinary access] Request failed:', message);
-    return reply(res, 500, { error: 'Unable to authorize document access.' });
+    return reply(res, 500, { error: 'Unable to authorize document access. Please try again or contact the academy administrator.' });
   }
 }
