@@ -11,7 +11,7 @@ import {
   orderBy, 
   serverTimestamp 
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
 
 // ---------------------------------------------------------------------------
 // TYPES & INTERFACES
@@ -58,6 +58,7 @@ export interface EventRegistration {
   studentId: string; // Reg No / Student ID e.g. "ISS-2026-001"
   enrolledProgram?: string;
   status: 'verified' | 'approved' | 'rejected';
+  ownerUid: string;
   registeredAt: any;
   remarks?: string;
 }
@@ -76,6 +77,7 @@ export interface EventPassRequest {
   studentId: string; // Reg No / Student ID
   enrolledProgram?: string;
   status: 'under_review' | 'approved' | 'rejected';
+  ownerUid: string;
   reviewedBy?: string;
   reviewedAt?: any;
   rejectionReason?: string;
@@ -347,6 +349,8 @@ export async function registerStudentForEvent(
     };
   }
 
+  const applicant = auth.currentUser;
+  if (!applicant) return { success: false, message: 'Please sign in before registering for an event.' };
   const s = check.studentData;
   const regNo = `REG-EVT-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
   const docId = `reg_${event.id}_${(s.studentId || studentInput.studentId || s.cnic || Date.now()).replace(/[^a-zA-Z0-9]/g, '_')}`;
@@ -362,6 +366,7 @@ export async function registerStudentForEvent(
     studentId: s.rollNo || s.studentId || studentInput.studentId,
     enrolledProgram: s.enrolledProgram || s.courseTitle || 'Academic Program',
     status: 'verified',
+    ownerUid: applicant.uid,
     registeredAt: new Date().toISOString()
   };
 
@@ -402,6 +407,8 @@ export async function requestOrLookupEventPass(
     };
   }
 
+  const applicant = auth.currentUser;
+  if (!applicant) return { status: 'not_verified', message: 'Please sign in before requesting an event pass.' };
   const s = check.studentData;
   const sId = (s.rollNo || s.studentId || studentInput.studentId || s.cnic || 'STU').replace(/[^a-zA-Z0-9]/g, '_');
   const docId = `pass_${event.id}_${sId}`;
@@ -448,6 +455,7 @@ export async function requestOrLookupEventPass(
       studentId: s.rollNo || s.studentId || studentInput.studentId,
       enrolledProgram: s.enrolledProgram || s.courseTitle || 'Academic Coaching',
       status: 'under_review',
+      ownerUid: applicant.uid,
       requestedAt: new Date().toISOString()
     };
 

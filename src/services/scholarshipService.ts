@@ -10,7 +10,7 @@ import {
   serverTimestamp,
   getDoc
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
 import { ScholarshipApplication } from '../types';
 
 const COLLECTION_NAME = 'scholarship_applications';
@@ -21,8 +21,11 @@ const COLLECTION_NAME = 'scholarship_applications';
 export async function submitScholarshipApplication(
   data: Omit<ScholarshipApplication, 'id' | 'status' | 'reviewerNotes' | 'reviewedBy' | 'reviewedAt' | 'createdAt'>
 ): Promise<string> {
+  const applicant = auth.currentUser;
+  if (!applicant) throw new Error('Please sign in before submitting a scholarship application.');
   const docRef = await addDoc(collection(db, COLLECTION_NAME), {
     ...data,
+    ownerUid: applicant.uid,
     status: 'pending',
     reviewerNotes: '',
     createdAt: serverTimestamp()

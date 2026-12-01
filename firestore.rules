@@ -7,8 +7,8 @@ service cloud.firestore {
 
     function trustedOwnerEmail() {
       return signedIn() &&
-        request.auth.token.email_verified == true &&
-        request.auth.token.email in [
+        request.auth.token.get('email_verified', false) == true &&
+        request.auth.token.get('email', '') in [
           'integratedstudysolutionsinfo@gmail.com',
           'niaz.muhammad758@gmail.com'
         ];
@@ -80,6 +80,7 @@ service cloud.firestore {
         data.ownerUid == request.auth.uid ||
         data.studentUid == request.auth.uid ||
         data.applicantUid == request.auth.uid ||
+        data.originatorUid == request.auth.uid ||
         (data.studentId is string &&
           exists(/databases/$(database)/documents/students/$(data.studentId)) &&
           (get(/databases/$(database)/documents/students/$(data.studentId)).data.uid == request.auth.uid ||
@@ -261,7 +262,13 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     match /inquiries/{id} {
-      allow create: if true;
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.studentId is string &&
+        request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 160 &&
+        request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 5000 &&
+        request.resource.data.status == 'Pending' &&
+        request.resource.data.keys().hasOnly(['ownerUid', 'studentId', 'studentName', 'courseTitle', 'courseId', 'subject', 'message', 'status', 'createdAt']);
       allow read: if isAdmin() || isRecordOwner(resource.data) ||
         (isTeacher() && resource.data.courseId is string && teacherAssignedCourse(resource.data.courseId));
       allow update: if isAdmin() || (isTeacher() &&
@@ -271,7 +278,13 @@ service cloud.firestore {
     }
     match /communication_dockets/{id} {
       allow read: if isAdmin() || isRecordOwner(resource.data);
-      allow create: if signedIn();
+      allow create: if signedIn() &&
+        request.resource.data.originatorUid == request.auth.uid &&
+        request.resource.data.originatorRole in ['student', 'teacher', 'subadmin', 'superadmin', 'admin'] &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 180 &&
+        request.resource.data.description is string && request.resource.data.description.size() > 0 && request.resource.data.description.size() <= 10000 &&
+        request.resource.data.status == 'submitted' &&
+        !request.resource.data.keys().hasAny(['isAdmin', 'isSuperAdmin', 'permissions', 'reviewedBy', 'approvedBy']);
       allow update, delete: if isAdmin() || isRecordOwner(resource.data);
     }
     match /communication_dockets/{id}/{nested=**} {
@@ -279,73 +292,57 @@ service cloud.firestore {
         isRecordOwner(get(/databases/$(database)/documents/communication_dockets/$(id)).data);
     }
     match /parent_meeting_requests/{id} {
-      allow create: if true;
-      allow read: if isAdmin() || isRecordOwner(resource.data);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.keys().hasAll(['studentName', 'guardianName', 'rollNo', 'phone', 'preferredDate', 'preferredTime']) &&
+        request.resource.data.studentName is string && request.resource.data.studentName.size() <= 120 &&
+        request.resource.data.guardianName is string && request.resource.data.guardianName.size() <= 120 &&
+        request.resource.data.phone is string && request.resource.data.phone.size() <= 40 &&
+        request.resource.data.reason is string && request.resource.data.reason.size() <= 2000 &&
+        !request.resource.data.keys().hasAny(['adminRemark', 'reviewedBy', 'reviewedAt']);
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
     match /reviews/{id} {
-      allow read: if resource.data.isPublished == true || isAdmin();
-      allow create: if signedIn();
+      allow read: if resource.data.isApproved == true || resource.data.isPublished == true || isAdmin();
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
+        request.resource.data.program is string && request.resource.data.program.size() <= 120 &&
+        request.resource.data.review is string && request.resource.data.review.size() >= 10 && request.resource.data.review.size() <= 2000 &&
+        request.resource.data.isApproved == true &&
+        request.resource.data.keys().hasOnly(['ownerUid', 'name', 'program', 'review', 'isApproved', 'createdAt']);
       allow update, delete: if isAdmin();
     }
 
     // Applicant-owned admission records: applicants may edit drafts and submit requested
     // documents, but can never approve themselves or alter administrative decisions.
-    function validPublicAdmissionSubmission() {
-      return request.resource.data.keys().hasOnly([
-          'rollNo', 'fullName', 'fatherName', 'dob', 'gender', 'cnic',
-          'bloodGroup', 'nationality', 'domicile', 'permanentAddress',
-          'currentAddress', 'sameAddress', 'email', 'phone', 'photoBase64',
-          'previousSchool', 'lastExamPassed', 'obtainedMarks', 'marksObtained',
-          'totalMarks', 'passingYear', 'yearOfPassing', 'boardUniversity', 'group',
-          'programId', 'enrolledProgram', 'batchId', 'academicBatch',
-          'guardianName', 'relationToStudent', 'guardianPhone', 'guardianCnic',
-          'emergencyContactName', 'emergencyContactPhone', 'docketNumber',
-          'status', 'rejectionReason', 'submittedAt', 'reviewedBy', 'reviewedAt'
-        ]) &&
-        request.resource.data.keys().hasAll([
-          'rollNo', 'fullName', 'fatherName', 'dob', 'gender', 'cnic',
-          'email', 'phone', 'photoBase64', 'programId', 'status',
-          'docketNumber', 'submittedAt'
-        ]) &&
-        request.resource.data.status == 'pending' &&
-        request.resource.data.submittedAt is timestamp &&
-        request.resource.data.reviewedBy == null &&
-        request.resource.data.reviewedAt == null &&
-        request.resource.data.rejectionReason == null &&
-        request.resource.data.fullName is string &&
-        request.resource.data.fullName.size() > 0 &&
-        request.resource.data.fullName.size() <= 120 &&
-        request.resource.data.fatherName is string &&
-        request.resource.data.fatherName.size() > 0 &&
-        request.resource.data.fatherName.size() <= 120 &&
-        request.resource.data.email is string &&
-        request.resource.data.email.size() <= 254 &&
-        request.resource.data.phone is string &&
-        request.resource.data.phone.size() <= 30 &&
-        request.resource.data.cnic is string &&
-        request.resource.data.cnic.size() <= 20 &&
-        request.resource.data.photoBase64 is string &&
-        request.resource.data.photoBase64.size() <= 400000 &&
-        request.resource.data.rollNo is string &&
-        request.resource.data.rollNo.size() <= 40 &&
-        request.resource.data.docketNumber is string &&
-        request.resource.data.docketNumber.size() <= 50;
+    // Admission documents are stored as authenticated Cloudinary asset metadata.
+    // The historic *Base64 field names remain for backward compatibility only;
+    // raw data URLs and embedded file bytes are not accepted for new submissions.
+    function isCloudinaryAssetForApplicant(value) {
+      return signedIn() &&
+        value is string &&
+        value.size() <= 8192 &&
+        value.matches('^\\{"provider":"cloudinary".*') &&
+        value.matches('.*"ownerUid":"' + request.auth.uid + '".*') &&
+        value.matches('.*"deliveryType":"authenticated".*');
     }
 
     // Enforce upload requirements at the database boundary, not only in the UI.
     // Regular Coaching requires only the passport photograph; Cadet College requires
     // the photograph plus all five identity documents. Missing pathway is legacy Cadet College.
     function hasRequiredAdmissionDocuments(data) {
-      return data.photoBase64 is string && data.photoBase64.size() > 0 &&
+      return isCloudinaryAssetForApplicant(data.photoBase64) &&
         (
           (('admissionPathway' in data) && data.admissionPathway == 'regular_coaching') ||
           (
-            data.fatherCnicFrontDoc is string && data.fatherCnicFrontDoc.size() > 0 &&
-            data.fatherCnicBackDoc is string && data.fatherCnicBackDoc.size() > 0 &&
-            data.motherCnicFrontDoc is string && data.motherCnicFrontDoc.size() > 0 &&
-            data.motherCnicBackDoc is string && data.motherCnicBackDoc.size() > 0 &&
-            data.studentBFormDoc is string && data.studentBFormDoc.size() > 0
+            isCloudinaryAssetForApplicant(data.fatherCnicFrontDoc) &&
+            isCloudinaryAssetForApplicant(data.fatherCnicBackDoc) &&
+            isCloudinaryAssetForApplicant(data.motherCnicFrontDoc) &&
+            isCloudinaryAssetForApplicant(data.motherCnicBackDoc) &&
+            isCloudinaryAssetForApplicant(data.studentBFormDoc)
           )
         );
     }
@@ -473,8 +470,11 @@ service cloud.firestore {
     }
 
     match /admission_applications/{id} {
-      allow create: if validPublicAdmissionSubmission() || validApplicantAdmissionCreate();
-      allow get, list: if isAdmin() || isRecordOwner(resource.data);
+      // Applicant draft discovery uses a query constrained by applicantUid.
+      // Keep list authorization on that exact field so Firestore can prove query safety.
+      allow create: if validApplicantAdmissionCreate();
+      allow get: if isAdmin() || isRecordOwner(resource.data);
+      allow list: if isAdmin() || (signedIn() && resource.data.applicantUid == request.auth.uid);
       allow update: if isAdmin() || applicantMayUpdateAdmission();
       allow delete: if isAdmin() ||
         (signedIn() && resource.data.applicantUid == request.auth.uid &&
@@ -491,8 +491,13 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     match /scholarship_applications/{id} {
-      allow create: if true;
-      allow read, update, delete: if isAdmin() || isRecordOwner(resource.data);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.keys().hasAll(['applicantName', 'fatherName', 'cnic', 'email', 'phone', 'programAppliedFor', 'scholarshipType']) &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'reviewerNotes', 'awardPercentage', 'isAdmin', 'isSuperAdmin']);
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow update, delete: if isAdmin();
     }
 
     // Verification records may contain personal data; public verification must use
@@ -516,8 +521,14 @@ service cloud.firestore {
     }
 
     match /scholarship_submissions/{id} {
-      allow read: if isAdmin() || isRecordOwner(resource.data);
-      allow create: if signedIn();
+      // Results include personal identifiers. They are not public Firestore documents.
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.isPublished == false &&
+        request.resource.data.scholarshipDecision == 'PENDING' &&
+        request.resource.data.awardPercentage == 0 &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'publishedAt', 'decisionUpdatedAt', 'isAdmin', 'isSuperAdmin']);
       allow update, delete: if isAdmin();
     }
     function validScholarshipRegistrationCreate() {
@@ -568,13 +579,21 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /event_registrations/{id} {
-      allow read: if isAdmin() || isRecordOwner(resource.data);
-      allow create: if signedIn();
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'verified' &&
+        request.resource.data.keys().hasAll(['eventId', 'eventTitle', 'studentName', 'fatherName', 'cnic', 'studentId', 'registrationNo']) &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'isAdmin', 'isSuperAdmin']);
       allow update, delete: if isAdmin();
     }
     match /event_passes/{id} {
-      allow read: if isAdmin() || isRecordOwner(resource.data);
-      allow create: if signedIn();
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'under_review' &&
+        request.resource.data.keys().hasAll(['eventId', 'eventTitle', 'eventDate', 'eventTime', 'venue', 'passNo', 'studentName', 'fatherName', 'cnic', 'studentId']) &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'rejectionReason', 'checkedIn', 'checkedInBy', 'isAdmin', 'isSuperAdmin']);
       allow update, delete: if isAdmin();
     }
 

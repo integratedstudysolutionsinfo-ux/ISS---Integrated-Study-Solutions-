@@ -328,6 +328,9 @@ export default function DetailedAdmissionFormModal({
       } catch (e: any) {
         if (e?.name !== 'AbortError') {
           console.warn("Auto-save draft warning:", e);
+          if (isMountedRef.current) {
+            setFormError(e?.message || 'Your progress could not be saved. Please check your connection and try again.');
+          }
         }
       } finally {
         isSavingRef.current = false;

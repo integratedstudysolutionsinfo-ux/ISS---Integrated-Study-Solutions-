@@ -6,7 +6,7 @@ import {
   onSnapshot, 
   serverTimestamp 
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
 import { StudentReview } from '../types';
 
 const INITIAL_SAMPLE_REVIEWS: Omit<StudentReview, 'id'>[] = [
@@ -101,8 +101,11 @@ export async function submitStudentReview(data: {
   program: string;
   review: string;
 }): Promise<string> {
+  const applicant = auth.currentUser;
+  if (!applicant) throw new Error('Please sign in before submitting a review.');
   const reviewsRef = collection(db, 'reviews');
   const docRef = await addDoc(reviewsRef, {
+    ownerUid: applicant.uid,
     name: data.name.trim(),
     program: data.program.trim(),
     review: data.review.trim(),
