@@ -76,8 +76,8 @@ export default function ApplicationFormWorkspace({kind,onClose,onSaved,initialDr
     if(values.hsscResultStatus==='passed'&&(!String(values.hsscObtainedMarks||'').trim()||!String(values.hsscTotalMarks||'').trim()||!String(values.hsscPercentage||'').trim()))missing.push('FSc / HSSC marks and percentage');
     if(values.previousAttempt==='Yes'&&(!String(values.previousScore||'').trim()||!String(values.previousRollNumber||'').trim()))missing.push('Previous score and roll number');
     const pct=Number(values.hsscPercentage||((Number(values.hsscObtainedMarks)/Math.max(1,Number(values.hsscTotalMarks)))*100));
-    if(['MDCAT','AFNS'].includes(values.targetExam)&&Number.isFinite(pct)&&pct>0&&pct<60){setError('The entered HSSC percentage is below the stated 60% guideline for '+values.targetExam+'. Please verify the current official criteria.');return;}
-    if(values.targetExam==='KMUCAT'&&Number.isFinite(pct)&&pct>0&&pct<50){setError('The entered HSSC percentage is below the stated 50% KMUCAT guideline. Please verify the specific programme criteria.');return;}
+    if(['MDCAT','AFNS'].includes(values.targetExam)&&Number.isFinite(pct)&&pct>0&&pct<60){setError('The entered HSSC percentage is below the stated 60% guideline for '+values.targetExam+'. Please verify the current official criteria.');return false;}
+    if(values.targetExam==='KMUCAT'&&Number.isFinite(pct)&&pct>0&&pct<50){setError('The entered HSSC percentage is below the stated 50% KMUCAT guideline. Please verify the specific programme criteria.');return false;}
   }
   if(submit&&kind==='regular_coaching'&&values.previousCoaching==='Yes'&&(!values.previousCoachingInstitute||!values.previousCoachingDuration))missing.push('Previous coaching institute and duration');
   if(submit&&kind==='cadet_college'&&values.previousAttempt==='Yes'&&!String(values.previousAttemptDetails||'').trim())missing.push('Previous attempt details');
