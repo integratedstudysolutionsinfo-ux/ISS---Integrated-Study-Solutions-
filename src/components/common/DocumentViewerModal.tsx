@@ -187,7 +187,7 @@ export default function DocumentViewerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 font-['Poppins',sans-serif] animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[150] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-2 sm:p-4 font-['Poppins',sans-serif] animate-in fade-in duration-200">
       <div className={`bg-slate-900 border border-slate-800 rounded-3xl flex flex-col shadow-2xl transition-all duration-200 overflow-hidden ${
         isFullscreen ? 'w-full h-full rounded-none' : 'max-w-5xl w-full max-h-[92vh] h-[85vh]'
       }`}>
