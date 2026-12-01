@@ -236,6 +236,7 @@ function newsletterApiPlugin(): Plugin {
 
 export default defineConfig(() => {
   return {
+    base: process.env.VITE_GITHUB_PAGES === 'true' ? '/ISS---Integrated-Study-Solutions-/' : '/',
     plugins: [react(), tailwindcss(), newsletterApiPlugin()],
     resolve: {
       alias: {
