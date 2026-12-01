@@ -736,27 +736,29 @@ export default function ApplicantDashboard() {
             </div>
 
             <div className="shrink-0 flex flex-col sm:flex-row gap-3">
-              <button
-                onClick={() => {
-                  if (programs.length > 0) {
-                    handleOpenAdmissionModal(programs[0]);
-                  }
-                }}
-                className="px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm rounded-2xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Fill Admission Form</span>
-              </button>
-              <button
-                onClick={() => {
-                  setSelectedScholarshipTest(scholarshipTests[0] || null);
-                  setIsScholarshipModalOpen(true);
-                }}
-                className="px-5 py-3 bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm rounded-2xl border border-white/20 transition flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <Award className="w-4 h-4 text-amber-400" />
-                <span>Apply for Scholarship</span>
-              </button>
+              {!isScholarshipApplicant && (
+                <button
+                  onClick={() => {
+                    if (programs.length > 0) handleOpenAdmissionModal(programs[0]);
+                  }}
+                  className="px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm rounded-2xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Fill {applicantPathway === 'regular_coaching' ? 'Regular Coaching' : 'Cadet College'} Form</span>
+                </button>
+              )}
+              {isScholarshipApplicant && (
+                <button
+                  onClick={() => {
+                    setSelectedScholarshipTest(scholarshipTests[0] || null);
+                    setIsScholarshipModalOpen(true);
+                  }}
+                  className="px-5 py-3 bg-white/10 hover:bg-white/20 text-white font-bold text-xs sm:text-sm rounded-2xl border border-white/20 transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Award className="w-4 h-4 text-amber-400" />
+                  <span>Continue Scholarship Application</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
