@@ -181,34 +181,40 @@ export default function ScholarshipApplicationModal({
     }
   };
 
-  // Compress & upload individual document slot
+  // Upload supporting documents without trying to run image compression on PDFs.
   const handleSlotDocUpload = async (
     slotKey: 'candidateCnicDoc' | 'parentCnicDoc' | 'lastExamDmcDoc' | 'incomeProofDoc',
     file: File | undefined
   ) => {
     if (!file) return;
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    if (!allowedTypes.includes(file.type)) {
+      setErrorMsg('Use a JPG, PNG, WEBP image or PDF document.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg('Each scholarship document must be 10 MB or smaller.');
+      return;
+    }
 
     try {
       setUploadingSlot(slotKey);
       setErrorMsg('');
-      const options = {
-        maxSizeMB: 0.35,
-        maxWidthOrHeight: 1400,
-        useWebWorker: true,
-      };
-      const compressed = await imageCompression(file, options);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setFormData(prev => ({
-          ...prev,
-          [slotKey]: reader.result as string
-        }));
-        setUploadingSlot(null);
-      };
-      reader.readAsDataURL(compressed);
-    } catch (err) {
-      console.error('Error compressing document:', err);
-      setErrorMsg('Failed to upload document. Please choose a valid image.');
+      const prepared = file.type.startsWith('image/')
+        ? await imageCompression(file, { maxSizeMB: 0.35, maxWidthOrHeight: 1400, useWebWorker: true })
+        : file;
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the selected document.'));
+        reader.onerror = () => reject(new Error('Could not read the selected document.'));
+        reader.onabort = () => reject(new Error('Document reading was cancelled.'));
+        reader.readAsDataURL(prepared);
+      });
+      setFormData(prev => ({ ...prev, [slotKey]: dataUrl }));
+    } catch (err: any) {
+      console.error('Scholarship document preparation failed:', err);
+      setErrorMsg(err?.message || 'Failed to prepare this document. Please try again.');
+    } finally {
       setUploadingSlot(null);
     }
   };
