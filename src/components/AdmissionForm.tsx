@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
  *
  * The old implementation merged Firestore form_configs into a catch-all
  * admission form. The only supported application workflows are now the
- * fixed Cadet College, Regular Coaching and Scholarship forms.
+ * fixed Cadet College, Regular Coaching, Competitive Exams, English Language and Scholarship forms.
  *
  * Keep this compatibility component as a redirect so any stale import or
  * cached route cannot render the retired form.
