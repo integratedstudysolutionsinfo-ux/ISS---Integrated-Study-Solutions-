@@ -389,7 +389,7 @@ export default function SignupPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {(intent === 'admission' || intent === 'scholarship') && (
+            {intent === 'admission' && (
               <section className="rounded-2xl border border-blue-200 bg-blue-50 p-4 space-y-3">
                 <div><h3 className="text-sm font-extrabold text-blue-950">Choose Your Admission Pathway</h3><p className="text-xs text-slate-600 mt-1">Your selection determines the admission form and required documents.</p></div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
