@@ -358,46 +358,30 @@ export default function AdmissionForm() {
       }
     }
 
-    // Validate all required fields in the dynamically configured order
+    // Validate every configured required field across all wizard sections.
     for (const field of formFields) {
-      if (field.required) {
-        if (field.id === 'name' && !formData.name.trim()) {
-          setErrorMsg(`"${field.label}" is required.`);
-          return;
-        }
-        if (field.id === 'fatherName' && !additionalDetails.fatherUnavailable && !formData.fatherName.trim()) {
-          setErrorMsg(`"${field.label}" is required.`);
-          return;
-        }
-        if (field.id === 'dob' && !formData.dob) {
-          setErrorMsg(`"${field.label}" is required.`);
-          return;
-        }
-        if (field.id === 'phone' && !formData.phone.trim()) {
-          setErrorMsg(`"${field.label}" is required.`);
-          return;
-        }
-        if (field.id === 'email' && !formData.email.trim()) {
-          setErrorMsg(`"${field.label}" is required.`);
-          return;
-        }
-        if (field.id === 'program' && !formData.course) {
-          setErrorMsg(`"${field.label}" is required.`);
-          return;
-        }
-        if (field.type === 'yes_no') {
-          const val = customValues[field.id];
-          if (!val || (val !== 'Yes' && val !== 'No')) {
-            setErrorMsg(`Please select Yes or No for "${field.label}".`);
-            return;
-          }
-        } else if (field.isCustom) {
-          const val = customValues[field.id];
-          if (!val || (typeof val === 'string' && !val.trim())) {
-            setErrorMsg(`"${field.label}" is required.`);
-            return;
-          }
-        }
+      if (!field.required) continue;
+      if (field.id === 'fatherName' && additionalDetails.fatherUnavailable) continue;
+      let value: any;
+      if (field.id === 'name') value = formData.name;
+      else if (field.id === 'fatherName') value = formData.fatherName;
+      else if (field.id === 'cnic') value = formData.cnic;
+      else if (field.id === 'dob') value = formData.dob;
+      else if (field.id === 'phone') value = formData.phone;
+      else if (field.id === 'email') value = formData.email;
+      else if (field.id === 'program') value = formData.course;
+      else if (field.id === 'shiftPreference') value = formData.shiftPreference;
+      else if (field.id === 'motherName') value = additionalDetails.motherName || customValues.motherName;
+      else if (field.id === 'guardianName') value = additionalDetails.guardianName || customValues.guardianName;
+      else if (field.id === 'emergencyContact') value = additionalDetails.emergencyContactPhone || customValues.emergencyContact;
+      else value = customValues[field.id] ?? (additionalDetails as any)[field.id];
+      if (field.type === 'yes_no' && value !== 'Yes' && value !== 'No') {
+        setErrorMsg(`Please select Yes or No for "${field.label}".`);
+        return;
+      }
+      if (value === undefined || value === null || String(value).trim() === '') {
+        setErrorMsg(`"${field.label}" is required.`);
+        return;
       }
     }
 
@@ -441,6 +425,17 @@ export default function AdmissionForm() {
         phone: formData.phone,
         email: formData.email,
         password: formData.password || undefined,
+        gender: customValues.gender || 'Male',
+        religion: customValues.religion || 'Islam',
+        nationality: customValues.nationality || 'Pakistani',
+        domicile: customValues.domicile || '',
+        previousSchool: customValues.previousSchool || additionalDetails.lastCurrentSchool || '',
+        lastClassPassed: customValues.lastClassPassed || additionalDetails.lastCurrentClass || '',
+        lastPassingYear: customValues.lastPassingYear || '',
+        guardianName: additionalDetails.guardianName || customValues.guardianName || '',
+        emergencyContactName: additionalDetails.emergencyContactName || '',
+        emergencyContactRelation: additionalDetails.emergencyContactRelation || '',
+        emergencyContactPhone: additionalDetails.emergencyContactPhone || '',
         course: formData.course,
         programId: formData.programId,
         shiftPreference: formData.shiftPreference,
