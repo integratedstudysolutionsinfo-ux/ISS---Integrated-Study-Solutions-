@@ -11,11 +11,12 @@ import {
   orderBy, 
   serverTimestamp 
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
 import { CbtTest, fetchCbtTestById, fetchCbtQuestions } from './testService';
 
 export interface ScholarshipSubmission {
   id: string;
+  ownerUid: string;
   testId: string;
   testTitle: string;
   subject?: string;
@@ -261,9 +262,12 @@ export async function submitScholarshipExam(params: {
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const monthYear = `${year}-${month}`; // e.g. "2026-10"
 
+  const applicant = auth.currentUser;
+  if (!applicant) throw new Error('Please sign in before submitting your scholarship test.');
   const subRef = doc(collection(db, 'scholarship_submissions'));
   const newSubmission: ScholarshipSubmission = {
     id: subRef.id,
+    ownerUid: applicant.uid,
     testId,
     testTitle: test.title,
     subject: test.subject,
