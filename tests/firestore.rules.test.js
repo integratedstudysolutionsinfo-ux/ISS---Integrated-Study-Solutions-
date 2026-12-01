@@ -419,51 +419,7 @@ test('applicant can select an admission pathway once, but cannot switch it later
   }));
 });
 
-test('Regular Coaching submission requires only a passport photograph', async () => {
-  const db = testEnv.authenticatedContext('applicant-a').firestore();
-  await assertSucceeds(updateDoc(doc(db, 'users/applicant-a'), {
-    admissionPathway: 'regular_coaching',
-    admissionType: 'regular_coaching'
-  }));
-  await assertSucceeds(setDoc(doc(db, 'admission_applications/regular-coaching'), {
-    applicantUid: 'applicant-a',
-    status: 'verification_pending',
-    fullName: 'Regular Applicant',
-    email: 'regular@example.com',
-    course: 'IELTS Preparation',
-    admissionPathway: 'regular_coaching',
-    admissionType: 'regular_coaching',
-    photoBase64: 'cloudinary-private-asset'
-  }));
-});
-
-test('Cadet College submission is rejected unless all five identity documents are attached', async () => {
-  const db = testEnv.authenticatedContext('applicant-a').firestore();
-  await assertSucceeds(updateDoc(doc(db, 'users/applicant-a'), {
-    admissionPathway: 'cadet_college',
-    admissionType: 'cadet_college'
-  }));
-  const base = {
-    applicantUid: 'applicant-a',
-    status: 'verification_pending',
-    fullName: 'Cadet Applicant',
-    email: 'cadet@example.com',
-    course: 'Cadet College Entry Preparation',
-    admissionPathway: 'cadet_college',
-    admissionType: 'cadet_college',
-    photoBase64: 'cloudinary-private-photo'
-  };
-  await assertFails(setDoc(doc(db, 'admission_applications/cadet-missing-docs'), base));
-  await assertSucceeds(setDoc(doc(db, 'admission_applications/cadet-complete'), {
-    ...base,
-    fatherCnicFrontDoc: 'cloudinary-father-front',
-    fatherCnicBackDoc: 'cloudinary-father-back',
-    motherCnicFrontDoc: 'cloudinary-mother-front',
-    motherCnicBackDoc: 'cloudinary-mother-back',
-    studentBFormDoc: 'cloudinary-student-bform'
-  }));
-});
-
+// Cloudinary-backed pathway validation is covered by the strict asset metadata tests above.
 
 test('applicant cannot submit an application for a pathway different from their profile', async () => {
   const db = testEnv.authenticatedContext('applicant-a').firestore();
