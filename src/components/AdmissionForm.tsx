@@ -265,6 +265,8 @@ export default function AdmissionForm() {
     } catch (err: any) {
       // Do not log provider response details or document metadata in the browser console.
       setErrorMsg(err.message || `We could not securely upload "${slotTitle}". Please try again.`);
+      // Reset the native input so the same file can be selected again.
+      e.target.value = '';
       // Rollback preview
       setPreviewUrls(prev => {
         const next = { ...prev };
