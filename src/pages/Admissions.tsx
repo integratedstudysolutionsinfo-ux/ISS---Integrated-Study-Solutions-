@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import AdmissionForm from '../components/AdmissionForm';
 import SectionHeading from '../components/SectionHeading';
 import { getCoachingPrograms } from '../services/programService';
 import { CoachingProgram, getPaymentFrequencyMeta } from '../types';
@@ -12,8 +11,9 @@ export default function Admissions() {
   const [programs, setPrograms] = useState<CoachingProgram[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const applyUrl = currentUser ? '/apply' : '/signup?intent=admission&redirect=/apply';
-  const scholarshipUrl = currentUser ? '/scholarships' : '/signup?intent=scholarship&redirect=/scholarships';
+  const cadetCollegeUrl = currentUser ? '/applicant' : '/signup?intent=admission&pathway=cadet_college&redirect=%2Fapplicant';
+  const regularCoachingUrl = currentUser ? '/applicant' : '/signup?intent=admission&pathway=regular_coaching&redirect=%2Fapplicant';
+  const scholarshipUrl = currentUser ? '/applicant' : '/signup?intent=scholarship&pathway=scholarship&redirect=%2Fapplicant';
 
   useEffect(() => {
     async function loadPrograms() {
@@ -46,7 +46,7 @@ export default function Admissions() {
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <Link 
-              to={applyUrl} 
+              to={cadetCollegeUrl} 
               className="inline-flex items-center gap-2 px-6 py-3 bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-sm rounded-xl shadow-lg transition-colors cursor-pointer"
             >
               <span>{currentUser ? 'Submit Online Admission Application' : 'Apply For Admission (Sign Up)'}</span>
@@ -113,9 +113,33 @@ export default function Admissions() {
           </div>
         </div>
 
-        {/* Right Col: Admission Form */}
-        <div>
-          <AdmissionForm />
+        {/* Exactly three fixed application forms. The legacy Firestore-driven AdmissionForm is intentionally not mounted. */}
+        <div className="space-y-4">
+          <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5">
+              <p className="text-xs font-bold uppercase tracking-widest text-blue-800">Choose one application</p>
+              <h2 className="mt-2 text-2xl font-extrabold font-serif text-slate-900">Official Online Applications</h2>
+              <p className="mt-2 text-sm text-slate-600">The Academy uses three separate forms. Select the application that matches your purpose; forms are not combined or dynamically altered.</p>
+            </div>
+            <div className="space-y-3">
+              <Link to={cadetCollegeUrl} className="group flex items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 transition hover:border-blue-400 hover:bg-blue-50">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-900 text-white"><ShieldCheck className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">1. Cadet College Admission</strong><span className="mt-1 block text-xs text-slate-600">Detailed academic, family, guardian and identity-document application.</span></span>
+                <ArrowRight className="h-5 w-5 shrink-0 text-blue-900 transition group-hover:translate-x-1" />
+              </Link>
+              <Link to={regularCoachingUrl} className="group flex items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 transition hover:border-emerald-400 hover:bg-emerald-50">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white"><FileText className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">2. Regular Coaching Admission</strong><span className="mt-1 block text-xs text-slate-600">A separate short form for school tuition, test preparation and language programmes.</span></span>
+                <ArrowRight className="h-5 w-5 shrink-0 text-emerald-800 transition group-hover:translate-x-1" />
+              </Link>
+              <Link to={scholarshipUrl} className="group flex items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 transition hover:border-amber-400 hover:bg-amber-50">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950"><Award className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">3. Scholarship Application</strong><span className="mt-1 block text-xs text-slate-600">Separate merit, need-based, sports and special-talent application with financial assessment.</span></span>
+                <ArrowRight className="h-5 w-5 shrink-0 text-amber-800 transition group-hover:translate-x-1" />
+              </Link>
+            </div>
+            <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">After signing in, your applicant dashboard will show the form assigned to your account pathway. Existing applications and records are not deleted.</p>
+          </div>
         </div>
 
       </section>
