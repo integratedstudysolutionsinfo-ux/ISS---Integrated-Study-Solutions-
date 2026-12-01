@@ -9,7 +9,7 @@ import {
   doc,
   getDoc
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth } from '../firebase';
 
 export interface StudentProfile {
   id?: string;
@@ -304,8 +304,11 @@ export async function fetchStudentInquiries(studentId: string): Promise<Inquiry[
 
 export async function createStudentInquiry(inquiry: Omit<Inquiry, 'id' | 'createdAt' | 'status'>): Promise<void> {
   try {
+    const applicant = auth.currentUser;
+    if (!applicant) throw new Error('Please sign in before submitting an inquiry.');
     await addDoc(collection(db, 'inquiries'), {
       ...inquiry,
+      ownerUid: applicant.uid,
       status: 'Pending',
       createdAt: Timestamp.now()
     });
