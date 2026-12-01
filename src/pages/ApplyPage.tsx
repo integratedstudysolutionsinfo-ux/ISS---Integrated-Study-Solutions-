@@ -6,7 +6,7 @@ import { Loader2 } from 'lucide-react';
 /**
  * Legacy public admission route.
  *
- * Applicants must complete one of the three canonical application forms
+ * Applicants must complete one of the five canonical application forms
  * from the authenticated applicant portal. Never render the old configurable
  * catch-all admission form on /apply or /admission-form.
  */
