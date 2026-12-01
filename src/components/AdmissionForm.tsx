@@ -463,6 +463,34 @@ export default function AdmissionForm() {
     }
   };
 
+  const handleSaveAndContinue = async () => {
+    if (currentUser?.uid) {
+      setSavingDraft(true);
+      try {
+        const draftPayload = sanitizeFirestorePayload({
+          name: formData.name, fatherName: formData.fatherName, cnic: formData.cnic, dob: formData.dob,
+          phone: formData.phone, email: formData.email, course: formData.course, programId: formData.programId,
+          shiftPreference: formData.shiftPreference, message: formData.message,
+          admissionPathway: (isCadetPathway ? 'cadet-college' : 'regular-coaching') as 'cadet-college' | 'regular-coaching',
+          ...additionalDetails, customFields: customValues, dynamicDocuments: uploadedDocs,
+          photoBase64: uploadedDocs.photo || '', candidateCnicDoc: uploadedDocs.candidateCnicDoc || '',
+          parentCnicDoc: uploadedDocs.parentCnicDoc || '', lastExamDmcDoc: uploadedDocs.lastExamDmcDoc || '',
+          slcDoc: uploadedDocs.slcDoc || '', feeChallanDoc: uploadedDocs.feeChallanDoc || '',
+          nocEquivalenceDoc: uploadedDocs.nocEquivalenceDoc || ''
+        });
+        const savedId = await saveAdmissionDraft(draftPayload, activeSection + 2, draftId || undefined, currentUser.uid);
+        if (savedId) setDraftId(savedId);
+        setLastSavedAt(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      } catch (error: any) {
+        setErrorMsg(error?.message || 'Your draft could not be saved. Please try again before continuing.');
+        return;
+      } finally {
+        setSavingDraft(false);
+      }
+    }
+    setActiveSection(value => Math.min(4, value + 1));
+  };
+
   // Render an individual dynamic field in arranged order
   const renderField = (field: FormFieldConfig) => {
     const isRequired = field.required;
@@ -1112,7 +1140,7 @@ export default function AdmissionForm() {
             )}
 
             {activeSection > 0 && <button type="button" onClick={() => setActiveSection(value => value - 1)} className="px-5 py-3 rounded-xl border border-slate-300 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50">Previous section</button>}
-            {activeSection < 4 ? <button type="button" onClick={() => setActiveSection(value => Math.min(4, value + 1))} className="flex-1 py-3.5 bg-blue-950 hover:bg-blue-900 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">Save & Continue <ArrowRight className="w-4 h-4" /></button> : <button 
+            {activeSection < 4 ? <button type="button" onClick={handleSaveAndContinue} disabled={savingDraft} className="flex-1 py-3.5 disabled:opacity-60 bg-blue-950 hover:bg-blue-900 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">Save & Continue <ArrowRight className="w-4 h-4" /></button> : <button 
               type="submit" 
               disabled={submitting || Boolean(compressingSlot) || Object.values(uploadingSlots).some(Boolean)}
               className="w-full py-4 bg-gradient-to-r from-blue-950 via-blue-900 to-slate-900 hover:from-blue-900 hover:to-slate-800 text-white font-bold rounded-2xl shadow-lg hover:shadow-xl transition-all flex items-center justify-center gap-2 text-sm sm:text-base disabled:opacity-50 cursor-pointer"
