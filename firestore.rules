@@ -161,7 +161,7 @@ service cloud.firestore {
           (
             !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admissionPathway', 'admissionType']) ||
             (!('admissionPathway' in resource.data) && !('admissionType' in resource.data) &&
-              request.resource.data.admissionPathway in ['cadet_college', 'regular_coaching'] &&
+              request.resource.data.admissionPathway in ['cadet_college', 'regular_coaching', 'scholarship'] &&
               request.resource.data.admissionType == request.resource.data.admissionPathway)
           ));
       allow delete: if isAdmin();
