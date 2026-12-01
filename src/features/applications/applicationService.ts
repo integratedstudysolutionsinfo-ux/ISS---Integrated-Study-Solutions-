@@ -18,6 +18,8 @@ import type { ApplicationKind } from './applicationTypes';
 export interface ApplicantApplicationRecord {
   id: string;
   applicantUid: string;
+  applicantEmail?: string;
+  applicantDisplayName?: string;
   applicationKind: ApplicationKind;
   title: string;
   fields: Record<string, unknown>;
@@ -65,6 +67,8 @@ export async function saveApplicantApplication(input: {
   const applicantUid = requireApplicantUid();
   const payload = {
     applicantUid,
+    applicantEmail: auth.currentUser?.email || '',
+    applicantDisplayName: auth.currentUser?.displayName || '',
     applicationKind: input.applicationKind,
     title: input.title,
     fields: input.fields,
