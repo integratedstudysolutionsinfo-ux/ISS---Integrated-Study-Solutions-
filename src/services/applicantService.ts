@@ -163,7 +163,6 @@ export interface ApplicantRegistrationPayload {
   studentBFormDoc?: string;
 
   docketNumber?: string;
-  admissionPathway?: 'cadet-college' | 'regular-coaching';
   message?: string;
   draftId?: string;
   customFields?: Record<string, any>;
@@ -340,7 +339,6 @@ export async function registerApplicantAndSubmitAdmission(
     degreeLevel: payload.degreeLevel || 'Coaching Program',
     course: payload.course,
     enrolledProgram: payload.course,
-    admissionPathway: payload.admissionPathway || 'regular-coaching',
     programId: payload.programId || '',
     shiftPreference: payload.shiftPreference || 'Morning',
 
