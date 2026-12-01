@@ -59,10 +59,13 @@ export default function ApplicationFormWorkspace({kind,onClose,onSaved,initialDr
  const requiredDocs=useMemo(()=>docs[kind], [kind]);
  const save=async(submit:boolean)=>{
   setError('');setSuccess('');
-  const missing=formSections.flatMap(s=>s.fields.filter(x=>x.required&&!(String(values[x.key]??'').trim())).map(x=>x.label));
+  const missing=formSections.flatMap(s=>s.fields.filter(x=>x.required&&(x.type==='checkbox' ? values[x.key]!==true : !(String(values[x.key]??'').trim()))).map(x=>x.label));
   const missingDocs=submit?requiredDocs.filter(x=>x[2]==='true'&&!uploaded[x[0]]).map(x=>x[1]):[];
+  if(submit&&kind==='cadet_college'&&values.fatherAlive==='No'){['guardianName','guardianRelationship','guardianOccupation','guardianContact','guardianWhatsapp'].forEach(key=>{if(!String(values[key]||'').trim())missing.push(key);});}
+  if(submit&&kind==='competitive_exam'&&values.targetExam==='MDCAT'&&!String(values.smartCardNumber||'').trim())missing.push('Smart Card Number');
+  if(submit&&kind==='english_language'){const birth=values.dateOfBirth?new Date(values.dateOfBirth):null;const age=birth?Math.floor((Date.now()-birth.getTime())/31557600000):18;if(age<18&&(!values.guardianName||!values.guardianCnic||!values.guardianContact||values.guardianConsentAccepted!==true))missing.push('Parent / Guardian details and consent (under 18)');}
   if(submit&&(missing.length||missingDocs.length)){setError('Please complete required fields and documents: '+[...missing,...missingDocs].slice(0,5).join(', ')+(missing.length+missingDocs.length>5?' and other required items.':'.'));return;}
-  if(submit&&kind==='scholarship'&&String(values.statementOfPurpose||'').trim().split(/\s+/).filter(Boolean).length<100){setError('Your scholarship statement of purpose must contain at least 100 words.');return;}
+  if(submit&&kind==='scholarship'){const count=String(values.statementOfPurpose||'').trim().split(/\s+/).filter(Boolean).length;if(count<100||count>200){setError('Your scholarship statement of purpose must contain 100–200 words.');return;}}
   setBusy(true);
   try{await saveApplicantApplication({id:initialDraft?.id,applicationKind:kind,title:definition.title,fields:values,documents:uploaded,submit});setSuccess(submit?'Application submitted successfully.':'Draft saved securely.');onSaved?.();if(submit)setTimeout(onClose,700);}
   catch(e:any){setError(e?.message||'Unable to save this application.');}finally{setBusy(false);}
