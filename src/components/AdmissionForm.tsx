@@ -165,7 +165,8 @@ export default function AdmissionForm() {
         const draftPayload = sanitizeFirestorePayload({
           name: formData.name, fatherName: formData.fatherName, cnic: formData.cnic, dob: formData.dob,
           phone: formData.phone, email: formData.email, course: formData.course, programId: formData.programId,
-          shiftPreference: formData.shiftPreference, message: formData.message, ...additionalDetails,
+          shiftPreference: formData.shiftPreference, message: formData.message,
+          admissionPathway: isCadetPathway ? 'cadet-college' : 'regular-coaching', ...additionalDetails,
           customFields: customValues, dynamicDocuments: uploadedDocs,
           photoBase64: uploadedDocs.photo || '', candidateCnicDoc: uploadedDocs.candidateCnicDoc || '',
           parentCnicDoc: uploadedDocs.parentCnicDoc || '', lastExamDmcDoc: uploadedDocs.lastExamDmcDoc || '',
