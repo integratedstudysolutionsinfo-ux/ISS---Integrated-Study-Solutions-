@@ -9,7 +9,17 @@ import {
 import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
 
 const PROJECT_ID = 'demo-iss-security';
+const APP_DATABASE_ID = 'ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab';
 let testEnv;
+
+test('Firebase deploy configuration attaches the security rules to the app database', () => {
+  const config = JSON.parse(readFileSync('firebase.json', 'utf8'));
+  const firestoreTargets = Array.isArray(config.firestore) ? config.firestore : [config.firestore];
+  assert.ok(
+    firestoreTargets.some(target => target?.database === APP_DATABASE_ID && target?.rules === 'firestore.rules'),
+    `firebase.json must deploy firestore.rules to named database ${APP_DATABASE_ID}`
+  );
+});
 
 before(async () => {
   testEnv = await initializeTestEnvironment({
