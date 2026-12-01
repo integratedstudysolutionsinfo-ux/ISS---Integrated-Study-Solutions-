@@ -133,6 +133,7 @@ export default function ApplicantDashboard() {
   const applicantCnic = userData?.cnic || '';
   const applicantPathway = String(userData?.admissionPathway || userData?.admissionType || 'cadet_college');
   const isScholarshipApplicant = applicantPathway === 'scholarship';
+  const hasLegacyApplicationData = Boolean(userData?.admissionPathway || userData?.admissionType || admissions.length || scholarships.length || draftApplications.length);
 
   // 1. Subscribe to Candidate's Submitted Records & Drafts
   useEffect(() => {
@@ -703,6 +704,7 @@ export default function ApplicantDashboard() {
           {newApplications.length>0&&<div className="mt-6 border-t border-slate-100 pt-5"><h3 className="text-xs font-extrabold text-slate-800">Your Application Activity</h3><div className="mt-3 space-y-2">{newApplications.map(record=><div key={record.id} className="flex flex-col gap-2 rounded-xl border border-slate-200 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-slate-800">{record.title}</p><p className="mt-1 text-[10px] text-slate-500">Updated {record.updatedAt?.toDate?.()?.toLocaleString?.()||'recently'}</p></div><div className="flex items-center gap-2"><span className={'rounded-full px-2.5 py-1 text-[10px] font-bold '+(record.status==='draft'?'bg-amber-100 text-amber-800':'bg-blue-100 text-blue-800')}>{record.status==='draft'?'Draft':record.status.replaceAll('_',' ')}</span>{record.status==='draft'&&<button onClick={()=>{setEditingApplicationDraft(record);setSelectedApplicationKind(record.applicationKind);}} className="text-[11px] font-bold text-blue-900 underline">Continue</button>}</div></div>)}</div></div>}
         </section>
         
+        {hasLegacyApplicationData && <>
         {/* Banner: Resume Incomplete Draft Application */}
         {!isScholarshipApplicant && draftApplications.length > 0 && (
           <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 border border-amber-400">
@@ -1615,6 +1617,8 @@ export default function ApplicantDashboard() {
           </div>
         )}
 
+        </>}
+
       </main>
 
       {selectedApplicationKind && (
@@ -1625,8 +1629,8 @@ export default function ApplicantDashboard() {
         />
       )}
 
-      {/* Admission form is selected from the applicant's registered pathway. */}
-      {!isScholarshipApplicant && ((userData?.admissionPathway === 'regular_coaching' || userData?.admissionType === 'regular_coaching') ? (
+      {/* Legacy admission modals are retained only for existing applicants. */}
+      {hasLegacyApplicationData && !isScholarshipApplicant && ((userData?.admissionPathway === 'regular_coaching' || userData?.admissionType === 'regular_coaching') ? (
         <RegularCoachingAdmissionModal
           isOpen={isAdmissionModalOpen}
           onClose={() => {
@@ -1669,7 +1673,7 @@ export default function ApplicantDashboard() {
       ))}
 
       {/* MODAL 2: SCHOLARSHIP APPLICATION MODAL */}
-      {isScholarshipApplicant && <ScholarshipApplicationModal
+      {hasLegacyApplicationData && isScholarshipApplicant && <ScholarshipApplicationModal
         isOpen={isScholarshipModalOpen}
         onClose={() => setIsScholarshipModalOpen(false)}
         targetTest={selectedScholarshipTest}
