@@ -9,12 +9,14 @@ import ToastNotification, { ToastMessage } from '../../components/admin/ToastNot
 import { UserPlus, Eye, CheckCircle, XCircle, Loader2, User, FileDown, ShieldCheck, Edit3 } from 'lucide-react';
 import { generateStudentDossierPdf, generateAdmissionApplicationPdf } from '../../utils/studentDossierPdfGenerator';
 import DocketIdBadge from '../../components/common/DocketIdBadge';
+import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { matchesDocketSearch } from '../../utils/docketIdFormatter';
 
 export default function AdminAdmissions() {
   const [applications, setApplications] = useState<any[]>([]);
   const [workspaceApplications, setWorkspaceApplications] = useState<any[]>([]);
   const [workspaceDetail, setWorkspaceDetail] = useState<any | null>(null);
+  const [workspaceDoc, setWorkspaceDoc] = useState<{ record: any; key: string; value: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [pathwayFilter, setPathwayFilter] = useState<'all' | 'cadet_college' | 'regular_coaching'>('all');
@@ -370,8 +372,17 @@ export default function AdminAdmissions() {
         })}</div>}
       </section>
 
-      {workspaceDetail&&<div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-3"><div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-extrabold text-slate-900">{workspaceDetail.title}</h3><p className="mt-1 text-xs text-slate-500">Applicant UID: {workspaceDetail.applicantUid}</p></div><button onClick={()=>setWorkspaceDetail(null)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold">Close</button></div><div className="mt-5 space-y-4"><section><h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500">Submitted information</h4><div className="grid gap-2 sm:grid-cols-2">{Object.entries(workspaceDetail.fields||{}).map(([key,value])=><div key={key} className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase text-slate-500">{key.replaceAll(/([A-Z])/g,' $1')}</p><p className="mt-1 break-words text-xs text-slate-800">{typeof value==='object'?JSON.stringify(value):String(value??'—')}</p></div>)}</div></section><section><h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500">Documents</h4><div className="space-y-2">{Object.entries(workspaceDetail.documents||{}).map(([key,value])=><div key={key} className="flex items-center justify-between rounded-lg border border-slate-200 p-3"><span className="text-xs font-semibold text-slate-700">{key}</span><span className="text-[10px] text-emerald-700">{String(value).startsWith('{')?'Secure Cloudinary file reference':'Uploaded'}</span></div>)}</div></section></div><div className="mt-5 flex flex-wrap justify-end gap-2"><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'under_review')} className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-900">Mark Under Review</button><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'approved')} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white">Approve</button><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'rejected')} className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white">Reject</button></div></div></div>}
+      {workspaceDetail&&<div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-3"><div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-extrabold text-slate-900">{workspaceDetail.title}</h3><p className="mt-1 text-xs text-slate-500">Applicant UID: {workspaceDetail.applicantUid}</p></div><button onClick={()=>setWorkspaceDetail(null)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold">Close</button></div><div className="mt-5 space-y-4"><section><h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500">Submitted information</h4><div className="grid gap-2 sm:grid-cols-2">{Object.entries(workspaceDetail.fields||{}).map(([key,value])=><div key={key} className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase text-slate-500">{key.replaceAll(/([A-Z])/g,' $1')}</p><p className="mt-1 break-words text-xs text-slate-800">{typeof value==='object'?JSON.stringify(value):String(value??'—')}</p></div>)}</div></section><section><h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500">Documents</h4><div className="space-y-2">{Object.entries(workspaceDetail.documents||{}).map(([key,value])=><div key={key} className="flex items-center justify-between rounded-lg border border-slate-200 p-3"><span className="text-xs font-semibold text-slate-700">{key}</span><button onClick={()=>setWorkspaceDoc({record:workspaceDetail,key,value:String(value)})} className="text-[10px] font-bold text-blue-800 underline">View securely</button></div>)}</div></section></div><div className="mt-5 flex flex-wrap justify-end gap-2"><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'under_review')} className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-900">Mark Under Review</button><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'approved')} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white">Approve</button><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'rejected')} className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white">Reject</button></div></div></div>}
 
+      {workspaceDoc&&<DocumentViewerModal
+        isOpen={true}
+        onClose={()=>setWorkspaceDoc(null)}
+        documentTitle={workspaceDoc.key.replaceAll(/([A-Z])/g,' $1')}
+        documentUrl={workspaceDoc.value}
+        workspaceApplicationId={workspaceDoc.record.id}
+        documentField={workspaceDoc.key}
+        applicantName={workspaceDoc.record.fields?.fullName||workspaceDoc.record.fields?.studentName||'Applicant'}
+      />}
       {/* Review Modal */}
       {reviewApp && (
         <ReviewApplicationModal
