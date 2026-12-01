@@ -268,7 +268,7 @@ service cloud.firestore {
         request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 160 &&
         request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 5000 &&
         request.resource.data.status == 'Pending' &&
-        request.resource.data.keys().hasOnly(['ownerUid', 'studentId', 'subject', 'message', 'status', 'createdAt']);
+        request.resource.data.keys().hasOnly(['ownerUid', 'studentId', 'studentName', 'courseTitle', 'courseId', 'subject', 'message', 'status', 'createdAt']);
       allow read: if isAdmin() || isRecordOwner(resource.data) ||
         (isTeacher() && resource.data.courseId is string && teacherAssignedCourse(resource.data.courseId));
       allow update: if isAdmin() || (isTeacher() &&
