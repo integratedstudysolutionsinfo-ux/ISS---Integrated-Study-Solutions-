@@ -159,7 +159,7 @@ export default function RegularCoachingAdmissionModal({
     setSubmitting(true);
     try {
       validateDocumentUrls({ passportPhoto: photoAsset }, 'Passport Photograph');
-      const payload = sanitizeFirestorePayload({
+      const payload = sanitizeFirestorePayload<import('../../services/applicantService').ApplicantRegistrationPayload>({
         admissionPathway: 'regular_coaching',
         admissionType: 'regular_coaching',
         name: fullName.trim(),
