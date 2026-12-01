@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { collection, onSnapshot, doc, updateDoc, getDoc, query, orderBy, serverTimestamp } from 'firebase/firestore';
+import { collection, onSnapshot, doc, updateDoc, getDoc, setDoc, query, orderBy, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../firebase';
 import DataTable from '../../components/DataTable';
 import ReviewApplicationModal from '../../components/admin/ReviewApplicationModal';
@@ -81,6 +81,70 @@ export default function AdminAdmissions() {
     } catch (error) {
       console.error('Application status update failed:', error);
       setToast({ type: 'error', text: 'Unable to update this application status.' });
+    }
+  };
+
+  const unlockWorkspaceStudentPortal = async (record: any) => {
+    try {
+      const uid = String(record.applicantUid || '');
+      if (!uid) throw new Error('Applicant account reference is missing.');
+      const userRef = doc(db, 'users', uid);
+      const userSnap = await getDoc(userRef);
+      if (!userSnap.exists()) throw new Error('Applicant account profile could not be found.');
+      const profile = userSnap.data();
+      const fields = record.fields || {};
+      const fullName = String(fields.fullName || fields.studentName || record.applicantDisplayName || profile.fullName || profile.displayName || '').trim();
+      if (!fullName) throw new Error('The applicant name is missing from this application.');
+      const fatherName = String(fields.fatherName || fields.guardianName || profile.fatherName || '').trim();
+      const cnic = String(fields.cnicBFormNumber || fields.identityNumber || profile.cnic || '').trim();
+      const phone = String(fields.mobileNumber || fields.studentMobile || fields.parentMobile || fields.guardianContact || fields.contactNumber || profile.phone || '').trim();
+      const rollNo = String(record.rollNo || ('ISS-' + new Date().getFullYear() + '-' + uid.slice(-6).toUpperCase()));
+      const programTitle = record.applicationKind === 'cadet_college'
+        ? (String(fields.desiredEntryLevel || 'Cadet College') + ' Cadet College')
+        : record.applicationKind === 'competitive_exam'
+          ? (String(fields.targetExam || 'Competitive Exam') + ' Preparation')
+          : record.applicationKind === 'english_language'
+            ? (String(fields.targetTest || 'English Language') + ' Preparation')
+            : record.applicationKind === 'scholarship'
+              ? 'Scholarship Programme'
+              : ('Grade ' + String(fields.currentClass || '') + ' Regular Coaching');
+      const studentRecord = {
+        id: uid, uid, userId: uid, studentId: rollNo, rollNo,
+        fullName, name: fullName, fatherName, parentName: fatherName,
+        dob: fields.dateOfBirth || profile.dob || '',
+        gender: fields.gender || profile.gender || '',
+        cnic, nationality: fields.nationality || profile.nationality || 'Pakistani',
+        domicile: [fields.domicileProvince, fields.domicileDistrict].filter(Boolean).join(', ') || fields.domicile || '',
+        currentAddress: fields.currentAddress || fields.residentialAddress || fields.presentAddress || '',
+        permanentAddress: fields.permanentAddress || fields.residentialAddress || '',
+        guardianName: fields.guardianName || fatherName,
+        guardianCnic: fields.guardianCnic || fields.fatherCnic || '',
+        guardianPhone: fields.guardianContact || fields.mobileNumber || phone,
+        emergencyContactName: fields.emergencyContactPersonName || fields.emergencyContactName || '',
+        emergencyContactPhone: fields.emergencyContactNumber || fields.emergencyContactPhone || '',
+        email: profile.email || record.applicantEmail || '', phone,
+        role: 'student', applicantStatus: 'admitted', enrollmentStatus: 'admitted',
+        isActive: true, status: 'active', examEligible: true,
+        enrolledProgram: programTitle, courseTitle: programTitle,
+        programId: '', courseIds: [], updatedAt: serverTimestamp(),
+      };
+      await setDoc(userRef, {
+        uid, email: profile.email || record.applicantEmail || '',
+        role: 'student', applicantStatus: 'admitted', enrollmentStatus: 'admitted',
+        displayName: fullName, fullName, fatherName, cnic,
+        dob: fields.dateOfBirth || profile.dob || '', phone, rollNo,
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+      await setDoc(doc(db, 'students', uid), studentRecord, { merge: true });
+      await updateDoc(doc(db, 'applications', record.id), {
+        status: 'approved', studentId: uid, rollNo, portalUnlocked: true,
+        reviewedAt: serverTimestamp(),
+      });
+      setWorkspaceDetail({ ...record, status: 'approved', studentId: uid, rollNo, portalUnlocked: true });
+      setToast({ type: 'success', text: 'Student portal unlocked. The applicant can sign in with the same account credentials.' });
+    } catch (error) {
+      console.error('Student portal provisioning failed:', error);
+      setToast({ type: 'error', text: error instanceof Error ? error.message : 'Unable to unlock the student portal.' });
     }
   };
 
