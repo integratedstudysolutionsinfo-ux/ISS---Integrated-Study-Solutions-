@@ -525,21 +525,47 @@ service cloud.firestore {
                 'studentIdentity', 'fatherCnicFront', 'fatherCnicBack',
                 'motherCnicFront', 'motherCnicBack', 'academicResult',
                 'schoolLeaving', 'characterCertificate', 'profilePhoto'
-              ])) ||
+              ]) &&
+              isCloudinaryAssetForApplicant(data.documents.studentIdentity) &&
+              isCloudinaryAssetForApplicant(data.documents.fatherCnicFront) &&
+              isCloudinaryAssetForApplicant(data.documents.fatherCnicBack) &&
+              isCloudinaryAssetForApplicant(data.documents.motherCnicFront) &&
+              isCloudinaryAssetForApplicant(data.documents.motherCnicBack) &&
+              isCloudinaryAssetForApplicant(data.documents.academicResult) &&
+              isCloudinaryAssetForApplicant(data.documents.schoolLeaving) &&
+              isCloudinaryAssetForApplicant(data.documents.characterCertificate) &&
+              isCloudinaryAssetForApplicant(data.documents.profilePhoto)) ||
             (data.applicationKind == 'regular_coaching' &&
               data.documents.keys().hasAll([
                 'studentIdentity', 'guardianCnic', 'resultCard', 'profilePhoto', 'undertaking'
-              ])) ||
+              ]) &&
+              isCloudinaryAssetForApplicant(data.documents.studentIdentity) &&
+              isCloudinaryAssetForApplicant(data.documents.guardianCnic) &&
+              isCloudinaryAssetForApplicant(data.documents.resultCard) &&
+              isCloudinaryAssetForApplicant(data.documents.profilePhoto) &&
+              isCloudinaryAssetForApplicant(data.documents.undertaking)) ||
             (data.applicationKind == 'competitive_exam' &&
               data.documents.keys().hasAll([
                 'candidateIdentity', 'guardianCnic', 'hsscMarks', 'domicile', 'profilePhoto'
-              ])) ||
+              ]) &&
+              isCloudinaryAssetForApplicant(data.documents.candidateIdentity) &&
+              isCloudinaryAssetForApplicant(data.documents.guardianCnic) &&
+              isCloudinaryAssetForApplicant(data.documents.hsscMarks) &&
+              isCloudinaryAssetForApplicant(data.documents.domicile) &&
+              isCloudinaryAssetForApplicant(data.documents.profilePhoto)) ||
             (data.applicationKind == 'english_language' &&
-              data.documents.keys().hasAll(['identityScan', 'profilePhotos'])) ||
+              data.documents.keys().hasAll(['identityScan', 'profilePhotos']) &&
+              isCloudinaryAssetForApplicant(data.documents.identityScan) &&
+              isCloudinaryAssetForApplicant(data.documents.profilePhotos)) ||
             (data.applicationKind == 'scholarship' &&
               data.documents.keys().hasAll([
                 'applicantIdentity', 'guardianCnic', 'academicResults', 'profilePhoto', 'signedUndertaking'
-              ]))
+              ]) &&
+              isCloudinaryAssetForApplicant(data.documents.applicantIdentity) &&
+              isCloudinaryAssetForApplicant(data.documents.guardianCnic) &&
+              isCloudinaryAssetForApplicant(data.documents.academicResults) &&
+              isCloudinaryAssetForApplicant(data.documents.profilePhoto) &&
+              isCloudinaryAssetForApplicant(data.documents.signedUndertaking))
           )
         );
     }
