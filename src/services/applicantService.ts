@@ -1031,6 +1031,22 @@ export async function saveAdmissionDraft(
     payload.nocEquivalenceDoc && payload.nocEquivalenceDoc.startsWith('data:') ? uploadBase64IfNeeded(payload.nocEquivalenceDoc, storageFolder, 'nocEquivalence') : Promise.resolve(payload.nocEquivalenceDoc || ''),
   ]);
 
+  const requiredIdentityDocKeys = [
+    'fatherCnicFrontDoc',
+    'fatherCnicBackDoc',
+    'motherCnicFrontDoc',
+    'motherCnicBackDoc',
+    'studentBFormDoc'
+  ] as const;
+  const processedIdentityDocs: Record<string, string> = {};
+  await Promise.all(requiredIdentityDocKeys.map(async (key) => {
+    processedIdentityDocs[key] = await uploadBase64IfNeeded(
+      payload[key],
+      storageFolder,
+      key
+    );
+  }));
+
   // Helper: only allow valid https/http URLs into Firestore to prevent 1MB document overflows
   const ensureCloudUrl = (val: string | undefined): string => {
     if (!val) return '';
@@ -1091,6 +1107,9 @@ export async function saveAdmissionDraft(
     ...(ensureCloudUrl(slcUrl) ? { slcDoc: ensureCloudUrl(slcUrl) } : {}),
     ...(ensureCloudUrl(feeChallanUrl) ? { feeChallanDoc: ensureCloudUrl(feeChallanUrl) } : {}),
     ...(ensureCloudUrl(nocEquivalenceUrl) ? { nocEquivalenceDoc: ensureCloudUrl(nocEquivalenceUrl) } : {}),
+    ...Object.fromEntries(requiredIdentityDocKeys
+      .filter(key => ensureCloudUrl(processedIdentityDocs[key]))
+      .map(key => [key, ensureCloudUrl(processedIdentityDocs[key])])),
     ...(payload.message ? { message: payload.message } : {}),
   };
 
@@ -1102,7 +1121,8 @@ export async function saveAdmissionDraft(
     lastExamDmc: lastExamDmcUrl,
     slc: slcUrl,
     feeChallan: feeChallanUrl,
-    nocEquivalence: nocEquivalenceUrl
+    nocEquivalence: nocEquivalenceUrl,
+    ...processedIdentityDocs
   }, 'Draft Document');
 
   const sanitizedDraftData = sanitizeFirestorePayload(draftData);
@@ -1110,7 +1130,7 @@ export async function saveAdmissionDraft(
   try {
     await setDoc(appRef, sanitizedDraftData, { merge: true });
   } catch (err: any) {
-    console.warn("Save draft warning:", err);
+    handleFirestoreError(err, OperationType.CREATE, `admission_applications/${draftId}`);
   }
 
   return draftId || '';
