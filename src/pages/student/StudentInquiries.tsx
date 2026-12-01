@@ -41,6 +41,9 @@ export default function StudentInquiries() {
     try {
       await createStudentInquiry({
         studentId: profile.studentId,
+        studentName: profile.fullName,
+        courseTitle: profile.courseTitle || '',
+        courseId: profile.courseIds?.[0] || '',
         subject,
         message
       });
