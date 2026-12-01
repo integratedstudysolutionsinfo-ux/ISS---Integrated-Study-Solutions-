@@ -50,6 +50,7 @@ export default function ApplicationFormWorkspace({kind,onClose,onSaved,initialDr
  const formSections=sections[kind];
  const [section,setSection]=useState(0);
  const [values,setValues]=useState<Record<string,any>>(initialDraft?.fields||{});
+ const [draftId,setDraftId]=useState<string|undefined>(initialDraft?.id);
  const [uploaded,setUploaded]=useState<Record<string,string>>(initialDraft?.documents||{});
  const [uploading,setUploading]=useState<string|null>(null);
  const [busy,setBusy]=useState(false);
@@ -67,7 +68,7 @@ export default function ApplicationFormWorkspace({kind,onClose,onSaved,initialDr
   if(submit&&(missing.length||missingDocs.length)){setError('Please complete required fields and documents: '+[...missing,...missingDocs].slice(0,5).join(', ')+(missing.length+missingDocs.length>5?' and other required items.':'.'));return;}
   if(submit&&kind==='scholarship'){const count=String(values.statementOfPurpose||'').trim().split(/\s+/).filter(Boolean).length;if(count<100||count>200){setError('Your scholarship statement of purpose must contain 100–200 words.');return;}}
   setBusy(true);
-  try{await saveApplicantApplication({id:initialDraft?.id,applicationKind:kind,title:definition.title,fields:values,documents:uploaded,submit});setSuccess(submit?'Application submitted successfully.':'Draft saved securely.');onSaved?.();if(submit)setTimeout(onClose,700);}
+  try{const savedId=await saveApplicantApplication({id:draftId,applicationKind:kind,title:definition.title,fields:values,documents:uploaded,submit});setDraftId(savedId);setSuccess(submit?'Application submitted successfully.':'Draft saved securely.');onSaved?.();if(submit)setTimeout(onClose,700);}
   catch(e:any){setError(e?.message||'Unable to save this application.');}finally{setBusy(false);}
  };
  const handleFile=async(key:string,file?:File)=>{
