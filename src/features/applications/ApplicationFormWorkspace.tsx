@@ -15,7 +15,7 @@ const sections: Record<ApplicationKind, Section[]> = {
   {title:'Medical, Character & Declaration',fields:[f('medicalConditions','Known Medical Conditions (write None if not applicable)',true,'textarea'),f('allergies','Allergies (write None if not applicable)',true,'textarea'),f('physicalDisabilities','Physical Disabilities (write None if not applicable)',true,'textarea'),f('previousDisciplinaryAction','Prior Disciplinary Action (write None if not applicable)',true,'textarea'),f('previousAttempt','Previously applied to / appeared for this Cadet College entry test?',true,'select',['Yes','No']),f('previousAttemptDetails','Previous attempt details'),f('undertakingAccepted','I have read and accepted the Cadet College undertaking.',true,'checkbox')]}
  ],
  regular_coaching:[
-  {title:'Student Information',fields:[f('fullName','Student Full Name',true),f('dateOfBirth','Date of Birth',true,'date'),f('gender','Gender',true,'select',['Male','Female','Other']),f('cnicBFormNumber','B-Form / CNIC Number',true),f('currentAddress','Current Address',true,'textarea'),f('studentMobile','Student Mobile Number','' as any,'tel'),f('parentMobile','Parent Mobile Number',true,'tel')]},
+  {title:'Student Information',fields:[f('fullName','Student Full Name',true),f('dateOfBirth','Date of Birth',true,'date'),f('gender','Gender',true,'select',['Male','Female','Other']),f('cnicBFormNumber','B-Form / CNIC Number',true),f('currentAddress','Current Address',true,'textarea'),f('studentMobile','Student Mobile Number',true,'tel'),f('parentMobile','Parent Mobile Number',true,'tel')]},
   {title:'Current Academic Status & Coaching',fields:[f('schoolBoardName','School / Board Name',true),f('currentClass','Current Class / Grade (1–12)',true,'select',Array.from({length:12},(_,i)=>String(i+1))),f('group','Group',true,'select',['Science','Arts','Commerce']),f('rollNumber','Roll Number (if applicable)'),f('subjects','Subjects to be coached (comma separated)',true,'textarea',undefined,'Physics, Chemistry, Biology, Mathematics, English, Urdu, etc.'),f('preferredBatchTiming','Preferred Batch Timing',true,'select',['Morning','Evening'])]},
   {title:'Parent, Emergency & Consent',fields:[f('guardianName','Parent / Guardian Name',true),f('guardianCnic','Parent / Guardian CNIC',true),f('guardianContact','Guardian Contact Number',true,'tel'),f('guardianOccupation','Guardian Occupation'),f('monthlyFamilyIncome','Total Monthly Family Income'),f('emergencyContactName','Emergency Contact Name',true),f('emergencyContactRelation','Emergency Contact Relation',true),f('emergencyContactPhone','Emergency Contact Phone',true,'tel'),f('previousCoaching','Attended coaching before?',true,'select',['Yes','No']),f('previousCoachingInstitute','Previous Institute'),f('previousCoachingDuration','Previous Coaching Duration'),f('parentConsentAccepted','Parent/Guardian consent to attendance and discipline',true,'checkbox'),f('attendanceDisciplineAccepted','I accept the minimum 85% attendance requirement',true,'checkbox'),f('undertakingAccepted','I have read and accepted the undertaking',true,'checkbox')]}
  ],
@@ -57,7 +57,7 @@ export default function ApplicationFormWorkspace({kind,onClose,onSaved,initialDr
  const [success,setSuccess]=useState('');
  const update=(key:string,value:any)=>setValues(prev=>({...prev,[key]:value}));
  const emptyAcademicRow={institutionName:'',examinationPassed:'',obtainedMarks:'',totalMarks:'',percentageOrGrade:'',yearOfPassing:''};
- const academicRows=Array.isArray(values.academicHistory)&&values.academicHistory.length?values.academicHistory:[emptyAcademicRow];
+ const academicRows=Array.isArray(values.academicHistory)&&values.academicHistory.length?values.academicHistory:[emptyAcademicRow,{...emptyAcademicRow},{...emptyAcademicRow}];
  const updateAcademicRow=(index:number,key:string,value:string)=>update('academicHistory',academicRows.map((row:any,i:number)=>i===index?{...row,[key]:value}:row));
  const emptyHouseholdRow={name:'',relation:'',institution:'',monthlyTuitionFee:''};
  const householdRows=Array.isArray(values.householdEducationExpenses)?values.householdEducationExpenses:[emptyHouseholdRow];
@@ -68,7 +68,7 @@ export default function ApplicationFormWorkspace({kind,onClose,onSaved,initialDr
   const missing=formSections.flatMap(s=>s.fields.filter(x=>x.required&&(x.type==='checkbox' ? values[x.key]!==true : !(String(values[x.key]??'').trim()))).map(x=>x.label));
   if(submit&&kind==='scholarship'){
     const enteredRows=academicRows.filter((row:any)=>Object.values(row).some(value=>String(value||'').trim()));
-    if(!enteredRows.length)missing.push('Academic record for the last three years');
+    if(enteredRows.length<3)missing.push('At least three academic-history records (last three years)');
     enteredRows.forEach((row:any,index:number)=>{
       if(Object.values(row).some(value=>!String(value||'').trim()))missing.push('Complete every field in academic record '+(index+1));
       const obtained=Number(row.obtainedMarks),total=Number(row.totalMarks);
