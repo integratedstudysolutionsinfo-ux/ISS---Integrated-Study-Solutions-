@@ -9,7 +9,7 @@ import {
   orderBy, 
   serverTimestamp 
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, auth, handleFirestoreError, OperationType } from '../firebase';
 import { StudentProfile } from './studentService';
 import { calculateStudentAttendanceStats, AttendanceStats } from './attendanceService';
 
