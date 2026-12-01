@@ -42,7 +42,6 @@ export default function SignupPage() {
   const redirectParam = searchParams.get('redirect') || '';
   const programId = searchParams.get('programId') || '';
   const testId = searchParams.get('testId') || '';
-  const [admissionPathway, setAdmissionPathway] = useState<'cadet_college' | 'regular_coaching' | 'scholarship'>(searchParams.get('pathway') === 'regular_coaching' ? 'regular_coaching' : searchParams.get('pathway') === 'scholarship' || intent === 'scholarship' ? 'scholarship' : 'cadet_college');
 
   const [formData, setFormData] = useState({
     name: '',
@@ -203,16 +202,7 @@ export default function SignupPage() {
           applicantStatus: 'pending',
           enrollmentStatus: 'applicant',
           createdAt: serverTimestamp(),
-          ...((intent === 'admission' || intent === 'scholarship') ? { admissionPathway: intent === 'scholarship' ? 'scholarship' : admissionPathway, admissionType: intent === 'scholarship' ? 'scholarship' : admissionPathway } : {})
         });
-      } else if ((intent === 'admission' || intent === 'scholarship') && existingDoc.data()?.role === 'applicant') {
-        // Existing applicants may choose a pathway only if their profile has none yet.
-        const existingPathway = existingDoc.data()?.admissionPathway || existingDoc.data()?.admissionType;
-        if (!existingPathway) {
-          profileUpdate.admissionPathway = intent === 'scholarship' ? 'scholarship' : admissionPathway;
-          profileUpdate.admissionType = profileUpdate.admissionPathway;
-        }
-      }
 
       await setDoc(userRef, profileUpdate, { merge: true });
 
@@ -259,7 +249,7 @@ export default function SignupPage() {
             {intent === 'scholarship'
               ? 'Candidate registration is required prior to applying for Academy Scholarships & Diagnostic Tests.'
               : intent === 'admission'
-              ? 'Candidate registration is required prior to submitting your formal Admission Application.'
+              ? 'Create your account first, then choose from all available application forms in your dashboard.'
               : 'Register your verified institutional candidate identity to browse coaching programs, apply for admissions, and take scholarship screening exams.'}
           </p>
         </div>
@@ -328,9 +318,9 @@ export default function SignupPage() {
                 </span>
                 <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Next Step</span>
               </div>
-              <strong className="block text-xs font-bold text-slate-200 pt-1">2. Complete Forms</strong>
+              <strong className="block text-xs font-bold text-slate-200 pt-1">2. Choose & Complete Forms</strong>
               <p className="text-[11px] text-slate-400 leading-snug">
-                Fill official Admission or Scholarship dossier with documents.
+                Choose any available application and complete its dedicated form.
               </p>
             </div>
 
@@ -389,26 +379,7 @@ export default function SignupPage() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {intent === 'admission' && (
-              <section className="rounded-2xl border border-blue-200 bg-blue-50 p-4 space-y-3">
-                <div><h3 className="text-sm font-extrabold text-blue-950">Choose Your Admission Pathway</h3><p className="text-xs text-slate-600 mt-1">Your selection determines the admission form and required documents.</p></div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <label className={`flex items-start gap-3 rounded-xl border-2 p-3 cursor-pointer bg-white ${admissionPathway === 'cadet_college' ? 'border-blue-900 ring-2 ring-blue-100' : 'border-slate-200'}`}>
-                    <input type="radio" name="admissionPathway" checked={admissionPathway === 'cadet_college'} onChange={() => setAdmissionPathway('cadet_college')} className="mt-1" />
-                    <span><strong className="block text-xs text-slate-900">Cadet College Admission</strong><span className="block text-[11px] text-slate-600 mt-1">Detailed application with five mandatory identity documents.</span></span>
-                  </label>
-                  <label className={`flex items-start gap-3 rounded-xl border-2 p-3 cursor-pointer bg-white ${admissionPathway === 'regular_coaching' ? 'border-blue-900 ring-2 ring-blue-100' : 'border-slate-200'}`}>
-                    <input type="radio" name="admissionPathway" checked={admissionPathway === 'regular_coaching'} onChange={() => setAdmissionPathway('regular_coaching')} className="mt-1" />
-                    <span><strong className="block text-xs text-slate-900">Regular Coaching Classes</strong><span className="block text-[11px] text-slate-600 mt-1">Grades 1–12, MDCAT, KMUCAT, AFNS, IELTS, TOEFL, Duolingo and more. Only a passport-size photo is mandatory.</span></span>
-                  </label>
-                  <label className={`flex items-start gap-3 rounded-xl border-2 p-3 cursor-pointer bg-white ${admissionPathway === 'scholarship' ? 'border-blue-900 ring-2 ring-blue-100' : 'border-slate-200'}`}>
-                    <input type="radio" name="admissionPathway" checked={admissionPathway === 'scholarship'} onChange={() => setAdmissionPathway('scholarship')} className="mt-1" />
-                    <span><strong className="block text-xs text-slate-900">Scholarship Application</strong><span className="block text-[11px] text-slate-600 mt-1">Need-based, merit-based, sports and special-talent support with a detailed family and financial assessment.</span></span>
-                  </label>
-                </div>
-              </section>
-            )}
-            
+            {/* Applicants choose an application after account creation, from their dashboard. */}
             {/* Row 1: Name & Father's Name */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
