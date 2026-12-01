@@ -13,7 +13,7 @@ export type ApplicationKind =
   | 'english_language'
   | 'scholarship';
 
-export type ApplicationCollection = 'admission_applications' | 'scholarship_registrations';
+export type ApplicationCollection = 'applications';
 
 export interface ApplicationFormDefinition {
   kind: ApplicationKind;
@@ -33,7 +33,7 @@ export const APPLICATION_FORMS: readonly ApplicationFormDefinition[] = [
     shortTitle: 'Cadet College',
     description: 'Apply for Class 6, 7, 8, 9 or 1st Year entry.',
     focus: 'Age and medical eligibility, academic record, family details and guardian consent.',
-    collection: 'admission_applications',
+    collection: 'applications',
     icon: 'shield',
     accent: 'navy',
   },
@@ -73,7 +73,7 @@ export const APPLICATION_FORMS: readonly ApplicationFormDefinition[] = [
     shortTitle: 'Scholarship',
     description: 'Apply for merit-based, need-based or sports-quota support.',
     focus: 'Academic merit, household finances, dependants, assets and supporting evidence.',
-    collection: 'scholarship_registrations',
+    collection: 'applications',
     icon: 'award',
     accent: 'amber',
   },
