@@ -69,9 +69,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     // application service creates users/{uid}. Permit only their own
     // admission uploads in that bootstrap state. Existing profiles with
     // unrelated roles remain restricted.
-    const isInitialAdmissionUpload = !profileSnapshot.exists && category === 'admission';
-    const isApplicantProfile = ['applicant', 'student'].includes(role);
-    if (!isAdmin && !isInitialAdmissionUpload && !isApplicantProfile) {
+    const requestedOwnerUid = typeof body.ownerUid === 'string' ? body.ownerUid.trim() : '';
+    const isSelfServiceAdmissionUpload =
+      category === 'admission' && (!requestedOwnerUid || requestedOwnerUid === decoded.uid);
+    const isApplicantProfile = ['applicant', 'student', 'candidate', 'admission_applicant'].includes(role);
+
+    // Authenticated, non-suspended users may upload their OWN admission files,
+    // even before their existing profile is converted to the applicant role.
+    // All other upload categories remain role-restricted.
+    if (!isAdmin && !isSelfServiceAdmissionUpload && !isApplicantProfile) {
       return reply(res, 403, { error: 'You are not allowed to upload these documents.' });
     }
     if (profile.status === 'suspended') {
@@ -87,7 +93,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return reply(res, 400, { error: 'This file format is not permitted.' });
     }
 
-    const requestedOwnerUid = typeof body.ownerUid === 'string' ? body.ownerUid.trim() : '';
     if (requestedOwnerUid && requestedOwnerUid !== decoded.uid && !isAdmin) {
       return reply(res, 403, { error: 'You cannot upload documents for another account.' });
     }
@@ -105,6 +110,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       public_id: publicId,
       timestamp,
       unique_filename: 'false',
+      type: 'authenticated',
     };
     const signature = signCloudinaryParams(params, apiSecret);
 
@@ -117,7 +123,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       params,
       // Store public_id + resource_type + format in Firestore, never the API secret.
       deliveryType: 'authenticated',
-      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/authenticated`,
+      uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Request failed.';
