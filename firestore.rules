@@ -80,6 +80,7 @@ service cloud.firestore {
         data.ownerUid == request.auth.uid ||
         data.studentUid == request.auth.uid ||
         data.applicantUid == request.auth.uid ||
+        data.originatorUid == request.auth.uid ||
         (data.studentId is string &&
           exists(/databases/$(database)/documents/students/$(data.studentId)) &&
           (get(/databases/$(database)/documents/students/$(data.studentId)).data.uid == request.auth.uid ||
@@ -277,7 +278,13 @@ service cloud.firestore {
     }
     match /communication_dockets/{id} {
       allow read: if isAdmin() || isRecordOwner(resource.data);
-      allow create: if signedIn();
+      allow create: if signedIn() &&
+        request.resource.data.originatorUid == request.auth.uid &&
+        request.resource.data.originatorRole in ['student', 'teacher', 'subadmin', 'superadmin', 'admin'] &&
+        request.resource.data.title is string && request.resource.data.title.size() > 0 && request.resource.data.title.size() <= 180 &&
+        request.resource.data.description is string && request.resource.data.description.size() > 0 && request.resource.data.description.size() <= 10000 &&
+        request.resource.data.status == 'submitted' &&
+        !request.resource.data.keys().hasAny(['isAdmin', 'isSuperAdmin', 'permissions', 'reviewedBy', 'approvedBy']);
       allow update, delete: if isAdmin() || isRecordOwner(resource.data);
     }
     match /communication_dockets/{id}/{nested=**} {
@@ -514,8 +521,14 @@ service cloud.firestore {
     }
 
     match /scholarship_submissions/{id} {
-      allow read: if isAdmin() || isRecordOwner(resource.data);
-      allow create: if signedIn();
+      // Results include personal identifiers. They are not public Firestore documents.
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.isPublished == false &&
+        request.resource.data.scholarshipDecision == 'PENDING' &&
+        request.resource.data.awardPercentage == 0 &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'publishedAt', 'decisionUpdatedAt', 'isAdmin', 'isSuperAdmin']);
       allow update, delete: if isAdmin();
     }
     function validScholarshipRegistrationCreate() {
