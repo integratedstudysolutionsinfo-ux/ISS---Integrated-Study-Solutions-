@@ -567,3 +567,105 @@ test('applicant cannot submit an application for a pathway different from their 
     photoBase64: 'cloudinary-photo'
   }));
 });
+
+
+test('applicants can create drafts for any of the five independent application types', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  const kinds = ['cadet_college', 'regular_coaching', 'competitive_exam', 'english_language', 'scholarship'];
+  for (const kind of kinds) {
+    await assertSucceeds(setDoc(doc(db, 'applications/draft-' + kind), {
+      applicantUid: 'applicant-a',
+      applicationKind: kind,
+      title: kind,
+      fields: { fullName: 'Applicant A' },
+      documents: {},
+      status: 'draft',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    }));
+  }
+});
+
+test('five-pathway application drafts cannot be created for another UID or contain public file bytes', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  await assertFails(setDoc(doc(db, 'applications/spoofed'), {
+    applicantUid: 'student-b',
+    applicationKind: 'english_language',
+    title: 'English Language',
+    fields: { fullName: 'Applicant A' },
+    documents: {},
+    status: 'draft'
+  }));
+  await assertFails(setDoc(doc(db, 'applications/invalid-document'), {
+    applicantUid: 'applicant-a',
+    applicationKind: 'cadet_college',
+    title: 'Cadet College',
+    fields: { fullName: 'Applicant A' },
+    documents: { profilePhoto: 'data:image/jpeg;base64,AAAA' },
+    status: 'draft'
+  }));
+});
+
+test('submitted Cadet College workspace applications require applicant-owned private documents', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  const asset = (name, ownerUid = 'applicant-a') => JSON.stringify({
+    provider: 'cloudinary',
+    publicId: 'iss/private/' + ownerUid + '/admission/' + name,
+    resourceType: 'image',
+    format: 'jpg',
+    version: 123,
+    bytes: 12000,
+    originalName: name + '.jpg',
+    ownerUid,
+    category: 'admission',
+    deliveryType: 'authenticated'
+  });
+  const documents = {
+    studentIdentity: asset('student-id'),
+    fatherCnicFront: asset('father-front'),
+    fatherCnicBack: asset('father-back'),
+    motherCnicFront: asset('mother-front'),
+    motherCnicBack: asset('mother-back'),
+    academicResult: asset('result'),
+    schoolLeaving: asset('leaving'),
+    characterCertificate: asset('character'),
+    profilePhoto: asset('photo')
+  };
+  const base = {
+    applicantUid: 'applicant-a',
+    applicationKind: 'cadet_college',
+    title: 'Cadet College Admission Test',
+    fields: { fullName: 'Applicant A', desiredEntryLevel: 'Class 8' },
+    documents,
+    status: 'submitted',
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    submittedAt: new Date()
+  };
+  await assertSucceeds(setDoc(doc(db, 'applications/cadet-submitted'), base));
+  await assertFails(setDoc(doc(db, 'applications/cadet-forged'), {
+    ...base,
+    documents: { ...documents, motherCnicBack: asset('foreign', 'student-b') }
+  }));
+  await assertFails(updateDoc(doc(db, 'applications/cadet-submitted'), {
+    status: 'approved'
+  }));
+});
+
+test('admins can review and update application workspace status', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'applications/admin-review'), {
+      applicantUid: 'applicant-a',
+      applicationKind: 'english_language',
+      title: 'English Language',
+      fields: { fullName: 'Applicant A' },
+      documents: {},
+      status: 'submitted'
+    });
+  });
+  const db = testEnv.authenticatedContext('admin-a').firestore();
+  await assertSucceeds(updateDoc(doc(db, 'applications/admin-review'), {
+    status: 'approved',
+    reviewedAt: new Date()
+  }));
+});
