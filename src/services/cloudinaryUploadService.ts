@@ -69,7 +69,7 @@ async function requestUploadSignature(
 ): Promise<SigningResponse> {
   const user = auth.currentUser;
   if (!user) throw new Error('Please sign in before uploading a document.');
-  const token = await user.getIdToken();
+  const token = await user.getIdToken(true);
   const response = await fetch('/api/cloudinary/sign', {
     method: 'POST',
     headers: {
@@ -80,10 +80,12 @@ async function requestUploadSignature(
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    // Keep infrastructure/provider details out of applicant-facing messages.
-    if (response.status === 401) throw new Error('Your session has expired. Please sign in again.');
-    if (response.status === 403) throw new Error('Your account is not currently authorized to upload these documents. Please sign out and sign in again, then retry.');
-    throw new Error('We could not securely prepare this upload. Please try again in a moment.');
+    // Return safe server diagnostics (for example, missing Cloudinary configuration)
+    // instead of masking every server-side failure with one generic upload message.
+    if (response.status === 401) throw new Error(result?.error || 'Your session has expired. Please sign in again.');
+    if (response.status === 403) throw new Error(result?.error || 'Your account is not currently authorized to upload these documents.');
+    if (response.status === 503) throw new Error(result?.error || 'The secure upload service is temporarily unavailable.');
+    throw new Error(result?.error || 'We could not securely prepare this upload. Please try again in a moment.');
   }
   return result as SigningResponse;
 }
