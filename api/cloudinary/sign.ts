@@ -65,19 +65,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const category = String(body.category || '');
 
-    // First-time applicants upload their admission documents before the
-    // application service creates users/{uid}. Permit only their own
-    // admission uploads in that bootstrap state. Existing profiles with
-    // unrelated roles remain restricted.
+    // First-time applicants upload admission or scholarship documents before
+    // the application service creates users/{uid}. Permit bootstrap uploads
+    // only to the authenticated account's own UID-scoped folder.
     const requestedOwnerUid = typeof body.ownerUid === 'string' ? body.ownerUid.trim() : '';
-    const isSelfServiceAdmissionUpload =
-      category === 'admission' && (!requestedOwnerUid || requestedOwnerUid === decoded.uid);
+    const isSelfServiceApplicationUpload =
+      ['admission', 'scholarship'].includes(category) &&
+      (!requestedOwnerUid || requestedOwnerUid === decoded.uid);
     const isApplicantProfile = ['applicant', 'student', 'candidate', 'admission_applicant'].includes(role);
 
     // Authenticated, non-suspended users may upload their OWN admission files,
     // even before their existing profile is converted to the applicant role.
     // All other upload categories remain role-restricted.
-    if (!isAdmin && !isSelfServiceAdmissionUpload && !isApplicantProfile) {
+    if (!isAdmin && !isSelfServiceApplicationUpload && !isApplicantProfile) {
       return reply(res, 403, { error: 'You are not allowed to upload these documents.' });
     }
     if (profile.status === 'suspended') {
