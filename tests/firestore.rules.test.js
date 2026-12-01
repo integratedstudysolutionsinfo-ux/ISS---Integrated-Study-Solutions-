@@ -216,6 +216,58 @@ test('applicants can create Cloudinary-backed Regular Coaching applications but 
   }));
 });
 
+test('Cadet College requires five applicant-owned authenticated Cloudinary identity assets', async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users/applicant-a'), {
+      uid: 'applicant-a',
+      role: 'applicant',
+      status: 'active',
+      admissionPathway: 'cadet_college',
+      admissionType: 'cadet_college'
+    });
+  });
+
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  const asset = (name, ownerUid = 'applicant-a') => JSON.stringify({
+    provider: 'cloudinary',
+    publicId: `admission/${ownerUid}/${name}`,
+    resourceType: 'image',
+    format: 'jpg',
+    version: 123,
+    bytes: 12000,
+    originalName: `${name}.jpg`,
+    ownerUid,
+    category: 'admission',
+    deliveryType: 'authenticated'
+  });
+  const base = {
+    applicantUid: 'applicant-a',
+    admissionPathway: 'cadet_college',
+    admissionType: 'cadet_college',
+    status: 'verification_pending',
+    fullName: 'Applicant A',
+    email: 'applicant@example.com',
+    course: 'Cadet College',
+    photoBase64: asset('photo'),
+    fatherCnicFrontDoc: asset('father-front'),
+    fatherCnicBackDoc: asset('father-back'),
+    motherCnicFrontDoc: asset('mother-front'),
+    motherCnicBackDoc: asset('mother-back'),
+    studentBFormDoc: asset('student-bform'),
+    submittedAt: new Date()
+  };
+
+  await assertSucceeds(setDoc(doc(db, 'admission_applications/cadet-cloudinary'), base));
+  await assertFails(setDoc(doc(db, 'admission_applications/cadet-missing-doc'), {
+    ...base,
+    studentBFormDoc: ''
+  }));
+  await assertFails(setDoc(doc(db, 'admission_applications/cadet-foreign-asset'), {
+    ...base,
+    studentBFormDoc: asset('student-bform', 'student-b')
+  }));
+});
+
 test('applicants can update their own draft but cannot approve themselves', async () => {
   const db = testEnv.authenticatedContext('applicant-a').firestore();
   await assertSucceeds(updateDoc(doc(db, 'admission_applications/draft-a'), {
