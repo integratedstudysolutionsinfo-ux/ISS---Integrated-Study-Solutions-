@@ -1,0 +1,40 @@
+name: ISS Quality Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+      - feature/professional-scholarship-application
+  push:
+    branches:
+      - feature/separate-admission-pathways
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iss-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typecheck-and-firestore-rules:
+    name: TypeScript and Firestore security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: TypeScript check
+        run: npm run lint
+
+      - name: Firestore security rules tests
+        run: npx firebase emulators:exec --only firestore --project demo-iss-security "npm run test:rules"

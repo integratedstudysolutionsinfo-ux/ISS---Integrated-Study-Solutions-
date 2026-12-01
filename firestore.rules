@@ -23,18 +23,24 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
+    // Admin authority is derived from the protected users/{uid} role record.
+    // This avoids denying legitimate admins whose Firebase custom claims have not
+    // been refreshed, while keeping role assignment server/admin controlled.
+    // Treat a missing status on legacy staff profiles as active; an explicit
+    // suspended status always blocks access. Roles remain protected from self-edit.
+    function userNotSuspended() {
+      return userRecordExists() &&
+        (!('status' in userRecord()) || userRecord().status != 'suspended');
+    }
+
     function isAdmin() {
       return trustedOwnerEmail() ||
-        (signedIn() && request.auth.token.admin == true &&
-          userRecordExists() && userRecord().role == 'admin' &&
-          userRecord().status != 'suspended');
+        (signedIn() && userNotSuspended() && userRecord().role == 'admin');
     }
 
     function isTeacher() {
       return isAdmin() ||
-        (signedIn() && request.auth.token.teacher == true &&
-          userRecordExists() && userRecord().role == 'teacher' &&
-          userRecord().status != 'suspended');
+        (signedIn() && userNotSuspended() && userRecord().role == 'teacher');
     }
 
     function isStaff() {
@@ -150,7 +156,13 @@ service cloud.firestore {
             'createdByAdminEmail', 'department', 'uid', 'email',
             'applicantStatus', 'enrollmentStatus', 'assignedCourseIds',
             'admin', 'teacher', 'customClaims'
-          ]));
+          ]) &&
+          (
+            !request.resource.data.diff(resource.data).affectedKeys().hasAny(['admissionPathway', 'admissionType']) ||
+            (!('admissionPathway' in resource.data) && !('admissionType' in resource.data) &&
+              request.resource.data.admissionPathway in ['cadet_college', 'regular_coaching'] &&
+              request.resource.data.admissionType == request.resource.data.admissionPathway)
+          ));
       allow delete: if isAdmin();
     }
 
@@ -321,16 +333,59 @@ service cloud.firestore {
         request.resource.data.docketNumber.size() <= 50;
     }
 
+    // Enforce upload requirements at the database boundary, not only in the UI.
+    // Regular Coaching requires only the passport photograph; Cadet College requires
+    // the photograph plus all five identity documents. Missing pathway is legacy Cadet College.
+    function hasRequiredAdmissionDocuments(data) {
+      return data.photoBase64 is string && data.photoBase64.size() > 0 &&
+        (
+          (('admissionPathway' in data) && data.admissionPathway == 'regular_coaching') ||
+          (
+            data.fatherCnicFrontDoc is string && data.fatherCnicFrontDoc.size() > 0 &&
+            data.fatherCnicBackDoc is string && data.fatherCnicBackDoc.size() > 0 &&
+            data.motherCnicFrontDoc is string && data.motherCnicFrontDoc.size() > 0 &&
+            data.motherCnicBackDoc is string && data.motherCnicBackDoc.size() > 0 &&
+            data.studentBFormDoc is string && data.studentBFormDoc.size() > 0
+          )
+        );
+    }
+
+    function profileAdmissionPathway() {
+      return 'admissionPathway' in userRecord()
+        ? userRecord().admissionPathway
+        : userRecord().admissionType;
+    }
+
+    function admissionPathMatchesProfile(data) {
+      return userRecordExists() &&
+        (
+          (!('admissionPathway' in data) && !('admissionType' in data) &&
+           !('admissionPathway' in userRecord()) && !('admissionType' in userRecord())) ||
+          (('admissionPathway' in data) && ('admissionType' in data) &&
+           data.admissionPathway == profileAdmissionPathway() &&
+           data.admissionType == profileAdmissionPathway())
+        );
+    }
+
     function validApplicantAdmissionCreate() {
       return signedIn() &&
         userRecordExists() &&
         userRecord().role in ['applicant', 'student'] &&
-        userRecord().status != 'suspended' &&
+        userNotSuspended() &&
         request.resource.data.applicantUid == request.auth.uid &&
+        admissionPathMatchesProfile(request.resource.data) &&
+        (!('admissionPathway' in request.resource.data) || request.resource.data.admissionPathway in ['cadet_college', 'regular_coaching']) &&
+        (!('admissionType' in request.resource.data) || request.resource.data.admissionType in ['cadet_college', 'regular_coaching']) &&
         request.resource.data.status in ['draft', 'verification_pending'] &&
         request.resource.data.keys().hasOnly([
           'id', 'docketNumber', 'applicantUid', 'fullName', 'name',
+          'admissionPathway', 'admissionType',
           'fatherName', 'motherName', 'cnic', 'dob', 'phone', 'landline',
+          'fatherUnavailable', 'fatherContact', 'fatherWhatsApp', 'motherContact',
+          'motherWhatsApp', 'guardianWhatsApp', 'lastCurrentSchool', 'lastCurrentClass',
+          'lastExamPercentage', 'englishProficiency', 'socialMediaAccounts', 'hobbies',
+          'allergies', 'medicalCondition', 'parentUndertakingAccepted',
+          'parentUndertakingParentName', 'parentUndertakingDate', 'parentUndertakingAcceptedAt',
           'email', 'gender', 'religion', 'nationality', 'domicile',
           'permanentAddress', 'currentAddress', 'previousSchool',
           'lastClassPassed', 'lastPassingYear', 'academicRecords',
@@ -342,10 +397,13 @@ service cloud.firestore {
           'parentSignature', 'feeChallanNo', 'feeBankName', 'feeDepositDate',
           'feeAmount', 'medicalHistory', 'siblingInfo', 'photoBase64',
           'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc',
-          'feeChallanDoc', 'nocEquivalenceDoc', 'message', 'customFields',
+          'feeChallanDoc', 'nocEquivalenceDoc', 'fatherCnicFrontDoc', 'fatherCnicBackDoc',
+          'motherCnicFrontDoc', 'motherCnicBackDoc', 'studentBFormDoc', 'message', 'customFields',
           'dynamicDocuments', 'status', 'submittedAt', 'createdAt', 'updatedAt',
           'currentStep'
         ]) &&
+        (!('admissionPathway' in request.resource.data) || request.resource.data.admissionPathway in ['cadet_college', 'regular_coaching']) &&
+        (!('admissionType' in request.resource.data) || request.resource.data.admissionType in ['cadet_college', 'regular_coaching']) &&
         (
           (request.resource.data.status == 'draft' &&
             (!('fullName' in request.resource.data) ||
@@ -358,20 +416,31 @@ service cloud.firestore {
             request.resource.data.fullName.size() > 0 &&
             request.resource.data.fullName.size() <= 120 &&
             request.resource.data.email is string &&
-            request.resource.data.email.size() <= 254)
+            request.resource.data.email.size() <= 254 &&
+            ('admissionPathway' in request.resource.data) &&
+            hasRequiredAdmissionDocuments(request.resource.data))
         );
     }
 
     function applicantMayUpdateAdmission() {
       return signedIn() &&
+        userNotSuspended() &&
+        userRecord().role in ['applicant', 'student'] &&
         resource.data.applicantUid == request.auth.uid &&
         request.resource.data.applicantUid == resource.data.applicantUid &&
+        admissionPathMatchesProfile(request.resource.data) &&
         (
           (resource.data.status == 'draft' &&
             request.resource.data.status in ['draft', 'verification_pending'] &&
+            (request.resource.data.status != 'verification_pending' || hasRequiredAdmissionDocuments(request.resource.data)) &&
             request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-              'id', 'docketNumber', 'fullName', 'name', 'fatherName', 'motherName',
-              'cnic', 'dob', 'phone', 'landline', 'email', 'gender', 'religion',
+              'id', 'docketNumber', 'fullName', 'name', 'admissionPathway', 'admissionType',
+              'fatherName', 'motherName', 'cnic', 'dob', 'phone', 'landline', 'email', 'gender', 'religion',
+              'fatherUnavailable', 'fatherContact', 'fatherWhatsApp', 'motherContact', 'motherWhatsApp',
+              'guardianWhatsApp', 'lastCurrentSchool', 'lastCurrentClass', 'lastExamPercentage',
+              'englishProficiency', 'socialMediaAccounts', 'hobbies', 'allergies', 'medicalCondition',
+              'parentUndertakingAccepted', 'parentUndertakingParentName', 'parentUndertakingDate',
+              'parentUndertakingAcceptedAt',
               'nationality', 'domicile', 'permanentAddress', 'currentAddress',
               'previousSchool', 'lastClassPassed', 'lastPassingYear', 'academicRecords',
               'campusDivision', 'degreeLevel', 'course', 'enrolledProgram', 'programId',
@@ -381,7 +450,9 @@ service cloud.firestore {
               'declarationAgreed', 'applicantSignature', 'parentSignature', 'feeChallanNo',
               'feeBankName', 'feeDepositDate', 'feeAmount', 'medicalHistory', 'siblingInfo',
               'photoBase64', 'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc',
-              'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc', 'message', 'customFields',
+              'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc', 'fatherCnicFrontDoc',
+              'fatherCnicBackDoc', 'motherCnicFrontDoc', 'motherCnicBackDoc',
+              'studentBFormDoc', 'message', 'customFields',
               'dynamicDocuments', 'status', 'submittedAt', 'createdAt', 'updatedAt',
               'currentStep'
             ])) ||

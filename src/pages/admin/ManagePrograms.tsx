@@ -412,9 +412,9 @@ export default function ManagePrograms() {
       setIsFormModalOpen(false);
       setEditingProgram(null);
       await loadData();
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error saving coaching program:", err);
-      setToast({ type: 'error', text: 'Failed to save program details.' });
+      setToast({ type: 'error', text: err?.code === 'permission-denied' ? 'Your admin account is not authorized by Firestore rules. Verify that your user profile has the admin role.' : 'Failed to save program details. Please check the required fields and try again.' });
     } finally {
       setSaving(false);
     }
