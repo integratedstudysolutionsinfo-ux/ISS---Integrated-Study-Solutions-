@@ -261,7 +261,13 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     match /inquiries/{id} {
-      allow create: if true;
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.studentId is string &&
+        request.resource.data.subject is string && request.resource.data.subject.size() > 0 && request.resource.data.subject.size() <= 160 &&
+        request.resource.data.message is string && request.resource.data.message.size() > 0 && request.resource.data.message.size() <= 5000 &&
+        request.resource.data.status == 'Pending' &&
+        request.resource.data.keys().hasOnly(['ownerUid', 'studentId', 'subject', 'message', 'status', 'createdAt']);
       allow read: if isAdmin() || isRecordOwner(resource.data) ||
         (isTeacher() && resource.data.courseId is string && teacherAssignedCourse(resource.data.courseId));
       allow update: if isAdmin() || (isTeacher() &&
@@ -279,8 +285,16 @@ service cloud.firestore {
         isRecordOwner(get(/databases/$(database)/documents/communication_dockets/$(id)).data);
     }
     match /parent_meeting_requests/{id} {
-      allow create: if true;
-      allow read: if isAdmin() || isRecordOwner(resource.data);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.keys().hasAll(['studentName', 'guardianName', 'rollNo', 'phone', 'preferredDate', 'preferredTime']) &&
+        request.resource.data.studentName is string && request.resource.data.studentName.size() <= 120 &&
+        request.resource.data.guardianName is string && request.resource.data.guardianName.size() <= 120 &&
+        request.resource.data.phone is string && request.resource.data.phone.size() <= 40 &&
+        request.resource.data.reason is string && request.resource.data.reason.size() <= 2000 &&
+        !request.resource.data.keys().hasAny(['adminRemark', 'reviewedBy', 'reviewedAt']);
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
       allow update, delete: if isAdmin();
     }
     match /reviews/{id} {
