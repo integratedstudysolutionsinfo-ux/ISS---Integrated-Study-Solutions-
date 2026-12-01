@@ -292,9 +292,6 @@ export interface AdmissionApplication {
   customFields?: Record<string, any>;
   dynamicDocuments?: Record<string, string>;
 
-  // Admission pathway
-  admissionPathway?: 'cadet-college' | 'regular-coaching';
-
   // Status & Administration
   docketNumber?: string;
   message?: string;
