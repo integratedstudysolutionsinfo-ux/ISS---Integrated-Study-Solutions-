@@ -183,7 +183,10 @@ export async function submitParentMeetingRequest(input: {
   reason: string;
 }): Promise<void> {
   try {
+    const applicant = auth.currentUser;
+    if (!applicant) throw new Error('Please sign in before requesting a parent meeting.');
     await addDoc(collection(db, 'parent_meeting_requests'), {
+      ownerUid: applicant.uid,
       studentName: input.studentName,
       guardianName: input.guardianName,
       rollNo: input.rollNo || 'N/A',
@@ -244,9 +247,11 @@ export async function updateParentMeetingRequestStatus(
  */
 export async function fetchParentMeetingRequestsForStudent(studentName: string, rollNo: string): Promise<ParentMeetingRequest[]> {
   try {
+    const applicant = auth.currentUser;
+    if (!applicant) return [];
     const q = query(
       collection(db, 'parent_meeting_requests'),
-      where('studentName', '==', studentName)
+      where('ownerUid', '==', applicant.uid)
     );
     const snap = await getDocs(q);
     const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as ParentMeetingRequest));
