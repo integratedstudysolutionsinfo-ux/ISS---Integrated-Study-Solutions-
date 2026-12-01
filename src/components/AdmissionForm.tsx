@@ -422,7 +422,6 @@ export default function AdmissionForm() {
         fatherName: additionalDetails.fatherUnavailable ? '' : formData.fatherName,
         ...additionalDetails,
         motherName: additionalDetails.motherName || customValues.motherName || '',
-        guardianName: additionalDetails.guardianName || customValues.guardianName || '',
         cnic: formData.cnic,
         dob: formData.dob,
         phone: formData.phone,
