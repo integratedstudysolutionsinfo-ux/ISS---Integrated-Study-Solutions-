@@ -4,16 +4,19 @@ import { useAuth } from '../context/AuthContext';
 import SectionHeading from '../components/SectionHeading';
 import { getCoachingPrograms } from '../services/programService';
 import { CoachingProgram, getPaymentFrequencyMeta } from '../types';
-import { CheckCircle2, FileText, Award, PhoneCall, ShieldCheck, ArrowRight, Clock, CreditCard, ChevronRight, UserPlus } from 'lucide-react';
+import { CheckCircle2, FileText, Award, PhoneCall, ShieldCheck, ArrowRight, Clock, CreditCard, ChevronRight, UserPlus, Stethoscope, Languages } from 'lucide-react';
 
 export default function Admissions() {
   const { currentUser } = useAuth();
   const [programs, setPrograms] = useState<CoachingProgram[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const cadetCollegeUrl = currentUser ? '/applicant' : '/signup?intent=admission&pathway=cadet_college&redirect=%2Fapplicant';
-  const regularCoachingUrl = currentUser ? '/applicant' : '/signup?intent=admission&pathway=regular_coaching&redirect=%2Fapplicant';
-  const scholarshipUrl = currentUser ? '/applicant' : '/signup?intent=scholarship&pathway=scholarship&redirect=%2Fapplicant';
+  const applicationPortalUrl = currentUser ? '/applicant' : '/signup?intent=admission&redirect=%2Fapplicant';
+  const cadetCollegeUrl = applicationPortalUrl;
+  const regularCoachingUrl = applicationPortalUrl;
+  const scholarshipUrl = applicationPortalUrl;
+  const competitiveExamUrl = applicationPortalUrl;
+  const englishLanguageUrl = applicationPortalUrl;
 
   useEffect(() => {
     async function loadPrograms() {
@@ -82,8 +85,8 @@ export default function Admissions() {
               <li className="flex items-start gap-3">
                 <span className="w-7 h-7 rounded-full bg-amber-500 text-slate-900 font-bold flex items-center justify-center shrink-0">1</span>
                 <div>
-                  <strong className="block text-slate-900 font-semibold mb-0.5">Submit Online Enquiry Form</strong>
-                  <span>Fill out the admission enquiry form on this page or visit campus for counseling.</span>
+                  <strong className="block text-slate-900 font-semibold mb-0.5">Create Your Applicant Account</strong>
+                  <span>Register once to open your dashboard and access all five application forms.</span>
                 </div>
               </li>
               <li className="flex items-start gap-3">
@@ -113,32 +116,42 @@ export default function Admissions() {
           </div>
         </div>
 
-        {/* Exactly three fixed application forms. The legacy Firestore-driven AdmissionForm is intentionally not mounted. */}
+        {/* Five independent application types. Applicants create an account first, then select a form from the dashboard. */}
         <div className="space-y-4">
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="mb-5">
-              <p className="text-xs font-bold uppercase tracking-widest text-blue-800">Choose one application</p>
+              <p className="text-xs font-bold uppercase tracking-widest text-blue-800">Five separate application types</p>
               <h2 className="mt-2 text-2xl font-extrabold font-serif text-slate-900">Official Online Applications</h2>
-              <p className="mt-2 text-sm text-slate-600">The Academy uses three separate forms. Select the application that matches your purpose; forms are not combined or dynamically altered.</p>
+              <p className="mt-2 text-sm text-slate-600">Create your account first. Your dashboard will display all five forms so you can choose the application that matches your purpose.</p>
             </div>
             <div className="space-y-3">
               <Link to={cadetCollegeUrl} className="group flex items-center gap-4 rounded-2xl border border-blue-200 bg-blue-50/70 p-4 transition hover:border-blue-400 hover:bg-blue-50">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-900 text-white"><ShieldCheck className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">1. Cadet College Admission</strong><span className="mt-1 block text-xs text-slate-600">Detailed academic, family, guardian and identity-document application.</span></span>
+                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">1. Cadet College Admission Test</strong><span className="mt-1 block text-xs text-slate-600">Entry class, age and medical eligibility, academic record and guardian consent.</span></span>
                 <ArrowRight className="h-5 w-5 shrink-0 text-blue-900 transition group-hover:translate-x-1" />
               </Link>
               <Link to={regularCoachingUrl} className="group flex items-center gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 transition hover:border-emerald-400 hover:bg-emerald-50">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white"><FileText className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">2. Regular Coaching Admission</strong><span className="mt-1 block text-xs text-slate-600">A separate short form for school tuition, test preparation and language programmes.</span></span>
+                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">2. Regular Coaching (Grades 1–12)</strong><span className="mt-1 block text-xs text-slate-600">Current class, subject selection, batch timing and parent consent.</span></span>
                 <ArrowRight className="h-5 w-5 shrink-0 text-emerald-800 transition group-hover:translate-x-1" />
+              </Link>
+              <Link to={competitiveExamUrl} className="group flex items-center gap-4 rounded-2xl border border-teal-200 bg-teal-50/60 p-4 transition hover:border-teal-400 hover:bg-teal-50">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-white"><Stethoscope className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">3. Competitive Exams (MDCAT, AFNS, KMUCAT)</strong><span className="mt-1 block text-xs text-slate-600">Pre-medical qualifications, domicile, target exam and attempt history.</span></span>
+                <ArrowRight className="h-5 w-5 shrink-0 text-teal-800 transition group-hover:translate-x-1" />
+              </Link>
+              <Link to={englishLanguageUrl} className="group flex items-center gap-4 rounded-2xl border border-violet-200 bg-violet-50/60 p-4 transition hover:border-violet-400 hover:bg-violet-50">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-violet-700 text-white"><Languages className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">4. English Language &amp; Exams</strong><span className="mt-1 block text-xs text-slate-600">IELTS Academic, IELTS General, PTE and other English tests.</span></span>
+                <ArrowRight className="h-5 w-5 shrink-0 text-violet-800 transition group-hover:translate-x-1" />
               </Link>
               <Link to={scholarshipUrl} className="group flex items-center gap-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 transition hover:border-amber-400 hover:bg-amber-50">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500 text-slate-950"><Award className="h-5 w-5" /></span>
-                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">3. Scholarship Application</strong><span className="mt-1 block text-xs text-slate-600">Separate merit, need-based, sports and special-talent application with financial assessment.</span></span>
+                <span className="min-w-0 flex-1"><strong className="block text-sm font-extrabold text-slate-900">5. Scholarship Application</strong><span className="mt-1 block text-xs text-slate-600">Merit, need-based and sports-quota assessment with financial evidence.</span></span>
                 <ArrowRight className="h-5 w-5 shrink-0 text-amber-800 transition group-hover:translate-x-1" />
               </Link>
             </div>
-            <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">After signing in, your applicant dashboard will show the form assigned to your account pathway. Existing applications and records are not deleted.</p>
+            <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">After signing in, your dashboard displays all five forms. You may start the form you need, save a draft, return later and track its review status. Existing records remain available.</p>
           </div>
         </div>
 
