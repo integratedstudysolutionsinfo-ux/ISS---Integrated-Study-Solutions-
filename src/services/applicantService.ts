@@ -624,8 +624,17 @@ export async function registerApplicantAndSubmitScholarship(
       role: 'applicant',
       applicantStatus: 'pending',
       enrollmentStatus: 'applicant',
+      admissionPathway: 'scholarship',
+      admissionType: 'scholarship',
       createdAt: serverTimestamp()
     });
+  } else {
+    const existingProfile = existingUserDoc.data();
+    // Do not overwrite an established applicant pathway; initialize only unassigned profiles.
+    if (!existingProfile.admissionPathway && !existingProfile.admissionType) {
+      scholarshipProfileUpdate.admissionPathway = 'scholarship';
+      scholarshipProfileUpdate.admissionType = 'scholarship';
+    }
   }
   await setDoc(userRef, scholarshipProfileUpdate, { merge: true });
 
