@@ -399,7 +399,7 @@ service cloud.firestore {
           'candidateCnicDoc', 'parentCnicDoc', 'lastExamDmcDoc', 'slcDoc',
           'feeChallanDoc', 'nocEquivalenceDoc', 'fatherCnicFrontDoc', 'fatherCnicBackDoc',
           'motherCnicFrontDoc', 'motherCnicBackDoc', 'studentBFormDoc', 'message', 'customFields',
-          'dynamicDocuments', 'status', 'submittedAt', 'createdAt', 'updatedAt',
+          'dynamicDocuments', 'bloodGroup', 'sameAddress', 'lastExamPassed', 'obtainedMarks', 'totalMarks', 'passingYear', 'boardUniversity', 'group', 'status', 'submittedAt', 'createdAt', 'updatedAt',
           'currentStep'
         ]) &&
         (!('admissionPathway' in request.resource.data) || request.resource.data.admissionPathway in ['cadet_college', 'regular_coaching']) &&
@@ -453,7 +453,7 @@ service cloud.firestore {
               'slcDoc', 'feeChallanDoc', 'nocEquivalenceDoc', 'fatherCnicFrontDoc',
               'fatherCnicBackDoc', 'motherCnicFrontDoc', 'motherCnicBackDoc',
               'studentBFormDoc', 'message', 'customFields',
-              'dynamicDocuments', 'status', 'submittedAt', 'createdAt', 'updatedAt',
+              'dynamicDocuments', 'bloodGroup', 'sameAddress', 'lastExamPassed', 'obtainedMarks', 'totalMarks', 'passingYear', 'boardUniversity', 'group', 'status', 'submittedAt', 'createdAt', 'updatedAt',
               'currentStep'
             ])) ||
           (resource.data.status == 'provision' &&
