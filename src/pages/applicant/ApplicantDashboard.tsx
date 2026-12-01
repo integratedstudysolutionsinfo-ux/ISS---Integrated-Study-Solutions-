@@ -770,9 +770,7 @@ export default function ApplicantDashboard() {
             <div className="shrink-0 flex flex-col sm:flex-row gap-3">
               {!isScholarshipApplicant && (
                 <button
-                  onClick={() => {
-                    if (programs.length > 0) handleOpenAdmissionModal(programs[0]);
-                  }}
+                  onClick={() => { setEditingApplicationDraft(null); setSelectedApplicationKind('cadet_college'); }}
                   className="px-5 py-3 bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm rounded-2xl shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
@@ -1271,7 +1269,7 @@ export default function ApplicantDashboard() {
                   Available Academic Coaching Cohorts
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Select a program to submit your online admission application. Your candidate bio is automatically pre-filled.
+                  Explore available programmes. Start an application using the five form choices above.
                 </p>
               </div>
             </div>
@@ -1306,7 +1304,7 @@ export default function ApplicantDashboard() {
                     </div>
 
                     <button
-                      onClick={() => handleOpenAdmissionModal(prog)}
+                      onClick={() => { setEditingApplicationDraft(null); setSelectedApplicationKind('regular_coaching'); }}
                       className="w-full py-2.5 bg-blue-950 hover:bg-blue-900 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -1624,9 +1622,6 @@ export default function ApplicantDashboard() {
           kind={selectedApplicationKind}
           initialDraft={editingApplicationDraft}
           onClose={() => { setSelectedApplicationKind(null); setEditingApplicationDraft(null); }}
-          onSaved={() => {
-            if (currentUser?.uid) subscribeToApplications(currentUser.uid, setNewApplications);
-          }}
         />
       )}
 
