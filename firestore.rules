@@ -284,8 +284,14 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     match /reviews/{id} {
-      allow read: if resource.data.isPublished == true || isAdmin();
-      allow create: if signedIn();
+      allow read: if resource.data.isApproved == true || resource.data.isPublished == true || isAdmin();
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
+        request.resource.data.program is string && request.resource.data.program.size() <= 120 &&
+        request.resource.data.review is string && request.resource.data.review.size() >= 10 && request.resource.data.review.size() <= 2000 &&
+        request.resource.data.isApproved == true &&
+        request.resource.data.keys().hasOnly(['ownerUid', 'name', 'program', 'review', 'isApproved', 'createdAt']);
       allow update, delete: if isAdmin();
     }
 
@@ -464,8 +470,13 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
     match /scholarship_applications/{id} {
-      allow create: if true;
-      allow read, update, delete: if isAdmin() || isRecordOwner(resource.data);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.keys().hasAll(['applicantName', 'fatherName', 'cnic', 'email', 'phone', 'programAppliedFor', 'scholarshipType']) &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'reviewerNotes', 'awardPercentage', 'isAdmin', 'isSuperAdmin']);
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow update, delete: if isAdmin();
     }
 
     // Verification records may contain personal data; public verification must use
@@ -541,13 +552,21 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /event_registrations/{id} {
-      allow read: if isAdmin() || isRecordOwner(resource.data);
-      allow create: if signedIn();
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'verified' &&
+        request.resource.data.keys().hasAll(['eventId', 'eventTitle', 'studentName', 'fatherName', 'cnic', 'studentId', 'registrationNo']) &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'isAdmin', 'isSuperAdmin']);
       allow update, delete: if isAdmin();
     }
     match /event_passes/{id} {
-      allow read: if isAdmin() || isRecordOwner(resource.data);
-      allow create: if signedIn();
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'under_review' &&
+        request.resource.data.keys().hasAll(['eventId', 'eventTitle', 'eventDate', 'eventTime', 'venue', 'passNo', 'studentName', 'fatherName', 'cnic', 'studentId']) &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'rejectionReason', 'checkedIn', 'checkedInBy', 'isAdmin', 'isSuperAdmin']);
       allow update, delete: if isAdmin();
     }
 
