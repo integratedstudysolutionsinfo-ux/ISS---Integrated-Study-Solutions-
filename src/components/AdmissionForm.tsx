@@ -166,7 +166,7 @@ export default function AdmissionForm() {
           name: formData.name, fatherName: formData.fatherName, cnic: formData.cnic, dob: formData.dob,
           phone: formData.phone, email: formData.email, course: formData.course, programId: formData.programId,
           shiftPreference: formData.shiftPreference, message: formData.message,
-          admissionPathway: isCadetPathway ? 'cadet-college' : 'regular-coaching', ...additionalDetails,
+          admissionPathway: (isCadetPathway ? 'cadet-college' : 'regular-coaching') as 'cadet-college' | 'regular-coaching', ...additionalDetails,
           customFields: customValues, dynamicDocuments: uploadedDocs,
           photoBase64: uploadedDocs.photo || '', candidateCnicDoc: uploadedDocs.candidateCnicDoc || '',
           parentCnicDoc: uploadedDocs.parentCnicDoc || '', lastExamDmcDoc: uploadedDocs.lastExamDmcDoc || '',
@@ -440,7 +440,7 @@ export default function AdmissionForm() {
         programId: formData.programId,
         shiftPreference: formData.shiftPreference,
         message: formData.message,
-        admissionPathway: isCadetPathway ? 'cadet-college' : 'regular-coaching',
+        admissionPathway: (isCadetPathway ? 'cadet-college' : 'regular-coaching') as 'cadet-college' | 'regular-coaching',
         // Map legacy slots for backward compatibility
         photoBase64: uploadedDocs['photo'] || '',
         candidateCnicDoc: uploadedDocs['candidateCnicDoc'] || '',
