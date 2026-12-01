@@ -1,4 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { APPLICATION_FORMS, type ApplicationKind } from '../../features/applications/applicationTypes';
+import ApplicationFormWorkspace from '../../features/applications/ApplicationFormWorkspace';
+import { subscribeToApplications, type ApplicantApplicationRecord } from '../../features/applications/applicationService';
 import { useNavigate, Link } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../firebase';
@@ -76,6 +79,9 @@ export default function ApplicantDashboard() {
   const [programs, setPrograms] = useState<Course[]>([]);
   const [scholarshipTests, setScholarshipTests] = useState<CbtTest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [newApplications, setNewApplications] = useState<ApplicantApplicationRecord[]>([]);
+  const [selectedApplicationKind, setSelectedApplicationKind] = useState<ApplicationKind | null>(null);
+  const [editingApplicationDraft, setEditingApplicationDraft] = useState<ApplicantApplicationRecord | null>(null);
 
   // Active View Tab
   const [activeTab, setActiveTab] = useState<'all' | 'programs' | 'scholarships' | 'submissions' | 'science'>('all');
@@ -169,6 +175,12 @@ export default function ApplicantDashboard() {
       unsubDrafts();
     };
   }, [applicantUid, applicantEmail, applicantCnic]);
+
+  // New application records are independent of the legacy profile pathway.
+  useEffect(() => {
+    if (!applicantUid) return;
+    return subscribeToApplications(applicantUid, setNewApplications, (error) => console.error('Application catalogue subscription failed:', error));
+  }, [applicantUid]);
 
   // 2. Fetch Available Academic Programs
   useEffect(() => {
@@ -670,6 +682,26 @@ export default function ApplicantDashboard() {
 
       {/* Main Container */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
+        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-blue-800">Applicant Services</p><h2 className="mt-1 text-xl font-bold text-slate-900 sm:text-2xl">Choose an Application Form</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-slate-500">Your account gives you access to all five application types. Select the one you need; each form has its own sections, documents and submission record.</p></div>
+            <span className="w-fit rounded-full bg-slate-100 px-3 py-1.5 text-[10px] font-bold text-slate-600">5 application types</span>
+          </div>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {APPLICATION_FORMS.map((form,index) => {
+              const existing = newApplications.filter(record => record.applicationKind === form.kind);
+              const draft = existing.find(record => record.status === 'draft');
+              const submitted = existing.filter(record => record.status !== 'draft').length;
+              const accent = form.accent === 'amber' ? 'border-amber-200 bg-amber-50/50' : form.accent === 'teal' ? 'border-teal-200 bg-teal-50/40' : form.accent === 'violet' ? 'border-violet-200 bg-violet-50/40' : form.accent === 'blue' ? 'border-blue-200 bg-blue-50/40' : 'border-slate-200 bg-slate-50';
+              return <article key={form.kind} className={'flex min-h-[190px] flex-col rounded-2xl border p-4 transition hover:-translate-y-0.5 hover:shadow-md '+accent}>
+                <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Form {index+1}</p><h3 className="mt-1 text-sm font-extrabold text-slate-900">{form.title}</h3></div><span className="rounded-xl bg-white/80 px-2.5 py-1 text-[10px] font-bold text-slate-600">{submitted} submitted</span></div>
+                <p className="mt-2 text-xs leading-5 text-slate-600">{form.description}</p><p className="mt-2 text-[10px] leading-4 text-slate-500">{form.focus}</p>
+                <div className="mt-auto flex flex-wrap gap-2 pt-4">{draft&&<button onClick={()=>{setEditingApplicationDraft(draft);setSelectedApplicationKind(form.kind);}} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50">Resume draft</button>}<button onClick={()=>{setEditingApplicationDraft(null);setSelectedApplicationKind(form.kind);}} className="rounded-xl bg-[#10233f] px-3 py-2 text-[11px] font-bold text-white hover:bg-blue-900">{draft?'Start another':'Start application'} →</button></div>
+              </article>;
+            })}
+          </div>
+          {newApplications.length>0&&<div className="mt-6 border-t border-slate-100 pt-5"><h3 className="text-xs font-extrabold text-slate-800">Your Application Activity</h3><div className="mt-3 space-y-2">{newApplications.map(record=><div key={record.id} className="flex flex-col gap-2 rounded-xl border border-slate-200 px-3 py-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-xs font-bold text-slate-800">{record.title}</p><p className="mt-1 text-[10px] text-slate-500">Updated {record.updatedAt?.toDate?.()?.toLocaleString?.()||'recently'}</p></div><div className="flex items-center gap-2"><span className={'rounded-full px-2.5 py-1 text-[10px] font-bold '+(record.status==='draft'?'bg-amber-100 text-amber-800':'bg-blue-100 text-blue-800')}>{record.status==='draft'?'Draft':record.status.replaceAll('_',' ')}</span>{record.status==='draft'&&<button onClick={()=>{setEditingApplicationDraft(record);setSelectedApplicationKind(record.applicationKind);}} className="text-[11px] font-bold text-blue-900 underline">Continue</button>}</div></div>)}</div></div>}
+        </section>
         
         {/* Banner: Resume Incomplete Draft Application */}
         {!isScholarshipApplicant && draftApplications.length > 0 && (
@@ -1586,6 +1618,17 @@ export default function ApplicantDashboard() {
         )}
 
       </main>
+
+      {selectedApplicationKind && (
+        <ApplicationFormWorkspace
+          kind={selectedApplicationKind}
+          initialDraft={editingApplicationDraft}
+          onClose={() => { setSelectedApplicationKind(null); setEditingApplicationDraft(null); }}
+          onSaved={() => {
+            if (currentUser?.uid) subscribeToApplications(currentUser.uid, setNewApplications);
+          }}
+        />
+      )}
 
       {/* Admission form is selected from the applicant's registered pathway. */}
       {!isScholarshipApplicant && ((userData?.admissionPathway === 'regular_coaching' || userData?.admissionType === 'regular_coaching') ? (
