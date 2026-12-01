@@ -415,7 +415,7 @@ export default function AdmissionForm() {
       setErrorMsg('Please upload your passport-size photograph on a plain white background before submitting. Female applicants may wear niqab in their photograph.');
       return;
     }
-    const requiredIdentityDocs = ["fatherCnicFrontDoc","fatherCnicBackDoc","motherCnicFrontDoc","motherCnicBackDoc","studentBFormDoc"];
+    const requiredIdentityDocs = isCadetPathway ? ["fatherCnicFrontDoc","fatherCnicBackDoc","motherCnicFrontDoc","motherCnicBackDoc","studentBFormDoc"] : [];
     const missingIdentityDoc = requiredIdentityDocs.find(id => !uploadedDocs[id] || uploadingSlots[id]);
     if (missingIdentityDoc) {
       const labels: Record<string, string> = { fatherCnicFrontDoc: 'Father CNIC front side', fatherCnicBackDoc: 'Father CNIC back side', motherCnicFrontDoc: 'Mother CNIC front side', motherCnicBackDoc: 'Mother CNIC back side', studentBFormDoc: 'Student B-Form / CRC' };
@@ -444,6 +444,7 @@ export default function AdmissionForm() {
         programId: formData.programId,
         shiftPreference: formData.shiftPreference,
         message: formData.message,
+        admissionPathway: isCadetPathway ? 'cadet-college' : 'regular-coaching',
         // Map legacy slots for backward compatibility
         photoBase64: uploadedDocs['photo'] || '',
         candidateCnicDoc: uploadedDocs['candidateCnicDoc'] || '',
@@ -771,10 +772,12 @@ export default function AdmissionForm() {
 
   const personalFieldIds = ['name', 'fatherName', 'cnic', 'dob', 'gender', 'phone', 'email', 'religion', 'nationality', 'domicile'];
   const academicFieldIds = ['previousSchool', 'lastClassPassed', 'lastPassingYear', 'program', 'shiftPreference'];
-  const familyFieldIds = ['motherName', 'guardianName', 'emergencyContact'];
+  const familyFieldIds = ['motherName', 'guardianName'];
   const personalFields = formFields.filter(field => personalFieldIds.includes(field.id));
   const academicFields = formFields.filter(field => academicFieldIds.includes(field.id));
   const familyCustomFields = formFields.filter(field => !personalFieldIds.includes(field.id) && !academicFieldIds.includes(field.id) && !familyFieldIds.includes(field.id));
+  const selectedCourse = courses.find(course => course.id === formData.programId);
+  const isCadetPathway = /cadet/i.test([selectedCourse?.category || '', selectedCourse?.title || '', formData.course].join(' '));
   const sections = [
     { title: 'Personal Profile', subtitle: 'Identity and contact details', icon: User },
     { title: 'Academic & Program', subtitle: 'Education and course selection', icon: Layers },
@@ -872,7 +875,7 @@ export default function AdmissionForm() {
 
           {activeSection === 0 && <section className="space-y-5"><div className="border-b border-slate-100 pb-3"><h4 className="text-sm font-black uppercase tracking-wider text-slate-900">Personal profile</h4><p className="text-xs text-slate-500 mt-1">Enter the candidate’s identity and primary contact details.</p></div><div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{personalFields.map(field => renderField(field))}</div></section>}
 
-          {activeSection === 1 && <section className="space-y-5"><div className="border-b border-slate-100 pb-3"><h4 className="text-sm font-black uppercase tracking-wider text-slate-900">Academic background & program</h4><p className="text-xs text-slate-500 mt-1">Provide your previous education and choose the program and preferred shift.</p></div><div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{academicFields.map(field => renderField(field))}</div></section>}
+          {activeSection === 1 && <section className="space-y-5"><div className="border-b border-slate-100 pb-3"><h4 className="text-sm font-black uppercase tracking-wider text-slate-900">Academic background & program</h4><p className="text-xs text-slate-500 mt-1">Provide your previous education and choose the program and preferred shift.</p></div><div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-xs font-semibold text-blue-950">{isCadetPathway ? 'Cadet College admission pathway' : 'Regular Coaching admission pathway'} <span className="font-normal text-blue-800">· Requirements are tailored to the selected program.</span></div><div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{academicFields.map(field => renderField(field))}</div></section>}
 
           {activeSection === 2 && <section className="space-y-5"><AdmissionAdditionalDetailsSection value={additionalDetails} onChange={setAdditionalDetails} fatherName={formData.fatherName} motherName={String(customValues.motherName || '')} guardianName={String(customValues.guardianName || '')} permanentAddress={String(additionalDetails.permanentAddress || '')} currentAddress={String(additionalDetails.currentAddress || '')} />{familyCustomFields.length > 0 && <div className="space-y-3"><h4 className="text-xs font-black uppercase tracking-wider text-slate-800">Additional configured questions</h4><div className="grid grid-cols-1 sm:grid-cols-2 gap-4">{familyCustomFields.map(field => renderField(field))}</div></div>}</section>}
 
@@ -964,7 +967,7 @@ export default function AdmissionForm() {
             </div>
 
 
-            <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
+            {isCadetPathway && <div className="rounded-2xl border border-blue-200 bg-blue-50/60 p-4 space-y-3">
               <div><h5 className="text-xs font-black text-slate-900">Mandatory Identity Documents <span className="text-rose-600">*</span></h5><p className="text-[11px] text-slate-600 mt-1">Upload clear front and back images separately. All five files are required before submission (JPG, PNG, WEBP or PDF; maximum 10 MB each).</p></div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[["fatherCnicFrontDoc","Father CNIC — Front Side"],["fatherCnicBackDoc","Father CNIC — Back Side"],["motherCnicFrontDoc","Mother CNIC — Front Side"],["motherCnicBackDoc","Mother CNIC — Back Side"],["studentBFormDoc","Student B-Form / CRC"]].map(([id, title]) => (
@@ -976,7 +979,7 @@ export default function AdmissionForm() {
                   </div>
                 ))}
               </div>
-            </div>
+            </div>}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {docRequirements.filter(slot => !['photo', 'candidateCnicDoc', 'parentCnicDoc'].includes(slot.id)).map((slot, index) => {
