@@ -6,7 +6,7 @@ import {
   assertFails,
   assertSucceeds
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, getDocs } from 'firebase/firestore';
 
 const PROJECT_ID = 'demo-iss-security';
 let testEnv;
@@ -148,6 +148,73 @@ test('public catalogue is readable but not writable by anonymous users', async (
   }));
 });
 
+
+test('applicants can list only their own drafts using the applicantUid query', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  const ownDrafts = query(
+    collection(db, 'admission_applications'),
+    where('applicantUid', '==', 'applicant-a'),
+    where('status', '==', 'draft')
+  );
+  const results = await assertSucceeds(getDocs(ownDrafts));
+  assert.equal(results.size, 1);
+  assert.equal(results.docs[0].id, 'draft-a');
+});
+
+test('applicants can create Cloudinary-backed Regular Coaching applications but raw base64 is rejected', async () => {
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'users/applicant-a'), {
+      uid: 'applicant-a',
+      role: 'applicant',
+      status: 'active',
+      admissionPathway: 'regular_coaching',
+      admissionType: 'regular_coaching'
+    });
+  });
+
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  const photoAsset = JSON.stringify({
+    provider: 'cloudinary',
+    publicId: 'admission/applicant-a/photo',
+    resourceType: 'image',
+    format: 'jpg',
+    version: 123,
+    bytes: 12000,
+    originalName: 'photo.jpg',
+    ownerUid: 'applicant-a',
+    category: 'admission',
+    deliveryType: 'authenticated'
+  });
+
+  await assertSucceeds(setDoc(doc(db, 'admission_applications/cloudinary-regular'), {
+    applicantUid: 'applicant-a',
+    admissionPathway: 'regular_coaching',
+    admissionType: 'regular_coaching',
+    status: 'verification_pending',
+    fullName: 'Applicant A',
+    name: 'Applicant A',
+    fatherName: 'Parent A',
+    email: 'applicant@example.com',
+    phone: '03001234567',
+    course: 'MDCAT Preparation',
+    photoBase64: photoAsset,
+    submittedAt: new Date(),
+    createdAt: new Date(),
+    updatedAt: new Date()
+  }));
+
+  await assertFails(setDoc(doc(db, 'admission_applications/raw-base64-regular'), {
+    applicantUid: 'applicant-a',
+    admissionPathway: 'regular_coaching',
+    admissionType: 'regular_coaching',
+    status: 'verification_pending',
+    fullName: 'Applicant A',
+    email: 'applicant@example.com',
+    course: 'MDCAT Preparation',
+    photoBase64: 'data:image/jpeg;base64,AAAA',
+    submittedAt: new Date()
+  }));
+});
 
 test('applicants can update their own draft but cannot approve themselves', async () => {
   const db = testEnv.authenticatedContext('applicant-a').firestore();
