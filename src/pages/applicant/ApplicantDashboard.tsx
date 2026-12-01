@@ -125,6 +125,8 @@ export default function ApplicantDashboard() {
   const applicantUid = currentUser?.uid || '';
   const applicantEmail = currentUser?.email || userData?.email || '';
   const applicantCnic = userData?.cnic || '';
+  const applicantPathway = userData?.admissionPathway || userData?.admissionType || 'cadet_college';
+  const isScholarshipApplicant = applicantPathway === 'scholarship';
 
   // 1. Subscribe to Candidate's Submitted Records & Drafts
   useEffect(() => {
@@ -670,7 +672,7 @@ export default function ApplicantDashboard() {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-8">
         
         {/* Banner: Resume Incomplete Draft Application */}
-        {draftApplications.length > 0 && (
+        {!isScholarshipApplicant && draftApplications.length > 0 && (
           <div className="bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 rounded-3xl p-6 text-white shadow-xl relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 border border-amber-400">
             <div className="absolute right-0 top-0 translate-x-8 -translate-y-8 w-64 h-64 bg-white/10 rounded-full blur-2xl pointer-events-none" />
             <div className="flex items-start gap-4 z-10">
@@ -1069,7 +1071,7 @@ export default function ApplicantDashboard() {
           >
             All Portals &amp; Opportunities
           </button>
-          <button
+          {!isScholarshipApplicant && <button
             onClick={() => setActiveTab('programs')}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'programs' ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
@@ -1077,16 +1079,16 @@ export default function ApplicantDashboard() {
           >
             <BookOpen className="w-3.5 h-3.5" />
             <span>Available Academic Programs ({programs.length})</span>
-          </button>
-          <button
+          </button>}
+          {isScholarshipApplicant && <button
             onClick={() => setActiveTab('scholarships')}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
               activeTab === 'scholarships' ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
             }`}
           >
             <Award className="w-3.5 h-3.5 text-amber-500" />
-            <span>Scholarship Exams ({scholarshipTests.length})</span>
-          </button>
+            <span>Scholarship Application ({scholarshipTests.length})</span>
+          </button>}
           <button
             onClick={() => setActiveTab('submissions')}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
@@ -1110,7 +1112,7 @@ export default function ApplicantDashboard() {
         {activeTab === 'science' && <ScienceResearchWorkbench />}
 
         {/* SECTION 1: STAGE PROGRESSION TRACKER */}
-        {(activeTab === 'all' || activeTab === 'submissions') && (
+        {!isScholarshipApplicant && (activeTab === 'all' || activeTab === 'submissions') && (
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
@@ -1224,7 +1226,7 @@ export default function ApplicantDashboard() {
         )}
 
         {/* SECTION 2: AVAILABLE ACADEMIC PROGRAMS & ADMISSION FORMS */}
-        {(activeTab === 'all' || activeTab === 'programs') && (
+        {!isScholarshipApplicant && (activeTab === 'all' || activeTab === 'programs') && (
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
@@ -1284,7 +1286,7 @@ export default function ApplicantDashboard() {
         )}
 
         {/* SECTION 3: AVAILABLE SCHOLARSHIP EXAMS & FORMS */}
-        {(activeTab === 'all' || activeTab === 'scholarships') && (
+        {isScholarshipApplicant && (activeTab === 'all' || activeTab === 'scholarships') && (
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
               <div>
@@ -1584,7 +1586,7 @@ export default function ApplicantDashboard() {
       </main>
 
       {/* Admission form is selected from the applicant's registered pathway. */}
-      {userData?.admissionPathway === 'regular_coaching' || userData?.admissionType === 'regular_coaching' ? (
+      {!isScholarshipApplicant && ((userData?.admissionPathway === 'regular_coaching' || userData?.admissionType === 'regular_coaching') ? (
         <RegularCoachingAdmissionModal
           isOpen={isAdmissionModalOpen}
           onClose={() => {
@@ -1624,10 +1626,10 @@ export default function ApplicantDashboard() {
             setActiveTab('submissions');
           }}
         />
-      )}
+      ))}
 
       {/* MODAL 2: SCHOLARSHIP APPLICATION MODAL */}
-      <ScholarshipApplicationModal
+      {isScholarshipApplicant && <ScholarshipApplicationModal
         isOpen={isScholarshipModalOpen}
         onClose={() => setIsScholarshipModalOpen(false)}
         targetTest={selectedScholarshipTest}
@@ -1635,7 +1637,7 @@ export default function ApplicantDashboard() {
           setIsScholarshipModalOpen(false);
           setActiveTab('submissions');
         }}
-      />
+      />}
 
       {/* MODAL 3: INTERACTIVE DOCUMENT VIEWER */}
       {activeViewerDoc && (
