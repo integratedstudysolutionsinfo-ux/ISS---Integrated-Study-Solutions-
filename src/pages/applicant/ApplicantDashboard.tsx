@@ -125,7 +125,7 @@ export default function ApplicantDashboard() {
   const applicantUid = currentUser?.uid || '';
   const applicantEmail = currentUser?.email || userData?.email || '';
   const applicantCnic = userData?.cnic || '';
-  const applicantPathway = userData?.admissionPathway || userData?.admissionType || 'cadet_college';
+  const applicantPathway = String(userData?.admissionPathway || userData?.admissionType || 'cadet_college');
   const isScholarshipApplicant = applicantPathway === 'scholarship';
 
   // 1. Subscribe to Candidate's Submitted Records & Drafts
