@@ -21,7 +21,7 @@ const sections: Record<ApplicationKind, Section[]> = {
  ],
  competitive_exam:[
   {title:'Target Examination & Candidate',fields:[f('targetExam','Target Exam',true,'select',['MDCAT','AFNS','KMUCAT','Other']),f('otherExam','Other Exam Name'),f('fullName','Candidate Full Name',true),f('cnicBFormNumber','CNIC / B-Form Number',true),f('smartCardNumber','Smart Card Number (mandatory for MDCAT)'),f('dateOfBirth','Date of Birth',true,'date'),f('gender','Gender',true,'select',['Male','Female','Other']),f('domicileDistrict','Domicile District',true),f('domicileProvince','Domicile Province',true)]},
-  {title:'Academic Qualifications',fields:[f('hsscResultStatus','FSc / HSSC Result Status',true,'select',['Passed','Awaiting Result']),f('hsscYearOfPassing','FSc / HSSC Year of Passing'),f('hsscObtainedMarks','FSc / HSSC Obtained Marks',true,'number'),f('hsscTotalMarks','FSc / HSSC Total Marks',true,'number'),f('hsscPercentage','FSc / HSSC Percentage',true,'number','Eligibility depends on target exam and current official criteria.'),f('matricObtainedMarks','Matric Obtained Marks',true,'number'),f('matricTotalMarks','Matric Total Marks',true,'number'),f('matricBoardName','Matric Board Name',true)]},
+  {title:'Academic Qualifications',fields:[f('hsscResultStatus','FSc / HSSC Result Status',true,'select',['Passed','Awaiting Result']),f('hsscYearOfPassing','FSc / HSSC Year of Passing'),f('hsscObtainedMarks','FSc / HSSC Obtained Marks',false,'number'),f('hsscTotalMarks','FSc / HSSC Total Marks',false,'number'),f('hsscPercentage','FSc / HSSC Percentage',false,'number','Eligibility depends on target exam and current official criteria.'),f('matricObtainedMarks','Matric Obtained Marks',true,'number'),f('matricTotalMarks','Matric Total Marks',true,'number'),f('matricBoardName','Matric Board Name',true)]},
   {title:'Guardian & Attempt History',fields:[f('guardianName','Father / Guardian Name',true),f('guardianCnic','Father / Guardian CNIC',true),f('guardianContact','Guardian Contact Number',true,'tel'),f('previousAttempt','Appeared for this specific entry test before?',true,'select',['Yes','No']),f('previousScore','Previous Score'),f('previousRollNumber','Previous Roll Number')]}
  ],
  english_language:[
@@ -66,7 +66,19 @@ export default function ApplicationFormWorkspace({kind,onClose,onSaved,initialDr
   if(submit&&kind==='scholarship'&&!academicRows.some((row:any)=>Object.values(row).some(value=>String(value||'').trim())))missing.push('Academic record for the last three years');
   const missingDocs=submit?requiredDocs.filter(x=>x[2]==='true'&&!uploaded[x[0]]).map(x=>x[1]):[];
   if(submit&&kind==='cadet_college'&&values.fatherAlive==='No'){['guardianName','guardianRelationship','guardianOccupation','guardianContact','guardianWhatsapp'].forEach(key=>{if(!String(values[key]||'').trim())missing.push(key);});}
-  if(submit&&kind==='competitive_exam'&&values.targetExam==='MDCAT'&&!String(values.smartCardNumber||'').trim())missing.push('Smart Card Number');
+  if(submit&&kind==='competitive_exam'){
+    if(values.targetExam==='MDCAT'&&!String(values.smartCardNumber||'').trim())missing.push('Smart Card Number');
+    if(values.targetExam==='Other'&&!String(values.otherExam||'').trim())missing.push('Other Exam Name');
+    if(values.hsscResultStatus==='passed'&&(!String(values.hsscObtainedMarks||'').trim()||!String(values.hsscTotalMarks||'').trim()||!String(values.hsscPercentage||'').trim()))missing.push('FSc / HSSC marks and percentage');
+    if(values.previousAttempt==='Yes'&&(!String(values.previousScore||'').trim()||!String(values.previousRollNumber||'').trim()))missing.push('Previous score and roll number');
+    const pct=Number(values.hsscPercentage||((Number(values.hsscObtainedMarks)/Math.max(1,Number(values.hsscTotalMarks)))*100));
+    if(['MDCAT','AFNS'].includes(values.targetExam)&&Number.isFinite(pct)&&pct>0&&pct<60){setError('The entered HSSC percentage is below the stated 60% guideline for '+values.targetExam+'. Please verify the current official criteria.');return;}
+    if(values.targetExam==='KMUCAT'&&Number.isFinite(pct)&&pct>0&&pct<50){setError('The entered HSSC percentage is below the stated 50% KMUCAT guideline. Please verify the specific programme criteria.');return;}
+  }
+  if(submit&&kind==='regular_coaching'&&values.previousCoaching==='Yes'&&(!values.previousCoachingInstitute||!values.previousCoachingDuration))missing.push('Previous coaching institute and duration');
+  if(submit&&kind==='cadet_college'&&values.previousAttempt==='Yes'&&!String(values.previousAttemptDetails||'').trim())missing.push('Previous attempt details');
+  if(submit&&kind==='scholarship'&&values.previousScholarship==='Yes'&&!String(values.previousScholarshipDetails||'').trim())missing.push('Previous scholarship name and amount');
+  if(submit&&(values.targetTest==='Other'||values.otherExam==='Other')&&kind==='english_language'&&!String(values.otherTest||'').trim())missing.push('Other English test name');
   if(submit&&kind==='english_language'){const birth=values.dateOfBirth?new Date(values.dateOfBirth):null;const age=birth?Math.floor((Date.now()-birth.getTime())/31557600000):18;if(age<18&&(!values.guardianName||!values.guardianCnic||!values.guardianContact||values.guardianConsentAccepted!==true))missing.push('Parent / Guardian details and consent (under 18)');}
   if(submit&&(missing.length||missingDocs.length)){setError('Please complete required fields and documents: '+[...missing,...missingDocs].slice(0,5).join(', ')+(missing.length+missingDocs.length>5?' and other required items.':'.'));return;}
   if(submit&&kind==='scholarship'){const count=String(values.statementOfPurpose||'').trim().split(/\s+/).filter(Boolean).length;if(count<100||count>200){setError('Your scholarship statement of purpose must contain 100–200 words.');return;}}
