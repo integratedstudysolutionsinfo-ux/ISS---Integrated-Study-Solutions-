@@ -203,6 +203,7 @@ export default function SignupPage() {
           enrollmentStatus: 'applicant',
           createdAt: serverTimestamp(),
         });
+      }
 
       await setDoc(userRef, profileUpdate, { merge: true });
 
