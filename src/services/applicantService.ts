@@ -24,7 +24,7 @@ import { ScholarshipRegistration } from './scholarshipTestService';
 import { sanitizeFirestorePayload, validateDocumentUrls } from '../utils/firestoreSanitizer';
 import { generateDocketNumber } from '../utils/docketIdFormatter';
 
-export async function uploadBase64IfNeeded(base64Str: string | undefined, pathPrefix: string, docName: string): Promise<string> {
+export async function uploadBase64IfNeeded(base64Str: string | undefined, pathPrefix: string, docName: string, category: 'admission' | 'scholarship' = 'admission'): Promise<string> {
   if (!base64Str) return '';
   if (parseCloudinaryAsset(base64Str)) return base64Str;
   if (!base64Str.startsWith('data:')) return base64Str;
@@ -42,7 +42,7 @@ export async function uploadBase64IfNeeded(base64Str: string | undefined, pathPr
       : blob.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' ? 'docx'
       : 'jpg';
     const file = new File([blob], `${docName.replace(/[^a-zA-Z0-9_-]/g, '_')}.${extension}`, { type: blob.type || 'image/jpeg' });
-    const asset = await uploadFileToCloudinary(file, 'admission', user.uid, undefined, 10);
+    const asset = await uploadFileToCloudinary(file, category, user.uid, undefined, 10);
     return serializeCloudinaryAsset(asset);
   } catch (err) {
     console.error(`Failed to upload ${docName} to Cloudinary:`, err);
@@ -596,10 +596,10 @@ export async function registerApplicantAndSubmitScholarship(
   for (const field of scholarshipFields) {
     const value = uploadedScholarshipData[field];
     if (typeof value === 'string' && value.startsWith('data:')) {
-      uploadedScholarshipData[field] = await uploadBase64IfNeeded(value, uid, field);
+      uploadedScholarshipData[field] = await uploadBase64IfNeeded(value, uid, field, 'scholarship');
     }
   }
-  const uploadedPhoto = await uploadBase64IfNeeded(payload.photoBase64 || uploadedScholarshipData.applicantPhotoUrl || '', uid, 'photo');
+  const uploadedPhoto = await uploadBase64IfNeeded(payload.photoBase64 || uploadedScholarshipData.applicantPhotoUrl || '', uid, 'photo', 'scholarship');
   const supportingDocuments = scholarshipFields
     .map((field) => uploadedScholarshipData[field])
     .filter((value) => typeof value === 'string' && value.length > 0);
