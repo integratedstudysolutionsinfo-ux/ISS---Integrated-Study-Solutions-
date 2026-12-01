@@ -15,6 +15,7 @@ import { calculateStudentAttendanceStats, AttendanceStats } from './attendanceSe
 
 export interface ParentMeetingRequest {
   id?: string;
+  ownerUid?: string;
   studentName: string;
   guardianName: string;
   rollNo: string;
