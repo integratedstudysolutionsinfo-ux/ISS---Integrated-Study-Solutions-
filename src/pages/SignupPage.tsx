@@ -2,7 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { 
   createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword, 
+  sendEmailVerification,
+  reload,
   updateProfile 
 } from 'firebase/auth';
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
@@ -57,10 +58,13 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [verificationPending, setVerificationPending] = useState(false);
+  const [verificationBusy, setVerificationBusy] = useState(false);
+  const [verificationMessage, setVerificationMessage] = useState('');
 
   // If already logged in, redirect directly to form or portal
   React.useEffect(() => {
-    if (currentUser) {
+    if (currentUser?.emailVerified) {
       if (intent === 'scholarship' || redirectParam === '/scholarships' || redirectParam === '/scholarship') {
         navigate('/applicant', { replace: true });
       } else if (intent === 'admission' || redirectParam === '/apply' || redirectParam === '/admission-form') {
@@ -104,6 +108,49 @@ export default function SignupPage() {
       return redirectParam;
     }
     return '/applicant';
+  };
+
+  const completeVerifiedRegistration = async (uid: string) => {
+    const cleanName = formData.name.trim();
+    const cleanFather = formData.fatherName.trim();
+    const cleanCnic = formatCnic(formData.cnic);
+    const cleanPhone = formData.phone.trim();
+    const cleanEmail = formData.email.toLowerCase().trim();
+    const userRef = doc(db, 'users', uid);
+    const existingDoc = await getDoc(userRef);
+    const profileUpdate: Record<string, any> = {
+      displayName: cleanName, fullName: cleanName, fatherName: cleanFather,
+      cnic: cleanCnic, dob: formData.dob, phone: cleanPhone, updatedAt: serverTimestamp()
+    };
+    if (!existingDoc.exists()) {
+      Object.assign(profileUpdate, {
+        uid, email: cleanEmail, role: 'applicant', applicantStatus: 'pending',
+        enrollmentStatus: 'applicant', createdAt: serverTimestamp()
+      });
+    }
+    await setDoc(userRef, profileUpdate, { merge: true });
+    await refreshUserData();
+    navigate(getTargetUrlAfterSignup(), { replace: true });
+  };
+
+  const handleConfirmEmailVerification = async () => {
+    setVerificationBusy(true);
+    setErrorMsg(null);
+    try {
+      const user = auth.currentUser;
+      if (!user) throw new Error('Your signup session has expired. Please log in and restart registration.');
+      await reload(user);
+      const refreshedUser = auth.currentUser;
+      if (!refreshedUser?.emailVerified) {
+        setVerificationMessage('Firebase has not confirmed verification yet. Open the latest email link, then try again.');
+        return;
+      }
+      await completeVerifiedRegistration(refreshedUser.uid);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'Unable to confirm email verification. Please try again.');
+    } finally {
+      setVerificationBusy(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -155,61 +202,15 @@ export default function SignupPage() {
 
     setSubmitting(true);
     try {
-      let uid = '';
-      try {
-        const userCred = await createUserWithEmailAndPassword(auth, cleanEmail, pass);
-        uid = userCred.user.uid;
-        await updateProfile(userCred.user, {
-          displayName: cleanName
-        });
-      } catch (authErr: any) {
-        if (authErr?.code === 'auth/email-already-in-use') {
-          // If already registered, attempt login with entered password
-          try {
-            const signCred = await signInWithEmailAndPassword(auth, cleanEmail, pass);
-            uid = signCred.user.uid;
-          } catch {
-            throw new Error('An account with this email already exists. Please log in using your existing password, or click "Log In to Portal" below.');
-          }
-        } else {
-          throw authErr;
-        }
-      }
-
-      if (!uid) {
-        throw new Error('Unable to create candidate account. Please try again.');
-      }
-
-      // Record profile in Firestore users collection
-      const userRef = doc(db, 'users', uid);
-      const existingDoc = await getDoc(userRef);
-      const profileUpdate: Record<string, any> = {
-        displayName: cleanName,
-        fullName: cleanName,
-        fatherName: cleanFather,
-        cnic: cleanCnic,
-        dob: formData.dob,
-        phone: cleanPhone,
-        updatedAt: serverTimestamp()
-      };
-
-      // Never overwrite a pre-existing role or admission decision from signup.
-      if (!existingDoc.exists()) {
-        Object.assign(profileUpdate, {
-          uid,
-          email: cleanEmail,
-          role: 'applicant',
-          applicantStatus: 'pending',
-          enrollmentStatus: 'applicant',
-          createdAt: serverTimestamp(),
-        });
-      }
-
-      await setDoc(userRef, profileUpdate, { merge: true });
-
-      await refreshUserData();
-      const targetUrl = getTargetUrlAfterSignup();
-      navigate(targetUrl, { replace: true });
+      const userCred = await createUserWithEmailAndPassword(auth, cleanEmail, pass);
+      await updateProfile(userCred.user, { displayName: cleanName });
+      await sendEmailVerification(userCred.user, {
+        url: `${window.location.origin}/signup`,
+        handleCodeInApp: false
+      });
+      setVerificationPending(true);
+      setVerificationMessage(`A verification link has been sent to ${cleanEmail}. Open that email link, return to this page, and confirm verification to finish registration.`);
+      return;
     } catch (err: any) {
       console.error('Candidate signup error:', err);
       setErrorMsg(err.message || 'Failed to create candidate account. Please verify your details.');
@@ -379,6 +380,17 @@ export default function SignupPage() {
             </div>
           )}
 
+          {verificationPending ? (
+            <div className="rounded-2xl border border-blue-200 bg-blue-50 p-5 space-y-4">
+              <div className="flex items-center gap-2 text-blue-950 font-bold"><Mail className="w-5 h-5" /> Verify your email to continue</div>
+              <p className="text-sm text-slate-700">{verificationMessage}</p>
+              <p className="text-xs text-slate-600">Registration is not complete yet. Your applicant profile and admission access will be created only after Firebase confirms your email.</p>
+              <button type="button" onClick={handleConfirmEmailVerification} disabled={verificationBusy} className="w-full py-3 bg-blue-950 hover:bg-blue-900 text-white font-bold text-sm rounded-xl disabled:opacity-50">
+                {verificationBusy ? 'Checking verification...' : 'I have verified my email — Continue'}
+              </button>
+              <button type="button" onClick={async () => { try { const user = auth.currentUser; if (!user) throw new Error('Please restart signup.'); await sendEmailVerification(user); setVerificationMessage(`A new verification link has been sent to ${user.email}. Check your inbox and spam folder.`); } catch (err: any) { setErrorMsg(err.message || 'Could not resend verification email.'); } }} className="w-full text-sm font-semibold text-blue-900 underline">Resend verification email</button>
+            </div>
+          ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
             {/* Applicants choose an application after account creation, from their dashboard. */}
             {/* Row 1: Name & Father's Name */}
@@ -559,6 +571,7 @@ export default function SignupPage() {
               </button>
             </div>
           </form>
+          )}
 
           {/* Login Redirection Footer */}
           <div className="text-center pt-2 border-t border-slate-100 text-xs text-slate-500">
