@@ -28,7 +28,7 @@ export default function StudentExamAdmitCards() {
   const [admitCards, setAdmitCards] = useState<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>>([]);
   const [loading, setLoading] = useState(true);
 
-  const studentIdentifier = (userData as any)?.studentId || (userData as any)?.rollNo || (userData as any)?.cnic || userData?.displayName || '';
+  const studentIdentifier = userData?.uid || '';
 
   useEffect(() => {
     loadAdmitCards();
