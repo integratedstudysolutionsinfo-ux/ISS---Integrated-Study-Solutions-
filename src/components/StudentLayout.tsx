@@ -19,9 +19,39 @@ import {
 } from 'lucide-react';
 
 export default function StudentLayout() {
-  const { userData, signOut } = useAuth();
+  const { userData, currentUser, signOut, sendVerificationEmail, refreshEmailVerification } = useAuth();
+  const [verificationMessage, setVerificationMessage] = useState('');
+  const [verificationBusy, setVerificationBusy] = useState(false);
   const navigate = useNavigate();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const handleSendVerification = async () => {
+    setVerificationBusy(true);
+    setVerificationMessage('');
+    try {
+      await sendVerificationEmail();
+      setVerificationMessage('Verification email sent. Open the message in your inbox and follow its verification link, then return here and tap I have verified.');
+    } catch (error: any) {
+      setVerificationMessage(error?.message || 'Could not send the verification email. Please try again.');
+    } finally {
+      setVerificationBusy(false);
+    }
+  };
+
+  const handleRefreshVerification = async () => {
+    setVerificationBusy(true);
+    setVerificationMessage('');
+    try {
+      const verified = await refreshEmailVerification();
+      setVerificationMessage(verified
+        ? 'Email verified successfully. You can now open your exam again.'
+        : 'Firebase still reports this email as unverified. Open the verification link from your inbox first.');
+    } catch (error: any) {
+      setVerificationMessage(error?.message || 'Could not refresh verification status. Please sign in again.');
+    } finally {
+      setVerificationBusy(false);
+    }
+  };
 
   const handleLogout = async () => {
     await signOut();
@@ -74,6 +104,26 @@ export default function StudentLayout() {
           </span>
         </div>
       </header>
+
+      {currentUser && !currentUser.emailVerified && (
+        <section className="bg-amber-50 border-b border-amber-200 px-4 py-4 sm:px-8" aria-live="polite">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="flex-1">
+              <p className="text-sm font-bold text-amber-950">Verify your student email to access examinations</p>
+              <p className="text-xs text-amber-900 mt-1">Signed in as {currentUser.email || 'your account'}. Your admission status is unchanged. Email verification is a separate Firebase security check required by the exam service.</p>
+              {verificationMessage && <p className="text-xs text-amber-950 mt-2">{verificationMessage}</p>}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={handleSendVerification} disabled={verificationBusy} className="rounded-lg bg-blue-950 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                Send verification email
+              </button>
+              <button type="button" onClick={handleRefreshVerification} disabled={verificationBusy} className="rounded-lg border border-amber-400 bg-white px-3 py-2 text-xs font-semibold text-amber-950 disabled:opacity-50">
+                I have verified
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
 
       <div className="flex-1 flex overflow-hidden">
         {/* Sidebar for Desktop & Mobile Overlay */}
