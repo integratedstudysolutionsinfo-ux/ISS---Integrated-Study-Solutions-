@@ -353,7 +353,7 @@ export async function fetchCbtQuestions(testId: string, includeAnswers = false):
     return result.questions as CbtQuestion[];
   } catch (err) {
     console.error('Error fetching CBT questions:', err);
-    return [];
+    throw err instanceof Error ? err : new Error(String(err));
   }
 }
 
