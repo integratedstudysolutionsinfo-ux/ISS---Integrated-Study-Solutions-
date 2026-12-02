@@ -669,3 +669,49 @@ test('admins can review and update application workspace status', async () => {
     reviewedAt: new Date()
   }));
 });
+
+
+test('newly registered authenticated applicants can create and save drafts before profile provisioning', async () => {
+  const db = testEnv.authenticatedContext('new-applicant-no-profile').firestore();
+  const draft = doc(db, 'applications/onboarding-draft');
+  await assertSucceeds(setDoc(draft, {
+    applicantUid: 'new-applicant-no-profile',
+    applicationKind: 'cadet_college',
+    title: 'Cadet College Admission Test',
+    fields: { fullName: 'New Applicant' },
+    documents: {},
+    status: 'draft',
+    createdAt: new Date(),
+    updatedAt: new Date()
+  }));
+  await assertSucceeds(updateDoc(draft, {
+    fields: { fullName: 'New Applicant', desiredEntryLevel: 'Class 8' },
+    updatedAt: new Date()
+  }));
+});
+
+test('application workspace rejects suspended or existing non-applicant profiles', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'users/suspended-applicant'), {
+      uid: 'suspended-applicant', role: 'applicant', status: 'suspended'
+    });
+  });
+  const suspendedDb = testEnv.authenticatedContext('suspended-applicant').firestore();
+  await assertFails(setDoc(doc(suspendedDb, 'applications/suspended-draft'), {
+    applicantUid: 'suspended-applicant',
+    applicationKind: 'cadet_college',
+    title: 'Cadet College',
+    fields: {},
+    documents: {},
+    status: 'draft'
+  }));
+  const teacherDb = testEnv.authenticatedContext('teacher-a').firestore();
+  await assertFails(setDoc(doc(teacherDb, 'applications/teacher-draft'), {
+    applicantUid: 'teacher-a',
+    applicationKind: 'cadet_college',
+    title: 'Cadet College',
+    fields: {},
+    documents: {},
+    status: 'draft'
+  }));
+});
