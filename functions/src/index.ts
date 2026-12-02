@@ -558,3 +558,115 @@ export const purgeLegacyPendingPasswords = onRequest({ cors: true }, async (req,
     res.status(500).json({ success: false, error: 'Legacy password cleanup failed.' });
   }
 });
+
+
+/**
+ * Public exact-match lookup for published institutional admit cards.
+ * Firestore remains private; this endpoint never returns collection-wide data.
+ */
+function normalizeAdmitLookup(value: unknown): string {
+  return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+export const lookupInstitutionalAdmitCard = onRequest({ cors: true }, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).json({ success: false, error: 'Method not allowed.' });
+    return;
+  }
+  const lookup = normalizeAdmitLookup(req.body?.lookup);
+  if (lookup.length < 4 || lookup.length > 32) {
+    res.status(400).json({ success: false, error: 'Enter a valid Student ID, roll number, or CNIC.' });
+    return;
+  }
+  try {
+    const [cardsSnap, examsSnap] = await Promise.all([
+      db.collection('institutional_admit_cards').get(),
+      db.collection('institutional_exams').get()
+    ]);
+    const exams = new Map(examsSnap.docs.map((item) => [item.id, { id: item.id, ...item.data() }]));
+    const matches = cardsSnap.docs
+      .map((item) => ({ id: item.id, ...item.data() } as any))
+      .filter((card) => card.isPublished === true && [
+        card.studentId, card.rollNo, card.cnic
+      ].some((value) => normalizeAdmitLookup(value) === lookup))
+      .slice(0, 10)
+      .map((card) => ({
+        card,
+        exam: exams.get(String(card.examId)) || null
+      }))
+      .filter((item) => item.exam);
+    res.status(200).json({ success: true, results: matches });
+  } catch (error: any) {
+    console.error('[InstitutionalAdmitLookup] Failed:', error.message);
+    res.status(500).json({ success: false, error: 'Unable to search admit cards right now.' });
+  }
+});
+
+/**
+ * Authenticated student lookup. Older cards are matched through the linked
+ * student document as well as newer userId/studentDocId ownership fields.
+ */
+export const getMyInstitutionalAdmitCards = onRequest({ cors: true }, async (req, res) => {
+  if (req.method !== 'GET') {
+    res.status(405).json({ success: false, error: 'Method not allowed.' });
+    return;
+  }
+  try {
+    const header = req.headers.authorization || '';
+    const match = header.match(/^Bearer\\s+(.+)$/i);
+    if (!match) {
+      res.status(401).json({ success: false, error: 'Authentication required.' });
+      return;
+    }
+    const decoded = await admin.auth().verifyIdToken(match[1], true);
+    const userDoc = await db.collection('users').doc(decoded.uid).get();
+    if (!userDoc.exists || userDoc.data()?.role !== 'student' || userDoc.data()?.status === 'suspended') {
+      res.status(403).json({ success: false, error: 'An active student account is required.' });
+      return;
+    }
+    let studentDoc = await db.collection('students').doc(decoded.uid).get();
+    if (!studentDoc.exists) {
+      const linked = await db.collection('students').where('userId', '==', decoded.uid).limit(1).get();
+      if (!linked.empty) studentDoc = linked.docs[0];
+    }
+    if (!studentDoc.exists && decoded.email) {
+      const byEmail = await db.collection('students').where('email', '==', String(decoded.email).toLowerCase()).limit(1).get();
+      if (!byEmail.empty && (byEmail.docs[0].data().uid === decoded.uid || byEmail.docs[0].data().userId === decoded.uid)) {
+        studentDoc = byEmail.docs[0];
+      }
+    }
+    if (!studentDoc.exists) {
+      res.status(404).json({ success: false, error: 'No student profile is linked to this account.' });
+      return;
+    }
+    const student = studentDoc.data() || {};
+    const studentId = normalizeAdmitLookup(student.studentId || studentDoc.id);
+    const rollNo = normalizeAdmitLookup(student.rollNo);
+    const cnic = normalizeAdmitLookup(student.cnic);
+    const cardsSnap = await db.collection('institutional_admit_cards').get();
+    const examIds = new Set<string>();
+    const cards = cardsSnap.docs
+      .map((item) => ({ id: item.id, ...item.data() } as any))
+      .filter((card) => card.isPublished === true && (
+        card.userId === decoded.uid ||
+        card.studentDocId === studentDoc.id ||
+        (studentId && normalizeAdmitLookup(card.studentId) === studentId) ||
+        (rollNo && normalizeAdmitLookup(card.rollNo) === rollNo) ||
+        (cnic && normalizeAdmitLookup(card.cnic) === cnic)
+      ));
+    cards.forEach((card) => examIds.add(String(card.examId)));
+    const exams = new Map<string, any>();
+    await Promise.all(Array.from(examIds).map(async (id) => {
+      const exam = await db.collection('institutional_exams').doc(id).get();
+      if (exam.exists) exams.set(id, { id: exam.id, ...exam.data() });
+    }));
+    res.status(200).json({
+      success: true,
+      results: cards.filter((card) => exams.has(String(card.examId)))
+        .map((card) => ({ card, exam: exams.get(String(card.examId)) }))
+    });
+  } catch (error: any) {
+    console.error('[MyInstitutionalAdmitCards] Failed:', error.message);
+    res.status(500).json({ success: false, error: 'Unable to load your admit cards right now.' });
+  }
+});
