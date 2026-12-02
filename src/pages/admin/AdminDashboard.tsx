@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, getCountFromServer, query, where } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { 
   Users, BookOpen, UserCheck, HelpCircle, UserPlus, ArrowRight, 
@@ -280,145 +280,63 @@ export default function AdminDashboard() {
   const [updatesText, setUpdatesText] = useState('• MDCAT and Cadet College examination prep modules updated\n• High-Scorers recognition ceremony scheduled\n• 4-Volume study kits handed over to enrolled batches');
   const [eventsText, setEventsText] = useState('• Sunday Grand Mock Exam (09:00 AM - 12:30 PM)\n• Doubt Clearing Masterclass (Wednesday 04:00 PM)\n• Parent Academic Review Session (Last Saturday)');
 
+  // Load compact aggregate counts once per dashboard visit. Full-collection
+  // listeners repeatedly downloaded every document and caused excessive reads.
   useEffect(() => {
-    const unsubs: (() => void)[] = [];
+    let cancelled = false;
 
-    // 1. Students (if permitted or super admin)
-    if (hasPerm('manageStudents')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'students'), (snap) => {
-          setCounts(prev => ({ ...prev, students: snap.size }));
-          setLoading(false);
-        }, () => setLoading(false))
-      );
-    } else {
-      setLoading(false);
-    }
+    const loadCount = async (
+      key: keyof typeof counts,
+      source: ReturnType<typeof query>
+    ) => {
+      try {
+        const result = await getCountFromServer(source);
+        if (!cancelled) {
+          setCounts(prev => ({ ...prev, [key]: result.data().count }));
+        }
+      } catch (error) {
+        console.warn(`Could not load dashboard count for ${key}:`, error);
+      }
+    };
 
-    // 2. Programs & Batches
+    const tasks: Promise<void>[] = [];
+    if (hasPerm('manageStudents')) tasks.push(loadCount('students', query(collection(db, 'students'))));
     if (hasPerm('managePrograms')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'programs'), (snap) => {
-          setCounts(prev => ({ ...prev, programs: snap.size }));
-        })
-      );
-      unsubs.push(
-        onSnapshot(collection(db, 'batches'), (snap) => {
-          setCounts(prev => ({ ...prev, batches: snap.size }));
-        })
-      );
+      tasks.push(loadCount('programs', query(collection(db, 'programs'))));
+      tasks.push(loadCount('batches', query(collection(db, 'batches'))));
     }
-
-    // 3. Faculty
-    if (hasPerm('manageFaculty')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'faculty'), (snap) => {
-          setCounts(prev => ({ ...prev, faculty: snap.size }));
-        })
-      );
-    }
-
-    // 4. Admissions
+    if (hasPerm('manageFaculty')) tasks.push(loadCount('faculty', query(collection(db, 'faculty'))));
     if (hasPerm('manageAdmissions')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'admission_applications'), (snap) => {
-          const pending = snap.docs.filter(d => {
-            const s = String(d.data().status || '').toLowerCase();
-            return s === 'pending' || s === 'verification_pending' || s === 'provision' || s === 'office_visit_scheduled';
-          }).length;
-          setCounts(prev => ({ ...prev, admissions: pending }));
-        })
-      );
+      tasks.push(loadCount('admissions', query(
+        collection(db, 'admission_applications'),
+        where('status', 'in', ['Pending', 'pending', 'verification_pending', 'provision', 'office_visit_scheduled'])
+      )));
     }
-
-    // 5. Inquiries
     if (hasPerm('manageInquiries')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'inquiries'), (snap) => {
-          const pending = snap.docs.filter(d => String(d.data().status || 'pending').toLowerCase() === 'pending').length;
-          setCounts(prev => ({ ...prev, inquiries: pending }));
-        })
-      );
+      tasks.push(loadCount('inquiries', query(
+        collection(db, 'inquiries'),
+        where('status', 'in', ['Pending', 'pending'])
+      )));
     }
-
-    // 6. Subscribers (Newsletter)
-    if (hasPerm('manageNewsletter')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'subscribers'), (snap) => {
-          setCounts(prev => ({ ...prev, subscribers: snap.size }));
-        })
-      );
-    }
-
-    // 7. Tests
-    if (hasPerm('manageTests')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'tests'), (snap) => {
-          setCounts(prev => ({ ...prev, tests: snap.size }));
-        })
-      );
-    }
-
-    // 8. Invoices / Fees
-    if (hasPerm('manageFees')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'invoices'), (snap) => {
-          setCounts(prev => ({ ...prev, invoices: snap.size }));
-        })
-      );
-    }
-
-    // 9. Certificates
-    if (hasPerm('manageCertificates')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'certificates'), (snap) => {
-          setCounts(prev => ({ ...prev, certificates: snap.size }));
-        })
-      );
-    }
-
-    // 10. ID Cards
-    if (hasPerm('manageIdCards')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'id_cards'), (snap) => {
-          setCounts(prev => ({ ...prev, idCards: snap.size }));
-        })
-      );
-    }
-
-    // 11. Announcements
-    if (hasPerm('manageAnnouncements')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'announcements'), (snap) => {
-          setCounts(prev => ({ ...prev, announcements: snap.size }));
-        })
-      );
-    }
-
-    // 12. Communication Dockets
+    if (hasPerm('manageNewsletter')) tasks.push(loadCount('subscribers', query(collection(db, 'subscribers'))));
+    if (hasPerm('manageTests')) tasks.push(loadCount('tests', query(collection(db, 'tests'))));
+    if (hasPerm('manageFees')) tasks.push(loadCount('invoices', query(collection(db, 'invoices'))));
+    if (hasPerm('manageCertificates')) tasks.push(loadCount('certificates', query(collection(db, 'certificates'))));
+    if (hasPerm('manageIdCards')) tasks.push(loadCount('idCards', query(collection(db, 'id_cards'))));
+    if (hasPerm('manageAnnouncements')) tasks.push(loadCount('announcements', query(collection(db, 'announcements'))));
     if (hasPerm('manageDockets')) {
-      unsubs.push(
-        onSnapshot(collection(db, 'communication_dockets'), (snap) => {
-          const userDept = (userData?.department || '').toLowerCase().trim();
-          let count = 0;
-          snap.docs.forEach(docSnap => {
-            const data = docSnap.data();
-            const status = data.status;
-            const targetDept = (data.departmentTarget || '').toLowerCase().trim();
-            const isOpen = ['submitted', 'under_triage', 'forwarded', 'needs_revision'].includes(status);
-            if (isOpen) {
-              if (isSuperAdmin || !userDept || targetDept.includes(userDept) || userDept.includes('general')) {
-                count++;
-              }
-            }
-          });
-          setCounts(prev => ({ ...prev, dockets: count }));
-        })
-      );
+      tasks.push(loadCount('dockets', query(
+        collection(db, 'communication_dockets'),
+        where('status', 'in', ['submitted', 'under_triage', 'forwarded', 'needs_revision'])
+      )));
     }
+
+    Promise.all(tasks).finally(() => {
+      if (!cancelled) setLoading(false);
+    });
 
     return () => {
-      unsubs.forEach(unsub => unsub());
+      cancelled = true;
     };
   }, [userData]);
 
