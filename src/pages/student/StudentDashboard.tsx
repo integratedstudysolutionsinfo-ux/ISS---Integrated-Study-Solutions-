@@ -58,7 +58,7 @@ export default function StudentDashboard() {
       try {
         const p = await fetchStudentProfile(userData.uid);
         setProfile(p);
-        const targetStudentId = p?.studentId || userData.uid;
+        const ownerUid = userData.uid;
 
         // Fetch courses, tests, announcements, and mock test submissions
         const [c, t, a, subs] = await Promise.all([
@@ -73,7 +73,7 @@ export default function StudentDashboard() {
         setSubmissions(subs);
 
         // Real-time listener for invoices collection
-        unsubscribeInvoices = onSnapshot(query(collection(db, 'invoices'), where('studentId', '==', targetStudentId)), (snapshot) => {
+        unsubscribeInvoices = onSnapshot(query(collection(db, 'invoices'), where('userId', '==', ownerUid)), (snapshot) => {
           const studentInvoices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
 
           // Calculate balance dynamically: sum balance field from invoices where status is NOT 'PAID' or 'WAIVED'
@@ -89,7 +89,7 @@ export default function StudentDashboard() {
         });
 
         // Real-time listener for exam_eligibility collection
-        unsubscribeElig = onSnapshot(query(collection(db, 'exam_eligibility'), where('studentId', '==', targetStudentId)), (snapshot) => {
+        unsubscribeElig = onSnapshot(query(collection(db, 'exam_eligibility'), where('userId', '==', ownerUid)), (snapshot) => {
           const myElig = snapshot.docs.length ? ({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as any) : null;
 
           if (myElig) {
