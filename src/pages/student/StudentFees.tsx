@@ -40,6 +40,7 @@ export default function StudentFees() {
         const p = await fetchStudentProfile(userData.uid);
         setProfile(p);
         const ownerUid = userData.uid;
+        const targetStudentId = p?.studentId || userData.uid;
 
         // Real-time listener for Invoices
         unsubInvoices = onSnapshot(query(collection(db, 'invoices'), where('userId', '==', ownerUid)), (snapshot) => {
@@ -62,7 +63,7 @@ export default function StudentFees() {
         });
 
         // Real-time listener for Exam Eligibility
-        unsubEligibility = onSnapshot(query(collection(db, 'exam_eligibility'), where('userId', '==', ownerUid)), (snapshot) => {
+        unsubEligibility = onSnapshot(query(collection(db, 'exam_eligibility'), where('studentId', '==', targetStudentId)), (snapshot) => {
           const myElig = snapshot.docs.length ? ({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as ExamEligibility) : null;
           setEligibility(myElig);
         });
