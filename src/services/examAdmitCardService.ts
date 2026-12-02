@@ -299,6 +299,7 @@ export async function generateAdmitCardsForExam(
       examTitle: exam.title,
       studentId: professionalStudentId,
       studentDocId: student.id,
+      userId: student.userId || student.uid || '',
       rollNo: assignedRollNo,
       studentName: student.fullName || student.studentId || 'Student',
       fatherName: student.fatherName || student.parentName || 'Guardian',
