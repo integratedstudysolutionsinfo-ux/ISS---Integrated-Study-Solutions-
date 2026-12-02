@@ -3,6 +3,9 @@ import {
   signInWithEmailAndPassword, 
   signOut as firebaseSignOut, 
   onAuthStateChanged, 
+  sendEmailVerification,
+  reload,
+
   User as FirebaseUser 
 } from 'firebase/auth';
 import { 
@@ -50,6 +53,8 @@ interface AuthContextType {
   signIn: (email: string, pass: string) => Promise<UserData>;
   signOut: () => Promise<void>;
   refreshUserData: () => Promise<UserData | null>;
+  sendVerificationEmail: () => Promise<void>;
+  refreshEmailVerification: () => Promise<boolean>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -276,6 +281,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const sendVerificationEmailForCurrentUser = async (): Promise<void> => {
+    if (!currentUser) throw new Error('Please sign in again before requesting a verification email.');
+    if (currentUser.emailVerified) return;
+    await sendEmailVerification(currentUser);
+  };
+
+  const refreshEmailVerification = async (): Promise<boolean> => {
+    if (!currentUser) return false;
+    await reload(currentUser);
+    const verified = auth.currentUser?.emailVerified === true;
+    if (auth.currentUser) setCurrentUser(auth.currentUser);
+    return verified;
+  };
+
   const signOut = async () => {
     try {
       await firebaseSignOut(auth);
@@ -287,7 +306,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   return (
-    <AuthContext.Provider value={{ currentUser, userData, loading, signIn, signOut, refreshUserData }}>
+    <AuthContext.Provider value={{ currentUser, userData, loading, signIn, signOut, refreshUserData, sendVerificationEmail: sendVerificationEmailForCurrentUser, refreshEmailVerification }}>
       {children}
     </AuthContext.Provider>
   );
