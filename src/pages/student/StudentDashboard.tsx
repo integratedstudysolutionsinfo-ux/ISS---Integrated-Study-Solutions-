@@ -22,7 +22,8 @@ import {
   ShieldAlert,
   AlertTriangle,
   Building2,
-  Clock
+  Clock,
+  ClipboardCheck
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
@@ -31,6 +32,7 @@ import { db } from '../../firebase';
 import AcademicCalendarAlertBanner from '../../components/common/AcademicCalendarAlertBanner';
 import StudentPerformanceOverview from '../../components/student/StudentPerformanceOverview';
 import { fetchStudentSubmissions, CbtSubmission } from '../../services/testService';
+import { subscribeToAttendanceByStudent, calculateAttendanceStatsFromRecords, AttendanceStats } from '../../services/attendanceService';
 
 export default function StudentDashboard() {
   const { userData } = useAuth();
@@ -46,12 +48,14 @@ export default function StudentDashboard() {
   const [dueDate, setDueDate] = useState<string>('2026-10-15');
   const [isEligible, setIsEligible] = useState<boolean>(true);
   const [blockReason, setBlockReason] = useState<string>('');
+  const [attendanceStats, setAttendanceStats] = useState<AttendanceStats>({ totalDays: 0, presentDays: 0, absentDays: 0, lateDays: 0, leaveDays: 0, percentage: 100, isEligible: true });
   const [admissionNotice, setAdmissionNotice] = useState<any | null>(null);
 
   useEffect(() => {
     let unsubscribeInvoices: (() => void) | undefined;
     let unsubscribeElig: (() => void) | undefined;
     let unsubscribeAdmissions: (() => void) | undefined;
+    let unsubscribeAttendance: (() => void) | undefined;
 
     async function loadData() {
       if (!userData) return;
@@ -60,6 +64,17 @@ export default function StudentDashboard() {
         setProfile(p);
         const ownerUid = userData.uid;
         const targetStudentId = p?.studentId || userData.uid;
+
+        // Live attendance summary: admin changes appear on the dashboard immediately.
+        if (p) {
+          unsubscribeAttendance = subscribeToAttendanceByStudent(
+            targetStudentId,
+            (records) => setAttendanceStats(calculateAttendanceStatsFromRecords(records)),
+            (error) => console.error('Student dashboard attendance listener failed:', error)
+          );
+        } else {
+          setAttendanceStats(calculateAttendanceStatsFromRecords([]));
+        }
 
         // Fetch courses, tests, announcements, and mock test submissions
         const [c, t, a, subs] = await Promise.all([
@@ -127,6 +142,7 @@ export default function StudentDashboard() {
       if (unsubscribeInvoices) unsubscribeInvoices();
       if (unsubscribeElig) unsubscribeElig();
       if (unsubscribeAdmissions) unsubscribeAdmissions();
+      if (unsubscribeAttendance) unsubscribeAttendance();
     };
   }, [userData]);
 
@@ -373,7 +389,7 @@ export default function StudentDashboard() {
       )}
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex items-center justify-between">
           <div className="space-y-1">
             <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Enrolled Courses</p>
@@ -397,6 +413,20 @@ export default function StudentDashboard() {
           </div>
           <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center">
             <FileText className="w-7 h-7" />
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-6 shadow-xs border border-slate-200 flex items-center justify-between">
+          <div className="space-y-1">
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Attendance</p>
+            <h3 className={`text-3xl font-extrabold ${attendanceStats.percentage >= 75 ? 'text-emerald-700' : 'text-rose-700'}`}>{attendanceStats.percentage}%</h3>
+            <p className="text-[11px] text-slate-500">{attendanceStats.presentDays + attendanceStats.lateDays} attended · {attendanceStats.totalDays} marked days</p>
+            <Link to="/student/attendance" className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 hover:text-blue-800 pt-1">
+              View attendance <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+          <div className="w-14 h-14 rounded-2xl bg-blue-50 text-blue-900 flex items-center justify-center">
+            <ClipboardCheck className="w-7 h-7" />
           </div>
         </div>
 
