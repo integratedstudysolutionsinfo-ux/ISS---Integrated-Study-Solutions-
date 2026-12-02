@@ -12,7 +12,7 @@ This Worker replaces Firebase Cloud Functions for the public roll-number search 
    - `FIREBASE_API_KEY` (Secret): the Firebase Web API key from the existing Firebase project config.
    - `FIRESTORE_DATABASE_ID` (Text): `ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab` (the named Firestore database configured by this app).
    - `SERVICE_ACCOUNT_JSON` (Secret): the full JSON key for a dedicated Google service account with read-only Firestore access.
-   - `ALLOWED_ORIGIN` (Text): the exact production ISS website origin, e.g. `https://your-domain.example` (no trailing slash).
+   - `ALLOWED_ORIGIN` (Text): the exact production ISS website origin, e.g. `https://iss-integrated-study-solutions.vercel.app` (no trailing slash).
 5. Enable Google Cloud Firestore API for the project and grant the service account **Cloud Datastore Viewer** only. Do not grant Editor/Owner.
 6. In Worker **Settings → Variables and Secrets**, save and redeploy.
 7. Copy the Worker URL (e.g. `https://iss-admit-card-lookup.<your-subdomain>.workers.dev`).
