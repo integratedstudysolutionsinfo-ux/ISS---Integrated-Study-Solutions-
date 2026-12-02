@@ -485,7 +485,7 @@ service cloud.firestore {
         isWorkspaceCloudinaryAsset(data.get(field, ''));
     }
 
-    function validApplicationDocuments(data) {
+    function validApplicationDocuments(data, applicationKind) {
       return data is map &&
         data.size() <= 30 &&
         data.keys().hasOnly([
@@ -498,33 +498,42 @@ service cloud.firestore {
           'applicantIdentity', 'academicResults', 'incomeProof', 'feeReceipt',
           'specialCertificate', 'signedUndertaking'
         ]) &&
-        validOptionalApplicationAsset(data, 'studentIdentity') &&
-        validOptionalApplicationAsset(data, 'fatherCnicFront') &&
-        validOptionalApplicationAsset(data, 'fatherCnicBack') &&
-        validOptionalApplicationAsset(data, 'motherCnicFront') &&
-        validOptionalApplicationAsset(data, 'motherCnicBack') &&
-        validOptionalApplicationAsset(data, 'academicResult') &&
-        validOptionalApplicationAsset(data, 'schoolLeaving') &&
-        validOptionalApplicationAsset(data, 'characterCertificate') &&
-        validOptionalApplicationAsset(data, 'medicalFitness') &&
-        validOptionalApplicationAsset(data, 'profilePhoto') &&
-        validOptionalApplicationAsset(data, 'registrationFee') &&
-        validOptionalApplicationAsset(data, 'guardianCnic') &&
-        validOptionalApplicationAsset(data, 'resultCard') &&
-        validOptionalApplicationAsset(data, 'undertaking') &&
-        validOptionalApplicationAsset(data, 'candidateIdentity') &&
-        validOptionalApplicationAsset(data, 'hsscMarks') &&
-        validOptionalApplicationAsset(data, 'domicile') &&
-        validOptionalApplicationAsset(data, 'identityScan') &&
-        validOptionalApplicationAsset(data, 'profilePhotos') &&
-        validOptionalApplicationAsset(data, 'guardianConsent') &&
-        validOptionalApplicationAsset(data, 'previousTrf') &&
-        validOptionalApplicationAsset(data, 'applicantIdentity') &&
-        validOptionalApplicationAsset(data, 'academicResults') &&
-        validOptionalApplicationAsset(data, 'incomeProof') &&
-        validOptionalApplicationAsset(data, 'feeReceipt') &&
-        validOptionalApplicationAsset(data, 'specialCertificate') &&
-        validOptionalApplicationAsset(data, 'signedUndertaking');
+        (
+          (applicationKind == 'cadet_college' &&
+            validOptionalApplicationAsset(data, 'studentIdentity') &&
+            validOptionalApplicationAsset(data, 'fatherCnicFront') &&
+            validOptionalApplicationAsset(data, 'fatherCnicBack') &&
+            validOptionalApplicationAsset(data, 'motherCnicFront') &&
+            validOptionalApplicationAsset(data, 'motherCnicBack') &&
+            validOptionalApplicationAsset(data, 'academicResult') &&
+            validOptionalApplicationAsset(data, 'schoolLeaving') &&
+            validOptionalApplicationAsset(data, 'characterCertificate') &&
+            validOptionalApplicationAsset(data, 'profilePhoto') &&
+            validOptionalApplicationAsset(data, 'medicalFitness') &&
+            validOptionalApplicationAsset(data, 'registrationFee')) ||
+          (applicationKind == 'regular_coaching' &&
+            validOptionalApplicationAsset(data, 'studentIdentity') &&
+            validOptionalApplicationAsset(data, 'guardianCnic') &&
+            validOptionalApplicationAsset(data, 'resultCard') &&
+            validOptionalApplicationAsset(data, 'profilePhoto') &&
+            validOptionalApplicationAsset(data, 'undertaking')) ||
+          (applicationKind == 'competitive_exam' &&
+            validOptionalApplicationAsset(data, 'candidateIdentity') &&
+            validOptionalApplicationAsset(data, 'guardianCnic') &&
+            validOptionalApplicationAsset(data, 'hsscMarks') &&
+            validOptionalApplicationAsset(data, 'domicile') &&
+            validOptionalApplicationAsset(data, 'profilePhoto')) ||
+          (applicationKind == 'english_language' &&
+            validOptionalApplicationAsset(data, 'identityScan') &&
+            validOptionalApplicationAsset(data, 'profilePhotos')) ||
+          (applicationKind == 'scholarship' &&
+            validOptionalApplicationAsset(data, 'applicantIdentity') &&
+            validOptionalApplicationAsset(data, 'guardianCnic') &&
+            validOptionalApplicationAsset(data, 'academicResults') &&
+            validOptionalApplicationAsset(data, 'profilePhoto') &&
+            validOptionalApplicationAsset(data, 'feeReceipt') &&
+            validOptionalApplicationAsset(data, 'signedUndertaking'))
+        );
     }
 
     function validApplicationSubmission(data) {
@@ -583,7 +592,7 @@ service cloud.firestore {
         request.resource.data.fields.size() <= 100 &&
         request.resource.data.documents is map &&
         request.resource.data.documents.size() <= 30 &&
-        validApplicationDocuments(request.resource.data.documents) &&
+        validApplicationDocuments(request.resource.data.documents, request.resource.data.applicationKind) &&
         request.resource.data.status in ['draft', 'submitted'] &&
         validApplicationSubmission(request.resource.data) &&
         request.resource.data.keys().hasOnly([
@@ -610,7 +619,7 @@ service cloud.firestore {
          request.resource.data.fields.size() <= 100 &&
          request.resource.data.documents is map &&
          request.resource.data.documents.size() <= 30 &&
-         validApplicationDocuments(request.resource.data.documents) &&
+         validApplicationDocuments(request.resource.data.documents, request.resource.data.applicationKind) &&
          validApplicationSubmission(request.resource.data));
       allow delete: if isAdmin() ||
         (signedIn() && resource.data.applicantUid == request.auth.uid &&
