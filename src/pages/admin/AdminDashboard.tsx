@@ -324,7 +324,9 @@ export default function AdminDashboard() {
     if (hasPerm('manageCertificates')) tasks.push(loadCount('certificates', query(collection(db, 'certificates'))));
     if (hasPerm('manageIdCards')) tasks.push(loadCount('idCards', query(collection(db, 'id_cards'))));
     if (hasPerm('manageAnnouncements')) tasks.push(loadCount('announcements', query(collection(db, 'announcements'))));
-    if (hasPerm('manageDockets')) {
+    // Department-scoped docket counts require the original department matching
+    // rules; do not replace them with a misleading institution-wide aggregate.
+    if (hasPerm('manageDockets') && (isSuperAdmin || !(userData?.department || '').trim())) {
       tasks.push(loadCount('dockets', query(
         collection(db, 'communication_dockets'),
         where('status', 'in', ['submitted', 'under_triage', 'forwarded', 'needs_revision'])
