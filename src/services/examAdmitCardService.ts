@@ -11,7 +11,7 @@ import {
   orderBy, 
   serverTimestamp 
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, auth, firebaseConfig } from '../firebase';
 import { calculateStudentAttendanceStats } from './attendanceService';
 import { fetchStudentFees, StudentProfile } from './studentService';
 
@@ -50,7 +50,7 @@ export interface InstitutionalAdmitCard {
   examId: string;
   examTitle: string;
   studentId: string;
-  studentDocId?: string;
+  studentDocId?: string;\n  userId?: string;
   rollNo: string; // Institutional Exam Roll No e.g. "ISS-EXAM-2026-001"
   studentName: string;
   fatherName: string;
@@ -413,59 +413,50 @@ export async function bulkPublishAdmitCards(cardIds: string[], isPublished: bool
 /**
  * Search Institutional Admit Cards by Student ID, Roll No, or CNIC (Public & Student Portal)
  */
-export async function searchInstitutionalAdmitCards(
-  queryStr: string
-): Promise<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>> {
-  const clean = queryStr.trim().toLowerCase().replace(/[^a-zA-Z0-9]/g, '');
-  if (!clean) return [];
+const ADMIT_CARD_FUNCTIONS_BASE = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net`;
 
-  try {
-    const [cardsSnap, examsSnap] = await Promise.all([
-      getDocs(collection(db, 'institutional_admit_cards')),
-      getDocs(collection(db, 'institutional_exams'))
-    ]);
-
-    const examsMap = new Map<string, InstitutionalExam>();
-    examsSnap.docs.forEach(d => {
-      examsMap.set(d.id, { id: d.id, ...d.data() } as InstitutionalExam);
-    });
-
-    const results: Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }> = [];
-
-    cardsSnap.docs.forEach(d => {
-      const card = { id: d.id, ...d.data() } as InstitutionalAdmitCard;
-      if (!card.isPublished) return;
-
-      const cStudentId = (card.studentId || '').toLowerCase().replace(/[^a-zA-Z0-9]/g, '');
-      const cRollNo = (card.rollNo || '').toLowerCase().replace(/[^a-zA-Z0-9]/g, '');
-      const cCnic = (card.cnic || '').toLowerCase().replace(/[^a-zA-Z0-9]/g, '');
-      const cName = (card.studentName || '').toLowerCase();
-
-      if (
-        cStudentId.includes(clean) || 
-        cRollNo.includes(clean) || 
-        cCnic.includes(clean) ||
-        cName.includes(queryStr.trim().toLowerCase())
-      ) {
-        const exam = examsMap.get(card.examId) || getDemoExams()[0];
-        results.push({ card, exam });
-      }
-    });
-
-    return results;
-  } catch (err) {
-    console.error('Error searching institutional admit cards:', err);
-    return [];
+async function postAdmitCardLookup(endpoint: string, body: Record<string, string>) {
+  const response = await fetch(`${ADMIT_CARD_FUNCTIONS_BASE}/${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  const payload = await response.json();
+  if (!response.ok || payload.success !== true) {
+    throw new Error(payload.error || 'Admit-card lookup failed.');
   }
+  return Array.isArray(payload.results) ? payload.results as Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }> : [];
 }
 
 /**
- * Fetch admit cards for logged-in student portal
+ * Public lookup is handled by a server endpoint so Firestore records remain private.
+ */
+export async function searchInstitutionalAdmitCards(
+  queryStr: string
+): Promise<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>> {
+  const clean = queryStr.trim();
+  if (!clean) return [];
+  return postAdmitCardLookup('lookupInstitutionalAdmitCard', { lookup: clean });
+}
+
+/**
+ * Authenticated lookup resolves cards through the Firebase account, not display-name guesses.
  */
 export async function fetchStudentPortalAdmitCards(
-  studentIdOrRoll: string
+  _studentIdentifier: string
 ): Promise<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>> {
-  return searchInstitutionalAdmitCards(studentIdOrRoll);
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Please sign in to view your examination cards.');
+  const token = await currentUser.getIdToken();
+  const response = await fetch(`${ADMIT_CARD_FUNCTIONS_BASE}/getMyInstitutionalAdmitCards`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  const payload = await response.json();
+  if (!response.ok || payload.success !== true) {
+    throw new Error(payload.error || 'Unable to load your examination cards.');
+  }
+  return Array.isArray(payload.results) ? payload.results as Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }> : [];
 }
 
 // Fallback Mock / Seed Data
