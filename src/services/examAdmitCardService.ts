@@ -457,15 +457,11 @@ export async function fetchStudentPortalAdmitCards(
   const cardCollection = collection(db, 'institutional_admit_cards');
   // The UID lookup is the primary, rules-authorized path for current records.
   const unique = new Map<string, InstitutionalAdmitCard>();
-  const collect = (snapshot: Awaited<ReturnType<typeof getDocs>>) => {
-    snapshot.docs.forEach(cardDoc => {
-      const card = { id: cardDoc.id, ...cardDoc.data() } as InstitutionalAdmitCard;
-      if (card.isPublished === true) unique.set(card.id, card);
-    });
-  };
-
   const ownCards = await getDocs(query(cardCollection, where('userId', '==', currentUser.uid)));
-  collect(ownCards);
+  ownCards.docs.forEach(cardDoc => {
+    const card = { id: cardDoc.id, ...cardDoc.data() } as InstitutionalAdmitCard;
+    if (card.isPublished === true) unique.set(card.id, card);
+  });
 
   // Legacy matching is best-effort: a rules denial on an older identifier query
   // must not prevent the primary UID-linked cards from appearing.
@@ -473,7 +469,10 @@ export async function fetchStudentPortalAdmitCards(
     for (const field of ['studentDocId', 'studentId'] as const) {
       try {
         const legacy = await getDocs(query(cardCollection, where(field, '==', studentDocumentId)));
-        collect(legacy);
+        legacy.docs.forEach(cardDoc => {
+          const card = { id: cardDoc.id, ...cardDoc.data() } as InstitutionalAdmitCard;
+          if (card.isPublished === true) unique.set(card.id, card);
+        });
       } catch (legacyError) {
         console.warn(`Legacy admit-card lookup by ${field} was not available:`, legacyError);
       }
