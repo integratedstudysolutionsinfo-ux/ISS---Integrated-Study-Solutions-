@@ -59,6 +59,7 @@ export default function StudentDashboard() {
         const p = await fetchStudentProfile(userData.uid);
         setProfile(p);
         const ownerUid = userData.uid;
+        const targetStudentId = p?.studentId || userData.uid;
 
         // Fetch courses, tests, announcements, and mock test submissions
         const [c, t, a, subs] = await Promise.all([
@@ -89,7 +90,7 @@ export default function StudentDashboard() {
         });
 
         // Real-time listener for exam_eligibility collection
-        unsubscribeElig = onSnapshot(query(collection(db, 'exam_eligibility'), where('userId', '==', ownerUid)), (snapshot) => {
+        unsubscribeElig = onSnapshot(query(collection(db, 'exam_eligibility'), where('studentId', '==', targetStudentId)), (snapshot) => {
           const myElig = snapshot.docs.length ? ({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as any) : null;
 
           if (myElig) {
