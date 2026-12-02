@@ -34,7 +34,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   try {
     const authorization = String(req.headers.authorization || '');
-    const tokenMatch = authorization.match(/^Bearer\\s+(.+)$/i);
+    const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) return reply(res, 401, { success: false, error: 'Authentication required.' });
 
     const decoded = await adminAuth.verifyIdToken(tokenMatch[1], true);
