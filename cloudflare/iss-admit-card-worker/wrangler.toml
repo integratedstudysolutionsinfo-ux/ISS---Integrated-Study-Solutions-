@@ -1,0 +1,7 @@
+name = "iss-admit-card-lookup"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "gen-lang-client-0475039368"
+ALLOWED_ORIGIN = "https://YOUR-ISS-WEBSITE-DOMAIN"
