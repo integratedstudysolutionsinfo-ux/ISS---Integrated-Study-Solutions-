@@ -14,7 +14,7 @@ import {
   serverTimestamp, 
   writeBatch 
 } from 'firebase/firestore';
-import { db, firebaseConfig } from '../firebase';
+import { db } from '../firebase';
 
 export interface CbtTest {
   id: string;
@@ -362,20 +362,21 @@ export async function fetchCbtQuestions(testId: string, includeAnswers = false):
  * Submit test answers, compute score, and save to test_submissions collection
  */
 export async function submitTestAnswers(
-  submission: Omit<CbtSubmission, 'id'>
+  submission: { testId: string; answers: Array<{ questionId: string; selectedOptionIndex: number }> }
 ): Promise<string> {
   const user = getAuth().currentUser;
   if (!user) throw new Error('Please sign in before submitting the examination.');
   const token = await user.getIdToken();
-  const endpoint = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net/submitCbtTest`;
-  const answers = (submission.answers || []).map(answer => ({
-    questionId: answer.questionId,
-    selectedOptionIndex: Number(answer.selectedOptionIndex)
-  }));
-  const response = await fetch(endpoint, {
+  const response = await fetch('/api/cbt/submit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ testId: submission.testId, answers })
+    body: JSON.stringify({
+      testId: submission.testId,
+      answers: (submission.answers || []).map(answer => ({
+        questionId: answer.questionId,
+        selectedOptionIndex: Number(answer.selectedOptionIndex)
+      }))
+    })
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.submissionId) {
