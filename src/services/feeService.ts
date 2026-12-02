@@ -1,6 +1,7 @@
 import { 
   collection, 
   getDocs, 
+  getDoc,
   setDoc, 
   doc, 
   deleteDoc, 
@@ -31,6 +32,7 @@ export interface Invoice {
   id: string;
   invoiceNumber: string;
   studentId: string;
+  userId?: string;
   studentName: string;
   studentRollNo: string;
   courseTitle: string;
@@ -344,6 +346,7 @@ export async function bulkGenerateInvoices(
       id: invId,
       invoiceNumber,
       studentId: student.studentId,
+      userId: student.userId,
       studentName: student.fullName,
       studentRollNo: student.rollNo,
       courseTitle: feeStructure.courseTitle || feeStructure.name,
@@ -378,6 +381,7 @@ export async function bulkGenerateInvoices(
 
 export async function createIndividualInvoice(params: {
   studentId: string;
+  userId?: string;
   studentName: string;
   studentRollNo: string;
   courseTitle: string;
@@ -399,6 +403,7 @@ export async function createIndividualInvoice(params: {
     id: invId,
     invoiceNumber: params.invoiceNumber,
     studentId: params.studentId,
+    userId: params.userId,
     studentName: params.studentName,
     studentRollNo: params.studentRollNo,
     courseTitle: params.courseTitle,
@@ -464,12 +469,26 @@ export async function fetchPayments(studentId?: string): Promise<PaymentRecord[]
 export async function recordPayment(payment: PaymentRecord, linkedInvoice: Invoice): Promise<void> {
   const payId = payment.id || `pay-${Date.now()}`;
   try {
+    // Resolve the authenticated account owner from the invoice or its student profile.
+    // Never substitute the Firestore student document ID for a Firebase Auth UID.
+    let studentOwnerUid = linkedInvoice.userId || payment.userId;
+    if (!studentOwnerUid && linkedInvoice.studentId) {
+      const studentSnap = await getDoc(doc(db, 'students', linkedInvoice.studentId));
+      if (studentSnap.exists()) {
+        const studentData = studentSnap.data();
+        studentOwnerUid = studentData.userId || studentData.uid;
+      }
+    }
+    if (!studentOwnerUid) {
+      throw new Error('This invoice is not linked to a student login account. Link the student profile to its account before recording payment.');
+    }
+
     // 1. Prepare payment record with complete student and transaction fields
     const fullPaymentRecord = {
       ...payment,
       id: payId,
       studentId: payment.studentId || linkedInvoice.studentId,
-      userId: payment.userId || payment.studentId || linkedInvoice.studentId,
+      userId: studentOwnerUid,
       studentName: payment.studentName || linkedInvoice.studentName,
       rollNo: payment.rollNo || linkedInvoice.studentRollNo,
       studentRollNo: payment.studentRollNo || payment.rollNo || linkedInvoice.studentRollNo,
@@ -496,6 +515,7 @@ export async function recordPayment(payment: PaymentRecord, linkedInvoice: Invoi
     else if (newAmountPaid === 0) newStatus = 'UNPAID';
 
     await setDoc(doc(db, 'invoices', linkedInvoice.id), {
+      userId: studentOwnerUid,
       amountPaid: newAmountPaid,
       balance: newBalance,
       status: newStatus
