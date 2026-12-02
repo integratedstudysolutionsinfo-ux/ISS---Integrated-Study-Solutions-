@@ -15,8 +15,8 @@ import { useAuth } from '../../context/AuthContext';
 import { 
   AttendanceRecord, 
   AttendanceStats, 
-  fetchAttendanceByStudent, 
-  calculateStudentAttendanceStats 
+  subscribeToAttendanceByStudent,
+  calculateAttendanceStatsFromRecords 
 } from '../../services/attendanceService';
 import { fetchStudentProfile, StudentProfile } from '../../services/studentService';
 
