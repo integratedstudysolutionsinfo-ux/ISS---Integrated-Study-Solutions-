@@ -36,7 +36,21 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     // Verify against the current Firebase Auth user record, not only the token's
     // email_verified claim, which can be stale after the student verifies email.
     const authUser = await adminAuth.getUser(decoded.uid);
-    if (!authUser.emailVerified) return reply(res, 403, { success: false, error: 'A verified student account is required.' });
+    if (!authUser.emailVerified) {
+      const tokenProjectId = typeof decoded.aud === 'string' ? decoded.aud : 'unknown';
+      const apiProjectId = String(adminAuth.app.options.projectId || process.env.FIREBASE_PROJECT_ID || 'unknown');
+      console.warn('[CBT questions] Email verification check failed', {
+        uid: decoded.uid,
+        email: authUser.email || decoded.email || null,
+        emailVerified: authUser.emailVerified,
+        tokenProjectId,
+        apiProjectId,
+      });
+      return reply(res, 403, {
+        success: false,
+        error: `Firebase Authentication reports emailVerified=false for this signed-in account. API project: ${apiProjectId}; sign-in token project: ${tokenProjectId}. This is an Authentication verification issue, not an admission-status issue.`,
+      });
+    }
 
     const userDoc = await adminDb.collection('users').doc(decoded.uid).get();
     const user = userDoc.data() || {};
