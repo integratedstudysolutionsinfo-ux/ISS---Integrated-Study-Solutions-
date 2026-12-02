@@ -1,6 +1,7 @@
 interface Env {
   FIREBASE_PROJECT_ID: string;
   FIREBASE_API_KEY: string;
+  FIRESTORE_DATABASE_ID: string;
   SERVICE_ACCOUNT_JSON: string;
   ALLOWED_ORIGIN: string;
 }
@@ -54,7 +55,7 @@ async function accessToken(env: Env): Promise<string> {
   return cachedToken.value;
 }
 async function runQuery(env:Env, field:string, value:string, token:string) {
-  const url=`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`;
+  const url=`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/${env.FIRESTORE_DATABASE_ID || "(default)"}/documents:runQuery`;
   const body={structuredQuery:{from:[{collectionId:"institutional_admit_cards"}],where:{fieldFilter:{field:{fieldPath:field},op:"EQUAL",value:{stringValue:value}}},limit:5}};
   const r=await fetch(url,{method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
   if(!r.ok) throw new Error("Unable to query examination records.");
@@ -62,7 +63,7 @@ async function runQuery(env:Env, field:string, value:string, token:string) {
   return rows.filter(x=>x.document).map(x=>({id:x.document.name.split("/").pop(),...decodeFields(x.document.fields)}));
 }
 async function getDoc(env:Env,path:string,token:string) {
-  const url=`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${path}`;
+  const url=`https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/${env.FIRESTORE_DATABASE_ID || "(default)"}/documents/${path}`;
   const r=await fetch(url,{headers:{Authorization:"Bearer "+token}});
   if(!r.ok) return null;
   const d:any=await r.json();
