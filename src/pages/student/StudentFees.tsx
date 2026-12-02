@@ -39,16 +39,16 @@ export default function StudentFees() {
       try {
         const p = await fetchStudentProfile(userData.uid);
         setProfile(p);
-        const targetStudentId = p?.studentId || userData.uid;
+        const ownerUid = userData.uid;
 
         // Real-time listener for Invoices
-        unsubInvoices = onSnapshot(query(collection(db, 'invoices'), where('studentId', '==', targetStudentId)), (snapshot) => {
+        unsubInvoices = onSnapshot(query(collection(db, 'invoices'), where('userId', '==', ownerUid)), (snapshot) => {
           const myInvoices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Invoice));
           setInvoices(myInvoices);
         });
 
         // Real-time listener for Payments
-        unsubPayments = onSnapshot(query(collection(db, 'payments'), where('studentId', '==', targetStudentId)), (snapshot) => {
+        unsubPayments = onSnapshot(query(collection(db, 'payments'), where('userId', '==', ownerUid)), (snapshot) => {
           const myPayments = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as PaymentRecord));
 
           // Sort by paidAt descending (newest first)
@@ -62,7 +62,7 @@ export default function StudentFees() {
         });
 
         // Real-time listener for Exam Eligibility
-        unsubEligibility = onSnapshot(query(collection(db, 'exam_eligibility'), where('studentId', '==', targetStudentId)), (snapshot) => {
+        unsubEligibility = onSnapshot(query(collection(db, 'exam_eligibility'), where('userId', '==', ownerUid)), (snapshot) => {
           const myElig = snapshot.docs.length ? ({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as ExamEligibility) : null;
           setEligibility(myElig);
         });
