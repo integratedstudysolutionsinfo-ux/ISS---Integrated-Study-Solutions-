@@ -471,14 +471,13 @@ service cloud.firestore {
 
     function isWorkspaceCloudinaryAsset(value) {
       // Match the exact JSON property order emitted by serializeCloudinaryAsset().
-      // Bounded character classes avoid the expensive repeated wildcard scans that
-      // caused Firestore's 1,000-expression limit on nine-document submissions.
       return signedIn() &&
         value is string &&
         value.size() <= 8192 &&
         value.matches('^\\{"provider":"cloudinary","publicId":"iss/private/' +
           request.auth.uid + '/[^"]+","resourceType":"[^"]+","format":"[^"]+","version":[0-9]+,"bytes":[0-9]+,"originalName":"[^"]*","ownerUid":"' +
-          request.auth.uid + '","category":"[^"]+","deliveryType":"authenticated"\\}
+          request.auth.uid + '","category":"[^"]+","deliveryType":"authenticated"\\}$');
+    }
 
     function validOptionalApplicationAsset(data, field) {
       return data.get(field, '') == '' ||
