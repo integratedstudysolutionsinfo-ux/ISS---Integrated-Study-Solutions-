@@ -556,11 +556,17 @@ service cloud.firestore {
 
     // New five-pathway application workspace. A profile is not locked to one
     // application type: each submission stores its own kind and owner.
-    function validApplicationWorkspaceRecord() {
+    // Registration may create the Firebase Auth account before the applicant
+    // profile document is provisioned. Permit a missing profile during this
+    // onboarding stage, but reject suspended accounts and existing non-applicant roles.
+    function canUseApplicationWorkspace() {
       return signedIn() &&
-        userRecordExists() &&
-        userNotSuspended() &&
-        userRecord().role in ['applicant', 'student'] &&
+        (!userRecordExists() ||
+          (userNotSuspended() && userRecord().role in ['applicant', 'student']));
+    }
+
+    function validApplicationWorkspaceRecord() {
+      return canUseApplicationWorkspace() &&
         request.resource.data.applicantUid == request.auth.uid &&
         (!('applicantEmail' in request.resource.data) || request.resource.data.applicantEmail is string) &&
         (!('applicantDisplayName' in request.resource.data) || request.resource.data.applicantDisplayName is string) &&
@@ -589,9 +595,7 @@ service cloud.firestore {
       allow get, list: if isAdmin() ||
         (signedIn() && resource.data.applicantUid == request.auth.uid);
       allow update: if isAdmin() ||
-        (signedIn() &&
-         userNotSuspended() &&
-         userRecord().role in ['applicant', 'student'] &&
+        (canUseApplicationWorkspace() &&
          resource.data.applicantUid == request.auth.uid &&
          resource.data.status == 'draft' &&
          request.resource.data.applicantUid == resource.data.applicantUid &&
