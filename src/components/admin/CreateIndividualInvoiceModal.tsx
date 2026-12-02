@@ -182,6 +182,7 @@ export default function CreateIndividualInvoiceModal({
     try {
       await createIndividualInvoice({
         studentId: selectedStudent.studentId,
+        userId: selectedStudent.userId,
         studentName: selectedStudent.fullName,
         studentRollNo: selectedStudent.rollNo,
         courseTitle: selectedStudent.courseTitle || 'Academy Program',
