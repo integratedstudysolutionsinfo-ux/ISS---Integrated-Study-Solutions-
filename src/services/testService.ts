@@ -14,7 +14,7 @@ import {
   serverTimestamp, 
   writeBatch 
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { db, firebaseConfig } from '../firebase';
 
 export interface CbtTest {
   id: string;
