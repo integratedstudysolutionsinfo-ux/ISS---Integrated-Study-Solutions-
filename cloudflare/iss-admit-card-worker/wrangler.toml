@@ -5,4 +5,4 @@ compatibility_date = "2026-11-01"
 [vars]
 FIREBASE_PROJECT_ID = "gen-lang-client-0475039368"
 FIRESTORE_DATABASE_ID = "ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab"
-ALLOWED_ORIGIN = "https://YOUR-ISS-WEBSITE-DOMAIN"
+ALLOWED_ORIGIN = "https://iss-integrated-study-solutions.vercel.app"
