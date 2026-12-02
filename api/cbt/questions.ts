@@ -1,0 +1,101 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { adminAuth, adminDb } from '../../firebaseAdmin.js';
+
+type ApiRequest = IncomingMessage & {
+  method?: string;
+  headers: IncomingMessage['headers'];
+  body?: unknown;
+};
+type ApiResponse = ServerResponse & {
+  status: (code: number) => ApiResponse;
+  json: (value: unknown) => void;
+};
+
+function reply(res: ApiResponse, status: number, body: unknown) {
+  return res.status(status).json(body);
+}
+function toMillis(value: any): number {
+  if (value && typeof value.toMillis === 'function') return value.toMillis();
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number') return value;
+  return typeof value === 'string' ? Date.parse(value) : NaN;
+}
+
+export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
+    return reply(res, 405, { success: false, error: 'Method not allowed.' });
+  }
+  if (!adminAuth || !adminDb) return reply(res, 503, { success: false, error: 'Exam service is not configured.' });
+
+  try {
+    const match = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+    if (!match) return reply(res, 401, { success: false, error: 'Authentication required.' });
+    const decoded = await adminAuth.verifyIdToken(match[1], true);
+    if (!decoded.email_verified || !decoded.uid) return reply(res, 403, { success: false, error: 'A verified student account is required.' });
+
+    const userDoc = await adminDb.collection('users').doc(decoded.uid).get();
+    const user = userDoc.data() || {};
+    if (!userDoc.exists || user.role !== 'student' || user.status === 'suspended') {
+      return reply(res, 403, { success: false, error: 'An active student profile is required.' });
+    }
+
+    let studentDoc = await adminDb.collection('students').doc(decoded.uid).get();
+    if (!studentDoc.exists) {
+      const byUserId = await adminDb.collection('students').where('userId', '==', decoded.uid).limit(1).get();
+      if (!byUserId.empty) studentDoc = byUserId.docs[0];
+    }
+    if (!studentDoc.exists && decoded.email) {
+      const byEmail = await adminDb.collection('students').where('email', '==', String(decoded.email).toLowerCase()).limit(1).get();
+      if (!byEmail.empty) studentDoc = byEmail.docs[0];
+    }
+    if (!studentDoc.exists) return reply(res, 403, { success: false, error: 'No student profile is linked to this account.' });
+
+    const student = studentDoc.data() || {};
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
+    const testId = typeof body.testId === 'string' ? body.testId.trim() : '';
+    if (!testId) return reply(res, 400, { success: false, error: 'Test ID is required.' });
+
+    const testDoc = await adminDb.collection('tests').doc(testId).get();
+    if (!testDoc.exists || testDoc.data()?.status !== 'PUBLISHED') return reply(res, 404, { success: false, error: 'Published test not found.' });
+    const test = testDoc.data() || {};
+
+    const courseId = typeof test.courseId === 'string' ? test.courseId.trim() : '';
+    const testBatch = typeof test.batchId === 'string' ? test.batchId.trim() : '';
+    const courseIds = Array.isArray(student.courseIds) ? student.courseIds.map(String) : [];
+    const studentBatch = String(student.batchId || student.academicBatch || student.batch || '').trim();
+    const programId = typeof test.programId === 'string' ? test.programId.trim() : '';
+    if (courseId && !courseIds.includes(courseId)) return reply(res, 403, { success: false, error: 'This test is not assigned to your enrolled course.' });
+    if (!courseId && programId && student.programId && String(student.programId) !== programId) {
+      return reply(res, 403, { success: false, error: 'This test is not assigned to your enrolled programme.' });
+    }
+    if (testBatch && studentBatch !== testBatch && !courseIds.includes(testBatch)) {
+      return reply(res, 403, { success: false, error: 'This test is not assigned to your batch.' });
+    }
+    if (student.examEligible === false) return reply(res, 403, { success: false, error: 'Your student profile is not currently eligible for examinations.' });
+    const studentId = String(student.studentId || student.id || studentDoc.id);
+    const eligibility = await adminDb.collection('exam_eligibility').where('studentId', '==', studentId).limit(20).get();
+    if (!eligibility.empty && eligibility.docs.some(record => record.data().isEligible !== true)) {
+      return reply(res, 403, { success: false, error: 'Exam eligibility is restricted. Please contact the accounts office.' });
+    }
+
+    if (test.isScheduled) {
+      const start = toMillis(test.scheduledStartDateTime);
+      const end = test.scheduledEndDateTime ? toMillis(test.scheduledEndDateTime) : null;
+      const now = Date.now();
+      if (!Number.isFinite(start)) return reply(res, 403, { success: false, error: 'This scheduled test has an invalid start time.' });
+      if (now < start) return reply(res, 403, { success: false, error: 'This test has not started yet.' });
+      if (end !== null && (!Number.isFinite(end) || now > end)) return reply(res, 403, { success: false, error: 'The test access window has closed.' });
+    }
+
+    const snap = await adminDb.collection('tests').doc(testId).collection('student_questions').orderBy('order').limit(500).get();
+    const questions = snap.docs.map(d => {
+      const data = d.data();
+      return { id: d.id, questionText: data.questionText || '', options: Array.isArray(data.options) ? data.options : [], order: Number(data.order) || 0 };
+    });
+    return reply(res, 200, { success: true, questions });
+  } catch (error: any) {
+    console.error('[CBT Vercel questions] Failed:', error?.message || error);
+    return reply(res, 500, { success: false, error: 'Could not load test questions.' });
+  }
+}
