@@ -455,19 +455,30 @@ export async function fetchStudentPortalAdmitCards(
   if (!currentUser) throw new Error('Please sign in to view your admit cards.');
 
   const cardCollection = collection(db, 'institutional_admit_cards');
-  const lookups = [
-    getDocs(query(cardCollection, where('userId', '==', currentUser.uid))),
-    ...(studentDocumentId ? [
-      getDocs(query(cardCollection, where('studentDocId', '==', studentDocumentId))),
-      getDocs(query(cardCollection, where('studentId', '==', studentDocumentId)))
-    ] : [])
-  ];
-  const snapshots = await Promise.all(lookups);
+  // The UID lookup is the primary, rules-authorized path for current records.
   const unique = new Map<string, InstitutionalAdmitCard>();
-  snapshots.forEach(snapshot => snapshot.docs.forEach(cardDoc => {
-    const card = { id: cardDoc.id, ...cardDoc.data() } as InstitutionalAdmitCard;
-    if (card.isPublished === true) unique.set(card.id, card);
-  }));
+  const collect = (snapshot: Awaited<ReturnType<typeof getDocs>>) => {
+    snapshot.docs.forEach(cardDoc => {
+      const card = { id: cardDoc.id, ...cardDoc.data() } as InstitutionalAdmitCard;
+      if (card.isPublished === true) unique.set(card.id, card);
+    });
+  };
+
+  const ownCards = await getDocs(query(cardCollection, where('userId', '==', currentUser.uid)));
+  collect(ownCards);
+
+  // Legacy matching is best-effort: a rules denial on an older identifier query
+  // must not prevent the primary UID-linked cards from appearing.
+  if (studentDocumentId) {
+    for (const field of ['studentDocId', 'studentId'] as const) {
+      try {
+        const legacy = await getDocs(query(cardCollection, where(field, '==', studentDocumentId)));
+        collect(legacy);
+      } catch (legacyError) {
+        console.warn(`Legacy admit-card lookup by ${field} was not available:`, legacyError);
+      }
+    }
+  }
 
   const results = await Promise.all([...unique.values()].map(async card => {
     const examSnapshot = await getDoc(doc(db, 'institutional_exams', card.examId));
