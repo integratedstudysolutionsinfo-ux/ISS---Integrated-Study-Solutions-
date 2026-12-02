@@ -470,12 +470,293 @@ service cloud.firestore {
     }
 
     function isWorkspaceCloudinaryAsset(value) {
+      // Match the exact JSON property order emitted by serializeCloudinaryAsset().
+      // Bounded character classes avoid the expensive repeated wildcard scans that
+      // caused Firestore's 1,000-expression limit on nine-document submissions.
       return signedIn() &&
         value is string &&
         value.size() <= 8192 &&
-        value.matches('^\\{"provider":"cloudinary".*"publicId":"iss/private/' +
-          request.auth.uid + '/.*"ownerUid":"' + request.auth.uid +
-          '".*"deliveryType":"authenticated".*');
+        value.matches('^\\{"provider":"cloudinary","publicId":"iss/private/' +
+          request.auth.uid + '/[^"]+","resourceType":"[^"]+","format":"[^"]+","version":[0-9]+,"bytes":[0-9]+,"originalName":"[^"]*","ownerUid":"' +
+          request.auth.uid + '","category":"[^"]+","deliveryType":"authenticated"\\}
+
+    function validOptionalApplicationAsset(data, field) {
+      return data.get(field, '') == '' ||
+        isWorkspaceCloudinaryAsset(data.get(field, ''));
+    }
+
+    function validApplicationDocuments(data) {
+      return data is map &&
+        data.size() <= 30 &&
+        data.keys().hasOnly([
+          'studentIdentity', 'fatherCnicFront', 'fatherCnicBack',
+          'motherCnicFront', 'motherCnicBack', 'academicResult',
+          'schoolLeaving', 'characterCertificate', 'medicalFitness',
+          'profilePhoto', 'registrationFee', 'guardianCnic', 'resultCard',
+          'undertaking', 'candidateIdentity', 'hsscMarks', 'domicile',
+          'identityScan', 'profilePhotos', 'guardianConsent', 'previousTrf',
+          'applicantIdentity', 'academicResults', 'incomeProof', 'feeReceipt',
+          'specialCertificate', 'signedUndertaking'
+        ]) &&
+        validOptionalApplicationAsset(data, 'studentIdentity') &&
+        validOptionalApplicationAsset(data, 'fatherCnicFront') &&
+        validOptionalApplicationAsset(data, 'fatherCnicBack') &&
+        validOptionalApplicationAsset(data, 'motherCnicFront') &&
+        validOptionalApplicationAsset(data, 'motherCnicBack') &&
+        validOptionalApplicationAsset(data, 'academicResult') &&
+        validOptionalApplicationAsset(data, 'schoolLeaving') &&
+        validOptionalApplicationAsset(data, 'characterCertificate') &&
+        validOptionalApplicationAsset(data, 'medicalFitness') &&
+        validOptionalApplicationAsset(data, 'profilePhoto') &&
+        validOptionalApplicationAsset(data, 'registrationFee') &&
+        validOptionalApplicationAsset(data, 'guardianCnic') &&
+        validOptionalApplicationAsset(data, 'resultCard') &&
+        validOptionalApplicationAsset(data, 'undertaking') &&
+        validOptionalApplicationAsset(data, 'candidateIdentity') &&
+        validOptionalApplicationAsset(data, 'hsscMarks') &&
+        validOptionalApplicationAsset(data, 'domicile') &&
+        validOptionalApplicationAsset(data, 'identityScan') &&
+        validOptionalApplicationAsset(data, 'profilePhotos') &&
+        validOptionalApplicationAsset(data, 'guardianConsent') &&
+        validOptionalApplicationAsset(data, 'previousTrf') &&
+        validOptionalApplicationAsset(data, 'applicantIdentity') &&
+        validOptionalApplicationAsset(data, 'academicResults') &&
+        validOptionalApplicationAsset(data, 'incomeProof') &&
+        validOptionalApplicationAsset(data, 'feeReceipt') &&
+        validOptionalApplicationAsset(data, 'specialCertificate') &&
+        validOptionalApplicationAsset(data, 'signedUndertaking');
+    }
+
+    function validApplicationSubmission(data) {
+      return data.status != 'submitted' ||
+        (
+          data.documents is map &&
+          (
+            (data.applicationKind == 'cadet_college' &&
+              data.documents.keys().hasAll([
+                'studentIdentity', 'fatherCnicFront', 'fatherCnicBack',
+                'motherCnicFront', 'motherCnicBack', 'academicResult',
+                'schoolLeaving', 'characterCertificate', 'profilePhoto'
+              ])) ||
+            (data.applicationKind == 'regular_coaching' &&
+              data.documents.keys().hasAll([
+                'studentIdentity', 'guardianCnic', 'resultCard', 'profilePhoto', 'undertaking'
+              ])) ||
+            (data.applicationKind == 'competitive_exam' &&
+              data.documents.keys().hasAll([
+                'candidateIdentity', 'guardianCnic', 'hsscMarks', 'domicile', 'profilePhoto'
+              ])) ||
+            (data.applicationKind == 'english_language' &&
+              data.documents.keys().hasAll(['identityScan', 'profilePhotos'])) ||
+            (data.applicationKind == 'scholarship' &&
+              data.documents.keys().hasAll([
+                'applicantIdentity', 'guardianCnic', 'academicResults', 'profilePhoto', 'feeReceipt', 'signedUndertaking'
+              ]))
+          )
+        );
+    }
+
+    // New five-pathway application workspace. A profile is not locked to one
+    // application type: each submission stores its own kind and owner.
+    // Registration may create the Firebase Auth account before the applicant
+    // profile document is provisioned. Permit a missing profile during this
+    // onboarding stage, but reject suspended accounts and existing non-applicant roles.
+    function canUseApplicationWorkspace() {
+      return signedIn() &&
+        (!userRecordExists() ||
+          (userNotSuspended() && userRecord().role in ['applicant', 'student']));
+    }
+
+    function validApplicationWorkspaceRecord() {
+      return canUseApplicationWorkspace() &&
+        request.resource.data.applicantUid == request.auth.uid &&
+        (!('applicantEmail' in request.resource.data) || request.resource.data.applicantEmail is string) &&
+        (!('applicantDisplayName' in request.resource.data) || request.resource.data.applicantDisplayName is string) &&
+        request.resource.data.applicationKind in [
+          'cadet_college', 'regular_coaching', 'competitive_exam',
+          'english_language', 'scholarship'
+        ] &&
+        request.resource.data.title is string &&
+        request.resource.data.title.size() > 0 &&
+        request.resource.data.title.size() <= 120 &&
+        request.resource.data.fields is map &&
+        request.resource.data.fields.size() <= 100 &&
+        request.resource.data.documents is map &&
+        request.resource.data.documents.size() <= 30 &&
+        validApplicationDocuments(request.resource.data.documents) &&
+        request.resource.data.status in ['draft', 'submitted'] &&
+        validApplicationSubmission(request.resource.data) &&
+        request.resource.data.keys().hasOnly([
+          'applicantUid', 'applicantEmail', 'applicantDisplayName', 'applicationKind', 'title', 'fields', 'documents',
+          'status', 'createdAt', 'updatedAt', 'submittedAt'
+        ]);
+    }
+
+    match /applications/{id} {
+      allow create: if validApplicationWorkspaceRecord();
+      allow get, list: if isAdmin() ||
+        (signedIn() && resource.data.applicantUid == request.auth.uid);
+      allow update: if isAdmin() ||
+        (canUseApplicationWorkspace() &&
+         resource.data.applicantUid == request.auth.uid &&
+         resource.data.status == 'draft' &&
+         request.resource.data.applicantUid == resource.data.applicantUid &&
+         request.resource.data.applicationKind == resource.data.applicationKind &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+           'title', 'fields', 'documents', 'status', 'updatedAt', 'submittedAt'
+         ]) &&
+         request.resource.data.status in ['draft', 'submitted'] &&
+         request.resource.data.fields is map &&
+         request.resource.data.fields.size() <= 100 &&
+         request.resource.data.documents is map &&
+         request.resource.data.documents.size() <= 30 &&
+         validApplicationDocuments(request.resource.data.documents) &&
+         validApplicationSubmission(request.resource.data));
+      allow delete: if isAdmin() ||
+        (signedIn() && resource.data.applicantUid == request.auth.uid &&
+         resource.data.status == 'draft');
+    }
+
+    match /admission_applications/{id} {
+      // Applicant draft discovery uses a query constrained by applicantUid.
+      // Keep list authorization on that exact field so Firestore can prove query safety.
+      allow create: if validApplicantAdmissionCreate();
+      allow get: if isAdmin() || isRecordOwner(resource.data);
+      allow list: if isAdmin() || (signedIn() && resource.data.applicantUid == request.auth.uid);
+      allow update: if isAdmin() || applicantMayUpdateAdmission();
+      allow delete: if isAdmin() ||
+        (signedIn() && resource.data.applicantUid == request.auth.uid &&
+          resource.data.status == 'draft');
+    }
+    match /admission_enquiries/{id} {
+      allow create: if true;
+      allow get, list: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+    match /contact_enquiries/{id} {
+      allow create: if true;
+      allow get, list: if isAdmin();
+      allow update, delete: if isAdmin();
+    }
+    match /scholarship_applications/{id} {
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.keys().hasAll(['applicantName', 'fatherName', 'cnic', 'email', 'phone', 'programAppliedFor', 'scholarshipType']) &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'reviewerNotes', 'awardPercentage', 'isAdmin', 'isSuperAdmin']);
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow update, delete: if isAdmin();
+    }
+
+    // Verification records may contain personal data; public verification must use
+    // a server endpoint that returns only a minimal verification result.
+    match /id_cards/{id} {
+      allow read: if isAdmin() || isRecordOwner(resource.data);
+      allow write: if isAdmin();
+    }
+    match /certificates/{id} {
+      allow read: if isAdmin() || isRecordOwner(resource.data);
+      allow write: if isAdmin();
+    }
+
+    // Subscriber registry is private. Public subscription intake is create-only.
+    match /subscribers/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin() ||
+        (request.resource.data.keys().hasOnly(['email', 'status', 'subscribedAt', 'updatedAt', 'source']) &&
+         request.resource.data.email is string &&
+         request.resource.data.status == 'active');
+    }
+
+    match /scholarship_submissions/{id} {
+      // Results include personal identifiers. They are not public Firestore documents.
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.isPublished == false &&
+        request.resource.data.scholarshipDecision == 'PENDING' &&
+        request.resource.data.awardPercentage == 0 &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'publishedAt', 'decisionUpdatedAt', 'isAdmin', 'isSuperAdmin']);
+      allow update, delete: if isAdmin();
+    }
+    function validScholarshipRegistrationCreate() {
+      return !request.resource.data.keys().hasAny([
+          'reviewedBy', 'reviewedAt', 'adminNotes', 'assignedRollNo',
+          'rollNumberAssignedBy', 'isAdmin', 'isSuperAdmin',
+          'scholarshipDecision', 'awardPercentage', 'awardNotes',
+          'decisionUpdatedAt', 'publishedAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'studentName', 'fatherName', 'cnic', 'phone', 'testId',
+          'testTitle', 'status', 'isRollNumberPublished'
+        ]) &&
+        request.resource.data.studentName is string &&
+        request.resource.data.studentName.size() > 0 &&
+        request.resource.data.studentName.size() <= 120 &&
+        request.resource.data.fatherName is string &&
+        request.resource.data.fatherName.size() <= 120 &&
+        request.resource.data.cnic is string &&
+        request.resource.data.cnic.size() <= 20 &&
+        request.resource.data.phone is string &&
+        request.resource.data.phone.size() <= 30 &&
+        request.resource.data.testId is string &&
+        request.resource.data.testId.size() <= 120 &&
+        request.resource.data.testTitle is string &&
+        request.resource.data.testTitle.size() <= 200 &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.isRollNumberPublished == false &&
+        (!('applicantUid' in request.resource.data) ||
+          (signedIn() && request.resource.data.applicantUid == request.auth.uid));
+    }
+
+    match /scholarship_registrations/{id} {
+      allow read: if isAdmin() || isRecordOwner(resource.data);
+      // Public scholarship forms remain available, but submissions cannot include
+      // staff decisions, assigned roll numbers, or publication privileges.
+      allow create: if validScholarshipRegistrationCreate();
+      allow update, delete: if isAdmin();
+    }
+    match /institutional_exams/{id} {
+      allow read: if isAdmin() ||
+        (isTeacher() && resource.data.createdByTeacherId == request.auth.uid) ||
+        (signedIn() && resource.data.isPublished == true);
+      allow write: if isAdmin();
+    }
+    match /institutional_admit_cards/{id} {
+      allow read: if isAdmin() || isRecordOwner(resource.data);
+      allow write: if isAdmin();
+    }
+    match /event_registrations/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'verified' &&
+        request.resource.data.keys().hasAll(['eventId', 'eventTitle', 'studentName', 'fatherName', 'cnic', 'studentId', 'registrationNo']) &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'isAdmin', 'isSuperAdmin']);
+      allow update, delete: if isAdmin();
+    }
+    match /event_passes/{id} {
+      allow read: if isAdmin() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if signedIn() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.status == 'under_review' &&
+        request.resource.data.keys().hasAll(['eventId', 'eventTitle', 'eventDate', 'eventTime', 'venue', 'passNo', 'studentName', 'fatherName', 'cnic', 'studentId']) &&
+        !request.resource.data.keys().hasAny(['reviewedBy', 'reviewedAt', 'rejectionReason', 'checkedIn', 'checkedInBy', 'isAdmin', 'isSuperAdmin']);
+      allow update, delete: if isAdmin();
+    }
+
+    // Audit logs are immutable to clients.
+    match /audit_logs/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() ||
+        (isTeacher() && request.resource.data.performedBy == request.auth.uid &&
+          request.resource.data.details.studentId is string &&
+          teacherCanAccessStudentId(request.resource.data.details.studentId));
+      allow update, delete: if false;
+    }
+  }
+}
+);
     }
 
     function validOptionalApplicationAsset(data, field) {
