@@ -33,6 +33,7 @@ import AcademicCalendarAlertBanner from '../../components/common/AcademicCalenda
 import StudentPerformanceOverview from '../../components/student/StudentPerformanceOverview';
 import { fetchStudentSubmissions, CbtSubmission } from '../../services/testService';
 import { subscribeToAttendanceByUser, calculateAttendanceStatsFromRecords, AttendanceStats } from '../../services/attendanceService';
+import { fetchStudentPortalAdmitCards, InstitutionalAdmitCard, InstitutionalExam } from '../../services/examAdmitCardService';
 
 export default function StudentDashboard() {
   const { userData } = useAuth();
@@ -50,6 +51,8 @@ export default function StudentDashboard() {
   const [blockReason, setBlockReason] = useState<string>('');
   const [attendanceStats, setAttendanceStats] = useState<AttendanceStats>({ totalDays: 0, presentDays: 0, absentDays: 0, lateDays: 0, leaveDays: 0, percentage: 100, isEligible: true });
   const [admissionNotice, setAdmissionNotice] = useState<any | null>(null);
+  const [institutionalCards, setInstitutionalCards] = useState<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>>([]);
+  const [admitCardError, setAdmitCardError] = useState('');
 
   useEffect(() => {
     let unsubscribeInvoices: (() => void) | undefined;
@@ -62,6 +65,15 @@ export default function StudentDashboard() {
       try {
         const p = await fetchStudentProfile(userData.uid);
         setProfile(p);
+        try {
+          const cards = await fetchStudentPortalAdmitCards(p?.studentId || userData.uid);
+          setInstitutionalCards(cards);
+          setAdmitCardError('');
+        } catch (cardError) {
+          console.error('Student admit-card retrieval failed:', cardError);
+          setInstitutionalCards([]);
+          setAdmitCardError('Your admit cards could not be loaded. Please refresh or contact the academy office.');
+        }
         const ownerUid = userData.uid;
         const targetStudentId = p?.studentId || userData.uid;
 
@@ -259,6 +271,50 @@ export default function StudentDashboard() {
           )}
         </div>
       </div>
+
+      {/* Institutional examination admit cards and assigned examination roll numbers */}
+      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <FileText className="w-5 h-5 text-blue-900" />
+              Examination Admit Cards
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">Your published institutional examination cards and assigned roll numbers.</p>
+          </div>
+          <span className="text-xs font-semibold text-slate-500">{institutionalCards.length} published card(s)</span>
+        </div>
+        {admitCardError ? (
+          <p className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">{admitCardError}</p>
+        ) : institutionalCards.length ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {institutionalCards.map(({ card, exam }) => (
+              <div key={card.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div>
+                  <h3 className="font-bold text-slate-900">{exam.title || card.examTitle}</h3>
+                  <p className="text-xs text-slate-500">{exam.academicYear} · {exam.sessionTerm}</p>
+                </div>
+                <div className="rounded-lg bg-blue-950 text-white p-3">
+                  <p className="text-[10px] uppercase tracking-wider text-blue-200 font-semibold">Examination Roll Number</p>
+                  <p className="text-lg font-extrabold tracking-wide">{card.rollNo}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div><p className="text-slate-500">Student ID</p><p className="font-semibold text-slate-800">{card.studentId}</p></div>
+                  <div><p className="text-slate-500">Exam starts</p><p className="font-semibold text-slate-800">{exam.startDate}</p></div>
+                  <div><p className="text-slate-500">Venue</p><p className="font-semibold text-slate-800">{exam.venue}</p></div>
+                  <div><p className="text-slate-500">Eligibility</p><p className="font-semibold text-slate-800">{card.eligibilityStatus.replaceAll('_', ' ')}</p></div>
+                </div>
+                <p className="text-xs text-slate-600">{exam.subjects?.length || 0} scheduled subject(s) · Reporting: {exam.reportingTime}</p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-xl bg-slate-50 border border-dashed border-slate-300 p-5 text-center">
+            <p className="text-sm font-semibold text-slate-700">No published examination admit cards yet</p>
+            <p className="text-xs text-slate-500 mt-1">When the academy publishes your card, your examination roll number will appear here.</p>
+          </div>
+        )}
+      </section>
 
       {/* Synchronized Admission Verification / Provision Alert */}
       {admissionNotice && (
