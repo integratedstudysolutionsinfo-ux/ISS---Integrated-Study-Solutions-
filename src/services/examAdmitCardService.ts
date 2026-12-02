@@ -444,17 +444,40 @@ export async function searchInstitutionalAdmitCards(
   });
 }
 
-/** Student records are matched against the verified Firebase account by the Worker. */
+/** Retrieve only the signed-in student's published admit cards directly from Firestore.
+ * Supports current records linked by userId and legacy records linked by studentDocId/studentId.
+ * Firestore rules enforce ownership for every returned document; no public collection access is added.
+ */
 export async function fetchStudentPortalAdmitCards(
-  _studentIdentifier: string
+  studentDocumentId: string
 ): Promise<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Please sign in to view your admit cards.');
-  const token = await currentUser.getIdToken();
-  return callAdmitCardWorker('my-cards', {
-    method: 'GET',
-    headers: { Authorization: `Bearer ${token}` }
-  });
+
+  const cardCollection = collection(db, 'institutional_admit_cards');
+  const lookups = [
+    getDocs(query(cardCollection, where('userId', '==', currentUser.uid))),
+    ...(studentDocumentId ? [
+      getDocs(query(cardCollection, where('studentDocId', '==', studentDocumentId))),
+      getDocs(query(cardCollection, where('studentId', '==', studentDocumentId)))
+    ] : [])
+  ];
+  const snapshots = await Promise.all(lookups);
+  const unique = new Map<string, InstitutionalAdmitCard>();
+  snapshots.forEach(snapshot => snapshot.docs.forEach(cardDoc => {
+    const card = { id: cardDoc.id, ...cardDoc.data() } as InstitutionalAdmitCard;
+    if (card.isPublished === true) unique.set(card.id, card);
+  }));
+
+  const results = await Promise.all([...unique.values()].map(async card => {
+    const examSnapshot = await getDoc(doc(db, 'institutional_exams', card.examId));
+    if (!examSnapshot.exists()) return null;
+    const exam = { id: examSnapshot.id, ...examSnapshot.data() } as InstitutionalExam;
+    if (exam.isPublished !== true) return null;
+    return { card, exam };
+  }));
+  return results.filter((item): item is { card: InstitutionalAdmitCard; exam: InstitutionalExam } => item !== null)
+    .sort((a, b) => a.exam.startDate.localeCompare(b.exam.startDate));
 }
 
 // Fallback Mock / Seed Data
