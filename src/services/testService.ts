@@ -325,33 +325,32 @@ export async function fetchCbtTestById(testId: string): Promise<CbtTest | null> 
  */
 export async function fetchCbtQuestions(testId: string, includeAnswers = false): Promise<CbtQuestion[]> {
   try {
-    if (!includeAnswers) {
-      // Students read a separate, answer-free projection. This works on Firebase
-      // Spark and never exposes correctOptionIndex or explanations during an exam.
-      const test = await getDoc(doc(db, 'tests', testId));
-      if (!test.exists() || test.data().status !== 'PUBLISHED') return [];
-      const snap = await getDocs(collection(db, `tests/${testId}/student_questions`));
+    if (includeAnswers) {
+      const snap = await getDocs(collection(db, `tests/${testId}/questions`));
       const questions = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtQuestion));
+      if (questions.length) {
+        const batch = writeBatch(db);
+        questions.forEach(q => batch.set(doc(db, `tests/${testId}/student_questions/${q.id}`), {
+          id: q.id, questionText: q.questionText, options: q.options, order: q.order || 0
+        }));
+        await batch.commit();
+      }
       return questions.sort((a, b) => (a.order || 0) - (b.order || 0));
     }
 
-    // Staff preview reads protected answer-key documents and refreshes the
-    // answer-free student projection for existing tests created before this fix.
-    const snap = await getDocs(collection(db, `tests/${testId}/questions`));
-    const questions = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtQuestion));
-    if (questions.length) {
-      const batch = writeBatch(db);
-      questions.forEach(q => {
-        batch.set(doc(db, `tests/${testId}/student_questions/${q.id}`), {
-          id: q.id,
-          questionText: q.questionText,
-          options: q.options,
-          order: q.order || 0
-        });
-      });
-      await batch.commit();
+    const user = getAuth().currentUser;
+    if (!user) throw new Error('Please sign in to load this test.');
+    const token = await user.getIdToken();
+    const response = await fetch('/api/cbt/questions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ testId })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(result.questions)) {
+      throw new Error(result.error || 'Could not load test questions.');
     }
-    return questions.sort((a, b) => (a.order || 0) - (b.order || 0));
+    return result.questions as CbtQuestion[];
   } catch (err) {
     console.error('Error fetching CBT questions:', err);
     return [];
