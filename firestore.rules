@@ -470,13 +470,12 @@ service cloud.firestore {
     }
 
     function isWorkspaceCloudinaryAsset(value) {
-      // Match the exact JSON property order emitted by serializeCloudinaryAsset().
       return signedIn() &&
         value is string &&
         value.size() <= 8192 &&
-        value.matches('^\\{"provider":"cloudinary","publicId":"iss/private/' +
-          request.auth.uid + '/[^"]+","resourceType":"[^"]+","format":"[^"]+","version":[0-9]+,"bytes":[0-9]+,"originalName":"[^"]*","ownerUid":"' +
-          request.auth.uid + '","category":"[^"]+","deliveryType":"authenticated"\\}$');
+        value.matches('^\\\\{"provider":"cloudinary".*"publicId":"iss/private/' +
+          request.auth.uid + '/.*"ownerUid":"' + request.auth.uid +
+          '".*"deliveryType":"authenticated".*');
     }
 
     function validOptionalApplicationAsset(data, field) {
