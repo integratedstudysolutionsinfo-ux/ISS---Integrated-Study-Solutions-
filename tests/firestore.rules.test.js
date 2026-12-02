@@ -715,3 +715,59 @@ test('application workspace rejects suspended or existing non-applicant profiles
     status: 'draft'
   }));
 });
+
+
+test('Cadet College draft can be submitted with the exact Cloudinary upload-service metadata', async () => {
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  const draft = doc(db, 'applications/cadet-draft-to-submit');
+  await assertSucceeds(setDoc(draft, {
+    applicantUid: 'applicant-a',
+    applicantEmail: 'applicant@example.com',
+    applicantDisplayName: 'Applicant A',
+    applicationKind: 'cadet_college',
+    title: 'Cadet College Admission Test',
+    fields: { fullName: 'Applicant A', desiredEntryLevel: 'Class 8' },
+    documents: {},
+    status: 'draft',
+    createdAt: new Date(),
+    updatedAt: new Date()
+  }));
+
+  // Match CloudinaryAsset property order and the API signer's private public_id.
+  const asset = (name) => JSON.stringify({
+    provider: 'cloudinary',
+    publicId: 'iss/private/applicant-a/admission/doc_1796200000_' + name,
+    resourceType: 'image',
+    format: 'jpg',
+    version: 123,
+    bytes: 12000,
+    originalName: name + '.jpg',
+    ownerUid: 'applicant-a',
+    category: 'admission',
+    deliveryType: 'authenticated'
+  });
+  const documents = {
+    studentIdentity: asset('student-id'),
+    fatherCnicFront: asset('father-front'),
+    fatherCnicBack: asset('father-back'),
+    motherCnicFront: asset('mother-front'),
+    motherCnicBack: asset('mother-back'),
+    academicResult: asset('academic-result'),
+    schoolLeaving: asset('school-leaving'),
+    characterCertificate: asset('character-certificate'),
+    profilePhoto: asset('profile-photo')
+  };
+
+  await assertSucceeds(updateDoc(draft, {
+    fields: { fullName: 'Applicant A', desiredEntryLevel: 'Class 8' },
+    documents,
+    status: 'submitted',
+    submittedAt: new Date(),
+    updatedAt: new Date()
+  }));
+
+  await assertFails(updateDoc(draft, {
+    documents: { ...documents, profilePhoto: asset('foreign') .replace('applicant-a', 'student-b') },
+    updatedAt: new Date()
+  }));
+});
