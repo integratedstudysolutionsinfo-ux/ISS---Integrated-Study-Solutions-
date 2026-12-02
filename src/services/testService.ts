@@ -1,5 +1,4 @@
 import { getAuth } from 'firebase/auth';
-import { firebaseConfig } from '../firebase';
 import { 
   collection, 
   doc, 
@@ -206,13 +205,14 @@ export async function ensureSeedTests(): Promise<void> {
           createdAt: serverTimestamp()
         });
 
+        const batch = writeBatch(db);
         for (const q of item.questions) {
           const qRef = doc(collection(db, `tests/${item.test.id}/questions`));
-          await setDoc(qRef, {
-            ...q,
-            id: qRef.id
-          });
+          batch.set(qRef, { ...q, id: qRef.id });
+          const studentRef = doc(db, `tests/${item.test.id}/student_questions/${qRef.id}`);
+          batch.set(studentRef, { id: qRef.id, questionText: q.questionText, options: q.options, order: q.order });
         }
+        await batch.commit();
       }
     }
   } catch (err) {
@@ -248,10 +248,11 @@ export async function createTestWithBulkQuestions(
   const batch = writeBatch(db);
   questions.forEach((q, idx) => {
     const qRef = doc(collection(db, `tests/${testId}/questions`));
-    batch.set(qRef, {
-      ...q,
-      id: qRef.id,
-      order: q.order || (idx + 1)
+    const order = q.order || (idx + 1);
+    batch.set(qRef, { ...q, id: qRef.id, order });
+    // Student-facing copy deliberately excludes the answer key and explanation.
+    batch.set(doc(db, `tests/${testId}/student_questions/${qRef.id}`), {
+      id: qRef.id, questionText: q.questionText, options: q.options, order
     });
   });
 
@@ -325,28 +326,34 @@ export async function fetchCbtTestById(testId: string): Promise<CbtTest | null> 
 export async function fetchCbtQuestions(testId: string, includeAnswers = false): Promise<CbtQuestion[]> {
   try {
     if (!includeAnswers) {
-      const user = getAuth().currentUser;
-      if (!user) return [];
-      const token = await user.getIdToken();
-      const endpoint = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net/getStudentTestQuestions`;
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ testId })
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !Array.isArray(result.questions)) {
-        throw new Error(result.error || 'Unable to securely load test questions.');
-      }
-      return result.questions as CbtQuestion[];
+      // Students read a separate, answer-free projection. This works on Firebase
+      // Spark and never exposes correctOptionIndex or explanations during an exam.
+      const test = await getDoc(doc(db, 'tests', testId));
+      if (!test.exists() || test.data().status !== 'PUBLISHED') return [];
+      const snap = await getDocs(collection(db, `tests/${testId}/student_questions`));
+      const questions = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtQuestion));
+      return questions.sort((a, b) => (a.order || 0) - (b.order || 0));
     }
 
-    // Staff preview only: answer keys remain in the protected questions subcollection.
+    // Staff preview reads protected answer-key documents and refreshes the
+    // answer-free student projection for existing tests created before this fix.
     const snap = await getDocs(collection(db, `tests/${testId}/questions`));
     const questions = snap.docs.map(d => ({ id: d.id, ...d.data() } as CbtQuestion));
+    if (questions.length) {
+      const batch = writeBatch(db);
+      questions.forEach(q => {
+        batch.set(doc(db, `tests/${testId}/student_questions/${q.id}`), {
+          id: q.id,
+          questionText: q.questionText,
+          options: q.options,
+          order: q.order || 0
+        });
+      });
+      await batch.commit();
+    }
     return questions.sort((a, b) => (a.order || 0) - (b.order || 0));
   } catch (err) {
-    console.error('Error fetching protected CBT questions:', err);
+    console.error('Error fetching CBT questions:', err);
     return [];
   }
 }
@@ -484,10 +491,10 @@ export async function fetchAllSubmissions(filters?: {
 export async function deleteCbtTest(testId: string): Promise<void> {
   try {
     const questionsSnap = await getDocs(collection(db, `tests/${testId}/questions`));
+    const studentQuestionsSnap = await getDocs(collection(db, `tests/${testId}/student_questions`));
     const batch = writeBatch(db);
-    questionsSnap.docs.forEach(docSnap => {
-      batch.delete(docSnap.ref);
-    });
+    questionsSnap.docs.forEach(docSnap => batch.delete(docSnap.ref));
+    studentQuestionsSnap.docs.forEach(docSnap => batch.delete(docSnap.ref));
     batch.delete(doc(db, 'tests', testId));
     await batch.commit();
   } catch (err) {
@@ -533,26 +540,29 @@ export async function updateCbtTestAndQuestions(
   await updateDoc(testRef, updatePayload);
 
   if (questions && questions.length > 0) {
-    // Fetch and delete existing questions
-    const questionsSnap = await getDocs(collection(db, `tests/${testId}/questions`));
+    // Replace protected answer-key records and their safe student projections together.
+    const [questionsSnap, studentSnap] = await Promise.all([
+      getDocs(collection(db, `tests/${testId}/questions`)),
+      getDocs(collection(db, `tests/${testId}/student_questions`))
+    ]);
     const batch = writeBatch(db);
-    questionsSnap.docs.forEach(docSnap => {
-      batch.delete(docSnap.ref);
-    });
-
-    // Write updated questions
+    questionsSnap.docs.forEach(d => batch.delete(d.ref));
+    studentSnap.docs.forEach(d => batch.delete(d.ref));
     questions.forEach((q, idx) => {
       const qRef = doc(collection(db, `tests/${testId}/questions`));
+      const order = q.order || (idx + 1);
       batch.set(qRef, {
         questionText: q.questionText,
         options: q.options || [],
         correctOptionIndex: Number(q.correctOptionIndex) || 0,
         explanation: q.explanation || '',
-        order: q.order || (idx + 1),
+        order,
         id: qRef.id
       });
+      batch.set(doc(db, `tests/${testId}/student_questions/${qRef.id}`), {
+        id: qRef.id, questionText: q.questionText, options: q.options || [], order
+      });
     });
-
     await batch.commit();
   }
 }
