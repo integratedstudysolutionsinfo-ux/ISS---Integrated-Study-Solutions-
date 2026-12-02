@@ -161,7 +161,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const percentage = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
     const studentName = String(student.fullName || student.name || decoded.name || 'Student');
     const rollNo = String(student.rollNo || '');
-    const studentBatchId = String(student.batchId || student.academicBatch || student.batch || '');
     const submissionRef = adminDb.collection('test_submissions').doc(`${encodeURIComponent(testId)}_${decoded.uid}`);
     const resultRef = adminDb.collection('results').doc(`cbt_${encodeURIComponent(testId)}_${decoded.uid}`);
 
