@@ -32,7 +32,7 @@ import { db } from '../../firebase';
 import AcademicCalendarAlertBanner from '../../components/common/AcademicCalendarAlertBanner';
 import StudentPerformanceOverview from '../../components/student/StudentPerformanceOverview';
 import { fetchStudentSubmissions, CbtSubmission } from '../../services/testService';
-import { subscribeToAttendanceByStudent, calculateAttendanceStatsFromRecords, AttendanceStats } from '../../services/attendanceService';
+import { subscribeToAttendanceByUser, calculateAttendanceStatsFromRecords, AttendanceStats } from '../../services/attendanceService';
 
 export default function StudentDashboard() {
   const { userData } = useAuth();
@@ -67,8 +67,8 @@ export default function StudentDashboard() {
 
         // Live attendance summary: admin changes appear on the dashboard immediately.
         if (p) {
-          unsubscribeAttendance = subscribeToAttendanceByStudent(
-            targetStudentId,
+          unsubscribeAttendance = subscribeToAttendanceByUser(
+            userData.uid,
             (records) => setAttendanceStats(calculateAttendanceStatsFromRecords(records)),
             (error) => console.error('Student dashboard attendance listener failed:', error)
           );
