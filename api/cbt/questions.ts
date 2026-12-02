@@ -88,11 +88,48 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       if (end !== null && (!Number.isFinite(end) || now > end)) return reply(res, 403, { success: false, error: 'The test access window has closed.' });
     }
 
-    const snap = await adminDb.collection('tests').doc(testId).collection('student_questions').orderBy('order').limit(500).get();
-    const questions = snap.docs.map(d => {
+    const testRef = adminDb.collection('tests').doc(testId);
+    const safeRef = testRef.collection('student_questions');
+    let safeSnap = await safeRef.limit(500).get();
+
+    // Older tests may predate the student-safe projection. If it is absent,
+    // build it from the protected question bank on the server. Never return
+    // correctOptionIndex or explanation to the student.
+    if (safeSnap.empty) {
+      const protectedSnap = await testRef.collection('questions').limit(500).get();
+      if (protectedSnap.empty) {
+        console.error('[CBT questions] No question documents found', {
+          testId,
+          projectId: process.env.FIREBASE_PROJECT_ID || null,
+          databaseId: process.env.FIRESTORE_DATABASE_ID || 'ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab',
+        });
+        return reply(res, 404, {
+          success: false,
+          error: 'This test has no question documents in the configured ISS Firestore database. The test record exists, but its question bank is empty here.',
+        });
+      }
+
+      const migration = adminDb.batch();
+      protectedSnap.docs.forEach(questionDoc => {
+        const data = questionDoc.data();
+        migration.set(safeRef.doc(questionDoc.id), {
+          id: questionDoc.id,
+          questionText: data.questionText || '',
+          options: Array.isArray(data.options) ? data.options : [],
+          order: Number(data.order) || 0,
+        }, { merge: true });
+      });
+      await migration.commit();
+      safeSnap = await safeRef.limit(500).get();
+      console.info('[CBT questions] Created student-safe projection from protected bank', {
+        testId, protectedCount: protectedSnap.size, projectedCount: safeSnap.size,
+      });
+    }
+
+    const questions = safeSnap.docs.map(d => {
       const data = d.data();
       return { id: d.id, questionText: data.questionText || '', options: Array.isArray(data.options) ? data.options : [], order: Number(data.order) || 0 };
-    });
+    }).sort((a, b) => a.order - b.order);
     return reply(res, 200, { success: true, questions });
   } catch (error: any) {
     console.error('[CBT Vercel questions] Failed:', error?.message || error);
