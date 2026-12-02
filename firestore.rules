@@ -473,7 +473,7 @@ service cloud.firestore {
       return signedIn() &&
         value is string &&
         value.size() <= 8192 &&
-        value.matches('^\\\\{"provider":"cloudinary".*"publicId":"iss/private/' +
+        value.matches('^\\{"provider":"cloudinary".*"publicId":"iss/private/' +
           request.auth.uid + '/.*"ownerUid":"' + request.auth.uid +
           '".*"deliveryType":"authenticated".*');
     }
