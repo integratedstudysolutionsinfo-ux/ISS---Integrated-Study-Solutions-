@@ -229,7 +229,8 @@ export default function TestPlayer({ isPreviewMode = false, returnUrl }: TestPla
     }));
   };
 
-  // Submit test and compute scores (disabled in preview mode)
+  // Submit only selected answers. The trusted Vercel API loads the answer key
+  // and calculates every score; the browser never supplies grading data.
   const executeSubmission = async () => {
     if (effectiveIsPreview) {
       alert('You are currently in Preview Mode. Submissions are disabled.');
@@ -242,61 +243,20 @@ export default function TestPlayer({ isPreviewMode = false, returnUrl }: TestPla
     setShowSubmitModal(false);
 
     try {
-      let correctCount = 0;
-      let incorrectCount = 0;
-      let skippedCount = 0;
-
-      const marksPerQuestion = Number(test.marksPerQuestion) || (test.totalMarks / (questions.length || 1)) || 1;
-
-      const detailedAnswers: CbtSubmissionAnswer[] = questions.map((q, idx) => {
-        const selected = selectedAnswers[idx];
-        const isSkipped = selected === undefined || selected < 0;
-        const isCorrect = !isSkipped && selected === q.correctOptionIndex;
-
-        if (isSkipped) {
-          skippedCount++;
-        } else if (isCorrect) {
-          correctCount++;
-        } else {
-          incorrectCount++;
-        }
-
-        return {
-          questionId: q.id || `q-${idx}`,
-          selectedOptionIndex: isSkipped ? -1 : selected,
-          isCorrect,
-          questionText: q.questionText,
-          options: q.options,
-          correctOptionIndex: Number(q.correctOptionIndex ?? -1),
-          explanation: q.explanation || ''
-        };
-      });
-
-      const totalCalculatedScore = Math.round(correctCount * marksPerQuestion);
-      const percentage = Math.round((totalCalculatedScore / test.totalMarks) * 100);
+      const answers = questions.map((q, idx) => ({
+        questionId: q.id || `q-${idx}`,
+        selectedOptionIndex: selectedAnswers[idx] === undefined ? -1 : selectedAnswers[idx]
+      }));
 
       const submissionId = await submitTestAnswers({
         testId: test.id,
-        testTitle: test.title,
-        studentId: studentInfo.studentId,
-        studentName: studentInfo.studentName,
-        rollNo: studentInfo.rollNo,
-        batchId: studentInfo.batchId,
-        subject: test.subject,
-        score: totalCalculatedScore,
-        totalMarks: test.totalMarks,
-        percentage,
-        correctAnswers: correctCount,
-        incorrectAnswers: incorrectCount,
-        skippedAnswers: skippedCount,
-        answers: detailedAnswers,
-        submittedAt: new Date()
+        answers
       });
 
       navigate(`/student/results/${submissionId}`);
     } catch (err: any) {
       console.error('Submission failed:', err);
-      alert('Failed to submit exam answers. Please try again.');
+      alert(err?.message || 'Failed to submit exam answers. Please try again.');
       setIsSubmitting(false);
     }
   };
