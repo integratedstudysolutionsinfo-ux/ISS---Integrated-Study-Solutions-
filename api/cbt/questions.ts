@@ -32,7 +32,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
     if (!match) return reply(res, 401, { success: false, error: 'Authentication required.' });
     const decoded = await adminAuth.verifyIdToken(match[1], true);
-    if (!decoded.email_verified || !decoded.uid) return reply(res, 403, { success: false, error: 'A verified student account is required.' });
+    if (!decoded.uid) return reply(res, 401, { success: false, error: 'Authentication token is invalid.' });
+    // Verify against the current Firebase Auth user record, not only the token's
+    // email_verified claim, which can be stale after the student verifies email.
+    const authUser = await adminAuth.getUser(decoded.uid);
+    if (!authUser.emailVerified) return reply(res, 403, { success: false, error: 'A verified student account is required.' });
 
     const userDoc = await adminDb.collection('users').doc(decoded.uid).get();
     const user = userDoc.data() || {};
