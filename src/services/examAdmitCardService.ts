@@ -11,7 +11,7 @@ import {
   orderBy, 
   serverTimestamp 
 } from 'firebase/firestore';
-import { db, auth, firebaseConfig } from '../firebase';
+import { db, auth } from '../firebase';
 import { calculateStudentAttendanceStats } from './attendanceService';
 import { fetchStudentFees, StudentProfile } from './studentService';
 
@@ -50,7 +50,8 @@ export interface InstitutionalAdmitCard {
   examId: string;
   examTitle: string;
   studentId: string;
-  studentDocId?: string;\n  userId?: string;
+  studentDocId?: string;
+  userId?: string;
   rollNo: string; // Institutional Exam Roll No e.g. "ISS-EXAM-2026-001"
   studentName: string;
   fatherName: string;
@@ -414,13 +415,15 @@ export async function bulkPublishAdmitCards(cardIds: string[], isPublished: bool
 /**
  * Search Institutional Admit Cards by Student ID, Roll No, or CNIC (Public & Student Portal)
  */
-const ADMIT_CARD_FUNCTIONS_BASE = `https://us-central1-${firebaseConfig.projectId}.cloudfunctions.net`;
+const ADMIT_CARD_LOOKUP_URL = (import.meta.env.VITE_ADMIT_CARD_LOOKUP_URL || '').replace(/\/$/, '');
 
-async function postAdmitCardLookup(endpoint: string, body: Record<string, string>) {
-  const response = await fetch(`${ADMIT_CARD_FUNCTIONS_BASE}/${endpoint}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
+async function callAdmitCardWorker(path: string, options: RequestInit = {}) {
+  if (!ADMIT_CARD_LOOKUP_URL) {
+    throw new Error('The institutional admit-card search service is not configured yet.');
+  }
+  const response = await fetch(`${ADMIT_CARD_LOOKUP_URL}/${path}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) }
   });
   const payload = await response.json();
   if (!response.ok || payload.success !== true) {
@@ -429,35 +432,29 @@ async function postAdmitCardLookup(endpoint: string, body: Record<string, string
   return Array.isArray(payload.results) ? payload.results as Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }> : [];
 }
 
-/**
- * Public lookup is handled by a server endpoint so Firestore records remain private.
- */
+/** Public exact-identifier lookup is served by the free-tier Cloudflare Worker. */
 export async function searchInstitutionalAdmitCards(
   queryStr: string
 ): Promise<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>> {
   const clean = queryStr.trim();
   if (!clean) return [];
-  return postAdmitCardLookup('lookupInstitutionalAdmitCard', { lookup: clean });
+  return callAdmitCardWorker('public-search', {
+    method: 'POST',
+    body: JSON.stringify({ lookup: clean })
+  });
 }
 
-/**
- * Authenticated lookup resolves cards through the Firebase account, not display-name guesses.
- */
+/** Student records are matched against the verified Firebase account by the Worker. */
 export async function fetchStudentPortalAdmitCards(
   _studentIdentifier: string
 ): Promise<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>> {
   const currentUser = auth.currentUser;
-  if (!currentUser) throw new Error('Please sign in to view your examination cards.');
+  if (!currentUser) throw new Error('Please sign in to view your admit cards.');
   const token = await currentUser.getIdToken();
-  const response = await fetch(`${ADMIT_CARD_FUNCTIONS_BASE}/getMyInstitutionalAdmitCards`, {
+  return callAdmitCardWorker('my-cards', {
     method: 'GET',
     headers: { Authorization: `Bearer ${token}` }
   });
-  const payload = await response.json();
-  if (!response.ok || payload.success !== true) {
-    throw new Error(payload.error || 'Unable to load your examination cards.');
-  }
-  return Array.isArray(payload.results) ? payload.results as Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }> : [];
 }
 
 // Fallback Mock / Seed Data
