@@ -20,6 +20,7 @@ export interface AttendanceRecord {
   id: string; // Document ID: {date}_{studentId}
   date: string; // YYYY-MM-DD
   studentId: string;
+  userId?: string;
   studentName: string;
   rollNo: string;
   batchId: string;
@@ -163,6 +164,7 @@ export async function markIndividualAttendance(input: {
     id: docId,
     date,
     studentId: student.studentId || student.id || '',
+    ...(student.userId ? { userId: student.userId } : {}),
     studentName: student.fullName || 'Unknown Student',
     rollNo: student.rollNo || 'N/A',
     batchId: student.batchId || student.academicBatch || student.batch || 'General',
@@ -283,6 +285,83 @@ export async function fetchAttendanceByStudent(studentId: string): Promise<Atten
 }
 
 /**
+ * Subscribe to a student's attendance records. This keeps the student portal
+ * synchronized immediately when an administrator or teacher marks/updates attendance.
+ * The studentId remains the institutional student document ID for compatibility
+ * with existing attendance records.
+ */
+export function subscribeToAttendanceByStudent(
+  studentId: string,
+  onRecords: (records: AttendanceRecord[]) => void,
+  onError?: (error: Error) => void
+): () => void {
+  if (!studentId) {
+    onRecords([]);
+    return () => {};
+  }
+
+  const recordsQuery = query(
+    collection(db, 'attendance_records'),
+    where('studentId', '==', studentId)
+  );
+
+  return onSnapshot(
+    recordsQuery,
+    (snapshot) => {
+      const records = snapshot.docs
+        .map(d => ({ id: d.id, ...d.data() } as AttendanceRecord))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      onRecords(records);
+    },
+    (error) => {
+      console.error('Live attendance subscription failed:', error);
+      onError?.(error);
+    }
+  );
+}
+
+/**
+ * Calculates attendance statistics from an already-loaded record list.
+ */
+export function calculateAttendanceStatsFromRecords(
+  records: AttendanceRecord[],
+  monthFilter?: string
+): AttendanceStats {
+  const filtered = monthFilter && monthFilter !== 'ALL'
+    ? records.filter(r => r.date && r.date.startsWith(monthFilter))
+    : records;
+
+  const totalDays = filtered.length;
+  if (totalDays === 0) {
+    return {
+      totalDays: 0,
+      presentDays: 0,
+      absentDays: 0,
+      lateDays: 0,
+      leaveDays: 0,
+      percentage: 100,
+      isEligible: true
+    };
+  }
+
+  const presentDays = filtered.filter(r => r.status === 'present').length;
+  const lateDays = filtered.filter(r => r.status === 'late').length;
+  const absentDays = filtered.filter(r => r.status === 'absent').length;
+  const leaveDays = filtered.filter(r => r.status === 'leave').length;
+  const percentage = Math.round(((presentDays + lateDays) / totalDays) * 100);
+
+  return {
+    totalDays,
+    presentDays,
+    absentDays,
+    lateDays,
+    leaveDays,
+    percentage,
+    isEligible: percentage >= 75
+  };
+}
+
+/**
  * Fetch attendance records for a batch on a specific date
  */
 export async function fetchAttendanceByBatchAndDate(batchId: string, date: string): Promise<AttendanceRecord[]> {
@@ -333,47 +412,11 @@ export async function fetchAttendanceHistory(filters: {
  * Calculates student attendance stats (Overall or for a specific YYYY-MM month)
  */
 export async function calculateStudentAttendanceStats(
-  studentId: string, 
+  studentId: string,
   monthFilter?: string
 ): Promise<AttendanceStats> {
   const records = await fetchAttendanceByStudent(studentId);
-
-  let filtered = records;
-  if (monthFilter && monthFilter !== 'ALL') {
-    filtered = records.filter(r => r.date && r.date.startsWith(monthFilter));
-  }
-
-  const totalDays = filtered.length;
-  if (totalDays === 0) {
-    return {
-      totalDays: 0,
-      presentDays: 0,
-      absentDays: 0,
-      lateDays: 0,
-      leaveDays: 0,
-      percentage: 100,
-      isEligible: true,
-    };
-  }
-
-  const presentDays = filtered.filter(r => r.status === 'present').length;
-  const lateDays = filtered.filter(r => r.status === 'late').length;
-  const absentDays = filtered.filter(r => r.status === 'absent').length;
-  const leaveDays = filtered.filter(r => r.status === 'leave').length;
-
-  // Present & Late count as attended
-  const attendedCount = presentDays + lateDays;
-  const percentage = Math.round((attendedCount / totalDays) * 100);
-
-  return {
-    totalDays,
-    presentDays,
-    absentDays,
-    lateDays,
-    leaveDays,
-    percentage,
-    isEligible: percentage >= 75,
-  };
+  return calculateAttendanceStatsFromRecords(records, monthFilter);
 }
 
 /**
