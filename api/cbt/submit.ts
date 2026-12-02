@@ -38,7 +38,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (!tokenMatch) return reply(res, 401, { success: false, error: 'Authentication required.' });
 
     const decoded = await adminAuth.verifyIdToken(tokenMatch[1], true);
-    if (!decoded.email_verified || !decoded.uid) {
+    if (!decoded.uid) return reply(res, 401, { success: false, error: 'Authentication token is invalid.' });
+    // Read the current Auth record so a recently verified account is not
+    // rejected because its ID token still contains an old email_verified claim.
+    const authUser = await adminAuth.getUser(decoded.uid);
+    if (!authUser.emailVerified) {
       return reply(res, 403, { success: false, error: 'A verified student account is required.' });
     }
 
