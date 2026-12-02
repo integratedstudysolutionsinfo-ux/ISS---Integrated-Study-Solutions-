@@ -10,6 +10,7 @@ This Worker replaces Firebase Cloud Functions for the public roll-number search 
 4. Open Worker **Settings → Variables and Secrets**. Add:
    - `FIREBASE_PROJECT_ID` (Text): `gen-lang-client-0475039368`
    - `FIREBASE_API_KEY` (Secret): the Firebase Web API key from the existing Firebase project config.
+   - `FIRESTORE_DATABASE_ID` (Text): `ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab` (the named Firestore database configured by this app).
    - `SERVICE_ACCOUNT_JSON` (Secret): the full JSON key for a dedicated Google service account with read-only Firestore access.
    - `ALLOWED_ORIGIN` (Text): the exact production ISS website origin, e.g. `https://your-domain.example` (no trailing slash).
 5. Enable Google Cloud Firestore API for the project and grant the service account **Cloud Datastore Viewer** only. Do not grant Editor/Owner.
@@ -24,7 +25,7 @@ This Worker replaces Firebase Cloud Functions for the public roll-number search 
 - Configure Cloudflare rate limiting for both `/public-search` and `/my-cards` (for example, 10 requests per IP per minute); the free plan's exact available controls can vary.
 - Public lookup is exact-match only and returns only published cards for published exams. Because CNIC is personal data, keep the Worker URL and Firebase credentials private and review whether CNIC lookup should remain enabled before production use.
 - The Worker reads Firestore through the Google REST API; it does not need Firebase Cloud Functions, Firebase Storage, or a paid Firebase plan.
-- The code currently targets the default Firestore database. The ISS frontend currently initializes a named database; if the institutional records live in that named database rather than the default database, set `FIRESTORE_DATABASE_ID` and update the REST URL accordingly before deployment.
+- The Worker is configured for the named Firestore database used by the ISS frontend: `ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab`. Do not change it to the default database.
 
 ## Current state
 
