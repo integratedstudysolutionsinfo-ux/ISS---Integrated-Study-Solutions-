@@ -36,31 +36,58 @@ export default function StudentAttendance() {
   const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
   const [loading, setLoading] = useState(true);
 
-  // Load student profile & attendance records
+  // Resolve the institutional student ID, then keep attendance synchronized live.
   useEffect(() => {
+    let unsubscribe: (() => void) | undefined;
+    let cancelled = false;
+
     async function loadStudentData() {
-      if (!userData?.uid) return;
+      if (!userData?.uid) {
+        setRecords([]);
+        setLoading(false);
+        return;
+      }
+
       setLoading(true);
       try {
         const student = await fetchStudentProfile(userData.uid);
-        if (student) {
-          setProfile(student);
-          const sId = student.studentId || student.id || userData.uid;
-          
-          const recs = await fetchAttendanceByStudent(sId);
-          setRecords(recs);
+        if (cancelled) return;
 
-          const calculated = await calculateStudentAttendanceStats(sId, selectedMonth);
-          setStats(calculated);
+        if (!student) {
+          setProfile(null);
+          setRecords([]);
+          setStats(calculateAttendanceStatsFromRecords([], selectedMonth));
+          setLoading(false);
+          return;
         }
+
+        setProfile(student);
+        const studentId = student.studentId || student.id || userData.uid;
+
+        unsubscribe = subscribeToAttendanceByStudent(
+          studentId,
+          (liveRecords) => {
+            if (cancelled) return;
+            setRecords(liveRecords);
+            setStats(calculateAttendanceStatsFromRecords(liveRecords, selectedMonth));
+            setLoading(false);
+          },
+          () => {
+            if (!cancelled) setLoading(false);
+          }
+        );
       } catch (err) {
         console.error('Error loading student attendance:', err);
-      } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
+
     loadStudentData();
-  }, [userData, selectedMonth]);
+    return () => {
+      cancelled = true;
+      unsubscribe?.();
+    };
+  }, [userData?.uid, selectedMonth]);
 
   // Months available in history for filter
   const availableMonths = useMemo(() => {
