@@ -22,6 +22,8 @@ function toMillis(value: any): number {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  let diagnosticStage = 'request validation';
+  let diagnosticTestId = '';
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST');
     return reply(res, 405, { success: false, error: 'Method not allowed.' });
@@ -31,10 +33,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
     if (!match) return reply(res, 401, { success: false, error: 'Authentication required.' });
+    diagnosticStage = 'Firebase token verification';
     const decoded = await adminAuth.verifyIdToken(match[1], true);
     if (!decoded.uid) return reply(res, 401, { success: false, error: 'Authentication token is invalid.' });
     // Verify against the current Firebase Auth user record, not only the token's
     // email_verified claim, which can be stale after the student verifies email.
+    diagnosticStage = 'Firebase user verification status';
     const authUser = await adminAuth.getUser(decoded.uid);
     if (!authUser.emailVerified) {
       const tokenProjectId = typeof decoded.aud === 'string' ? decoded.aud : 'unknown';
@@ -52,12 +56,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
     }
 
+    diagnosticStage = 'ISS user profile lookup';
     const userDoc = await adminDb.collection('users').doc(decoded.uid).get();
     const user = userDoc.data() || {};
     if (!userDoc.exists || user.role !== 'student' || user.status === 'suspended') {
       return reply(res, 403, { success: false, error: 'An active student profile is required.' });
     }
 
+    diagnosticStage = 'ISS student profile lookup';
     let studentDoc = await adminDb.collection('students').doc(decoded.uid).get();
     if (!studentDoc.exists) {
       const byUserId = await adminDb.collection('students').where('userId', '==', decoded.uid).limit(1).get();
@@ -72,8 +78,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const student = studentDoc.data() || {};
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
     const testId = typeof body.testId === 'string' ? body.testId.trim() : '';
+    diagnosticTestId = testId;
     if (!testId) return reply(res, 400, { success: false, error: 'Test ID is required.' });
 
+    diagnosticStage = 'test record lookup';
     const testDoc = await adminDb.collection('tests').doc(testId).get();
     if (!testDoc.exists || testDoc.data()?.status !== 'PUBLISHED') return reply(res, 404, { success: false, error: 'Published test not found.' });
     const test = testDoc.data() || {};
@@ -92,6 +100,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
     if (student.examEligible === false) return reply(res, 403, { success: false, error: 'Your student profile is not currently eligible for examinations.' });
     const studentId = String(student.studentId || student.id || studentDoc.id);
+    diagnosticStage = 'exam eligibility lookup';
     const eligibility = await adminDb.collection('exam_eligibility').where('studentId', '==', studentId).limit(20).get();
     if (!eligibility.empty && eligibility.docs.some(record => record.data().isEligible !== true)) {
       return reply(res, 403, { success: false, error: 'Exam eligibility is restricted. Please contact the accounts office.' });
@@ -106,6 +115,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       if (end !== null && (!Number.isFinite(end) || now > end)) return reply(res, 403, { success: false, error: 'The test access window has closed.' });
     }
 
+    diagnosticStage = 'student-safe question bank lookup';
     const testRef = adminDb.collection('tests').doc(testId);
     const safeRef = testRef.collection('student_questions');
     let safeSnap = await safeRef.limit(500).get();
@@ -137,20 +147,32 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           order: Number(data.order) || 0,
         }, { merge: true });
       });
+      diagnosticStage = 'student-safe question projection migration';
       await migration.commit();
+      diagnosticStage = 'verify migrated student-safe questions';
       safeSnap = await safeRef.limit(500).get();
       console.info('[CBT questions] Created student-safe projection from protected bank', {
         testId, protectedCount: protectedSnap.size, projectedCount: safeSnap.size,
       });
     }
 
+    diagnosticStage = 'format question response';
     const questions = safeSnap.docs.map(d => {
       const data = d.data();
       return { id: d.id, questionText: data.questionText || '', options: Array.isArray(data.options) ? data.options : [], order: Number(data.order) || 0 };
     }).sort((a, b) => a.order - b.order);
     return reply(res, 200, { success: true, questions });
   } catch (error: any) {
-    console.error('[CBT Vercel questions] Failed:', error?.message || error);
-    return reply(res, 500, { success: false, error: 'Could not load test questions.' });
+    const safeMessage = String(error?.message || 'Unknown server error').replace(/[\r\n]+/g, ' ').slice(0, 240);
+    console.error('[CBT Vercel questions] Failed:', {
+      stage: diagnosticStage, testId: diagnosticTestId || null,
+      message: safeMessage, code: error?.code || null,
+      projectId: adminAuth?.app.options.projectId || process.env.FIREBASE_PROJECT_ID || null,
+      databaseId: process.env.FIRESTORE_DATABASE_ID || 'ai-studio-55c5a423-8238-402c-b418-4ed57aca72ab'
+    });
+    return reply(res, 500, {
+      success: false,
+      error: `Question service failed during ${diagnosticStage}: ${safeMessage}`
+    });
   }
 }
