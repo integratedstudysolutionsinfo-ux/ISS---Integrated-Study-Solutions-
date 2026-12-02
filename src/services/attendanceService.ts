@@ -165,7 +165,7 @@ export async function markIndividualAttendance(input: {
     id: docId,
     date,
     studentId: student.studentId || student.id || '',
-    ...(student.userId ? { userId: student.userId } : {}),
+    ...((student.userId || (student as any).uid) ? { userId: student.userId || (student as any).uid } : {}),
     studentName: student.fullName || 'Unknown Student',
     rollNo: student.rollNo || 'N/A',
     batchId: student.batchId || student.academicBatch || student.batch || 'General',
@@ -316,6 +316,40 @@ export function subscribeToAttendanceByStudent(
     },
     (error) => {
       console.error('Live attendance subscription failed:', error);
+      onError?.(error);
+    }
+  );
+}
+
+/**
+ * Subscribe using the authenticated Firebase UID. This matches Firestore's
+ * isRecordOwner rule and avoids relying on institutional IDs for ownership.
+ */
+export function subscribeToAttendanceByUser(
+  userId: string,
+  onRecords: (records: AttendanceRecord[]) => void,
+  onError?: (error: Error) => void
+): () => void {
+  if (!userId) {
+    onRecords([]);
+    return () => {};
+  }
+
+  const userQuery = query(
+    collection(db, 'attendance_records'),
+    where('userId', '==', userId)
+  );
+
+  return onSnapshot(
+    userQuery,
+    (snapshot) => {
+      const records = snapshot.docs
+        .map(d => ({ id: d.id, ...d.data() } as AttendanceRecord))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      onRecords(records);
+    },
+    (error) => {
+      console.error('Live attendance subscription by user failed:', error);
       onError?.(error);
     }
   );
