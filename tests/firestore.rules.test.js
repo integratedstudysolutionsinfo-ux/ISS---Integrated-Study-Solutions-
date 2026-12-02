@@ -758,16 +758,27 @@ test('Cadet College draft can be submitted with the exact Cloudinary upload-serv
     profilePhoto: asset('profile-photo')
   };
 
+  await assertFails(updateDoc(draft, {
+    documents: { ...documents, profilePhoto: JSON.stringify({
+      provider: 'cloudinary',
+      publicId: 'iss/private/student-b/admission/doc_foreign',
+      resourceType: 'image',
+      format: 'jpg',
+      version: 123,
+      bytes: 12000,
+      originalName: 'foreign.jpg',
+      ownerUid: 'student-b',
+      category: 'admission',
+      deliveryType: 'authenticated'
+    }) },
+    updatedAt: new Date()
+  }));
+
   await assertSucceeds(updateDoc(draft, {
     fields: { fullName: 'Applicant A', desiredEntryLevel: 'Class 8' },
     documents,
     status: 'submitted',
     submittedAt: new Date(),
-    updatedAt: new Date()
-  }));
-
-  await assertFails(updateDoc(draft, {
-    documents: { ...documents, profilePhoto: asset('foreign') .replace('applicant-a', 'student-b') },
     updatedAt: new Date()
   }));
 });
