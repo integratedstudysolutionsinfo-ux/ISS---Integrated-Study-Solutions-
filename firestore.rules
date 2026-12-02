@@ -470,12 +470,14 @@ service cloud.firestore {
     }
 
     function isWorkspaceCloudinaryAsset(value) {
+      // CloudinaryAsset is serialized in this exact property order. Avoid broad
+      // .* scans: they exhaust Firestore's expression budget on nine-file submissions.
       return signedIn() &&
         value is string &&
         value.size() <= 8192 &&
-        value.matches('^\\{"provider":"cloudinary".*"publicId":"iss/private/' +
-          request.auth.uid + '/.*"ownerUid":"' + request.auth.uid +
-          '".*"deliveryType":"authenticated".*');
+        value.matches('^\\{"provider":"cloudinary","publicId":"iss/private/' +
+          request.auth.uid + '/[^"]+","resourceType":"(image|raw)","format":"[^"]*","version":[0-9]+,"bytes":[0-9]+,"originalName":"[^"]*","ownerUid":"' +
+          request.auth.uid + '","category":"[^"]+","deliveryType":"authenticated"\\}$');
     }
 
     function validOptionalApplicationAsset(data, field) {
