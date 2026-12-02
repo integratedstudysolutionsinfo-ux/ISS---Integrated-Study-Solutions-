@@ -79,7 +79,7 @@ async function cardResults(env:Env,cards:any[],token:string) {
   const out=[];
   for(const card of cards) {
     if(card.isPublished!==true) continue;
-    const exam=await getDoc(env,"institutional_exams/"+card.examId,token);
+    const exam:any=await getDoc(env,"institutional_exams/"+card.examId,token);
     if(exam && exam.isPublished===true) out.push({card,exam});
   }
   return out;
