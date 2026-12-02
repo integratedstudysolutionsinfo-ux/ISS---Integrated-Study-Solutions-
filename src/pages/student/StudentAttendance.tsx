@@ -15,7 +15,7 @@ import { useAuth } from '../../context/AuthContext';
 import { 
   AttendanceRecord, 
   AttendanceStats, 
-  subscribeToAttendanceByStudent,
+  subscribeToAttendanceByUser,
   calculateAttendanceStatsFromRecords 
 } from '../../services/attendanceService';
 import { fetchStudentProfile, StudentProfile } from '../../services/studentService';
@@ -62,10 +62,8 @@ export default function StudentAttendance() {
         }
 
         setProfile(student);
-        const studentId = student.studentId || student.id || userData.uid;
-
-        unsubscribe = subscribeToAttendanceByStudent(
-          studentId,
+        unsubscribe = subscribeToAttendanceByUser(
+          userData.uid,
           (liveRecords) => {
             if (cancelled) return;
             setRecords(liveRecords);
