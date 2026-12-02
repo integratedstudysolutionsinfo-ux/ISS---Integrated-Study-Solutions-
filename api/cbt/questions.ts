@@ -29,7 +29,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (!adminAuth || !adminDb) return reply(res, 503, { success: false, error: 'Exam service is not configured.' });
 
   try {
-    const match = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i);
+    const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
     if (!match) return reply(res, 401, { success: false, error: 'Authentication required.' });
     const decoded = await adminAuth.verifyIdToken(match[1], true);
     if (!decoded.email_verified || !decoded.uid) return reply(res, 403, { success: false, error: 'A verified student account is required.' });
