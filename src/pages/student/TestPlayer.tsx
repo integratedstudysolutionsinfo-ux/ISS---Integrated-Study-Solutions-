@@ -47,6 +47,7 @@ export default function TestPlayer({ isPreviewMode = false, returnUrl }: TestPla
   const [test, setTest] = useState<CbtTest | null>(null);
   const [questions, setQuestions] = useState<CbtQuestion[]>([]);
   const [loading, setLoading] = useState(true);
+  const [questionLoadError, setQuestionLoadError] = useState('');
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockReason, setBlockReason] = useState('');
 
@@ -97,6 +98,7 @@ export default function TestPlayer({ isPreviewMode = false, returnUrl }: TestPla
       if (!testId || !userData) return;
       try {
         setLoading(true);
+        setQuestionLoadError('');
 
         // Fetch Test & Questions for both live and preview
         const [testDoc, qList] = await Promise.all([
@@ -153,6 +155,7 @@ export default function TestPlayer({ isPreviewMode = false, returnUrl }: TestPla
         }
       } catch (err) {
         console.error('Error loading CBT test:', err);
+        setQuestionLoadError(err instanceof Error ? err.message : String(err));
       } finally {
         setLoading(false);
       }
@@ -297,7 +300,7 @@ export default function TestPlayer({ isPreviewMode = false, returnUrl }: TestPla
         <HelpCircle className="w-12 h-12 text-slate-400 mx-auto" />
         <h2 className="text-lg font-bold text-slate-900">No Questions Found</h2>
         <p className="text-xs text-slate-500">
-          This test currently has no imported MCQs or is pending configuration by the faculty.
+          {questionLoadError || 'This test currently has no imported MCQs or is pending configuration by the faculty.'}
         </p>
         <button
           onClick={effectiveIsPreview ? handleExitPreview : () => navigate('/student/tests')}
