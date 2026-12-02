@@ -198,6 +198,14 @@ service cloud.firestore {
     match /tests/{testId}/questions/{questionId} {
       allow read, write: if isAdmin() || teacherOwnsTest(testId);
     }
+
+    // Student-visible question projection contains only stems and options.
+    // Answer keys and explanations remain in the protected questions collection.
+    match /tests/{testId}/student_questions/{questionId} {
+      allow read: if signedIn() &&
+        get(/databases/$(database)/documents/tests/$(testId)).data.status == 'PUBLISHED';
+      allow write: if isAdmin() || teacherOwnsTest(testId);
+    }
     match /tests/{testId}/{nested=**} {
       allow read, write: if isAdmin() || teacherOwnsTest(testId);
     }
