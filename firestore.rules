@@ -508,7 +508,7 @@ service cloud.firestore {
           'undertaking', 'candidateIdentity', 'hsscMarks', 'domicile',
           'identityScan', 'profilePhotos', 'guardianConsent', 'previousTrf',
           'applicantIdentity', 'academicResults', 'incomeProof', 'feeReceipt',
-          'specialCertificate', 'signedUndertaking', 'incomeProof'
+          'specialCertificate', 'signedUndertaking'
         ]) &&
         (
           (applicationKind == 'cadet_college' &&
@@ -544,6 +544,7 @@ service cloud.firestore {
             validOptionalApplicationAsset(data, 'academicResults') &&
             validOptionalApplicationAsset(data, 'profilePhoto') &&
             validOptionalApplicationAsset(data, 'feeReceipt') &&
+            validOptionalApplicationAsset(data, 'incomeProof') &&
             validOptionalApplicationAsset(data, 'signedUndertaking'))
         );
     }
