@@ -75,7 +75,8 @@ export default function ApplicantDashboard() {
   const navigate = useNavigate();
 
   // Data States
-  const [admissions, setAdmissions] = useState<AdmissionApplication[]>([]);
+  const [legacyAdmissions, setLegacyAdmissions] = useState<AdmissionApplication[]>([]);
+  const [newFormAdmissions, setNewFormAdmissions] = useState<AdmissionApplication[]>([]);
   const [scholarships, setScholarships] = useState<ScholarshipRegistration[]>([]);
   const [programs, setPrograms] = useState<Course[]>([]);
   const [scholarshipTests, setScholarshipTests] = useState<CbtTest[]>([]);
@@ -148,7 +149,7 @@ export default function ApplicantDashboard() {
       applicantEmail,
       applicantCnic,
       (data) => {
-        setAdmissions(data);
+        setLegacyAdmissions(data);
         setLoading(false);
       }
     );
@@ -184,11 +185,7 @@ export default function ApplicantDashboard() {
     return subscribeToApplications(applicantUid, (records) => {
       setNewApplications(records);
       const mapped = records.filter(record => record.status !== 'draft').map(record => mapNewApplicationForAdmin(record));
-      setAdmissions(prev => [...prev.filter((item: any) => item._sourceCollection !== 'applications'), ...mapped].sort((a: any, b: any) => {
-        const aTime = a._submittedAt?.toMillis?.() || a.submittedAt?.toMillis?.() || 0;
-        const bTime = b._submittedAt?.toMillis?.() || b.submittedAt?.toMillis?.() || 0;
-        return bTime - aTime;
-      }));
+      setNewFormAdmissions(mapped);
     }, (error) => console.error('Application catalogue subscription failed:', error));
   }, [applicantUid]);
 
@@ -234,6 +231,13 @@ export default function ApplicantDashboard() {
     };
   }, []);
 
+  // Keep legacy and new-form subscriptions separate so either listener can
+  // refresh without overwriting records delivered by the other listener.
+  const admissions = [...legacyAdmissions, ...newFormAdmissions].sort((a: any, b: any) => {
+    const aTime = a._submittedAt?.toMillis?.() || a.submittedAt?.toMillis?.() || 0;
+    const bTime = b._submittedAt?.toMillis?.() || b.submittedAt?.toMillis?.() || 0;
+    return bTime - aTime;
+  });
   const latestAdmission = admissions[0] || null;
   const latestScholarship = scholarships[0] || null;
   const provisionApp = admissions.find(a => a.status === 'provision') || (latestAdmission?.status === 'provision' ? latestAdmission : null);
@@ -539,7 +543,7 @@ export default function ApplicantDashboard() {
     try {
       const activeProvision: any = admissions.find((item: any) => item.id === appId && item.status === 'provision');
       await submitProvisionDocuments(appId, stagedProvisionDocs, provisionReplyNote, activeProvision?._sourceCollection === 'applications' ? 'applications' : 'admission_applications');
-      setProvisionSuccessMsg('All requested documents have been submitted to the Admissions Committee! Application status is updated to Verification Pending.');
+      setProvisionSuccessMsg('Your requested documents have been sent to the Admissions Committee. Your application remains in Provision until an administrator reviews your documents.');
       setStagedProvisionDocs({});
       setProvisionReplyNote('');
     } catch (err: any) {
@@ -1003,7 +1007,7 @@ export default function ApplicantDashboard() {
                   ) : (
                     <>
                       <Send className="w-4 h-4" />
-                      <span>Submit Provision Documents for Verification</span>
+                      <span>Submit Documents for Administrative Review</span>
                     </>
                   )}
                 </button>
