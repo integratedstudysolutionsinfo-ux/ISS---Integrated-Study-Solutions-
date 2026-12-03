@@ -83,10 +83,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const applicationSnap = await adminDb.collection(collectionName).doc(recordId).get();
       if (!applicationSnap.exists) return reply(res, 404, { error: 'Document not found.' });
       const application = applicationSnap.data() || {};
-      const isApplicant = application.applicantUid === decoded.uid;
+      const isApplicant = application.applicantUid === decoded.uid || application.ownerUid === decoded.uid;
       if (!isAdmin && !isApplicant) return reply(res, 404, { error: 'Document not found.' });
       const rawValue = workspaceApplicationId || scholarshipApplicationId
-        ? (application.provisionUploads?.[field] ?? application.documents?.[field] ?? (scholarshipApplicationId && ['profilePhoto','applicantPhotoUrl','applicantPhotoBase64'].includes(field) ? application.applicantPhotoBase64 || application.applicantPhotoUrl : undefined))
+        ? (application.provisionUploads?.[field] ?? application.documents?.[field] ?? (scholarshipApplicationId && ['profilePhoto','applicantPhotoUrl','applicantPhotoBase64'].includes(field) ? application.documents?.profilePhoto || application.applicantPhotoBase64 || application.applicantPhotoUrl : undefined))
         : scholarshipRegistrationId
           ? (field === 'photoBase64' || field === 'applicantPhotoUrl' ? application.applicantPhotoUrl : application[field])
           : (STANDARD_FIELDS.has(field) ? application[field] : application.dynamicDocuments?.[field]);
