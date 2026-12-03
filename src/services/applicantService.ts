@@ -767,8 +767,8 @@ export async function submitProvisionDocuments(
     ? [...existingData.provisionRequestedDocs] 
     : [];
 
+  const nowIso = new Date().toISOString();
   if (sourceCollection === 'applications') {
-    const currentFields = existingData.fields && typeof existingData.fields === 'object' ? existingData.fields : {};
     const currentDocuments = existingData.documents && typeof existingData.documents === 'object' ? existingData.documents : {};
     const mergedDocuments = { ...currentDocuments, ...processedUploads };
     const updatedRequestedNew = currentRequested.map(req => processedUploads[req.id]
@@ -794,7 +794,6 @@ export async function submitProvisionDocuments(
   const mergedDynamic = { ...existingDynamic, ...processedUploads };
 
   // Update requested docs statuses
-  const nowIso = new Date().toISOString();
   const updatedRequested = currentRequested.map(req => {
     if (processedUploads[req.id]) {
       return {
