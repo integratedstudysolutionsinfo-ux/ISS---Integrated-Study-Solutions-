@@ -85,7 +85,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       const isApplicant = application.applicantUid === decoded.uid;
       if (!isAdmin && !isApplicant) return reply(res, 404, { error: 'Document not found.' });
       const rawValue = workspaceApplicationId
-        ? application.documents?.[field]
+        ? (application.provisionUploads?.[field] ?? application.documents?.[field])
         : scholarshipRegistrationId
           ? (field === 'photoBase64' || field === 'applicantPhotoUrl' ? application.applicantPhotoUrl : application[field])
           : (STANDARD_FIELDS.has(field) ? application[field] : application.dynamicDocuments?.[field]);
