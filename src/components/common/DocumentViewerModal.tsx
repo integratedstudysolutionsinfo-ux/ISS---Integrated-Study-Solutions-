@@ -14,6 +14,7 @@ export interface DocumentViewerModalProps {
   applicationId?: string;
   workspaceApplicationId?: string;
   scholarshipRegistrationId?: string;
+  scholarshipApplicationId?: string;
   documentField?: string;
   applicantName?: string;
   applicantCnic?: string;
@@ -28,6 +29,7 @@ export default function DocumentViewerModal({
   applicationId,
   workspaceApplicationId,
   scholarshipRegistrationId,
+  scholarshipApplicationId,
   documentField,
   applicantName,
   applicantCnic,
@@ -52,7 +54,7 @@ export default function DocumentViewerModal({
     }
     const resolve = async () => {
       const user = auth.currentUser;
-      if (!user || (!applicationId && !workspaceApplicationId && !scholarshipRegistrationId && user.uid !== asset.ownerUid)) {
+      if (!user || (!applicationId && !workspaceApplicationId && !scholarshipRegistrationId && !scholarshipApplicationId && user.uid !== asset.ownerUid)) {
         if (active) setAccessError('Sign in with the account that uploaded this document to view it.');
         return;
       }
@@ -75,7 +77,7 @@ export default function DocumentViewerModal({
     };
     void resolve();
     return () => { active = false; };
-  }, [isOpen, documentUrl, applicationId, workspaceApplicationId, scholarshipRegistrationId, documentField]);
+  }, [isOpen, documentUrl, applicationId, workspaceApplicationId, scholarshipRegistrationId, scholarshipApplicationId, documentField]);
 
   if (!isOpen || !documentUrl) return null;
 
