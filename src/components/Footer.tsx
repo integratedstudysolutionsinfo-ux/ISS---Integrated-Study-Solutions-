@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { AcademySettings } from '../types';
-import { DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+import { DEFAULT_ACADEMY_SETTINGS, normalizeAcademySettings } from '../services/db';
 import { Phone, Mail, MapPin, Facebook, Instagram, MessageSquare, ArrowRight } from 'lucide-react';
 
 export default function Footer() {
@@ -14,7 +14,7 @@ export default function Footer() {
       doc(db, 'settings', 'academy'), 
       (snap) => {
         if (snap.exists()) {
-          setSettings({ ...DEFAULT_ACADEMY_SETTINGS, ...(snap.data() as AcademySettings) });
+          setSettings(normalizeAcademySettings(snap.data() as AcademySettings));
         }
       },
       (err) => {
@@ -26,7 +26,7 @@ export default function Footer() {
       doc(db, 'settings', 'main'),
       (snap) => {
         if (snap.exists()) {
-          setSettings(prev => ({ ...DEFAULT_ACADEMY_SETTINGS, ...snap.data(), ...prev }));
+          setSettings(prev => normalizeAcademySettings({ ...snap.data(), ...prev }));
         }
       }
     );
@@ -39,7 +39,7 @@ export default function Footer() {
 
   const whatsappUrl = settings.whatsapp 
     ? `https://wa.me/${settings.whatsapp.replace(/[^0-9]/g, '')}`
-    : `https://wa.me/923005491203`;
+    : `https://wa.me/923005020980`;
 
   return (
     <footer className="bg-gradient-to-br from-blue-950 via-blue-900 to-slate-900 text-slate-300 pt-16 pb-12 border-t border-slate-800 font-['Poppins',sans-serif]">
