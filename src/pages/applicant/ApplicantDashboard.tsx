@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { APPLICATION_FORMS, type ApplicationKind } from '../../features/applications/applicationTypes';
+import { mapNewApplicationForAdmin } from '../../features/applications/applicationAdminAdapter';
 import ApplicationFormWorkspace from '../../features/applications/ApplicationFormWorkspace';
 import { subscribeToApplications, type ApplicantApplicationRecord } from '../../features/applications/applicationService';
 import { useNavigate, Link } from 'react-router-dom';
@@ -180,7 +181,15 @@ export default function ApplicantDashboard() {
   // New application records are independent of the legacy profile pathway.
   useEffect(() => {
     if (!applicantUid) return;
-    return subscribeToApplications(applicantUid, setNewApplications, (error) => console.error('Application catalogue subscription failed:', error));
+    return subscribeToApplications(applicantUid, (records) => {
+      setNewApplications(records);
+      const mapped = records.filter(record => record.status !== 'draft').map(record => mapNewApplicationForAdmin(record));
+      setAdmissions(prev => [...prev.filter((item: any) => item._sourceCollection !== 'applications'), ...mapped].sort((a: any, b: any) => {
+        const aTime = a._submittedAt?.toMillis?.() || a.submittedAt?.toMillis?.() || 0;
+        const bTime = b._submittedAt?.toMillis?.() || b.submittedAt?.toMillis?.() || 0;
+        return bTime - aTime;
+      }));
+    }, (error) => console.error('Application catalogue subscription failed:', error));
   }, [applicantUid]);
 
   // 2. Fetch Available Academic Programs
@@ -523,7 +532,8 @@ export default function ApplicantDashboard() {
     setProvisionSuccessMsg(null);
 
     try {
-      await submitProvisionDocuments(appId, stagedProvisionDocs, provisionReplyNote);
+      const activeProvision = admissions.find((item: any) => item.id === appId && item.status === 'provision');
+      await submitProvisionDocuments(appId, stagedProvisionDocs, provisionReplyNote, activeProvision?._sourceCollection === 'applications' ? 'applications' : 'admission_applications');
       setProvisionSuccessMsg('All requested documents have been submitted to the Admissions Committee! Application status is updated to Verification Pending.');
       setStagedProvisionDocs({});
       setProvisionReplyNote('');
