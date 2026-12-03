@@ -620,7 +620,18 @@ service cloud.firestore {
       allow update: if isAdmin() ||
         (canUseApplicationWorkspace() &&
          resource.data.applicantUid == request.auth.uid &&
-         resource.data.status == 'draft' &&
+         (
+           resource.data.status == 'draft' ||
+           (resource.data.status == 'provision' &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'provisionUploads', 'studentProvisionReply', 'updatedAt'
+            ]) &&
+            request.resource.data.status == resource.data.status &&
+            request.resource.data.provisionUploads is map &&
+            request.resource.data.provisionUploads.size() <= 30 &&
+            request.resource.data.studentProvisionReply is string &&
+            request.resource.data.studentProvisionReply.size() <= 2000)
+         ) &&
          request.resource.data.applicantUid == resource.data.applicantUid &&
          request.resource.data.applicationKind == resource.data.applicationKind &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
