@@ -11,15 +11,15 @@ import { generateStudentDossierPdf, generateAdmissionApplicationPdf } from '../.
 import DocketIdBadge from '../../components/common/DocketIdBadge';
 import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 import { matchesDocketSearch } from '../../utils/docketIdFormatter';
+import { mapNewApplicationForAdmin } from '../../features/applications/applicationAdminAdapter';
+import type { ApplicationKind } from '../../features/applications/applicationTypes';
 
 export default function AdminAdmissions() {
   const [applications, setApplications] = useState<any[]>([]);
-  const [workspaceApplications, setWorkspaceApplications] = useState<any[]>([]);
-  const [workspaceDetail, setWorkspaceDetail] = useState<any | null>(null);
-  const [workspaceDoc, setWorkspaceDoc] = useState<{ record: any; key: string; value: string } | null>(null);
+  const [newFormApplications, setNewFormApplications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [pathwayFilter, setPathwayFilter] = useState<'all' | 'cadet_college' | 'regular_coaching'>('all');
+  const [pathwayFilter, setPathwayFilter] = useState<'all' | ApplicationKind>('all');
 
   // Modals
   const [reviewApp, setReviewApp] = useState<any | null>(null);
@@ -48,7 +48,7 @@ export default function AdminAdmissions() {
       // Sort descending by timestamp
       list.sort((a, b) => b._timestamp - a._timestamp);
 
-      setApplications(list);
+      setApplications(prev => [...prev.filter(item => item._sourceCollection === 'applications'), ...list]);
       setLoading(false);
     }, (err) => {
       console.error("Error fetching admission applications:", err);
@@ -60,97 +60,26 @@ export default function AdminAdmissions() {
 
   useEffect(() => {
     const unsubscribe = onSnapshot(collection(db, 'applications'), snapshot => {
-      const records = snapshot.docs.map(item => ({ id: item.id, ...item.data() }));
-      records.sort((a: any, b: any) => (b.updatedAt?.toMillis?.() || 0) - (a.updatedAt?.toMillis?.() || 0));
-      setWorkspaceApplications(records);
+      const records = snapshot.docs
+        .map(item => mapNewApplicationForAdmin({ id: item.id, ...item.data() }))
+        .filter(record => record.status !== 'draft')
+        .map(record => {
+          const date = record._submittedAt?.toDate?.() || null;
+          return { ...record, _timestamp: date ? date.getTime() : 0 };
+        });
+      records.sort((a, b) => b._timestamp - a._timestamp);
+      setNewFormApplications(records);
+      setApplications(prev => [...prev.filter(item => item._sourceCollection !== 'applications'), ...records]);
     }, error => {
-      console.error('Error loading five-pathway applications:', error);
-      setToast({ type: 'error', text: 'Could not load the new application queue. Check Firestore permissions.' });
+      console.error('Error loading new admission form submissions:', error);
+      setToast({ type: 'error', text: 'Could not load new admission form submissions. Check Firestore permissions.' });
     });
     return () => unsubscribe();
   }, []);
 
-  const updateWorkspaceStatus = async (record: any, status: string) => {
+  const handleReject = async (appId: string, reason: string, sourceCollection: string = 'admission_applications') => {
     try {
-      await updateDoc(doc(db, 'applications', record.id), {
-        status,
-        reviewedAt: serverTimestamp(),
-      });
-      setToast({ type: 'success', text: 'Application status updated.' });
-      setWorkspaceDetail(null);
-    } catch (error) {
-      console.error('Application status update failed:', error);
-      setToast({ type: 'error', text: 'Unable to update this application status.' });
-    }
-  };
-
-  const unlockWorkspaceStudentPortal = async (record: any) => {
-    try {
-      const uid = String(record.applicantUid || '');
-      if (!uid) throw new Error('Applicant account reference is missing.');
-      const userRef = doc(db, 'users', uid);
-      const userSnap = await getDoc(userRef);
-      if (!userSnap.exists()) throw new Error('Applicant account profile could not be found.');
-      const profile = userSnap.data();
-      const fields = record.fields || {};
-      const fullName = String(fields.fullName || fields.studentName || record.applicantDisplayName || profile.fullName || profile.displayName || '').trim();
-      if (!fullName) throw new Error('The applicant name is missing from this application.');
-      const fatherName = String(fields.fatherName || fields.guardianName || profile.fatherName || '').trim();
-      const cnic = String(fields.cnicBFormNumber || fields.identityNumber || profile.cnic || '').trim();
-      const phone = String(fields.mobileNumber || fields.studentMobile || fields.parentMobile || fields.guardianContact || fields.contactNumber || profile.phone || '').trim();
-      const rollNo = String(record.rollNo || ('ISS-' + new Date().getFullYear() + '-' + uid.slice(-6).toUpperCase()));
-      const programTitle = record.applicationKind === 'cadet_college'
-        ? (String(fields.desiredEntryLevel || 'Cadet College') + ' Cadet College')
-        : record.applicationKind === 'competitive_exam'
-          ? (String(fields.targetExam || 'Competitive Exam') + ' Preparation')
-          : record.applicationKind === 'english_language'
-            ? (String(fields.targetTest || 'English Language') + ' Preparation')
-            : record.applicationKind === 'scholarship'
-              ? 'Scholarship Programme'
-              : ('Grade ' + String(fields.currentClass || '') + ' Regular Coaching');
-      const studentRecord = {
-        id: uid, uid, userId: uid, studentId: rollNo, rollNo,
-        fullName, name: fullName, fatherName, parentName: fatherName,
-        dob: fields.dateOfBirth || profile.dob || '',
-        gender: fields.gender || profile.gender || '',
-        cnic, nationality: fields.nationality || profile.nationality || 'Pakistani',
-        domicile: [fields.domicileProvince, fields.domicileDistrict].filter(Boolean).join(', ') || fields.domicile || '',
-        currentAddress: fields.currentAddress || fields.residentialAddress || fields.presentAddress || '',
-        permanentAddress: fields.permanentAddress || fields.residentialAddress || '',
-        guardianName: fields.guardianName || fatherName,
-        guardianCnic: fields.guardianCnic || fields.fatherCnic || '',
-        guardianPhone: fields.guardianContact || fields.mobileNumber || phone,
-        emergencyContactName: fields.emergencyContactPersonName || fields.emergencyContactName || '',
-        emergencyContactPhone: fields.emergencyContactNumber || fields.emergencyContactPhone || '',
-        email: profile.email || record.applicantEmail || '', phone,
-        role: 'student', applicantStatus: 'admitted', enrollmentStatus: 'admitted',
-        isActive: true, status: 'active', examEligible: true,
-        enrolledProgram: programTitle, courseTitle: programTitle,
-        programId: '', courseIds: [], updatedAt: serverTimestamp(),
-      };
-      await setDoc(userRef, {
-        uid, email: profile.email || record.applicantEmail || '',
-        role: 'student', applicantStatus: 'admitted', enrollmentStatus: 'admitted',
-        displayName: fullName, fullName, fatherName, cnic,
-        dob: fields.dateOfBirth || profile.dob || '', phone, rollNo,
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
-      await setDoc(doc(db, 'students', uid), studentRecord, { merge: true });
-      await updateDoc(doc(db, 'applications', record.id), {
-        status: 'approved', studentId: uid, rollNo, portalUnlocked: true,
-        reviewedAt: serverTimestamp(),
-      });
-      setWorkspaceDetail({ ...record, status: 'approved', studentId: uid, rollNo, portalUnlocked: true });
-      setToast({ type: 'success', text: 'Student portal unlocked. The applicant can sign in with the same account credentials.' });
-    } catch (error) {
-      console.error('Student portal provisioning failed:', error);
-      setToast({ type: 'error', text: error instanceof Error ? error.message : 'Unable to unlock the student portal.' });
-    }
-  };
-
-  const handleReject = async (appId: string, reason: string) => {
-    try {
-      await updateDoc(doc(db, 'admission_applications', appId), {
+      await updateDoc(doc(db, sourceCollection, appId), {
         status: 'rejected',
         rejectionReason: reason
       });
@@ -228,7 +157,7 @@ export default function AdminAdmissions() {
   };
 
   const filteredApps = applications.filter(app => {
-    const pathway = app.admissionPathway || app.admissionType || 'cadet_college';
+    const pathway = app._applicationKind || app.admissionPathway || app.admissionType || 'cadet_college';
     if (pathwayFilter !== 'all' && pathway !== pathwayFilter) return false;
     if (statusFilter === 'all') return true;
     return app.status === statusFilter;
@@ -409,7 +338,7 @@ export default function AdminAdmissions() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 mb-4"><label className="text-xs font-bold text-slate-700" htmlFor="admission-pathway-filter">Admission section</label><select id="admission-pathway-filter" value={pathwayFilter} onChange={e => setPathwayFilter(e.target.value as any)} className="min-w-[220px] rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-800"><option value="all">All admission pathways</option><option value="cadet_college">Cadet College Applications</option><option value="regular_coaching">Regular Coaching Applications</option></select><span className="text-[11px] text-slate-500">{filteredApps.length} application(s) in this section</span></div>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 mb-4"><label className="text-xs font-bold text-slate-700" htmlFor="admission-pathway-filter">Admission section</label><select id="admission-pathway-filter" value={pathwayFilter} onChange={e => setPathwayFilter(e.target.value as any)} className="min-w-[220px] rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-800"><option value="all">All admission pathways</option><option value="cadet_college">Cadet College Applications</option><option value="regular_coaching">Regular Coaching Applications</option><option value="competitive_exam">Competitive Exam Applications</option><option value="english_language">English Language Applications</option><option value="scholarship">Scholarship Applications</option></select><span className="text-[11px] text-slate-500">{filteredApps.length} application(s) in this section</span></div>
       <DataTable
         data={filteredApps.filter(app => {
           if (statusFilter === 'all') return true;
@@ -427,26 +356,6 @@ export default function AdminAdmissions() {
         pageSize={8}
       />
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-100 px-5 py-4"><h2 className="text-base font-extrabold text-slate-900">New Application Workspace</h2><p className="mt-1 text-xs text-slate-500">Cadet College, Regular Coaching, Competitive Exams, English Language and Scholarship applications.</p></div>
-        {workspaceApplications.filter(record=>record.status!=='draft').length===0?<p className="p-6 text-xs text-slate-500">No applications have been submitted through the new forms yet.</p>:<div className="divide-y divide-slate-100">{workspaceApplications.filter(record=>record.status!=='draft').map(record=>{
-          const kindLabel=record.applicationKind?.replaceAll('_',' ')||'Application';
-          const applicantName=record.fields?.fullName||record.fields?.studentName||record.applicantDisplayName||'Applicant';
-          return <div key={record.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-bold capitalize text-slate-900">{record.title||kindLabel}</p><p className="mt-1 text-xs text-slate-600">{applicantName} · {record.applicantEmail||record.applicantUid}</p><p className="mt-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">{record.status||'draft'}</p></div><div className="flex gap-2"><button onClick={()=>setWorkspaceDetail(record)} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50">View details</button>{record.status!=='approved'&&record.status!=='rejected'&&<button onClick={()=>updateWorkspaceStatus(record,'approved')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600">Approve</button>}{record.status!=='rejected'&&<button onClick={()=>updateWorkspaceStatus(record,'rejected')} className="rounded-lg bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100">Reject</button>}</div></div>;
-        })}</div>}
-      </section>
-
-      {workspaceDetail&&<div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-3"><div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl"><div className="flex items-start justify-between gap-3"><div><h3 className="text-lg font-extrabold text-slate-900">{workspaceDetail.title}</h3><p className="mt-1 text-xs text-slate-500">Applicant UID: {workspaceDetail.applicantUid}</p></div><button onClick={()=>setWorkspaceDetail(null)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold">Close</button></div><div className="mt-5 space-y-4"><section><h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500">Submitted information</h4><div className="grid gap-2 sm:grid-cols-2">{Object.entries(workspaceDetail.fields||{}).map(([key,value])=><div key={key} className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase text-slate-500">{key.replaceAll(/([A-Z])/g,' $1')}</p><p className="mt-1 break-words text-xs text-slate-800">{typeof value==='object'?JSON.stringify(value):String(value??'—')}</p></div>)}</div></section><section><h4 className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-500">Documents</h4><div className="space-y-2">{Object.entries(workspaceDetail.documents||{}).map(([key,value])=><div key={key} className="flex items-center justify-between rounded-lg border border-slate-200 p-3"><span className="text-xs font-semibold text-slate-700">{key}</span><button onClick={()=>setWorkspaceDoc({record:workspaceDetail,key,value:String(value)})} className="text-[10px] font-bold text-blue-800 underline">View securely</button></div>)}</div></section></div><div className="mt-5 flex flex-wrap justify-end gap-2">{workspaceDetail.status==='approved'&&!workspaceDetail.portalUnlocked&&<button onClick={()=>unlockWorkspaceStudentPortal(workspaceDetail)} className="rounded-xl bg-blue-950 px-4 py-2 text-xs font-bold text-white">Unlock Student Portal</button>}{workspaceDetail.portalUnlocked&&<span className="rounded-xl bg-emerald-50 px-4 py-2 text-xs font-bold text-emerald-800">Student portal unlocked · {workspaceDetail.rollNo}</span>}<button onClick={()=>updateWorkspaceStatus(workspaceDetail,'under_review')} className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-900">Mark Under Review</button><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'approved')} className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white">Approve</button><button onClick={()=>updateWorkspaceStatus(workspaceDetail,'rejected')} className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white">Reject</button></div></div></div>}
-
-      {workspaceDoc&&<DocumentViewerModal
-        isOpen={true}
-        onClose={()=>setWorkspaceDoc(null)}
-        documentTitle={workspaceDoc.key.replaceAll(/([A-Z])/g,' $1')}
-        documentUrl={workspaceDoc.value}
-        workspaceApplicationId={workspaceDoc.record.id}
-        documentField={workspaceDoc.key}
-        applicantName={workspaceDoc.record.fields?.fullName||workspaceDoc.record.fields?.studentName||'Applicant'}
-      />}
       {/* Review Modal */}
       {reviewApp && (
         <ReviewApplicationModal
