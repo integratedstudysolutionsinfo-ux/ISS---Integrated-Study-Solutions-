@@ -28,6 +28,7 @@ import {
 } from '../../services/scholarshipService';
 import ConfirmDeleteModal from '../../components/admin/ConfirmDeleteModal';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
+import DocumentViewerModal from '../../components/common/DocumentViewerModal';
 
 export default function ManageScholarships() {
   const [applications, setApplications] = useState<ScholarshipApplication[]>([]);
@@ -37,6 +38,7 @@ export default function ManageScholarships() {
 
   // Review Modal State
   const [selectedApp, setSelectedApp] = useState<ScholarshipApplication | null>(null);
+  const [photoViewer, setPhotoViewer] = useState<{url:string;id:string;name:string;cnic:string}|null>(null);
   const [reviewerNotes, setReviewerNotes] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -71,7 +73,7 @@ export default function ManageScholarships() {
     if (!selectedApp?.id) return;
     try {
       setActionLoading(true);
-      await updateScholarshipStatus(selectedApp.id, status, reviewerNotes, 'Admin Reviewer');
+      await updateScholarshipStatus(selectedApp.id, status, reviewerNotes, 'Admin Reviewer', (selectedApp as any)._sourceCollection || 'scholarship_applications');
       setToast({ 
         type: 'success', 
         text: `Application marked as ${status.replace('_', ' ').toUpperCase()}` 
@@ -90,7 +92,8 @@ export default function ManageScholarships() {
     if (!deleteTarget) return;
     try {
       setIsDeleting(true);
-      await deleteScholarshipApplication(deleteTarget.id);
+      const target = applications.find(item => item.id === deleteTarget.id) as any;
+      await deleteScholarshipApplication(deleteTarget.id, target?._sourceCollection || 'scholarship_applications');
       setToast({ type: 'success', text: 'Application removed.' });
       setDeleteTarget(null);
       await loadData();
@@ -105,10 +108,10 @@ export default function ManageScholarships() {
   // Filtered applications
   const filtered = applications.filter(app => {
     const matchesSearch = 
-      app.applicantName.toLowerCase().includes(search.toLowerCase()) ||
-      app.fatherName.toLowerCase().includes(search.toLowerCase()) ||
-      app.programAppliedFor.toLowerCase().includes(search.toLowerCase()) ||
-      app.scholarshipType.toLowerCase().includes(search.toLowerCase());
+      String(app.applicantName || '').toLowerCase().includes(search.toLowerCase()) ||
+      String(app.fatherName || '').toLowerCase().includes(search.toLowerCase()) ||
+      String(app.programAppliedFor || '').toLowerCase().includes(search.toLowerCase()) ||
+      String(app.scholarshipType || '').toLowerCase().includes(search.toLowerCase());
     
     const matchesStatus = statusFilter === 'all' || app.status === statusFilter;
     return matchesSearch && matchesStatus;
@@ -220,7 +223,7 @@ export default function ManageScholarships() {
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
-                          {app.applicantPhotoBase64 ? (
+                          {(app as any).applicantPhotoBase64 ? (
                             <img
                               src={app.applicantPhotoBase64}
                               alt={app.applicantName}
@@ -588,6 +591,7 @@ export default function ManageScholarships() {
       )}
 
       {/* Delete Confirmation Modal */}
+      {photoViewer && <DocumentViewerModal isOpen={true} onClose={() => setPhotoViewer(null)} documentTitle="Candidate Profile Photograph" documentUrl={photoViewer.url} workspaceApplicationId={(applications.find(item=>item.id===photoViewer.id) as any)?._sourceCollection==='applications'?photoViewer.id:undefined} scholarshipRegistrationId={(applications.find(item=>item.id===photoViewer.id) as any)?._sourceCollection==='scholarship_applications'?photoViewer.id:undefined} documentField="profilePhoto" applicantName={photoViewer.name} applicantCnic={photoViewer.cnic}/>}
       {deleteTarget && (
         <ConfirmDeleteModal
           isOpen={Boolean(deleteTarget)}
