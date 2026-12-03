@@ -70,7 +70,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const scholarshipApplicationId = typeof body.scholarshipApplicationId === 'string' ? body.scholarshipApplicationId.trim() : '';
     const field = typeof body.field === 'string' ? body.field : '';
 
-    if (applicationId || workspaceApplicationId || scholarshipRegistrationId) {
+    if (applicationId || workspaceApplicationId || scholarshipRegistrationId || scholarshipApplicationId) {
       if ((applicationId && !/^[A-Za-z0-9_-]{1,150}$/.test(applicationId)) ||
           (workspaceApplicationId && !/^[A-Za-z0-9_-]{1,150}$/.test(workspaceApplicationId)) ||
           (scholarshipRegistrationId && !/^[A-Za-z0-9_-]{1,150}$/.test(scholarshipRegistrationId)) ||
