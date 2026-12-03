@@ -479,14 +479,22 @@ export async function fetchStudentPortalAdmitCards(
     }
   }
 
-  const results = await Promise.all([...unique.values()].map(async card => {
-    const examSnapshot = await getDoc(doc(db, 'institutional_exams', card.examId));
-    if (!examSnapshot.exists()) return null;
+  // Several student cards can refer to the same exam. Read each exam document
+  // once, then associate the cached exam with every matching card.
+  const examIds = [...new Set([...unique.values()].map(card => card.examId).filter(Boolean))];
+  const examEntries = await Promise.all(examIds.map(async examId => {
+    const examSnapshot = await getDoc(doc(db, 'institutional_exams', examId));
+    if (!examSnapshot.exists()) return [examId, null] as const;
     const exam = { id: examSnapshot.id, ...examSnapshot.data() } as InstitutionalExam;
-    if (exam.isPublished !== true) return null;
-    return { card, exam };
+    return [examId, exam.isPublished === true ? exam : null] as const;
   }));
-  return results.filter((item): item is { card: InstitutionalAdmitCard; exam: InstitutionalExam } => item !== null)
+  const examsById = new Map(examEntries);
+
+  return [...unique.values()]
+    .flatMap(card => {
+      const exam = examsById.get(card.examId);
+      return exam ? [{ card, exam }] : [];
+    })
     .sort((a, b) => a.exam.startDate.localeCompare(b.exam.startDate));
 }
 
