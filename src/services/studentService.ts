@@ -8,7 +8,8 @@ import {
   Timestamp,
   doc,
   getDoc,
-  documentId
+  documentId,
+  limit
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 
@@ -287,9 +288,12 @@ export async function fetchStudentFees(studentId: string): Promise<FeeRecord> {
   }
 }
 
-export async function fetchAnnouncements(): Promise<Announcement[]> {
+export async function fetchAnnouncements(maxItems?: number): Promise<Announcement[]> {
   try {
-    const q = query(collection(db, 'announcements'), orderBy('date', 'desc'));
+    const baseQuery = query(collection(db, 'announcements'), orderBy('date', 'desc'));
+    const q = Number.isFinite(maxItems) && Number(maxItems) > 0
+      ? query(collection(db, 'announcements'), orderBy('date', 'desc'), limit(Math.floor(Number(maxItems))))
+      : baseQuery;
     const snapshot = await getDocs(q);
     if (!snapshot.empty) {
       return snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Announcement));
