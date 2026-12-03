@@ -820,5 +820,5 @@ test('applicants can upload only requested provision documents without changing 
   await assertFails(updateDoc(ref, { status: 'submitted' }));
   await assertFails(updateDoc(ref, { fields: { fullName: 'Changed name' } }));
   await assertFails(updateDoc(ref, { provisionRequestedDocs: [] }));
-  await assertFails(updateDoc(ref, { provisionUploads: { foreign: privateAsset } }));
+  await assertFails(updateDoc(ref, { reviewedBy: 'Applicant A' }));
 });
