@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { db } from '../firebase';
 import { AcademySettings } from '../types';
-import { DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+import { DEFAULT_ACADEMY_SETTINGS, normalizeAcademySettings } from '../services/db';
 import ContactForm from '../components/ContactForm';
 import ReviewSubmissionModal from '../components/ReviewSubmissionModal';
 import { MapPin, Phone, Mail, Clock, MessageSquare, Sparkles, MessageSquarePlus } from 'lucide-react';
@@ -16,7 +16,7 @@ export default function Contact() {
       doc(db, 'settings', 'main'), 
       (snap) => {
         if (snap.exists()) {
-          setSettings({ ...DEFAULT_ACADEMY_SETTINGS, ...(snap.data() as AcademySettings) });
+          setSettings(normalizeAcademySettings(snap.data() as AcademySettings));
         }
       },
       (err) => {
@@ -29,7 +29,7 @@ export default function Contact() {
 
   const whatsappUrl = settings.whatsapp 
     ? `https://wa.me/${settings.whatsapp.replace(/[^0-9]/g, '')}`
-    : `https://wa.me/923005491203`;
+    : `https://wa.me/923005020980`;
 
   return (
     <div className="space-y-16 pb-20 font-['Poppins',sans-serif]">
