@@ -98,7 +98,7 @@ export default function StudentDashboard() {
         const [c, t, a, subs] = await Promise.all([
           fetchStudentCourses(p?.courseIds || []),
           fetchStudentTests(targetStudentId),
-          fetchAnnouncements(),
+          fetchAnnouncements(20),
           fetchStudentSubmissions(targetStudentId)
         ]);
         if (cancelled) return;
