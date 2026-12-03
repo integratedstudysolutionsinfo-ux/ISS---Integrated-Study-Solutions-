@@ -28,7 +28,7 @@ export function mapNewApplicationForAdmin(record: any): any {
   const dob = String(value('dateOfBirth', 'dob'));
   const cnic = String(value('cnicBFormNumber', 'identityNumber', 'cnic'));
   const phone = String(value('mobileNumber', 'studentMobile', 'contactNumber', 'parentMobile', 'guardianContact', 'contactNumber'));
-  const academicRecords = Array.isArray(fields.academicHistory)
+  const academicRecords = Array.isArray(fields.academicHistory) && fields.academicHistory.length
     ? fields.academicHistory.map((item: any) => ({
         exam: item?.examinationPassed || '',
         boardUniversity: item?.institutionName || '',
@@ -38,7 +38,22 @@ export function mapNewApplicationForAdmin(record: any): any {
         obtainedMarks: item?.obtainedMarks || '',
         gradeDivision: item?.percentageOrGrade || '',
       }))
-    : [];
+    : kind === 'cadet_college'
+      ? [{
+          exam: String(value('lastClassPassed')),
+          boardUniversity: String(value('lastSchoolName')),
+          rollNumber: '',
+          passingYear: '',
+          totalMarks: String(value('totalMarks')),
+          obtainedMarks: String(value('obtainedMarks')),
+          gradeDivision: String(value('percentage')),
+        }]
+      : kind === 'competitive_exam'
+        ? [
+            { exam: 'HSSC / F.Sc', boardUniversity: '', rollNumber: '', passingYear: String(value('hsscYearOfPassing')), totalMarks: String(value('hsscTotalMarks')), obtainedMarks: String(value('hsscObtainedMarks')), gradeDivision: String(value('hsscPercentage')) },
+            { exam: 'Matric / SSC', boardUniversity: String(value('matricBoardName')), rollNumber: '', passingYear: '', totalMarks: String(value('matricTotalMarks')), obtainedMarks: String(value('matricObtainedMarks')), gradeDivision: '' },
+          ].filter(item => item.totalMarks || item.obtainedMarks || item.boardUniversity || item.passingYear)
+        : [];
 
   const program = kind === 'cadet_college'
     ? `${value('desiredEntryLevel') || 'Cadet College'} Cadet College Admission Test`
@@ -76,22 +91,24 @@ export function mapNewApplicationForAdmin(record: any): any {
     permanentAddress: String(value('permanentAddress', 'residentialAddress', 'presentAddress', 'currentAddress', 'address')),
     currentAddress: String(value('currentAddress', 'residentialAddress', 'presentAddress')),
     address: String(value('presentAddress', 'residentialAddress', 'currentAddress', 'address')),
-    previousSchool: String(value('lastSchoolName', 'schoolBoardName', 'currentInstitute')),
-    lastCurrentSchool: String(value('lastSchoolName', 'schoolBoardName', 'currentInstitute')),
-    lastClassPassed: String(value('lastClassPassed', 'currentClass', 'currentClassOrDegree')),
-    lastCurrentClass: String(value('lastClassPassed', 'currentClass', 'currentClassOrDegree')),
+    previousSchool: String(value('lastSchoolName', 'schoolBoardName', 'currentInstitute', 'matricBoardName')),
+    lastCurrentSchool: String(value('lastSchoolName', 'schoolBoardName', 'currentInstitute', 'matricBoardName')),
+    lastClassPassed: String(value('lastClassPassed', 'currentClass', 'currentClassOrDegree', 'hsscResultStatus')),
+    lastCurrentClass: String(value('lastClassPassed', 'currentClass', 'currentClassOrDegree', 'desiredEntryLevel')),
     obtainedMarks: value('obtainedMarks', 'hsscObtainedMarks', 'matricObtainedMarks'),
     totalMarks: value('totalMarks', 'hsscTotalMarks', 'matricTotalMarks'),
     lastExamPercentage: value('percentage', 'hsscPercentage', 'percentageOrGrade'),
+    passingYear: String(value('hsscYearOfPassing') || academicRecords[0]?.passingYear || ''),
+    boardUniversity: String(value('matricBoardName') || academicRecords[0]?.boardUniversity || ''),
     enrolledProgram: String(record?.title || program),
     course: String(record?.title || program),
     shiftPreference: String(value('preferredBatchTiming', 'preferredTime')),
     guardianName: String(value('guardianName', 'fatherName')),
     guardianCnic: String(value('guardianCnic', 'fatherCnic')),
-    guardianPhone: String(value('guardianContact', 'guardianContact', 'mobileNumber', 'parentMobile')),
+    guardianPhone: String(value('guardianContact', 'parentMobile', 'mobileNumber', 'contactNumber')),
     guardianWhatsApp: String(value('guardianWhatsapp', 'whatsappNumber')),
     emergencyContactName: String(value('emergencyContactPersonName', 'emergencyContactName')),
-    emergencyContactPhone: String(value('emergencyContactNumber', 'emergencyContactPhone')),
+    emergencyContactPhone: String(value('emergencyContactNumber', 'emergencyContactPhone', 'emergencyContactPhone')),
     fatherUnavailable: fields.fatherAlive === 'No' || fields.guardianDetailsApplicable === true,
     fatherContact: String(value('mobileNumber', 'guardianContact')),
     fatherWhatsApp: String(value('whatsappNumber')),
