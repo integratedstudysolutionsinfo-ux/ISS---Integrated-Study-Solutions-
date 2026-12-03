@@ -135,7 +135,6 @@ export default function ApplicantDashboard() {
   const applicantCnic = userData?.cnic || '';
   const applicantPathway = String(userData?.admissionPathway || userData?.admissionType || 'cadet_college');
   const isScholarshipApplicant = applicantPathway === 'scholarship';
-  const hasLegacyApplicationData = Boolean(userData?.admissionPathway || userData?.admissionType || admissions.length || scholarships.length || draftApplications.length);
 
   // 1. Subscribe to Candidate's Submitted Records & Drafts
   useEffect(() => {
@@ -238,6 +237,7 @@ export default function ApplicantDashboard() {
     const bTime = b._submittedAt?.toMillis?.() || b.submittedAt?.toMillis?.() || 0;
     return bTime - aTime;
   });
+  const hasLegacyApplicationData = Boolean(userData?.admissionPathway || userData?.admissionType || admissions.length || scholarships.length || draftApplications.length);
   const latestAdmission = admissions[0] || null;
   const latestScholarship = scholarships[0] || null;
   const provisionApp = admissions.find(a => a.status === 'provision') || (latestAdmission?.status === 'provision' ? latestAdmission : null);
