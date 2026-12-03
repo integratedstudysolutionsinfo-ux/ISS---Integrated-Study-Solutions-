@@ -683,9 +683,10 @@ export async function applyAdmissionProvision(
     required?: boolean;
     remarks?: string;
   }>,
-  adminName: string = 'Admissions Officer'
+  adminName: string = 'Admissions Officer',
+  sourceCollection: 'admission_applications' | 'applications' = 'admission_applications'
 ): Promise<void> {
-  const appRef = doc(db, 'admission_applications', applicationId);
+  const appRef = doc(db, sourceCollection, applicationId);
   const snap = await getDoc(appRef);
   if (!snap.exists()) {
     throw new Error('Application document not found.');
@@ -744,9 +745,10 @@ export async function applyAdmissionProvision(
 export async function submitProvisionDocuments(
   applicationId: string,
   uploadedDocs: Record<string, string>,
-  studentNote?: string
+  studentNote?: string,
+  sourceCollection: 'admission_applications' | 'applications' = 'admission_applications'
 ): Promise<void> {
-  const appRef = doc(db, 'admission_applications', applicationId);
+  const appRef = doc(db, sourceCollection, applicationId);
   const snap = await getDoc(appRef);
   if (!snap.exists()) {
     throw new Error('Application document not found.');
@@ -764,6 +766,29 @@ export async function submitProvisionDocuments(
   const currentRequested = Array.isArray(existingData.provisionRequestedDocs) 
     ? [...existingData.provisionRequestedDocs] 
     : [];
+
+  if (sourceCollection === 'applications') {
+    const currentFields = existingData.fields && typeof existingData.fields === 'object' ? existingData.fields : {};
+    const currentDocuments = existingData.documents && typeof existingData.documents === 'object' ? existingData.documents : {};
+    const mergedDocuments = { ...currentDocuments, ...processedUploads };
+    const updatedRequestedNew = currentRequested.map(req => processedUploads[req.id]
+      ? { ...req, status: 'uploaded', fileUrl: processedUploads[req.id], uploadedAt: nowIso }
+      : req);
+    await setDoc(appRef, {
+      documents: mergedDocuments,
+      provisionRequestedDocs: updatedRequestedNew,
+      status: 'submitted',
+      studentProvisionReply: studentNote?.trim() || '',
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    if (existingData.applicantUid) {
+      await setDoc(doc(db, 'users', existingData.applicantUid), {
+        applicantStatus: 'verification_pending',
+        updatedAt: serverTimestamp(),
+      }, { merge: true });
+    }
+    return;
+  }
 
   const existingDynamic = existingData.dynamicDocuments || {};
   const mergedDynamic = { ...existingDynamic, ...processedUploads };
@@ -828,9 +853,10 @@ export async function scheduleOfficeVisit(
     contactPerson?: string;
     contactPhone?: string;
   },
-  adminName: string = 'Admissions Desk'
+  adminName: string = 'Admissions Desk',
+  sourceCollection: 'admission_applications' | 'applications' = 'admission_applications'
 ): Promise<void> {
-  const appRef = doc(db, 'admission_applications', applicationId);
+  const appRef = doc(db, sourceCollection, applicationId);
   const snap = await getDoc(appRef);
   if (!snap.exists()) {
     throw new Error('Application document not found.');
