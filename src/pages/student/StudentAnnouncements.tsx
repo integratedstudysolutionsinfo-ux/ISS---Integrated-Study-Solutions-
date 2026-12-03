@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { fetchAnnouncements, fetchStudentProfile, Announcement, StudentProfile } from '../../services/studentService';
 import { Bell, Calendar, Tag, Loader2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '../../firebase';
 
 export default function StudentAnnouncements() {
@@ -13,24 +13,23 @@ export default function StudentAnnouncements() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let cancelled = false;
     let unsubInvoices: (() => void) | undefined;
 
     async function load() {
       try {
         if (userData?.uid) {
           const p = await fetchStudentProfile(userData.uid);
+          if (cancelled) return;
           setProfile(p);
-          const targetStudentId = p?.studentId || 'st-1';
+          const targetStudentId = p?.studentId || userData.uid;
 
-          // Listener to check if balance is 0 to suppress exam block notices
-          unsubInvoices = onSnapshot(collection(db, 'invoices'), (snapshot) => {
-            const allInvoices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
-            const myInvoices = allInvoices.filter(i => 
-              i.studentId === targetStudentId || 
-              i.studentId === userData.uid || 
-              i.studentId === 'st-1' ||
-              (p?.rollNo && (i.studentRollNo === p.rollNo || i.rollNo === p.rollNo))
-            );
+          // Only listen to this student's invoices; never download the institution-wide collection.
+          unsubInvoices = onSnapshot(query(
+            collection(db, 'invoices'),
+            where('studentId', '==', targetStudentId)
+          ), (snapshot) => {
+            const myInvoices = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
             const activeUnpaid = myInvoices.filter(i => i.status !== 'PAID' && i.status !== 'WAIVED');
             const totalBal = activeUnpaid.reduce((acc, i) => acc + (Number(i.balance) || 0), 0);
             setCalculatedBalance(totalBal);
@@ -38,17 +37,18 @@ export default function StudentAnnouncements() {
         }
 
         const a = await fetchAnnouncements();
-        setAnnouncements(a);
+        if (!cancelled) setAnnouncements(a);
       } catch (err) {
-        console.error(err);
+        if (!cancelled) console.error(err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     load();
 
     return () => {
+      cancelled = true;
       if (unsubInvoices) unsubInvoices();
     };
   }, [userData]);
