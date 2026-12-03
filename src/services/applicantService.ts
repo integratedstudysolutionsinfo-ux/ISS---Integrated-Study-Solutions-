@@ -769,23 +769,31 @@ export async function submitProvisionDocuments(
 
   const nowIso = new Date().toISOString();
   if (sourceCollection === 'applications') {
-    const currentDocuments = existingData.documents && typeof existingData.documents === 'object' ? existingData.documents : {};
-    const mergedDocuments = { ...currentDocuments, ...processedUploads };
+    const currentUploads = existingData.provisionUploads && typeof existingData.provisionUploads === 'object'
+      ? existingData.provisionUploads : {};
+    const mergedUploads = { ...currentUploads, ...processedUploads };
     const updatedRequestedNew = currentRequested.map(req => processedUploads[req.id]
       ? { ...req, status: 'uploaded', fileUrl: processedUploads[req.id], uploadedAt: nowIso }
       : req);
+    // Keep the original student-submitted documents map unchanged. Additional
+    // admin-requested files live in a separate field so the original form schema
+    // and its document-key validation are never overwritten.
     await setDoc(appRef, {
-      documents: mergedDocuments,
+      provisionUploads: mergedUploads,
       provisionRequestedDocs: updatedRequestedNew,
       status: 'submitted',
       studentProvisionReply: studentNote?.trim() || '',
       updatedAt: serverTimestamp(),
     }, { merge: true });
     if (existingData.applicantUid) {
-      await setDoc(doc(db, 'users', existingData.applicantUid), {
-        applicantStatus: 'verification_pending',
-        updatedAt: serverTimestamp(),
-      }, { merge: true });
+      try {
+        await setDoc(doc(db, 'users', existingData.applicantUid), {
+          applicantStatus: 'verification_pending',
+          updatedAt: serverTimestamp(),
+        }, { merge: true });
+      } catch (profileError) {
+        console.warn('Applicant status profile sync failed; application reply was saved:', profileError);
+      }
     }
     return;
   }
