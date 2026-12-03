@@ -365,9 +365,9 @@ export default function AdminAdmissions() {
             setReviewApp(null);
             setCredentialApp(app);
           }}
-          onReject={handleReject}
+          onReject={(appId, reason) => handleReject(appId, reason, reviewApp?._sourceCollection || 'admission_applications')}
           onStatusUpdated={(updated) => {
-            setApplications(prev => prev.map(a => a.id === updated.id ? { ...a, ...updated } : a));
+            setApplications(prev => prev.map(a => a.id === updated.id && a._sourceCollection === updated._sourceCollection ? { ...a, ...updated } : a));
             setReviewApp(updated);
           }}
         />
