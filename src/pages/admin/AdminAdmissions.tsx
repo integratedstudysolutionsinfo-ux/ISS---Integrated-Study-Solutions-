@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { collection, onSnapshot, doc, updateDoc, getDoc, setDoc, query, orderBy, serverTimestamp } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { auth, db } from '../../firebase';
 import DataTable from '../../components/DataTable';
 import ReviewApplicationModal from '../../components/admin/ReviewApplicationModal';
 import CreateCredentialsModal from '../../components/admin/CreateCredentialsModal';
@@ -93,7 +93,17 @@ export default function AdminAdmissions() {
 
   const handleDownloadFullApplication = async (row: any) => {
     try {
-      await generateAdmissionApplicationPdf(row);
+      let pdfRow = { ...row };
+      if (row._sourceCollection === 'applications' && typeof row.photoBase64 === 'string' && row.photoBase64.startsWith('{')) {
+        const user = auth.currentUser;
+        if (!user) throw new Error('Administrator session required to retrieve the private candidate photograph.');
+        const token = await user.getIdToken();
+        const response = await fetch('/api/cloudinary/access', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ workspaceApplicationId: row.id, field: 'profilePhoto' }) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.url) throw new Error(result.error || 'Could not retrieve the candidate profile photograph securely.');
+        pdfRow.photoBase64 = String(result.url);
+      }
+      await generateAdmissionApplicationPdf(pdfRow);
       setToast({ type: 'success', text: 'Complete admission application PDF generated.' });
     } catch (err) {
       console.error('Error generating full application PDF:', err);
