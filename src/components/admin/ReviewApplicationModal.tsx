@@ -525,7 +525,7 @@ export default function ReviewApplicationModal({
                       onClick={() => setActiveViewerDoc({
                         title: 'Candidate Passport Photograph',
                         url: app.photoBase64,
-                        field: 'photoBase64',
+                        field: app._sourceCollection === 'applications' ? 'profilePhoto' : 'photoBase64',
                         date: app.submittedAtStr
                       })}
                       className="absolute inset-0 bg-black/40 text-white opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-1.5 text-xs font-bold cursor-pointer"
