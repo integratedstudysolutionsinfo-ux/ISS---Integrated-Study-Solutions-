@@ -587,7 +587,7 @@ export default function ManageScholarships() {
       )}
 
       {/* Delete Confirmation Modal */}
-      {photoViewer && <DocumentViewerModal isOpen={true} onClose={() => setPhotoViewer(null)} documentTitle="Candidate Profile Photograph" documentUrl={photoViewer.url} workspaceApplicationId={(applications.find(item=>item.id===photoViewer.id) as any)?._sourceCollection==='applications'?photoViewer.id:undefined} scholarshipRegistrationId={(applications.find(item=>item.id===photoViewer.id) as any)?._sourceCollection==='scholarship_applications'?photoViewer.id:undefined} documentField="profilePhoto" applicantName={photoViewer.name} applicantCnic={photoViewer.cnic}/>}
+      {photoViewer && <DocumentViewerModal isOpen={true} onClose={() => setPhotoViewer(null)} documentTitle="Candidate Profile Photograph" documentUrl={photoViewer.url} workspaceApplicationId={(applications.find(item=>item.id===photoViewer.id) as any)?._sourceCollection==='applications'?photoViewer.id:undefined} scholarshipApplicationId={(applications.find(item=>item.id===photoViewer.id) as any)?._sourceCollection==='applications'?photoViewer.id:undefined} scholarshipRegistrationId={(applications.find(item=>item.id===photoViewer.id) as any)?._sourceCollection==='scholarship_applications'?photoViewer.id:undefined} documentField="profilePhoto" applicantName={photoViewer.name} applicantCnic={photoViewer.cnic}/>}
       {deleteTarget && (
         <ConfirmDeleteModal
           isOpen={Boolean(deleteTarget)}
