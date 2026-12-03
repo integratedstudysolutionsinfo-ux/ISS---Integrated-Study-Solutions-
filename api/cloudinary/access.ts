@@ -67,25 +67,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const applicationId = typeof body.applicationId === 'string' ? body.applicationId.trim() : '';
     const workspaceApplicationId = typeof body.workspaceApplicationId === 'string' ? body.workspaceApplicationId.trim() : '';
     const scholarshipRegistrationId = typeof body.scholarshipRegistrationId === 'string' ? body.scholarshipRegistrationId.trim() : '';
+    const scholarshipApplicationId = typeof body.scholarshipApplicationId === 'string' ? body.scholarshipApplicationId.trim() : '';
     const field = typeof body.field === 'string' ? body.field : '';
 
     if (applicationId || workspaceApplicationId || scholarshipRegistrationId) {
       if ((applicationId && !/^[A-Za-z0-9_-]{1,150}$/.test(applicationId)) ||
           (workspaceApplicationId && !/^[A-Za-z0-9_-]{1,150}$/.test(workspaceApplicationId)) ||
           (scholarshipRegistrationId && !/^[A-Za-z0-9_-]{1,150}$/.test(scholarshipRegistrationId)) ||
-          (!STANDARD_FIELDS.has(field) && !/^[A-Za-z0-9_-]{1,100}$/.test(field))) {
+          (!STANDARD_FIELDS.has(field) && !/^[A-Za-z0-9_-]{1,100}$/.test(field)) || (scholarshipApplicationId && !/^[A-Za-z0-9_-]{1,150}$/.test(scholarshipApplicationId))) {
         return reply(res, 400, { error: 'Invalid document reference.' });
       }
-      const collectionName = scholarshipRegistrationId ? 'scholarship_registrations' : workspaceApplicationId ? 'applications' : 'admission_applications';
-      const recordId = scholarshipRegistrationId || workspaceApplicationId || applicationId;
+      const collectionName = scholarshipApplicationId ? 'scholarship_applications' : scholarshipRegistrationId ? 'scholarship_registrations' : workspaceApplicationId ? 'applications' : 'admission_applications';
+      const recordId = scholarshipApplicationId || scholarshipRegistrationId || workspaceApplicationId || applicationId;
       if (!/^[A-Za-z0-9_-]{1,150}$/.test(recordId)) return reply(res, 400, { error: 'Invalid document reference.' });
       const applicationSnap = await adminDb.collection(collectionName).doc(recordId).get();
       if (!applicationSnap.exists) return reply(res, 404, { error: 'Document not found.' });
       const application = applicationSnap.data() || {};
       const isApplicant = application.applicantUid === decoded.uid;
       if (!isAdmin && !isApplicant) return reply(res, 404, { error: 'Document not found.' });
-      const rawValue = workspaceApplicationId
-        ? (application.provisionUploads?.[field] ?? application.documents?.[field])
+      const rawValue = workspaceApplicationId || scholarshipApplicationId
+        ? (application.provisionUploads?.[field] ?? application.documents?.[field] ?? (scholarshipApplicationId && ['profilePhoto','applicantPhotoUrl','applicantPhotoBase64'].includes(field) ? application.applicantPhotoBase64 || application.applicantPhotoUrl : undefined))
         : scholarshipRegistrationId
           ? (field === 'photoBase64' || field === 'applicantPhotoUrl' ? application.applicantPhotoUrl : application[field])
           : (STANDARD_FIELDS.has(field) ? application[field] : application.dynamicDocuments?.[field]);
