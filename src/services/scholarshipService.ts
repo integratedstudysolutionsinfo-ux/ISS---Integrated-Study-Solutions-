@@ -41,7 +41,7 @@ export async function getScholarshipApplications(): Promise<ScholarshipApplicati
   try {
     const q = query(collection(db, COLLECTION_NAME), orderBy('createdAt', 'desc'));
     const snapshot = await getDocs(q);
-    const legacy = snapshot.docs.map(d => ({ id: d.id, ...d.data(), _sourceCollection: COLLECTION_NAME })) as ScholarshipApplication[];
+    const legacy = snapshot.docs.map(d => ({ id: d.id, ...d.data(), _sourceCollection: COLLECTION_NAME })) as unknown as ScholarshipApplication[];
     const workspaceSnapshot = await getDocs(query(collection(db, 'applications'), where('applicationKind', '==', 'scholarship')));
     const workspace = workspaceSnapshot.docs.filter(d => d.data().status !== 'draft').map(d => {
       const record: any = d.data();
