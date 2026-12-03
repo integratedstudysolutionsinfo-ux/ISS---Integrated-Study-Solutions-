@@ -43,7 +43,7 @@ export async function getScholarshipApplications(): Promise<ScholarshipApplicati
     const snapshot = await getDocs(q);
     const legacy = snapshot.docs.map(d => ({ id: d.id, ...d.data(), _sourceCollection: COLLECTION_NAME })) as ScholarshipApplication[];
     const workspaceSnapshot = await getDocs(query(collection(db, 'applications'), where('applicationKind', '==', 'scholarship')));
-    const workspace = workspaceSnapshot.docs.map(d => {
+    const workspace = workspaceSnapshot.docs.filter(d => d.data().status !== 'draft').map(d => {
       const record: any = d.data();
       const fields = record.fields || {};
       const documents = record.documents || {};
@@ -65,6 +65,7 @@ export async function getScholarshipApplications(): Promise<ScholarshipApplicati
         obtainedMarks: Number(firstAcademic.obtainedMarks) || 0,
         totalMarks: Number(firstAcademic.totalMarks) || 0,
         percentage: firstAcademic.totalMarks && Number(firstAcademic.totalMarks) > 0 ? Number(((Number(firstAcademic.obtainedMarks) / Number(firstAcademic.totalMarks)) * 100).toFixed(1)) : 0,
+        _workspaceAcademicHistory: academic,
         programAppliedFor: record.title || 'Scholarship Application',
         scholarshipType: fields.scholarshipCategory || 'Need-Based',
         reason: fields.statementOfPurpose || '',
