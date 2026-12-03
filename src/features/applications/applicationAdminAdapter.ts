@@ -101,7 +101,7 @@ export function mapNewApplicationForAdmin(record: any): any {
     socialMediaAccounts: String(value('socialMediaAccounts')),
     englishProficiency: String(value('englishProficiency')),
     academicRecords,
-    photoBase64: documentMap.applicantPhoto || documentMap.passportPhoto || documentMap.photo || '',
+    photoBase64: documentMap.profilePhoto || documentMap.applicantPhoto || documentMap.passportPhoto || documentMap.photo || '',
     dynamicDocuments: documentMap,
     _submittedAt: record?.submittedAt || record?.createdAt || record?.updatedAt,
     status,
