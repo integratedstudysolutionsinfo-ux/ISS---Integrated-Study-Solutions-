@@ -55,6 +55,7 @@ export default function StudentDashboard() {
   const [admitCardError, setAdmitCardError] = useState('');
 
   useEffect(() => {
+    let cancelled = false;
     let unsubscribeInvoices: (() => void) | undefined;
     let unsubscribeElig: (() => void) | undefined;
     let unsubscribeAdmissions: (() => void) | undefined;
@@ -64,18 +65,23 @@ export default function StudentDashboard() {
       if (!userData) return;
       try {
         const p = await fetchStudentProfile(userData.uid);
+        if (cancelled) return;
         setProfile(p);
         try {
           const cards = await fetchStudentPortalAdmitCards(p?.studentId || userData.uid);
+          if (cancelled) return;
           setInstitutionalCards(cards);
           setAdmitCardError('');
         } catch (cardError) {
+          if (cancelled) return;
           console.error('Student admit-card retrieval failed:', cardError);
           setInstitutionalCards([]);
           setAdmitCardError('Your admit cards could not be loaded. Please refresh or contact the academy office.');
         }
         const ownerUid = userData.uid;
         const targetStudentId = p?.studentId || userData.uid;
+
+        if (cancelled) return;
 
         // Live attendance summary: admin changes appear on the dashboard immediately.
         if (p) {
@@ -95,6 +101,7 @@ export default function StudentDashboard() {
           fetchAnnouncements(),
           fetchStudentSubmissions(targetStudentId)
         ]);
+        if (cancelled) return;
         setCourses(c);
         setTests(t);
         setAnnouncements(a);
@@ -142,15 +149,16 @@ export default function StudentDashboard() {
         });
 
       } catch (err) {
-        console.error('Error loading student dashboard data:', err);
+        if (!cancelled) console.error('Error loading student dashboard data:', err);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     }
 
     loadData();
 
     return () => {
+      cancelled = true;
       if (unsubscribeInvoices) unsubscribeInvoices();
       if (unsubscribeElig) unsubscribeElig();
       if (unsubscribeAdmissions) unsubscribeAdmissions();
