@@ -14,7 +14,7 @@ import FaqSection from '../components/FaqSection';
 import LoadingSpinner from '../components/common/LoadingSpinner';
 import EmptyState from '../components/common/EmptyState';
 import StudentOfMonthCard from '../components/StudentOfMonthCard';
-import { DEFAULT_ACADEMY_SETTINGS } from '../services/db';
+import { DEFAULT_ACADEMY_SETTINGS, normalizeAcademySettings } from '../services/db';
 import { 
   GraduationCap, Award, Users, BookOpen, CheckCircle, 
   ArrowRight, Sparkles, Phone, MapPin, ShieldCheck, Zap, Download
@@ -174,7 +174,7 @@ export default function Home() {
       doc(db, 'settings', 'main'), 
       (snap) => {
         if (snap.exists()) {
-          setSettings({ ...DEFAULT_ACADEMY_SETTINGS, ...(snap.data() as AcademySettings) });
+          setSettings(normalizeAcademySettings(snap.data() as AcademySettings));
         }
       },
       (err) => {
