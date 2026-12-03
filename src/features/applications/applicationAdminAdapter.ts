@@ -108,7 +108,9 @@ export function mapNewApplicationForAdmin(record: any): any {
     status,
     submittedAtStr: (record?.submittedAt?.toDate?.() || record?.createdAt?.toDate?.() || record?.updatedAt?.toDate?.())?.toLocaleDateString?.() || 'Recent',
     provisionRemarks: record?.provisionRemarks || record?.adminRemarks || '',
-    provisionRequestedDocs: Array.isArray(record?.provisionRequestedDocs) ? record.provisionRequestedDocs : [],
+    provisionRequestedDocs: Array.isArray(record?.provisionRequestedDocs) ? record.provisionRequestedDocs.map((item: any) =>
+      provisionUploads[item.id] ? { ...item, status: 'uploaded', fileUrl: documentMap[item.id] || provisionUploads[item.id] } : item
+    ) : [],
     officeVisitDetails: record?.officeVisitDetails || null,
     officeVisitDate: record?.officeVisitDetails?.scheduledDate || '',
     rollNo: record?.rollNo || '',
