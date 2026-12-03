@@ -8,7 +8,8 @@ import {
   updateDoc, 
   query, 
   where, 
-  orderBy, 
+  orderBy,
+  documentId, 
   serverTimestamp 
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
@@ -273,8 +274,18 @@ export async function generateAdmitCardsForExam(
   }
 
   try {
-    const existingSnap = await getDocs(query(collection(db, 'institutional_admit_cards'), where('examId', '==', examId)));
-    existingSnap.docs.forEach(d => existingCardsById.set(d.id, d.data()));
+    const expectedCardIds = uniqueStudentIds.map(studentId =>
+      `${examId}_${studentId.replace(/[^a-zA-Z0-9]/g, '_')}`
+    );
+    for (let i = 0; i < expectedCardIds.length; i += 30) {
+      const ids = expectedCardIds.slice(i, i + 30);
+      if (!ids.length) continue;
+      const existingSnap = await getDocs(query(
+        collection(db, 'institutional_admit_cards'),
+        where(documentId(), 'in', ids)
+      ));
+      existingSnap.docs.forEach(d => existingCardsById.set(d.id, d.data()));
+    }
   } catch (error) {
     console.error('Existing admit-card lookup failed; aborting to preserve existing roll numbers and waivers:', error);
     throw new Error('Existing admit cards could not be verified. No admit cards were changed. Please retry when database access is restored.');
