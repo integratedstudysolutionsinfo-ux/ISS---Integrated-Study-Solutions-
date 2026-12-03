@@ -222,19 +222,9 @@ export default function ManageScholarships() {
                     {/* Applicant */}
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 border border-slate-200 shrink-0">
-                          {(app as any).applicantPhotoBase64 ? (
-                            <img
-                              src={app.applicantPhotoBase64}
-                              alt={app.applicantName}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center font-bold font-serif text-slate-700">
-                              {app.applicantName.charAt(0)}
-                            </div>
-                          )}
-                        </div>
+                        <button type="button" onClick={() => (app as any).applicantPhotoBase64 && setPhotoViewer({url:(app as any).applicantPhotoBase64,id:app.id!,name:app.applicantName,cnic:app.cnic})} className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 border border-slate-200 shrink-0" title="View candidate photograph">
+                          {(app as any).applicantPhotoBase64 && !(app as any).applicantPhotoBase64.startsWith('{') ? <img src={(app as any).applicantPhotoBase64} alt={app.applicantName} className="w-full h-full object-cover"/> : <div className="w-full h-full flex items-center justify-center font-bold font-serif text-slate-700">{(app.applicantName || 'A').charAt(0)}</div>}
+                        </button>
                         <div>
                           <div className="font-bold text-slate-900">{app.applicantName}</div>
                           <div className="text-[11px] text-slate-400">S/D/O {app.fatherName}</div>
@@ -318,6 +308,12 @@ export default function ManageScholarships() {
             </div>
 
             {/* Applicant Profile Card */}
+            <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <button type="button" onClick={() => (selectedApp as any).applicantPhotoBase64 && setPhotoViewer({url:(selectedApp as any).applicantPhotoBase64,id:selectedApp.id!,name:selectedApp.applicantName,cnic:selectedApp.cnic})} className="h-24 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white" title="View, download or print candidate photograph">
+                {(selectedApp as any).applicantPhotoBase64 && !(selectedApp as any).applicantPhotoBase64.startsWith('{') ? <img src={(selectedApp as any).applicantPhotoBase64} alt={selectedApp.applicantName} className="h-full w-full object-cover"/> : <span className="flex h-full items-center justify-center text-xs text-slate-500">Photo</span>}
+              </button>
+              <div><p className="text-sm font-bold text-slate-900">{selectedApp.applicantName}</p><p className="mt-1 text-[11px] text-slate-500">Candidate profile photograph · Select photo to view, download or print</p></div>
+            </div>
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
               <div>
                 <span className="text-slate-400 block font-medium">Father / Guardian:</span>
