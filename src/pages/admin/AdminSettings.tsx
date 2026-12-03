@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adminFetchSettings, adminSaveSettings } from '../../services/adminService';
+import { normalizeAcademySettings } from '../../services/db';
 import { 
   Settings as SettingsIcon, 
   Save, 
@@ -22,7 +23,7 @@ import {
 export default function AdminSettings() {
   const [name, setName] = useState('INTEGRATED STUDY SOLUTIONS (ISS)');
   const [tagline, setTagline] = useState('Integrated Study Solutions — Fides, Veritas, Ingenium');
-  const [phone, setPhone] = useState('+92 300 5491203');
+  const [phone, setPhone] = useState('+92 300 5020980');
   const [email, setEmail] = useState('integratedstudysolutionsinfo@gmail.com');
   const [address, setAddress] = useState('ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda');
   const [logoUrl, setLogoUrl] = useState('/isslogo.jpg');
@@ -38,7 +39,7 @@ export default function AdminSettings() {
   // Social handles
   const [facebook, setFacebook] = useState('https://facebook.com/IntegratedStudySolutions');
   const [instagram, setInstagram] = useState('https://instagram.com/iss_academy');
-  const [whatsapp, setWhatsapp] = useState('+92 300 5491203');
+  const [whatsapp, setWhatsapp] = useState('+92 300 5020980');
 
   // Dynamic About Us Page Content (Mission/Vision/Intro)
   const [aboutIntro, setAboutIntro] = useState('');
@@ -73,7 +74,8 @@ export default function AdminSettings() {
         const data = await adminFetchSettings();
         setName(data.name || 'INTEGRATED STUDY SOLUTIONS (ISS)');
         setTagline(data.tagline || 'Integrated Study Solutions — Fides, Veritas, Ingenium');
-        setPhone(data.phone || '+92 300 5491203');
+        const normalizedSettings = normalizeAcademySettings(data);
+        setPhone(normalizedSettings.phone);
         setEmail(data.email || 'integratedstudysolutionsinfo@gmail.com');
         const cleanLogoUrl = (!data.logoUrl || data.logoUrl.includes('AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE')) ? '/isslogo.jpg' : data.logoUrl;
         setLogoUrl(cleanLogoUrl);
@@ -88,7 +90,7 @@ export default function AdminSettings() {
 
         setFacebook(data.facebook || 'https://facebook.com/IntegratedStudySolutions');
         setInstagram(data.instagram || 'https://instagram.com/iss_academy');
-        setWhatsapp(data.whatsapp || '+92 300 5491203');
+        setWhatsapp(normalizedSettings.whatsapp);
 
         // About Us Page Content
         setAboutIntro(data.aboutIntro || '');
