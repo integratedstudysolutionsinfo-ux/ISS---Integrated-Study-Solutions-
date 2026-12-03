@@ -299,7 +299,7 @@ export async function generateAdmitCardsForExam(
     let paidAmount = 0;
     studentInvoices.forEach(data => { totalFee += Number(data.totalAmount || data.amount || 0); });
     studentPayments.forEach(data => { paidAmount += Number(data.amountPaid || data.amount || 0); });
-    if (studentInvoices.length === 0) totalFee = 45000;
+    if (totalFee <= 0) totalFee = 45000;
     const feeBalance = Math.max(0, totalFee - paidAmount);
 
     const isAttEligible = attPercentage >= exam.minAttendanceThreshold;
