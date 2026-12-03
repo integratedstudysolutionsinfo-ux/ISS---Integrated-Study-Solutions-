@@ -7,7 +7,8 @@ import {
   orderBy, 
   Timestamp,
   doc,
-  getDoc
+  getDoc,
+  documentId
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
 
@@ -145,9 +146,26 @@ export async function fetchStudentProfile(userId: string): Promise<StudentProfil
 
 export async function fetchStudentCourses(courseIds: string[] = []): Promise<Course[]> {
   try {
-    const snap = await getDocs(collection(db, 'programs'));
-    if (!snap.empty) {
-      const progs = snap.docs.map(d => {
+    let programDocs: any[] = [];
+
+    // If the student has assigned program IDs, fetch only those documents.
+    // Keep the previous all-program fallback when no IDs match legacy data.
+    const uniqueIds = [...new Set(courseIds.filter(Boolean))];
+    if (uniqueIds.length > 0) {
+      for (let i = 0; i < uniqueIds.length; i += 30) {
+        const ids = uniqueIds.slice(i, i + 30);
+        const snap = await getDocs(query(collection(db, 'programs'), where(documentId(), 'in', ids)));
+        programDocs.push(...snap.docs);
+      }
+    }
+
+    if (programDocs.length === 0) {
+      const snap = await getDocs(collection(db, 'programs'));
+      programDocs = snap.docs;
+    }
+
+    if (programDocs.length > 0) {
+      return programDocs.map(d => {
         const data = d.data();
         return {
           id: d.id,
@@ -159,12 +177,6 @@ export async function fetchStudentCourses(courseIds: string[] = []): Promise<Cou
           fee: data.totalFee || 0
         } as Course;
       });
-
-      if (courseIds.length > 0) {
-        const filtered = progs.filter(c => courseIds.includes(c.id));
-        return filtered.length > 0 ? filtered : progs;
-      }
-      return progs;
     }
 
     const legacySnap = await getDocs(collection(db, 'courses'));
