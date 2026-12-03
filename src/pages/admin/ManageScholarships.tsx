@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { auth } from '../../firebase';
 import { 
   HeartHandshake, 
   Search, 
@@ -39,6 +40,7 @@ export default function ManageScholarships() {
   // Review Modal State
   const [selectedApp, setSelectedApp] = useState<ScholarshipApplication | null>(null);
   const [photoViewer, setPhotoViewer] = useState<{url:string;id:string;name:string;cnic:string}|null>(null);
+  const [resolvedPhotos, setResolvedPhotos] = useState<Record<string,string>>({});
   const [reviewerNotes, setReviewerNotes] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -63,6 +65,27 @@ export default function ManageScholarships() {
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    const privatePhotos = applications.filter((app:any) => typeof app.applicantPhotoBase64 === 'string' && app.applicantPhotoBase64.startsWith('{'));
+    if (!privatePhotos.length) return () => { active = false; };
+    const user = auth.currentUser;
+    if (!user) return () => { active = false; };
+    (async () => {
+      const token = await user.getIdToken();
+      const resolved: Record<string,string> = {};
+      await Promise.all(privatePhotos.map(async (app:any) => {
+        try {
+          const response = await fetch('/api/cloudinary/access', { method:'POST', headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'}, body:JSON.stringify(app._sourceCollection === 'applications' ? {scholarshipApplicationId:app.id,field:'profilePhoto'} : {scholarshipApplicationId:app.id,field:'profilePhoto'}) });
+          const result = await response.json().catch(() => ({}));
+          if (response.ok && result.url) resolved[app.id] = String(result.url);
+        } catch (error) { console.warn('Scholarship profile photo preview failed:', error); }
+      }));
+      if (active) setResolvedPhotos(prev => ({...prev,...resolved}));
+    })();
+    return () => { active = false; };
+  }, [applications]);
 
   const openReviewModal = (app: ScholarshipApplication) => {
     setSelectedApp(app);
@@ -223,7 +246,7 @@ export default function ManageScholarships() {
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-3">
                         <button type="button" onClick={() => (app as any).applicantPhotoBase64 && setPhotoViewer({url:(app as any).applicantPhotoBase64,id:app.id!,name:app.applicantName,cnic:app.cnic})} className="w-10 h-10 rounded-full overflow-hidden bg-slate-100 border border-slate-200 shrink-0" title="View candidate photograph">
-                          {(app as any).applicantPhotoBase64 && !(app as any).applicantPhotoBase64.startsWith('{') ? <img src={(app as any).applicantPhotoBase64} alt={app.applicantName} className="w-full h-full object-cover"/> : <div className="w-full h-full flex items-center justify-center font-bold font-serif text-slate-700">{(app.applicantName || 'A').charAt(0)}</div>}
+                          {resolvedPhotos[app.id!] || ((app as any).applicantPhotoBase64 && !(app as any).applicantPhotoBase64.startsWith('{') ? (app as any).applicantPhotoBase64 : '') ? <img src={resolvedPhotos[app.id!] || (app as any).applicantPhotoBase64} alt={app.applicantName} className="w-full h-full object-cover"/> : <div className="w-full h-full flex items-center justify-center font-bold font-serif text-slate-700">{(app.applicantName || 'A').charAt(0)}</div>}
                         </button>
                         <div>
                           <div className="font-bold text-slate-900">{app.applicantName}</div>
@@ -310,7 +333,7 @@ export default function ManageScholarships() {
             {/* Applicant Profile Card */}
             <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
               <button type="button" onClick={() => (selectedApp as any).applicantPhotoBase64 && setPhotoViewer({url:(selectedApp as any).applicantPhotoBase64,id:selectedApp.id!,name:selectedApp.applicantName,cnic:selectedApp.cnic})} className="h-24 w-20 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-white" title="View, download or print candidate photograph">
-                {(selectedApp as any).applicantPhotoBase64 && !(selectedApp as any).applicantPhotoBase64.startsWith('{') ? <img src={(selectedApp as any).applicantPhotoBase64} alt={selectedApp.applicantName} className="h-full w-full object-cover"/> : <span className="flex h-full items-center justify-center text-xs text-slate-500">Photo</span>}
+                {resolvedPhotos[selectedApp.id!] || ((selectedApp as any).applicantPhotoBase64 && !(selectedApp as any).applicantPhotoBase64.startsWith('{') ? (selectedApp as any).applicantPhotoBase64 : '') ? <img src={resolvedPhotos[selectedApp.id!] || (selectedApp as any).applicantPhotoBase64} alt={selectedApp.applicantName} className="h-full w-full object-cover"/> : <span className="flex h-full items-center justify-center text-xs text-slate-500">Photo unavailable</span>}
               </button>
               <div><p className="text-sm font-bold text-slate-900">{selectedApp.applicantName}</p><p className="mt-1 text-[11px] text-slate-500">Candidate profile photograph · Select photo to view, download or print</p></div>
             </div>
