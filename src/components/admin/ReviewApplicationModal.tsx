@@ -420,7 +420,7 @@ export default function ReviewApplicationModal({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              <button
+              {!app._newFormFields && <button
                 type="button"
                 onClick={() => setIsEditModalOpen(true)}
                 className="px-3.5 py-2 bg-blue-950 hover:bg-blue-900 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
@@ -428,7 +428,7 @@ export default function ReviewApplicationModal({
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>Edit Application Form</span>
-              </button>
+              </button>}
               <button 
                 onClick={onClose} 
                 className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 font-bold cursor-pointer transition"
@@ -1215,7 +1215,7 @@ export default function ReviewApplicationModal({
       )}
 
       {/* Admin Form Editor Modal */}
-      {isEditModalOpen && (
+      {isEditModalOpen && !app._newFormFields && (
         <EditAdmissionApplicationModal
           isOpen={isEditModalOpen}
           onClose={() => setIsEditModalOpen(false)}
