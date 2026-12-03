@@ -12,8 +12,8 @@ import {
   serverTimestamp 
 } from 'firebase/firestore';
 import { db, auth } from '../firebase';
-import { calculateStudentAttendanceStats } from './attendanceService';
-import { fetchStudentFees, StudentProfile } from './studentService';
+import { calculateAttendanceStatsFromRecords, AttendanceRecord } from './attendanceService';
+import { StudentProfile } from './studentService';
 
 export interface ExamSubjectSchedule {
   id: string;
@@ -226,38 +226,78 @@ export async function generateAdmitCardsForExam(
   let lockedFeeCount = 0;
   let lockedAttendanceCount = 0;
 
+  // Resolve IDs once and fetch records in bounded batches instead of per student.
+  const uniqueStudentIds = [...new Set(filteredStudents.map((student, index) =>
+    student.studentId || student.rollNo || student.id || `STU-${currentSeq + index}`
+  ))];
+  const attendanceByStudent = new Map<string, AttendanceRecord[]>();
+  const invoicesByStudent = new Map<string, any[]>();
+  const paymentsByStudent = new Map<string, any[]>();
+  const existingCardsById = new Map<string, any>();
+
+  for (let i = 0; i < uniqueStudentIds.length; i += 30) {
+    const ids = uniqueStudentIds.slice(i, i + 30);
+    try {
+      const snap = await getDocs(query(collection(db, 'attendance_records'), where('studentId', 'in', ids)));
+      snap.docs.forEach(d => {
+        const record = { id: d.id, ...d.data() } as AttendanceRecord;
+        const list = attendanceByStudent.get(record.studentId) || [];
+        list.push(record);
+        attendanceByStudent.set(record.studentId, list);
+      });
+    } catch (error) {
+      console.warn('Batched attendance lookup failed; using no-record defaults for this batch:', error);
+    }
+    try {
+      const [invoiceSnap, paymentSnap] = await Promise.all([
+        getDocs(query(collection(db, 'invoices'), where('studentId', 'in', ids))),
+        getDocs(query(collection(db, 'payments'), where('studentId', 'in', ids)))
+      ]);
+      invoiceSnap.docs.forEach(d => {
+        const data = d.data();
+        const list = invoicesByStudent.get(String(data.studentId)) || [];
+        list.push(data);
+        invoicesByStudent.set(String(data.studentId), list);
+      });
+      paymentSnap.docs.forEach(d => {
+        const data = d.data();
+        const list = paymentsByStudent.get(String(data.studentId)) || [];
+        list.push(data);
+        paymentsByStudent.set(String(data.studentId), list);
+      });
+    } catch (error) {
+      console.warn('Batched fee lookup failed; fee values will use safe defaults for this batch:', error);
+    }
+  }
+
+  try {
+    const existingSnap = await getDocs(query(collection(db, 'institutional_admit_cards'), where('examId', '==', examId)));
+    existingSnap.docs.forEach(d => existingCardsById.set(d.id, d.data()));
+  } catch (error) {
+    console.warn('Existing admit-card batch lookup failed:', error);
+  }
+
   for (const student of filteredStudents) {
     const sId = student.studentId || student.rollNo || student.id || `STU-${currentSeq}`;
-    
-    // 2. Fetch Live Attendance Stats
+
     let attPercentage = 85;
     let presentSessions = 17;
     let totalSessions = 20;
-    try {
-      const attStats = await calculateStudentAttendanceStats(sId);
-      if (attStats && attStats.totalDays > 0) {
-        attPercentage = attStats.percentage;
-        presentSessions = attStats.presentDays;
-        totalSessions = attStats.totalDays;
-      }
-    } catch (e) {
-      console.warn(`Attendance calc notice for ${sId}:`, e);
+    const attStats = calculateAttendanceStatsFromRecords(attendanceByStudent.get(sId) || []);
+    if (attStats.totalDays > 0) {
+      attPercentage = attStats.percentage;
+      presentSessions = attStats.presentDays;
+      totalSessions = attStats.totalDays;
     }
 
-    // 3. Fetch Live Fee Balance
-    let totalFee = 45000;
-    let paidAmount = 45000;
-    let feeBalance = 0;
-    try {
-      const feeRec = await fetchStudentFees(sId);
-      if (feeRec) {
-        totalFee = feeRec.totalFee;
-        paidAmount = feeRec.paidAmount;
-        feeBalance = feeRec.balance;
-      }
-    } catch (e) {
-      console.warn(`Fee fetch notice for ${sId}:`, e);
-    }
+    const studentInvoices = invoicesByStudent.get(sId) || [];
+    const studentPayments = paymentsByStudent.get(sId) || [];
+    let totalFee = 0;
+    let paidAmount = 0;
+    studentInvoices.forEach(data => { totalFee += Number(data.totalAmount || data.amount || 0); });
+    studentPayments.forEach(data => { paidAmount += Number(data.amountPaid || data.amount || 0); });
+    if (studentInvoices.length === 0) totalFee = 45000;
+    const feeBalance = Math.max(0, totalFee - paidAmount);
 
     const isAttEligible = attPercentage >= exam.minAttendanceThreshold;
     const isFeeCleared = exam.requireFeeClearance ? feeBalance <= 0 : true;
@@ -277,13 +317,7 @@ export async function generateAdmitCardsForExam(
     // Existing admit card check to retain custom rollNo or waivers
     const admitCardDocId = `${examId}_${sId.replace(/[^a-zA-Z0-9]/g, '_')}`;
     const cardRef = doc(db, 'institutional_admit_cards', admitCardDocId);
-    let existingData: any = {};
-    try {
-      const exSnap = await getDoc(cardRef);
-      if (exSnap.exists()) {
-        existingData = exSnap.data();
-      }
-    } catch {}
+    const existingData: any = existingCardsById.get(admitCardDocId) || {};
 
     const assignedRollNo = existingData.rollNo || `${rollPrefix}${String(currentSeq).padStart(3, '0')}`;
     const finalEligibility = existingData.eligibilityStatus === 'ADMIN_WAIVED' ? 'ADMIN_WAIVED' : eligibilityStatus;
