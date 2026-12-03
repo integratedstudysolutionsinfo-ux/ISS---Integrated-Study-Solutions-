@@ -537,7 +537,7 @@ service cloud.firestore {
             validOptionalApplicationAsset(data, 'profilePhoto')) ||
           (applicationKind == 'english_language' &&
             validOptionalApplicationAsset(data, 'identityScan') &&
-            validOptionalApplicationAsset(data, 'profilePhotos')) ||
+            validOptionalApplicationAsset(data, 'profilePhoto')) ||
           (applicationKind == 'scholarship' &&
             validOptionalApplicationAsset(data, 'applicantIdentity') &&
             validOptionalApplicationAsset(data, 'guardianCnic') &&
@@ -568,7 +568,7 @@ service cloud.firestore {
                 'candidateIdentity', 'guardianCnic', 'hsscMarks', 'domicile', 'profilePhoto'
               ])) ||
             (data.applicationKind == 'english_language' &&
-              data.documents.keys().hasAll(['identityScan', 'profilePhotos'])) ||
+              data.documents.keys().hasAll(['identityScan', 'profilePhoto'])) ||
             (data.applicationKind == 'scholarship' &&
               data.documents.keys().hasAll([
                 'applicantIdentity', 'guardianCnic', 'academicResults', 'profilePhoto', 'feeReceipt', 'signedUndertaking'
