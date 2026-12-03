@@ -1205,7 +1205,8 @@ export default function ReviewApplicationModal({
           onClose={() => setActiveViewerDoc(null)}
           documentTitle={activeViewerDoc.title}
           documentUrl={activeViewerDoc.url}
-          applicationId={app.id}
+          applicationId={app._sourceCollection === 'applications' ? undefined : app.id}
+          workspaceApplicationId={app._sourceCollection === 'applications' ? app.id : undefined}
           documentField={activeViewerDoc.field}
           applicantName={app.fullName}
           applicantCnic={app.cnic}
