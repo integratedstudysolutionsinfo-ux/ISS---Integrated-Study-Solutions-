@@ -59,6 +59,23 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+/** Preserve the real Firestore failure instead of misreporting it as a missing role. */
+function rethrowFirestoreAccessFailure(error: any): void {
+  const code = String(error?.code || '');
+  if ([
+    'resource-exhausted',
+    'unavailable',
+    'deadline-exceeded',
+    'aborted',
+    'permission-denied',
+    'failed-precondition'
+  ].includes(code)) {
+    throw new Error(
+      `Account verification could not read Firestore (${code}). Your account role has not been changed. Please retry when database access is restored or contact ISS support if this continues.`
+    );
+  }
+}
+
 /**
  * Robust User Role Resolver with Auto-Healing and Multi-Collection Lookup
  */
@@ -109,6 +126,8 @@ async function resolveAndHealUserRole(
       }
     }
   } catch (err) {
+    rethrowFirestoreAccessFailure(err);
+    if (err instanceof Error && err.message.includes('account is suspended')) throw err;
     console.warn("Direct users/{uid} fetch warning:", err);
   }
 
@@ -174,6 +193,7 @@ async function resolveAndHealUserRole(
       }
     }
   } catch (err) {
+    rethrowFirestoreAccessFailure(err);
     console.warn("Students collection lookup warning:", err);
   }
 
@@ -211,6 +231,7 @@ async function resolveAndHealUserRole(
       }
     }
   } catch (err) {
+    rethrowFirestoreAccessFailure(err);
     console.warn("Teachers collection lookup warning:", err);
   }
 
