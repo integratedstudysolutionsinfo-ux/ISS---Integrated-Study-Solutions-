@@ -79,6 +79,7 @@ export default function ApplicantDashboard() {
   const [newFormAdmissions, setNewFormAdmissions] = useState<AdmissionApplication[]>([]);
   const [scholarships, setScholarships] = useState<ScholarshipRegistration[]>([]);
   const [scholarshipTests, setScholarshipTests] = useState<CbtTest[]>([]);
+  const [programs, setPrograms] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [newApplications, setNewApplications] = useState<ApplicantApplicationRecord[]>([]);
   const [selectedApplicationKind, setSelectedApplicationKind] = useState<ApplicationKind | null>(null);
@@ -186,6 +187,44 @@ export default function ApplicantDashboard() {
       setNewFormAdmissions(mapped);
     }, (error) => console.error('Application catalogue subscription failed:', error));
   }, [applicantUid]);
+
+  // Keep the program data available to the existing admission-form modal.
+  // Only the student-facing catalog cards and catalog tab have been removed.
+  useEffect(() => {
+    let unsubCourses = () => {};
+    const unsubPrograms = onSnapshot(
+      collection(db, 'programs'),
+      (snap) => {
+        if (!snap.empty) {
+          const list = snap.docs.map(d => ({
+            id: d.id,
+            title: d.data().title || d.id,
+            name: d.data().title || d.id,
+            slug: d.data().slug || d.id,
+            category: d.data().categoryName || 'Academic Coaching',
+            duration: d.data().duration || 'Full Session',
+            fee: d.data().totalFee || 0,
+            paymentFrequency: d.data().paymentFrequency || 'total-course',
+            description: d.data().description || 'Comprehensive academic coaching and test preparation cohort.'
+          } as Course));
+          setPrograms(list);
+        } else {
+          unsubCourses = onSnapshot(
+            collection(db, 'courses'),
+            (cSnap) => {
+              const cList = cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
+              setPrograms(cList);
+            }
+          );
+        }
+      }
+    );
+
+    return () => {
+      unsubPrograms();
+      unsubCourses();
+    };
+  }, []);
 
   // Load public scholarship tests independently of the removed academic-program catalog.
   useEffect(() => {
