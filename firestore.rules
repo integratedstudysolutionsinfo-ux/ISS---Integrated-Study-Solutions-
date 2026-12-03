@@ -638,7 +638,8 @@ service cloud.firestore {
            'title', 'fields', 'documents', 'status', 'updatedAt', 'submittedAt',
            'provisionUploads', 'studentProvisionReply'
          ]) &&
-         request.resource.data.status in ['draft', 'submitted', 'provision'] &&
+         ((resource.data.status == 'draft' && request.resource.data.status in ['draft', 'submitted']) ||
+          (resource.data.status == 'provision' && request.resource.data.status == 'provision')) &&
          request.resource.data.fields is map &&
          request.resource.data.fields.size() <= 100 &&
          request.resource.data.documents is map &&
