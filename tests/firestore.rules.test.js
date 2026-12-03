@@ -782,3 +782,43 @@ test('Cadet College draft can be submitted with the exact Cloudinary upload-serv
     updatedAt: new Date()
   }));
 });
+
+test('applicants can upload only requested provision documents without changing the decision or original form', async () => {
+  await testEnv.withSecurityRulesDisabled(async context => {
+    await setDoc(doc(context.firestore(), 'applications/provision-a'), {
+      applicantUid: 'applicant-a',
+      applicationKind: 'cadet_college',
+      title: 'Cadet College Admission Test',
+      fields: { fullName: 'Applicant A', desiredEntryLevel: 'Class 8' },
+      documents: {},
+      status: 'provision',
+      provisionRequestedDocs: [{ id: 'additionalResult', label: 'Additional result', status: 'pending' }]
+    });
+  });
+
+  const db = testEnv.authenticatedContext('applicant-a').firestore();
+  const ref = doc(db, 'applications/provision-a');
+  const privateAsset = JSON.stringify({
+    provider: 'cloudinary',
+    publicId: 'iss/private/applicant-a/admission/additional-result',
+    resourceType: 'raw',
+    format: 'pdf',
+    version: 123,
+    bytes: 12000,
+    originalName: 'additional-result.pdf',
+    ownerUid: 'applicant-a',
+    category: 'admission',
+    deliveryType: 'authenticated'
+  });
+
+  await assertSucceeds(updateDoc(ref, {
+    provisionUploads: { additionalResult: privateAsset },
+    studentProvisionReply: 'I have attached the requested result.',
+    updatedAt: new Date()
+  }));
+  await assertFails(updateDoc(ref, { status: 'approved' }));
+  await assertFails(updateDoc(ref, { status: 'submitted' }));
+  await assertFails(updateDoc(ref, { fields: { fullName: 'Changed name' } }));
+  await assertFails(updateDoc(ref, { provisionRequestedDocs: [] }));
+  await assertFails(updateDoc(ref, { provisionUploads: { foreign: privateAsset } }));
+});
