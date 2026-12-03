@@ -491,20 +491,25 @@ export default function ApplicantDashboard() {
     setCompressingProvisionSlot(slotTitle);
 
     try {
-      const options = {
-        maxSizeMB: 0.18,
-        maxWidthOrHeight: 900,
-        useWebWorker: true,
-      };
-
-      const compressedFile = await imageCompression(file, options);
+      // Compress photographs only. Preserve PDF bytes and MIME type unchanged.
+      const uploadFile = file.type.startsWith('image/')
+        ? await imageCompression(file, { maxSizeMB: 0.18, maxWidthOrHeight: 1600, useWebWorker: false })
+        : file;
       const reader = new FileReader();
-      reader.onloadend = () => {
-        const base64 = reader.result as string;
-        setStagedProvisionDocs(prev => ({ ...prev, [slotId]: base64 }));
+      reader.onload = () => {
+        const base64 = String(reader.result || '');
+        if (!base64) {
+          setProvisionErrorMsg(`Could not read ${slotTitle}. Please choose the file again.`);
+        } else {
+          setStagedProvisionDocs(prev => ({ ...prev, [slotId]: base64 }));
+        }
         setCompressingProvisionSlot(null);
       };
-      reader.readAsDataURL(compressedFile);
+      reader.onerror = () => {
+        setProvisionErrorMsg(`Could not read ${slotTitle}. Please try again.`);
+        setCompressingProvisionSlot(null);
+      };
+      reader.readAsDataURL(uploadFile);
     } catch (err) {
       console.error("Provision doc compression error:", err);
       setProvisionErrorMsg(`Failed to compress ${slotTitle}. Please upload a smaller photo or scan.`);
