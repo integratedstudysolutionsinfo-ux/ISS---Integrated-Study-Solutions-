@@ -635,9 +635,10 @@ service cloud.firestore {
          request.resource.data.applicantUid == resource.data.applicantUid &&
          request.resource.data.applicationKind == resource.data.applicationKind &&
          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-           'title', 'fields', 'documents', 'status', 'updatedAt', 'submittedAt'
+           'title', 'fields', 'documents', 'status', 'updatedAt', 'submittedAt',
+           'provisionUploads', 'studentProvisionReply'
          ]) &&
-         request.resource.data.status in ['draft', 'submitted'] &&
+         request.resource.data.status in ['draft', 'submitted', 'provision'] &&
          request.resource.data.fields is map &&
          request.resource.data.fields.size() <= 100 &&
          request.resource.data.documents is map &&
