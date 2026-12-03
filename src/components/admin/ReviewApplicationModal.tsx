@@ -230,6 +230,23 @@ export default function ReviewApplicationModal({
     });
   }
 
+  // New-form document references are kept in the student's original documents map.
+  if (app._newFormDocuments && typeof app._newFormDocuments === 'object') {
+    Object.entries(app._newFormDocuments).forEach(([key, url]) => {
+      if (typeof url !== 'string' || !url) return;
+      if (documents.some(item => item.id === key)) return;
+      const title = key.replace(/([A-Z])/g, ' $1').replace(/[_-]/g, ' ').trim();
+      documents.push({
+        id: key,
+        title: title.charAt(0).toUpperCase() + title.slice(1),
+        category: 'New Admission Form Upload',
+        url,
+        isMissing: false,
+        statusText: 'Uploaded with new admission form',
+      });
+    });
+  }
+
   // Handle Reject
   const handleRejectSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -295,7 +312,7 @@ export default function ReviewApplicationModal({
         });
       });
 
-      await applyAdmissionProvision(app.id, provisionRemarks, requestedList, 'Admissions Desk');
+      await applyAdmissionProvision(app.id, provisionRemarks, requestedList, 'Admissions Desk', app._sourceCollection || 'admission_applications');
 
       setActionSuccessMsg('Administrative Provision passed successfully. Application is placed in provision status.');
       setIsProvisionOpen(false);
@@ -331,7 +348,7 @@ export default function ReviewApplicationModal({
         contactPerson
       };
 
-      await scheduleOfficeVisit(app.id, details, 'Admissions Desk');
+      await scheduleOfficeVisit(app.id, details, 'Admissions Desk', app._sourceCollection || 'admission_applications');
 
       setActionSuccessMsg('Office visit call successfully issued to student. Portal status updated.');
       setIsOfficeVisitOpen(false);
@@ -553,6 +570,24 @@ export default function ReviewApplicationModal({
             {/* Right Column: Comprehensive Application Records (8 cols) */}
             <div className="lg:col-span-8 space-y-6 text-sm">
               
+              {app._newFormFields && (
+                <section className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900">Submitted Form Details · {String(app._applicationKind || 'Application').replaceAll('_', ' ')}</h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-blue-100 bg-blue-50/40 p-4">
+                    {Object.entries(app._newFormFields).filter(([key]) => key !== 'documents').map(([key, value]) => (
+                      <div key={key} className="min-w-0">
+                        <span className="block text-xs text-slate-500">{key.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ')}</span>
+                        <strong className="block break-words whitespace-pre-wrap text-xs text-slate-900">
+                          {value === null || value === undefined || value === '' ? 'Not provided' :
+                            typeof value === 'boolean' ? (value ? 'Yes' : 'No') :
+                            Array.isArray(value) || typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                        </strong>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
               {/* Section A: Personal Information */}
               <div className="space-y-2">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-blue-900 flex items-center gap-1.5">
