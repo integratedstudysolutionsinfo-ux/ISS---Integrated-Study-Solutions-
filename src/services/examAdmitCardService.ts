@@ -246,7 +246,8 @@ export async function generateAdmitCardsForExam(
         attendanceByStudent.set(record.studentId, list);
       });
     } catch (error) {
-      console.warn('Batched attendance lookup failed; using no-record defaults for this batch:', error);
+      console.error('Batched attendance lookup failed; aborting admit-card generation to avoid incorrect eligibility:', error);
+      throw new Error('Attendance records could not be verified. No admit cards were generated. Please retry when database access is restored.');
     }
     try {
       const [invoiceSnap, paymentSnap] = await Promise.all([
@@ -266,7 +267,8 @@ export async function generateAdmitCardsForExam(
         paymentsByStudent.set(String(data.studentId), list);
       });
     } catch (error) {
-      console.warn('Batched fee lookup failed; fee values will use safe defaults for this batch:', error);
+      console.error('Batched fee lookup failed; aborting admit-card generation to avoid incorrect fee clearance:', error);
+      throw new Error('Student invoices and payments could not be verified. No admit cards were generated. Please retry when database access is restored.');
     }
   }
 
@@ -274,7 +276,8 @@ export async function generateAdmitCardsForExam(
     const existingSnap = await getDocs(query(collection(db, 'institutional_admit_cards'), where('examId', '==', examId)));
     existingSnap.docs.forEach(d => existingCardsById.set(d.id, d.data()));
   } catch (error) {
-    console.warn('Existing admit-card batch lookup failed:', error);
+    console.error('Existing admit-card lookup failed; aborting to preserve existing roll numbers and waivers:', error);
+    throw new Error('Existing admit cards could not be verified. No admit cards were changed. Please retry when database access is restored.');
   }
 
   for (const student of filteredStudents) {
