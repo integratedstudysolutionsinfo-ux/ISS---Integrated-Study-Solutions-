@@ -78,7 +78,6 @@ export default function ApplicantDashboard() {
   const [legacyAdmissions, setLegacyAdmissions] = useState<AdmissionApplication[]>([]);
   const [newFormAdmissions, setNewFormAdmissions] = useState<AdmissionApplication[]>([]);
   const [scholarships, setScholarships] = useState<ScholarshipRegistration[]>([]);
-  const [programs, setPrograms] = useState<Course[]>([]);
   const [scholarshipTests, setScholarshipTests] = useState<CbtTest[]>([]);
   const [loading, setLoading] = useState(true);
   const [newApplications, setNewApplications] = useState<ApplicantApplicationRecord[]>([]);
@@ -86,7 +85,7 @@ export default function ApplicantDashboard() {
   const [editingApplicationDraft, setEditingApplicationDraft] = useState<ApplicantApplicationRecord | null>(null);
 
   // Active View Tab
-  const [activeTab, setActiveTab] = useState<'all' | 'programs' | 'scholarships' | 'submissions' | 'science'>('all');
+  const [activeTab, setActiveTab] = useState<'all' | 'scholarships' | 'submissions' | 'science'>('all');
   const [draftApplications, setDraftApplications] = useState<AdmissionApplication[]>([]);
   const [resumingDraft, setResumingDraft] = useState<AdmissionApplication | null>(null);
 
@@ -188,46 +187,11 @@ export default function ApplicantDashboard() {
     }, (error) => console.error('Application catalogue subscription failed:', error));
   }, [applicantUid]);
 
-  // 2. Fetch Available Academic Programs
+  // Load public scholarship tests independently of the removed academic-program catalog.
   useEffect(() => {
-    let unsubCourses = () => {};
-    const unsubPrograms = onSnapshot(
-      collection(db, 'programs'), 
-      (snap) => {
-        if (!snap.empty) {
-          const list = snap.docs.map(d => ({
-            id: d.id,
-            title: d.data().title || d.id,
-            name: d.data().title || d.id,
-            slug: d.data().slug || d.id,
-            category: d.data().categoryName || 'Academic Coaching',
-            duration: d.data().duration || 'Full Session',
-            fee: d.data().totalFee || 0,
-            paymentFrequency: d.data().paymentFrequency || 'total-course',
-            description: d.data().description || 'Comprehensive academic coaching and test preparation cohort.'
-          } as Course));
-          setPrograms(list);
-        } else {
-          unsubCourses = onSnapshot(
-            collection(db, 'courses'), 
-            (cSnap) => {
-              const cList = cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
-              setPrograms(cList);
-            }
-          );
-        }
-      }
-    );
-
-    // 3. Fetch Public Scholarship Tests
     fetchPublicScholarshipTests().then(tests => {
       setScholarshipTests(tests);
     });
-
-    return () => {
-      unsubPrograms();
-      unsubCourses();
-    };
   }, []);
 
   // Keep legacy and new-form subscriptions separate so either listener can
@@ -1124,15 +1088,6 @@ export default function ApplicantDashboard() {
           >
             All Portals &amp; Opportunities
           </button>
-          {!isScholarshipApplicant && <button
-            onClick={() => setActiveTab('programs')}
-            className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
-              activeTab === 'programs' ? 'bg-blue-950 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
-            }`}
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>Available Academic Programs ({programs.length})</span>
-          </button>}
           {isScholarshipApplicant && <button
             onClick={() => setActiveTab('scholarships')}
             className={`px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
@@ -1278,66 +1233,6 @@ export default function ApplicantDashboard() {
           </div>
         )}
 
-        {/* SECTION 2: AVAILABLE ACADEMIC PROGRAMS & ADMISSION FORMS */}
-        {!isScholarshipApplicant && (activeTab === 'all' || activeTab === 'programs') && (
-          <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-4">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-blue-900 bg-blue-50 px-2.5 py-0.5 rounded border border-blue-200">
-                  Admissions Catalog
-                </span>
-                <h3 className="text-lg sm:text-xl font-bold font-serif text-slate-900 mt-1">
-                  Available Academic Coaching Cohorts
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Explore available programmes. Start an application using the five form choices above.
-                </p>
-              </div>
-            </div>
-
-            {programs.length === 0 ? (
-              <div className="text-center py-8 text-xs text-slate-400">
-                Loading active academic programs...
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {programs.map((prog) => (
-                  <div 
-                    key={prog.id} 
-                    className="bg-slate-50/70 hover:bg-slate-50 rounded-2xl border border-slate-200 p-5 flex flex-col justify-between space-y-4 hover:shadow-md transition group"
-                  >
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span className="font-semibold text-blue-900">{prog.category || 'Coaching'}</span>
-                        <span>{prog.duration || 'Session'}</span>
-                      </div>
-                      <h4 className="font-bold text-sm sm:text-base text-slate-900 group-hover:text-blue-950 transition">
-                        {prog.title || prog.name}
-                      </h4>
-                      <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                        {prog.description || 'Intensive pedagogical coaching, weekly test series, and board exam preparation.'}
-                      </p>
-                      {prog.fee ? (
-                        <div className="pt-2 text-xs font-bold text-slate-900">
-                          PKR {Number(prog.fee).toLocaleString()} <span className="text-[10px] font-normal text-slate-500">({prog.paymentFrequency || 'total'})</span>
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <button
-                      onClick={() => { setEditingApplicationDraft(null); setSelectedApplicationKind('regular_coaching'); }}
-                      className="w-full py-2.5 bg-blue-950 hover:bg-blue-900 text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Fill Admission Form</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
         {/* SECTION 3: AVAILABLE SCHOLARSHIP EXAMS & FORMS */}
         {isScholarshipApplicant && (activeTab === 'all' || activeTab === 'scholarships') && (
           <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-6">
@@ -1427,7 +1322,7 @@ export default function ApplicantDashboard() {
             {admissions.length === 0 && scholarships.length === 0 ? (
               <div className="text-center py-10 text-xs text-slate-500 space-y-3">
                 <FileText className="w-10 h-10 text-slate-300 mx-auto" />
-                <p>No applications submitted yet. Browse the catalogs above to submit your form.</p>
+                <p>No applications submitted yet. Use the admission or scholarship form choices above to get started.</p>
               </div>
             ) : (
               <div className="space-y-4">
