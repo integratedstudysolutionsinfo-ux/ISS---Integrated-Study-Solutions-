@@ -537,7 +537,7 @@ export default function ApplicantDashboard() {
     setProvisionSuccessMsg(null);
 
     try {
-      const activeProvision = admissions.find((item: any) => item.id === appId && item.status === 'provision');
+      const activeProvision: any = admissions.find((item: any) => item.id === appId && item.status === 'provision');
       await submitProvisionDocuments(appId, stagedProvisionDocs, provisionReplyNote, activeProvision?._sourceCollection === 'applications' ? 'applications' : 'admission_applications');
       setProvisionSuccessMsg('All requested documents have been submitted to the Admissions Committee! Application status is updated to Verification Pending.');
       setStagedProvisionDocs({});
