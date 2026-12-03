@@ -11,7 +11,7 @@ export const DEFAULT_ACADEMY_SETTINGS: AcademySettings = {
   name: 'INTEGRATED STUDY SOLUTIONS (ISS)',
   tagline: 'Integrated Study Solutions — Fides, Veritas, Ingenium',
   address: 'ISS Academy Near Ufone Franchise Yousaf Plaza Mardan Road Charsadda',
-  phone: '+92 300 5491203',
+  phone: '+92 300 5020980',
   email: 'integratedstudysolutionsinfo@gmail.com',
   logoUrl: '/isslogo.jpg',
   bankName: 'Bank Al Habib Limited',
@@ -22,8 +22,25 @@ export const DEFAULT_ACADEMY_SETTINGS: AcademySettings = {
   supportEmail: 'integratedstudysolutionsinfo@gmail.com',
   facebook: 'https://facebook.com/IntegratedStudySolutions',
   instagram: 'https://instagram.com/iss_academy',
-  whatsapp: '+923005491203'
+  whatsapp: '+923005020980'
 };
+
+
+/**
+ * Keep the previous built-in academy contact number from appearing when it is
+ * still stored in legacy settings documents. Custom numbers remain untouched.
+ */
+export function normalizeAcademySettings(settings?: Partial<AcademySettings> | null): AcademySettings {
+  const merged = { ...DEFAULT_ACADEMY_SETTINGS, ...(settings || {}) };
+  const legacyContactDigits = '923005491203';
+  const phoneDigits = String(merged.phone || '').replace(/[^0-9]/g, '');
+  const whatsappDigits = String(merged.whatsapp || '').replace(/[^0-9]/g, '');
+
+  if (phoneDigits === legacyContactDigits) merged.phone = DEFAULT_ACADEMY_SETTINGS.phone;
+  if (whatsappDigits === legacyContactDigits) merged.whatsapp = DEFAULT_ACADEMY_SETTINGS.whatsapp;
+
+  return merged;
+}
 
 // Programs & Courses
 export async function getCourses(): Promise<Course[]> {
