@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { auth } from '../../firebase';
 import { 
   X, CheckCircle2, XCircle, User, Phone, Mail, MapPin, 
   Calendar, BookOpen, Award, ShieldCheck, Building2, 
@@ -37,6 +38,26 @@ export default function ReviewApplicationModal({
   onStatusUpdated
 }: ReviewApplicationModalProps) {
   // Viewer state
+  const [resolvedProfilePhoto, setResolvedProfilePhoto] = useState('');
+  useEffect(() => {
+    let active = true;
+    const photo = String(app.photoBase64 || '');
+    if (!photo) { setResolvedProfilePhoto(''); return () => { active = false; }; }
+    if (!photo.startsWith('{')) { setResolvedProfilePhoto(photo); return () => { active = false; }; }
+    const user = auth.currentUser;
+    if (!user) { setResolvedProfilePhoto(''); return () => { active = false; }; }
+    (async () => {
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch('/api/cloudinary/access', { method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(app._sourceCollection === 'applications' ? { workspaceApplicationId: app.id, field: 'profilePhoto' } : { applicationId: app.id, field: 'photoBase64' }) });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || 'Unable to load candidate photograph.');
+        if (active) setResolvedProfilePhoto(String(result.url || ''));
+      } catch (error) { console.warn('Candidate photo preview unavailable:', error); if (active) setResolvedProfilePhoto(''); }
+    })();
+    return () => { active = false; };
+  }, [app.id, app.photoBase64, app._sourceCollection]);
+
   const [activeViewerDoc, setActiveViewerDoc] = useState<{
     title: string;
     url: string;
@@ -520,7 +541,7 @@ export default function ReviewApplicationModal({
               <div className="w-40 h-48 rounded-2xl overflow-hidden border-4 border-slate-200 shadow-md mx-auto bg-slate-100 relative group">
                 {app.photoBase64 ? (
                   <>
-                    {app.photoBase64.startsWith('{') ? <div className="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">Private photo</div> : <img src={app.photoBase64} alt={app.fullName} className="w-full h-full object-cover" />}
+                    {resolvedProfilePhoto ? <img src={resolvedProfilePhoto} alt={app.fullName} className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center text-xs font-bold text-slate-500">{app.photoBase64.startsWith('{') ? 'Loading secure photo…' : 'Photo unavailable'}</div>}
                     <button
                       onClick={() => setActiveViewerDoc({
                         title: 'Candidate Passport Photograph',
