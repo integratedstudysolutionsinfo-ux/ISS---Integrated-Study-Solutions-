@@ -508,7 +508,7 @@ service cloud.firestore {
           'undertaking', 'candidateIdentity', 'hsscMarks', 'domicile',
           'identityScan', 'profilePhotos', 'guardianConsent', 'previousTrf',
           'applicantIdentity', 'academicResults', 'incomeProof', 'feeReceipt',
-          'specialCertificate', 'signedUndertaking'
+          'specialCertificate', 'signedUndertaking', 'incomeProof'
         ]) &&
         (
           (applicationKind == 'cadet_college' &&
