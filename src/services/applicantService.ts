@@ -772,29 +772,14 @@ export async function submitProvisionDocuments(
     const currentUploads = existingData.provisionUploads && typeof existingData.provisionUploads === 'object'
       ? existingData.provisionUploads : {};
     const mergedUploads = { ...currentUploads, ...processedUploads };
-    const updatedRequestedNew = currentRequested.map(req => processedUploads[req.id]
-      ? { ...req, status: 'uploaded', fileUrl: processedUploads[req.id], uploadedAt: nowIso }
-      : req);
-    // Keep the original student-submitted documents map unchanged. Additional
-    // admin-requested files live in a separate field so the original form schema
-    // and its document-key validation are never overwritten.
+    // Keep the original student-submitted documents, requested-document
+    // instructions and provision status unchanged. The admin reviews these
+    // replies and decides whether to clear the provision or request more items.
     await setDoc(appRef, {
       provisionUploads: mergedUploads,
-      provisionRequestedDocs: updatedRequestedNew,
-      status: 'submitted',
       studentProvisionReply: studentNote?.trim() || '',
       updatedAt: serverTimestamp(),
     }, { merge: true });
-    if (existingData.applicantUid) {
-      try {
-        await setDoc(doc(db, 'users', existingData.applicantUid), {
-          applicantStatus: 'verification_pending',
-          updatedAt: serverTimestamp(),
-        }, { merge: true });
-      } catch (profileError) {
-        console.warn('Applicant status profile sync failed; application reply was saved:', profileError);
-      }
-    }
     return;
   }
 
