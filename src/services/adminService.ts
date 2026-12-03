@@ -686,7 +686,10 @@ export async function approveAdmissionAndCreateStudent(
     throw new Error('Could not resolve or create user authentication ID.');
   }
 
-  // 3. Prepare comprehensive student dossier data (matching all StudentProfile fields)
+  // 3. Prepare the student dossier. New-form submissions must not receive
+  // fabricated legacy defaults for marks, boards, gender, or blood group.
+  const isNewFormApplication = Boolean(app._applicationKind);
+  const firstAcademicRecord = Array.isArray(app.academicRecords) ? app.academicRecords[0] : null;
   const studentData: Record<string, any> = {
     id: uid,
     studentId: rollNo,
@@ -697,10 +700,10 @@ export async function approveAdmissionAndCreateStudent(
     fatherName: (app.fatherName || app.guardianName || '').trim(),
     parentName: (app.fatherName || app.guardianName || '').trim(),
     dob: app.dob || '',
-    gender: app.gender || 'Male',
+    gender: app.gender || (isNewFormApplication ? '' : 'Male'),
     cnic: (app.cnic || '').trim(),
-    bloodGroup: app.bloodGroup || 'A+',
-    nationality: (app.nationality || 'Pakistani').trim(),
+    bloodGroup: app.bloodGroup || (isNewFormApplication ? '' : 'A+'),
+    nationality: (app.nationality || (isNewFormApplication ? '' : 'Pakistani')).trim(),
     domicile: (app.domicile || '').trim(),
     permanentAddress: (app.permanentAddress || app.address || '').trim(),
     currentAddress: app.sameAddress
@@ -712,13 +715,13 @@ export async function approveAdmissionAndCreateStudent(
 
     // Academic Information
     previousSchool: (app.previousSchool || app.lastSchool || '').trim(),
-    lastExamPassed: (app.lastExamPassed || app.lastExam || 'Matric (Science)').trim(),
+    lastExamPassed: (app.lastExamPassed || app.lastExam || firstAcademicRecord?.exam || (isNewFormApplication ? '' : 'Matric (Science)')).trim(),
     obtainedMarks: Number(app.obtainedMarks) || Number(app.marksObtained) || 0,
     marksObtained: Number(app.obtainedMarks) || Number(app.marksObtained) || 0,
-    totalMarks: Number(app.totalMarks) || 1100,
-    passingYear: String(app.passingYear || app.yearOfPassing || '2025'),
-    yearOfPassing: String(app.passingYear || app.yearOfPassing || '2025'),
-    boardUniversity: (app.boardUniversity || 'BISE Peshawar').trim(),
+    totalMarks: Number(app.totalMarks) || (isNewFormApplication ? 0 : 1100),
+    passingYear: String(app.passingYear || app.yearOfPassing || firstAcademicRecord?.passingYear || (isNewFormApplication ? '' : '2025')),
+    yearOfPassing: String(app.passingYear || app.yearOfPassing || firstAcademicRecord?.passingYear || (isNewFormApplication ? '' : '2025')),
+    boardUniversity: (app.boardUniversity || firstAcademicRecord?.boardUniversity || (isNewFormApplication ? '' : 'BISE Peshawar')).trim(),
     programId: app.programId || '',
     enrolledProgram: app.enrolledProgram || app.course || app.courseTitle || 'General Academic Coaching',
     courseTitle: app.enrolledProgram || app.course || app.courseTitle || 'General Academic Coaching',
@@ -726,6 +729,7 @@ export async function approveAdmissionAndCreateStudent(
     academicBatch: app.academicBatch || app.batch || 'Current Batch',
     batch: app.academicBatch || app.batch || 'Current Batch',
     courseIds: app.programId ? [app.programId] : [],
+    ...(isNewFormApplication ? { academicRecords: app.academicRecords || [], admissionApplicationFields: app._newFormFields || {}, applicationDocuments: app._newFormDocuments || {} } : {}),
     rollNo,
     admissionDate: new Date().toISOString().split('T')[0],
 
