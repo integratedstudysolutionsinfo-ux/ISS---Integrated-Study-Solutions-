@@ -104,14 +104,14 @@ export default function ReviewApplicationModal({
     ['motherCnicBackDoc', 'Mother CNIC — Back Side'],
     ['studentBFormDoc', 'Student B-Form / CRC']
   ] as const;
-  requiredIdentityDocuments.forEach(([key, title]) => {
+  if (!app._newFormFields) requiredIdentityDocuments.forEach(([key, title]) => {
     const url = (app as any)[key] || app.dynamicDocuments?.[key];
     documents.push({ id: key, title, category: 'Mandatory Identity Documents', url, isMissing: !url, statusText: url ? 'Document Attached' : 'Missing — Required' });
   });
 
   // 2. Candidate CNIC
   const candCnicUrl = app.candidateCnicDoc || app.dynamicDocuments?.candidateCnicDoc;
-  documents.push({
+  if (!app._newFormFields) documents.push({
     id: 'candidateCnicDoc',
     title: 'Candidate CNIC / B-Form',
     category: 'Government ID',
@@ -122,7 +122,7 @@ export default function ReviewApplicationModal({
 
   // 3. Parent CNIC
   const parentCnicUrl = app.parentCnicDoc || app.dynamicDocuments?.parentCnicDoc;
-  documents.push({
+  if (!app._newFormFields) documents.push({
     id: 'parentCnicDoc',
     title: 'Father / Guardian CNIC',
     category: 'Guardian ID',
@@ -133,7 +133,7 @@ export default function ReviewApplicationModal({
 
   // 4. Last Exam DMC
   const dmcUrl = app.lastExamDmcDoc || app.dynamicDocuments?.lastExamDmcDoc;
-  documents.push({
+  if (!app._newFormFields) documents.push({
     id: 'lastExamDmcDoc',
     title: 'Last Exam DMC / Transcript',
     category: 'Academic Record',
@@ -552,7 +552,7 @@ export default function ReviewApplicationModal({
                 </div>
                 <div>
                   <span className="text-slate-400 font-semibold block uppercase tracking-wider text-[10px]">Shift Preference</span>
-                  <span className="font-semibold text-slate-700">{app.shiftPreference || 'Morning'} Shift</span>
+                  <span className="font-semibold text-slate-700">{app.shiftPreference || 'N/A'}</span>
                 </div>
                 <div>
                   <span className="text-slate-400 font-semibold block uppercase tracking-wider text-[10px]">Documents Status</span>
@@ -600,9 +600,9 @@ export default function ReviewApplicationModal({
                   <div><span className="text-slate-500 block text-xs">Mother's Name</span> <strong className="text-slate-900">{app.motherName || 'On Record'}</strong></div>
                   <div><span className="text-slate-500 block text-xs">Date of Birth</span> <strong className="text-slate-900">{app.dob || 'N/A'}</strong></div>
                   <div><span className="text-slate-500 block text-xs">CNIC / B-Form Number</span> <strong className="text-slate-900 font-mono">{app.cnic || 'N/A'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Gender / Blood Group</span> <strong className="text-slate-900">{app.gender || 'Male'} · {app.bloodGroup || 'N/A'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Religion / Nationality</span> <strong className="text-slate-900">{app.religion || 'Islam'} · {app.nationality || 'Pakistani'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Domicile / Province</span> <strong className="text-slate-900">{app.domicile || 'Khyber Pakhtunkhwa'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Gender / Blood Group</span> <strong className="text-slate-900">{app.gender || 'N/A'} · {app.bloodGroup || 'N/A'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Religion / Nationality</span> <strong className="text-slate-900">{app.religion || 'N/A'} · {app.nationality || 'Pakistani'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Domicile / Province</span> <strong className="text-slate-900">{app.domicile || 'N/A'}</strong></div>
                   <div><span className="text-slate-500 block text-xs">Student Email</span> <strong className="text-slate-900">{app.email || 'N/A'}</strong></div>
                   <div><span className="text-slate-500 block text-xs">Phone (WhatsApp)</span> <strong className="text-slate-900">{app.phone || 'N/A'} {app.landline ? `· Landline: ${app.landline}` : ''}</strong></div>
                   <div className="sm:col-span-2"><span className="text-slate-500 block text-xs">Permanent Postal Address</span> <strong className="text-slate-900">{app.permanentAddress || app.address || 'N/A'}</strong></div>
@@ -697,7 +697,7 @@ export default function ReviewApplicationModal({
                   <div><span className="text-slate-500 block text-xs">Guardian CNIC</span> <strong className="text-slate-900 font-mono">{app.guardianCnic || 'N/A'}</strong></div>
                   <div><span className="text-slate-500 block text-xs">Guardian Contact Phone</span> <strong className="text-slate-900">{app.guardianPhone || app.phone || 'N/A'}</strong></div>
                   <div><span className="text-slate-500 block text-xs">Guardian Occupation</span> <strong className="text-slate-900">{app.guardianOccupation || 'Not Specified'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Monthly Income Bracket</span> <strong className="text-slate-900">{app.guardianIncome || 'PKR 50,000 - 100,000'}</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Monthly Income Bracket</span> <strong className="text-slate-900">{app.guardianIncome || 'N/A'}</strong></div>
                   <div className="sm:col-span-2 pt-1 border-t border-slate-200/60">
                     <span className="text-slate-500 block text-xs">24/7 Designated Emergency Contact</span>
                     <strong className="text-rose-900 font-semibold">
@@ -716,7 +716,7 @@ export default function ReviewApplicationModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200/80">
                   <div><span className="text-slate-500 block text-xs">Bank Challan / Receipt No</span> <strong className="text-slate-900 font-mono">{app.feeChallanNo || 'Pending Submission'}</strong></div>
                   <div><span className="text-slate-500 block text-xs">Bank / Channel</span> <strong className="text-slate-900">{app.feeBankName || 'HBL / Official Desk'}</strong></div>
-                  <div><span className="text-slate-500 block text-xs">Challan Deposit Date &amp; Amount</span> <strong className="text-slate-900">{app.feeDepositDate || 'N/A'} (PKR {app.feeAmount || '5,000'})</strong></div>
+                  <div><span className="text-slate-500 block text-xs">Challan Deposit Date &amp; Amount</span> <strong className="text-slate-900">{app.feeDepositDate || 'N/A'} (PKR {app.feeAmount || 'N/A'})</strong></div>
                   <div><span className="text-slate-500 block text-xs">Medical History / Allergies</span> <strong className="text-slate-900">{app.medicalHistory || 'None / Fit'}</strong></div>
                   <div className="sm:col-span-2"><span className="text-slate-500 block text-xs">Sibling Enrolled Information</span> <strong className="text-slate-900">{app.siblingInfo || 'None'}</strong></div>
                   <div className="sm:col-span-2 pt-1 border-t border-slate-200/60">
