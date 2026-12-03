@@ -17,7 +17,8 @@ export function mapNewApplicationForAdmin(record: any): any {
     return '';
   };
   const documentMap: Record<string, string> = {};
-  Object.entries(docs).forEach(([key, raw]) => {
+  const provisionUploads = record?.provisionUploads && typeof record.provisionUploads === 'object' ? record.provisionUploads : {};
+  Object.entries({ ...docs, ...provisionUploads }).forEach(([key, raw]) => {
     if (typeof raw === 'string') documentMap[key] = raw;
     else if (raw && typeof raw === 'object' && typeof (raw as any).url === 'string') documentMap[key] = (raw as any).url;
   });
