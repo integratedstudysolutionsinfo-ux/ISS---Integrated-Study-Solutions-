@@ -635,8 +635,9 @@ export async function approveAdmissionAndCreateStudent(
   loginPassword?: string,
   assignedRollNo?: string
 ): Promise<{ uid: string; rollNo: string }> {
-  const email = (loginEmail || app.email || '').trim().toLowerCase();
+  const email = (loginEmail || app.email || app.applicantEmail || '').trim().toLowerCase();
   const rollNo = (assignedRollNo || app.rollNo || generateCandidateRollNumber()).trim();
+  const sourceCollection: 'admission_applications' | 'applications' = app._sourceCollection === 'applications' ? 'applications' : 'admission_applications';
 
   if (!email) {
     throw new Error('Student email is required for portal account creation.');
@@ -707,6 +708,7 @@ export async function approveAdmissionAndCreateStudent(
       : (app.currentAddress || app.permanentAddress || app.address || '').trim(),
     sameAddress: app.sameAddress !== false,
     photoBase64: app.photoBase64 || '',
+    ...(app._applicationKind ? { applicationKind: app._applicationKind, admissionApplicationFields: app._newFormFields || {}, applicationDocuments: app._newFormDocuments || {} } : {}),
 
     // Academic Information
     previousSchool: (app.previousSchool || app.lastSchool || '').trim(),
@@ -771,12 +773,13 @@ export async function approveAdmissionAndCreateStudent(
 
   // 6. Update admission_applications document to 'approved'
   if (app.id) {
-    await setDoc(doc(db, 'admission_applications', app.id), {
+    await setDoc(doc(db, sourceCollection, app.id), {
       status: 'approved',
       studentId: uid,
       rollNo,
       reviewedAt: serverTimestamp(),
-      reviewedBy: 'Admin'
+      reviewedBy: 'Admin',
+      portalUnlocked: true
     }, { merge: true });
   }
 
