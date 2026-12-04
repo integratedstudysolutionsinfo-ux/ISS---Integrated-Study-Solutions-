@@ -23,6 +23,9 @@ export default async function handler(req: Req, res: Res) {
     if (!attemptSnap.exists || attemptSnap.data()?.studentUid !== decoded.uid) return reply(res, 404, { error: 'Examination attempt not found.' });
     const attempt = attemptSnap.data() || {};
     if (attempt.status !== 'IN_PROGRESS') return reply(res, 409, { error: 'This examination has already been submitted.' });
+    if (attempt.deliveryMode === 'PRINTED' && (!Array.isArray(attempt.answerSheets) || attempt.answerSheets.length === 0)) {
+      return reply(res, 409, { error: 'Upload at least one handwritten answer-sheet file before submitting.' });
+    }
     const examRef = adminDb.collection('paper_exams').doc(String(attempt.examId));
     const examSnap = await examRef.get();
     if (!examSnap.exists || examSnap.data()?.status !== 'PUBLISHED') return reply(res, 409, { error: 'The published examination is no longer available.' });
