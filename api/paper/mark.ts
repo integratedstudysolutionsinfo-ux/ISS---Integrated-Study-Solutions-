@@ -43,7 +43,7 @@ export default async function handler(req: Req, res: Res) {
     const checked: Record<string, number> = {};
     for (const [questionId, raw] of Object.entries(manualMarks)) {
       const question = questionMap.get(questionId);
-      if (!question || question.type === 'MCQ') return reply(res, 400, { error: 'Manual marks contain an invalid question.' });
+      if (!question || (question.type === 'MCQ' && attempt.deliveryMode !== 'PRINTED')) return reply(res, 400, { error: 'Manual marks contain an invalid question.' });
       const value = Number(raw);
       const maximum = Math.max(0, Number(question.marks) || 0);
       if (!Number.isFinite(value) || value < 0 || value > maximum) return reply(res, 400, { error: 'A mark is outside its question maximum.' });
@@ -52,15 +52,25 @@ export default async function handler(req: Req, res: Res) {
     }
     const manualMaximum = questions.docs.reduce((sum, item) => {
       const data = item.data();
-      return sum + (data.type === 'MCQ' ? 0 : Math.max(0, Number(data.marks) || 0));
+      return sum + (data.type === 'MCQ' && attempt.deliveryMode !== 'PRINTED' ? 0 : Math.max(0, Number(data.marks) || 0));
     }, 0);
-    if (Object.keys(checked).length !== questions.size - questions.docs.filter(item => item.data().type === 'MCQ').length) {
+    const expectedManualQuestions = attempt.deliveryMode === 'PRINTED'
+      ? questions.size
+      : questions.size - questions.docs.filter(item => item.data().type === 'MCQ').length;
+    if (Object.keys(checked).length !== expectedManualQuestions) {
       return reply(res, 400, { error: 'Please mark every written question before finalizing assessment.' });
     }
-    const awarded = Number(attempt.autoMarks || 0) + manualTotal;
+    const awarded = (attempt.deliveryMode === 'PRINTED' ? 0 : Number(attempt.autoMarks || 0)) + manualTotal;
     const total = Number(attempt.totalMarks || exam.totalMarks || 0);
     const resultStatus = attempt.resultApprovalRequired === true ? 'PENDING_APPROVAL' : 'PUBLISHED';
+    const responseSummary = Array.isArray(attempt.responseSummary) ? attempt.responseSummary.map((item: any) => ({
+      ...item,
+      ...(Object.prototype.hasOwnProperty.call(checked, item.questionId) ? {
+        marksAwarded: checked[item.questionId], markingStatus: 'COMPLETED'
+      } : {})
+    })) : [];
     await attemptRef.update({
+      responseSummary,
       manualMarks: checked, manualMarksAwarded: manualTotal,
       manualMarksPossible: manualMaximum, manualMarksPending: 0,
       marksAwarded: awarded, percentage: total > 0 ? Math.round((awarded / total) * 10000) / 100 : 0,
