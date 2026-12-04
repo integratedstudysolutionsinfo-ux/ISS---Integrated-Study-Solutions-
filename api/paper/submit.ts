@@ -45,7 +45,7 @@ export default async function handler(req: Req, res: Res) {
       if (attempt.deliveryMode === 'PRINTED') {
         const possible = Math.max(0, Number(question.marks) || 0);
         manualMarksPending += possible;
-        responseSummary.push({ questionId: questionDoc.id, type: question.type, answer: null, marksAwarded: null, totalMarks: possible, markingStatus: 'PENDING' });
+        responseSummary.push({ questionId: questionDoc.id, type: question.type, prompt: String(question.prompt || ''), options: Array.isArray(question.options) ? question.options : [], answer: null, marksAwarded: null, totalMarks: possible, markingStatus: 'PENDING' });
         return;
       }
       if (question.type === 'MCQ') {
@@ -58,10 +58,10 @@ export default async function handler(req: Req, res: Res) {
         if (correct) { autoMarks += possible; autoCorrect++; }
         else if (skipped) autoSkipped++;
         else autoIncorrect++;
-        responseSummary.push({ questionId: questionDoc.id, type: question.type, answer: skipped ? null : answer, isCorrect: correct, marksAwarded: correct ? possible : 0, totalMarks: possible });
+        responseSummary.push({ questionId: questionDoc.id, type: question.type, prompt: String(question.prompt || ''), options: Array.isArray(question.options) ? question.options : [], answer: skipped ? null : answer, isCorrect: correct, marksAwarded: correct ? possible : 0, totalMarks: possible });
       } else {
         manualMarksPending += Math.max(0, Number(question.marks) || 0);
-        responseSummary.push({ questionId: questionDoc.id, type: question.type, answer: answer ?? null, marksAwarded: null, totalMarks: Math.max(0, Number(question.marks) || 0), markingStatus: 'PENDING' });
+        responseSummary.push({ questionId: questionDoc.id, type: question.type, prompt: String(question.prompt || ''), answer: answer ?? null, marksAwarded: null, totalMarks: Math.max(0, Number(question.marks) || 0), markingStatus: 'PENDING' });
       }
     });
     const resultStatus = manualMarksPending > 0 ? 'PENDING_MARKING' : 'PENDING_APPROVAL';
