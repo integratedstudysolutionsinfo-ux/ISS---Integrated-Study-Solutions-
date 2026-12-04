@@ -39,12 +39,15 @@ export default async function handler(req: Req, res: Res) {
 
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const examId = typeof body.examId === 'string' ? body.examId.trim() : '';
+    const printedSubmission = body.deliveryMode === 'PRINTED';
     if (!examId || examId.length > 150) return reply(res, 400, { error: 'A valid examination ID is required.' });
     const examRef = adminDb.collection('paper_exams').doc(examId);
     const examSnap = await examRef.get();
     if (!examSnap.exists || examSnap.data()?.status !== 'PUBLISHED') return reply(res, 404, { error: 'Published examination not found.' });
     const exam = examSnap.data() || {};
-    if (!['ONLINE', 'BOTH'].includes(String(exam.deliveryMode))) return reply(res, 403, { error: 'This paper is available in printed mode only.' });
+    if (printedSubmission ? !['PRINTED', 'BOTH'].includes(String(exam.deliveryMode)) : !['ONLINE', 'BOTH'].includes(String(exam.deliveryMode))) {
+      return reply(res, 403, { error: printedSubmission ? 'This examination does not accept printed answer sheets.' : 'This paper is available in printed mode only.' });
+    }
     const studentBatch = String(student.batchId || student.academicBatch || student.batch || '').trim();
     const examBatch = String(exam.batchId || '').trim();
     const courses = Array.isArray(student.courseIds) ? student.courseIds.map(String) : [];
@@ -62,10 +65,12 @@ export default async function handler(req: Req, res: Res) {
     if (endAt !== null && Number.isFinite(endAt) && now > endAt) return reply(res, 403, { error: 'The examination window has closed.' });
     const version = Number(exam.publishedVersion || 0);
     if (!version) return reply(res, 409, { error: 'This examination has no published question version.' });
-    const attemptId = `${encodeURIComponent(examId)}_${decoded.uid}`;
+    const attemptId = printedSubmission ? `${encodeURIComponent(examId)}_${decoded.uid}_printed` : `${encodeURIComponent(examId)}_${decoded.uid}`;
     const attemptRef = adminDb.collection('paper_attempts').doc(attemptId);
     const duration = Math.max(1, Number(exam.durationMinutes) || 1);
-    const deadlineMs = Math.min(now + duration * 60_000, endAt && Number.isFinite(endAt) ? endAt : Number.MAX_SAFE_INTEGER);
+    const deadlineMs = printedSubmission
+      ? (endAt && Number.isFinite(endAt) ? endAt : now + 30 * 24 * 60 * 60 * 1000)
+      : Math.min(now + duration * 60_000, endAt && Number.isFinite(endAt) ? endAt : Number.MAX_SAFE_INTEGER);
     let response: Record<string, unknown> = {};
     await adminDb.runTransaction(async transaction => {
       const existing = await transaction.get(attemptRef);
@@ -73,20 +78,20 @@ export default async function handler(req: Req, res: Res) {
         const data = existing.data() || {};
         if (data.status !== 'IN_PROGRESS') throw new Error('ATTEMPT_ALREADY_SUBMITTED');
         if (data.deadlineAt?.toMillis && data.deadlineAt.toMillis() <= now) throw new Error('ATTEMPT_TIME_EXPIRED');
-        response = { attemptId, examId, version: data.version, deadlineAt: data.deadlineAt?.toDate?.().toISOString(), answers: data.answers || {}, resumed: true };
+        response = { attemptId, examId, version: data.examVersion || data.version, deadlineAt: data.deadlineAt?.toDate?.().toISOString(), answers: data.answers || {}, answerSheets: data.answerSheets || [], resumed: true };
         return;
       }
       transaction.create(attemptRef, {
         attemptId, examId, examTitle: String(exam.title || ''), subject: String(exam.subject || ''),
-        examVersion: version, studentUid: decoded.uid, studentId,
+        examVersion: version, studentUid: decoded.uid, studentId, deliveryMode: printedSubmission ? 'PRINTED' : 'ONLINE',
         studentName: String(student.fullName || student.name || decoded.name || 'Student'),
         rollNo: String(student.rollNo || student.registrationNumber || ''),
         batchId: studentBatch, totalMarks: Number(exam.totalMarks || 0),
         durationMinutes: duration, resultApprovalRequired: exam.resultApprovalRequired === true,
-        status: 'IN_PROGRESS', answers: {}, startedAt: FieldValue.serverTimestamp(),
+        status: 'IN_PROGRESS', answers: {}, answerSheets: [], startedAt: FieldValue.serverTimestamp(),
         deadlineAt: Timestamp.fromMillis(deadlineMs), updatedAt: FieldValue.serverTimestamp()
       });
-      response = { attemptId, examId, version, deadlineAt: new Date(deadlineMs).toISOString(), answers: {}, resumed: false };
+      response = { attemptId, examId, version, deadlineAt: new Date(deadlineMs).toISOString(), answers: {}, answerSheets: [], resumed: false };
     });
     return reply(res, 200, { success: true, ...response });
   } catch (error: any) {
