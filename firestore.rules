@@ -203,6 +203,38 @@ service cloud.firestore {
       allow read, write: if isAdmin() || teacherOwnsTest(testId);
     }
 
+    // Independent written/printed examination system. CBT collections above remain unchanged.
+    function teacherOwnsPaperExam(examId) {
+      return isTeacher() &&
+        exists(/databases/$(database)/documents/paper_exams/$(examId)) &&
+        get(/databases/$(database)/documents/paper_exams/$(examId)).data.createdBy == request.auth.uid;
+    }
+    function paperExamIsPublished(examId) {
+      return exists(/databases/$(database)/documents/paper_exams/$(examId)) &&
+        get(/databases/$(database)/documents/paper_exams/$(examId)).data.status == 'PUBLISHED';
+    }
+    match /paper_exams/{examId} {
+      allow read: if isAdmin() || teacherOwnsPaperExam(examId) ||
+        (signedIn() && resource.data.status == 'PUBLISHED');
+      allow create: if isAdmin() || (isTeacher() && request.resource.data.createdBy == request.auth.uid);
+      allow update: if isAdmin() || (teacherOwnsPaperExam(examId) &&
+        request.resource.data.createdBy == resource.data.createdBy);
+      allow delete: if isAdmin();
+    }
+    match /paper_exams/{examId}/draft_questions/{questionId} {
+      allow read, write: if isAdmin() || teacherOwnsPaperExam(examId);
+    }
+    match /paper_exams/{examId}/versions/{versionId} {
+      allow read, write: if isAdmin() || teacherOwnsPaperExam(examId);
+    }
+    match /paper_exams/{examId}/versions/{versionId}/questions/{questionId} {
+      allow read, write: if isAdmin() || teacherOwnsPaperExam(examId);
+    }
+    match /paper_exams/{examId}/student_versions/{versionId}/questions/{questionId} {
+      allow read: if signedIn() && paperExamIsPublished(examId);
+      allow write: if isAdmin() || teacherOwnsPaperExam(examId);
+    }
+
     // Student-visible question projection contains only stems and options.
     // Answer keys and explanations remain in the protected questions collection.
     match /tests/{testId}/student_questions/{questionId} {
