@@ -387,6 +387,15 @@ export default function StudentForm() {
         role: 'student',
       };
 
+      // Validate the newly selected batch before changing the student record.
+      // Legacy records may contain batchId="general" even though no such batch document exists.
+      if (selectedBatchId) {
+        const selectedBatchSnapshot = await getDoc(doc(db, 'batches', selectedBatchId));
+        if (!selectedBatchSnapshot.exists()) {
+          throw new Error('The selected batch no longer exists. Refresh the page and choose an available batch.');
+        }
+      }
+
       if (isEditMode && id) {
         // Update existing record
         const docId = studentDocumentId || id;
@@ -400,10 +409,18 @@ export default function StudentForm() {
 
         // Keep the student's batch assignment and batch roster synchronized.
         if (originalBatchId && originalBatchId !== selectedBatchId) {
-          await updateDoc(doc(db, 'batches', originalBatchId), {
-            enrolledStudentIds: arrayRemove(accountUid),
-            updatedAt: serverTimestamp()
-          });
+          const previousBatchRef = doc(db, 'batches', originalBatchId);
+          const previousBatchSnapshot = await getDoc(previousBatchRef);
+          if (previousBatchSnapshot.exists()) {
+            await updateDoc(previousBatchRef, {
+              enrolledStudentIds: arrayRemove(accountUid),
+              updatedAt: serverTimestamp()
+            });
+          } else {
+            // Older student records sometimes refer to a non-existent placeholder batch such as "general".
+            // Do not fail an otherwise valid dossier update trying to remove membership from a missing document.
+            console.info(`Skipped removal from missing legacy batch: ${originalBatchId}`);
+          }
         }
         if (selectedBatchId && selectedBatchId !== originalBatchId) {
           await updateDoc(doc(db, 'batches', selectedBatchId), {
