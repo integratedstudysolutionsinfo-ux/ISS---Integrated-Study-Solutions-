@@ -42,6 +42,8 @@ export default function PaperDrawingCanvas({ value, onChange }: Props) {
   function move(event: React.PointerEvent<HTMLCanvasElement>) {
     if (!activeRef.current) return;
     event.preventDefault();
+    const totalPoints = strokesRef.current.reduce((sum, stroke) => sum + stroke.points.length, 0);
+    if (totalPoints >= 250) return;
     const next = strokesRef.current.map((stroke,index)=>index===strokesRef.current.length-1?{...stroke,points:[...stroke.points,point(event)]}:stroke);
     strokesRef.current = next; onChange(next); draw();
   }
