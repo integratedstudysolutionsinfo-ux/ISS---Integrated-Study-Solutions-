@@ -186,7 +186,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     };
     const resultData = {
       testId, studentUid: decoded.uid, studentId, studentName, rollNo,
-      subject: String(test.subject || ''), testName: String(test.title || 'CBT Examination'),\n      batchId: studentBatchId, batchName,
+      subject: String(test.subject || ''), testName: String(test.title || 'CBT Examination'),
+      batchId: studentBatchId, batchName,
       marks: `${score} / ${totalMarks}`, obtainedMarks: score, totalMarks,
       percentage, date: new Date().toISOString().split('T')[0],
       createdAt: FieldValue.serverTimestamp()
