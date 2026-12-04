@@ -56,6 +56,16 @@ export default async function handler(req: Req, res: Res) {
     }
     const requiredCourse = String(exam.courseId || '').trim();
     if (requiredCourse && !courses.includes(requiredCourse)) return reply(res, 403, { error: 'This examination is not assigned to your enrolled course.' });
+    const requiredProgram = String(exam.programId || '').trim();
+    if (requiredProgram) {
+      const studentPrograms = [String(student.programId || ''), ...courses].filter(Boolean);
+      let programMatches = studentPrograms.includes(requiredProgram);
+      if (!programMatches && studentBatch) {
+        const studentBatchSnap = await adminDb.collection('batches').doc(studentBatch).get();
+        programMatches = studentBatchSnap.exists && String(studentBatchSnap.data()?.programId || '') === requiredProgram;
+      }
+      if (!programMatches) return reply(res, 403, { error: 'This examination is not assigned to your academic program.' });
+    }
     const now = Date.now();
     const startAt = exam.startAt ? Date.parse(String(exam.startAt)) : null;
     const endAt = exam.endAt ? Date.parse(String(exam.endAt)) : null;
