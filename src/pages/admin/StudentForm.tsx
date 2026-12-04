@@ -15,7 +15,7 @@ import {
   arrayUnion,
   arrayRemove
 } from 'firebase/firestore';
-import { db, firebaseConfig } from '../../firebase';
+import { db, firebaseConfig, auth } from '../../firebase';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
 import { getCoachingPrograms, getAllBatches } from '../../services/programService';
 import { CoachingProgram, ProgramBatch } from '../../types';
@@ -100,6 +100,10 @@ export default function StudentForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [existingUserId, setExistingUserId] = useState('');
+  const [studentDocumentId, setStudentDocumentId] = useState('');
+  const [originalApplicationId, setOriginalApplicationId] = useState('');
+  const [originalApplicationCollection, setOriginalApplicationCollection] = useState('');
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState('');
   const [originalAdmissionFields, setOriginalAdmissionFields] = useState<Record<string, any>>({});
   const [originalAdmissionDocuments, setOriginalAdmissionDocuments] = useState<Record<string, string>>({});
   const [originalApplicationKind, setOriginalApplicationKind] = useState('');
@@ -144,6 +148,7 @@ export default function StudentForm() {
 
           if (studentData) {
             setExistingUserId(studentData.userId || studentData.id || id);
+            setStudentDocumentId(studentData.id || id);
             setFullName(studentData.fullName || '');
             setFatherName(studentData.fatherName || studentData.parentName || '');
             setDob(studentData.dob || '');
@@ -160,6 +165,8 @@ export default function StudentForm() {
             const applicationFields = studentData.admissionApplicationFields || studentData.applicationFields || originalApplication.admissionApplicationFields || {};
             const applicationDocuments = studentData.applicationDocuments || originalApplication.applicationDocuments || {};
             setOriginalAdmissionFields(applicationFields);
+            setOriginalApplicationId(originalApplication.admissionApplicationId || studentData.admissionApplicationId || '');
+            setOriginalApplicationCollection(originalApplication.admissionSourceCollection || studentData.admissionSourceCollection || '');
             setOriginalAdmissionDocuments(applicationDocuments);
             setOriginalApplicationKind(studentData.applicationKind || originalApplication.applicationKind || '');
             const fieldValue = (key: string) => String(applicationFields[key] ?? '');
@@ -209,7 +216,8 @@ export default function StudentForm() {
             setEmergencyContactName(studentData.emergencyContactName || '');
             setEmergencyContactPhone(studentData.emergencyContactPhone || '');
 
-            setEmail(studentData.email || '');
+            setEmail(studentData.email || fieldValue('email') || studentData.applicantEmail || '');
+            setRollNo(studentData.rollNo || studentData.rollNumber || (studentData.studentId !== studentData.id ? studentData.studentId : '') || '');
           } else {
             setErrorMessage('Student record not found. Checked document ID, account UID, roll number and legacy student ID.');
           }
@@ -357,31 +365,32 @@ export default function StudentForm() {
 
       if (isEditMode && id) {
         // Update existing record
-        const docId = existingUserId || id;
+        const docId = studentDocumentId || id;
+        const accountUid = existingUserId || docId;
         await setDoc(doc(db, 'students', docId), {
           ...dossierData,
           studentId: rollNo.trim(),
-          userId: docId,
+          userId: accountUid,
           updatedAt: serverTimestamp()
         }, { merge: true });
 
         // Keep the student's batch assignment and batch roster synchronized.
         if (originalBatchId && originalBatchId !== selectedBatchId) {
           await updateDoc(doc(db, 'batches', originalBatchId), {
-            enrolledStudentIds: arrayRemove(docId),
+            enrolledStudentIds: arrayRemove(accountUid),
             updatedAt: serverTimestamp()
           });
         }
         if (selectedBatchId && selectedBatchId !== originalBatchId) {
           await updateDoc(doc(db, 'batches', selectedBatchId), {
-            enrolledStudentIds: arrayUnion(docId),
+            enrolledStudentIds: arrayUnion(accountUid),
             updatedAt: serverTimestamp()
           });
         }
 
         // Also update users/{docId}
         try {
-          await setDoc(doc(db, 'users', docId), {
+          await setDoc(doc(db, 'users', accountUid), {
             uid: docId,
             email: email.trim().toLowerCase(),
             displayName: fullName.trim(),
