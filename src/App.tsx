@@ -241,6 +241,7 @@ export default function App() {
               <Route path="tests" element={<StudentTests />} />
               <Route path="paper-exams" element={<StudentPaperExams />} />
               <Route path="paper-exams/:examId/attempt" element={<StudentPaperExamRunner />} />
+              <Route path="paper-exams/:examId/printed-submit" element={<StudentPrintedAnswerSheet />} />
               <Route path="exam-slips" element={<StudentExamAdmitCards />} />
               <Route path="tests/:testId" element={<TestPlayer />} />
               <Route path="results" element={<StudentResults />} />
