@@ -14,6 +14,8 @@ const emptyQuestion = (): PaperQuestion => ({
 });
 
 export default function AdminPaperExams() {
+  const navigate = useNavigate();
+  const { userData } = useAuth();
   const [exams, setExams] = useState<PaperExam[]>([]);
   const [selected, setSelected] = useState<PaperExam | null>(null);
   const [questions, setQuestions] = useState<PaperQuestion[]>([]);
