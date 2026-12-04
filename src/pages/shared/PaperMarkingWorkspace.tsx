@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { fetchPaperExams, fetchPrivatePaperQuestions, PaperExam, PaperQuestion } from '../../services/paperExamService';
 import { approvePaperResult, fetchPaperAttempts, PaperAttemptRecord, savePaperMarks } from '../../services/paperMarkingService';
 import { getPaperAnswerSheetUrl } from '../../services/paperAnswerSheetService';
+import PaperAnswerPreview from '../../components/exams/PaperAnswerPreview';
 import { ArrowLeft, CheckCircle2, ClipboardCheck, Loader2, Save, ShieldCheck, UserRound } from 'lucide-react';
 
 export default function PaperMarkingWorkspace() {
@@ -107,7 +108,7 @@ export default function PaperMarkingWorkspace() {
               <div className="flex items-start justify-between gap-3"><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">Q{index+1} · {question.type.replaceAll('_',' ')}</span><span className="text-xs font-bold text-slate-500">{question.marks} marks</span></div>
               <p className="mt-3 whitespace-pre-wrap text-sm font-semibold leading-6 text-slate-900">{question.prompt}</p>
               {question.imageUrl&&<img src={question.imageUrl} alt="Question reference" className="mt-3 max-h-64 rounded-lg object-contain"/>}
-              <div className="mt-3 rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Student response</p><pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm text-slate-800">{response===undefined?'No response':typeof response==='string'?response:JSON.stringify(response,null,2)}</pre></div>
+              <div className="mt-3 rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Student response</p><PaperAnswerPreview type={question.type} imageUrl={question.imageUrl} answer={response}/></div>
               {isMcq?<p className="mt-3 text-xs font-bold text-emerald-700">Automatically marked: {Number(response)===question.correctOptionIndex?'Correct':'Incorrect / unanswered'} · {Number(response)===question.correctOptionIndex?question.marks:0} marks</p>:<div className="mt-3 flex items-center gap-3"><label className="text-xs font-bold text-slate-700">Marks awarded</label><input type="number" min="0" max={question.marks} step="0.5" value={marks[question.id] ?? currentMark} onChange={e=>setMarks(prev=>({...prev,[question.id]:Number(e.target.value)}))} className="w-28 rounded-lg border border-slate-300 p-2.5 text-sm font-bold"/><span className="text-xs text-slate-500">out of {question.marks}</span></div>}
               {question.markingPoints?.length ? <div className="mt-3 rounded-lg border border-amber-100 bg-amber-50 p-3"><p className="text-[10px] font-bold uppercase text-amber-900">Marking guidance</p><ul className="mt-1 list-disc pl-5 text-xs text-amber-950">{question.markingPoints.map((point,i)=><li key={i}>{point}</li>)}</ul></div>:null}
             </section>;
