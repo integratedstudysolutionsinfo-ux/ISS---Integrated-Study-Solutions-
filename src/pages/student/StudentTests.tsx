@@ -57,7 +57,17 @@ export default function StudentTests() {
           fetchStudentSubmissions(sId)
         ]);
 
-        setCbtTests(testsList);
+        // Show only tests assigned to the student's batch; ALL is universal.
+        const assignedBatchId = String(p?.batchId || '').trim();
+        const assignedBatchName = String(p?.academicBatch || p?.batch || '').trim().toLowerCase();
+        const visibleTests = testsList.filter(test => {
+          const targetBatchId = String(test.batchId || '').trim();
+          if (!targetBatchId || targetBatchId.toUpperCase() === 'ALL') return true;
+          if (assignedBatchId && targetBatchId === assignedBatchId) return true;
+          const targetBatchName = String(test.batchName || '').trim().toLowerCase();
+          return Boolean(assignedBatchName && targetBatchName && assignedBatchName === targetBatchName);
+        });
+        setCbtTests(visibleTests);
         setSubmissions(subsList);
         if (elig && elig.length > 0) {
           setEligibility(elig[0]);
