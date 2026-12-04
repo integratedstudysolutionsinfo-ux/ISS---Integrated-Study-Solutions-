@@ -112,6 +112,7 @@ export async function createPaperExam(input: Omit<PaperExam, 'id' | 'status' | '
   }
   const created = await addDoc(collection(db, PAPER_COLLECTION), {
     ...input,
+    resultApprovalRequired: true,
     status: 'DRAFT',
     questionCount: 0,
     createdBy: uid,
