@@ -13,7 +13,7 @@ import {
 import { db, handleFirestoreError, OperationType } from '../firebase';
 import { StudentProfile, Course, Announcement, Inquiry } from './studentService';
 import { createStudentWithSecondaryApp } from './secondaryAuth';
-import { generateCandidateRollNumber } from '../utils/rollNumber';
+import { createIssStudentRollNumber, isOfficialIssStudentRollNumber, reserveIssStudentRollNumber } from '../utils/rollNumber';
 
 export interface FaqItem {
   id: string;
@@ -645,7 +645,8 @@ export async function approveAdmissionAndCreateStudent(
   assignedRollNo?: string
 ): Promise<{ uid: string; rollNo: string }> {
   const email = (loginEmail || app.email || app.applicantEmail || '').trim().toLowerCase();
-  const rollNo = (assignedRollNo || app.rollNo || generateCandidateRollNumber()).trim();
+  const existingOfficialRoll = isOfficialIssStudentRollNumber(app.rollNo) ? String(app.rollNo).trim().toUpperCase() : '';
+  const requestedRollNo = String(assignedRollNo || existingOfficialRoll || '').trim().toUpperCase();
   const sourceCollection: 'admission_applications' | 'applications' = app._sourceCollection === 'applications' ? 'applications' : 'admission_applications';
 
   if (!email) {
@@ -694,6 +695,25 @@ export async function approveAdmissionAndCreateStudent(
   if (!uid) {
     throw new Error('Could not resolve or create user authentication ID.');
   }
+
+  const applicationFieldsForIdentity = app._newFormFields || app.fields || {};
+  const identityNumber = String(
+    app.cnic || app.bFormNumber || app.bForm || app.studentCnic ||
+    applicationFieldsForIdentity.cnic || applicationFieldsForIdentity.bFormNumber ||
+    applicationFieldsForIdentity.bForm || applicationFieldsForIdentity.studentCnic || ''
+  ).replace(/\\D/g, '');
+  if (identityNumber.length < 3) {
+    throw new Error('Cannot approve this admission yet: the student CNIC/B-Form number is missing or has fewer than 3 digits. Verify the identity document first.');
+  }
+  const admissionDateForId = app.admissionDate || app.approvedAt || app.submittedAt || app.createdAt || new Date();
+  const admissionYearDate = admissionDateForId?.toDate ? admissionDateForId.toDate() : new Date(admissionDateForId);
+  const validAdmissionDate = Number.isNaN(admissionYearDate.getTime()) ? new Date() : admissionYearDate;
+  const rollNo = requestedRollNo || createIssStudentRollNumber(identityNumber, validAdmissionDate.toISOString());
+  if (!isOfficialIssStudentRollNumber(rollNo)) {
+    throw new Error('The assigned student number is invalid. Expected format: YYISSXXX.');
+  }
+  await reserveIssStudentRollNumber(rollNo, uid, uid);
+
 
   // 3. Prepare the student dossier. New-form submissions must not receive
   // fabricated legacy defaults for marks, boards, gender, or blood group.
@@ -755,7 +775,8 @@ export async function approveAdmissionAndCreateStudent(
     courseIds: app.programId ? [app.programId] : [],
     ...(isNewFormApplication ? { academicRecords: app.academicRecords || [] } : {}),
     rollNo,
-    admissionDate: new Date().toISOString().split('T')[0],
+    admissionDate: validAdmissionDate.toISOString().split('T')[0],
+    registrationNumber: rollNo,
 
     // Guardian Information
     guardianName: (app.guardianName || app.fatherName || '').trim(),
@@ -792,6 +813,7 @@ export async function approveAdmissionAndCreateStudent(
     dob: app.dob || '',
     phone: (app.phone || '').trim(),
     rollNo,
+    registrationNumber: rollNo,
     photoBase64: app.photoBase64 || '',
     updatedAt: serverTimestamp(),
   }, { merge: true });
