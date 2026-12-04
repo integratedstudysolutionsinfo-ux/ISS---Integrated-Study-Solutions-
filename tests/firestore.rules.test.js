@@ -842,10 +842,10 @@ test('applicants can upload only requested provision documents without changing 
 });
 
 
-test('students can read published paper stems but cannot read draft or marking-key snapshots', async () => {
+test('students cannot directly read question snapshots; student paper access is mediated by the eligibility API', async () => {
   const db = testEnv.authenticatedContext('student-a').firestore();
   await assertSucceeds(getDoc(doc(db, 'paper_exams/paper-published')));
-  await assertSucceeds(getDoc(doc(db, 'paper_exams/paper-published/student_versions/1/questions/q1')));
+  await assertFails(getDoc(doc(db, 'paper_exams/paper-published/student_versions/1/questions/q1')));
   await assertFails(getDoc(doc(db, 'paper_exams/paper-published/versions/1/questions/q1')));
   await assertFails(getDoc(doc(db, 'paper_exams/paper-draft')));
 });
