@@ -89,14 +89,21 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const courseId = typeof test.courseId === 'string' ? test.courseId.trim() : '';
     const testBatch = typeof test.batchId === 'string' ? test.batchId.trim() : '';
     const courseIds = Array.isArray(student.courseIds) ? student.courseIds.map(String) : [];
-    const studentBatch = String(student.batchId || student.academicBatch || student.batch || '').trim();
+    const studentBatchId = String(student.batchId || '').trim();
+    const studentBatchName = String(student.academicBatch || student.batch || '').trim().toLowerCase();
+    const testBatchName = String(test.batchName || '').trim().toLowerCase();
     const programId = typeof test.programId === 'string' ? test.programId.trim() : '';
+    const studentProgramId = String(student.programId || courseIds[0] || '').trim();
     if (courseId && !courseIds.includes(courseId)) return reply(res, 403, { success: false, error: 'This test is not assigned to your enrolled course.' });
-    if (!courseId && programId && student.programId && String(student.programId) !== programId) {
+    if (!courseId && programId && studentProgramId && studentProgramId !== programId) {
       return reply(res, 403, { success: false, error: 'This test is not assigned to your enrolled programme.' });
     }
-    if (testBatch && studentBatch !== testBatch && !courseIds.includes(testBatch)) {
-      return reply(res, 403, { success: false, error: 'This test is not assigned to your batch.' });
+    const batchIsUniversal = !testBatch || testBatch.toUpperCase() === 'ALL';
+    const batchMatches = batchIsUniversal ||
+      (studentBatchId && studentBatchId === testBatch) ||
+      (studentBatchName && testBatchName && studentBatchName === testBatchName);
+    if (!batchMatches) {
+      return reply(res, 403, { success: false, error: 'This test is not assigned to your batch. Ask the academy office to assign you to the test batch.' });
     }
     if (student.examEligible === false) return reply(res, 403, { success: false, error: 'Your student profile is not currently eligible for examinations.' });
     const studentId = String(student.studentId || student.id || studentDoc.id);
