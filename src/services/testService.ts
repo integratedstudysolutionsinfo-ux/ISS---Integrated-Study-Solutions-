@@ -76,6 +76,7 @@ export interface CbtSubmission {
   studentName: string;
   rollNo: string;
   batchId: string;
+  batchName?: string;
   subject: string;
   score: number;
   totalMarks: number;
