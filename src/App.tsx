@@ -156,6 +156,7 @@ export default function App() {
               <Route path="tests" element={<TeacherTests />} />
               <Route path="paper-exams" element={<AdminPaperExams />} />
               <Route path="paper-exams/:examId/marking" element={<PaperMarkingWorkspace />} />
+              <Route path="paper-exams/:examId/marking" element={<PaperMarkingWorkspace />} />
               <Route path="tests/preview/:testId" element={<TestPlayer isPreviewMode={true} returnUrl="/teacher/tests" />} />
               <Route path="results" element={<TeacherResults />} />
               <Route path="announcements" element={<TeacherAnnouncements />} />
