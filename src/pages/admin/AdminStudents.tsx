@@ -102,7 +102,8 @@ export default function AdminStudents() {
   const handleDownloadDossier = async (student: StudentProfile) => {
     setDownloadingId(student.studentId);
     try {
-      await generateStudentDossierPdf(student);
+      const original = await fetchOriginalAdmissionDetails(student as any);
+      await generateStudentDossierPdf({ ...original, ...student } as StudentProfile);
       setToast({ type: 'success', text: `Dossier PDF for ${student.fullName} generated successfully.` });
     } catch (err) {
       console.error('PDF error:', err);
