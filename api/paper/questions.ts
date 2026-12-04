@@ -93,7 +93,8 @@ export default async function handler(req: Req, res: Res) {
         const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([k,v])=>[k,String(v)])), api_key: apiKey, signature });
         question.imageUrl = `https://api.cloudinary.com/v1_1/${cloudName}/image/download?${query.toString()}`;
       }
-      delete question.imageAsset; // Students receive only the short-lived signed delivery URL, never Cloudinary asset metadata.\n      studentQuestions.push(question);
+      delete question.imageAsset; // Students receive only the short-lived signed delivery URL, never Cloudinary asset metadata.
+      studentQuestions.push(question);
     }
     return reply(res, 200, { success: true, questions: studentQuestions });
   } catch (error: any) {
