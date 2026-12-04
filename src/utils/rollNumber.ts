@@ -85,7 +85,7 @@ export async function generateUniqueRollNumber(year?: number, excludeAppId?: str
 
 /** Official ISS Student Registration Number and Roll Number: YYISSXXX. */
 export function createIssStudentRollNumber(cnicOrBForm: string, admissionDate?: string): string {
-  const digits = String(cnicOrBForm || '').replace(/\\D/g, '');
+  const digits = String(cnicOrBForm || '').replace(/\D/g, '');
   if (digits.length < 3) return '';
   const parsedDate = admissionDate ? new Date(admissionDate) : new Date();
   const year = Number.isNaN(parsedDate.getTime()) ? new Date().getFullYear() : parsedDate.getFullYear();
@@ -93,7 +93,7 @@ export function createIssStudentRollNumber(cnicOrBForm: string, admissionDate?: 
 }
 
 export function isOfficialIssStudentRollNumber(value: unknown): boolean {
-  return /^\\d{2}ISS\\d{3}$/i.test(String(value || '').trim());
+  return /^\d{2}ISS\\d{3}$/i.test(String(value || '').trim());
 }
 
 /**
