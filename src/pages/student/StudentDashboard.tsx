@@ -209,7 +209,7 @@ export default function StudentDashboard() {
 
   // Format student display string for announcement replacement
   const studentName = profile?.fullName || userData?.displayName || 'Muhammad Yaseen Shahid';
-  const rollNumber = profile?.rollNo || 'ISS-2026-418';
+  const rollNumber = profile?.rollNo || profile?.registrationNumber || 'Pending Assignment';
   const studentFormattedLabel = `${studentName} (${rollNumber})`;
 
   // Determine effective eligibility (zero balance always grants clearance)
@@ -282,7 +282,7 @@ export default function StudentDashboard() {
 
             <div className="space-y-2">
               <div className="inline-flex flex-wrap items-center gap-2 bg-blue-800/60 border border-blue-600/40 px-3 py-1 rounded-full text-xs font-semibold text-amber-400">
-                <span>Roll No: {rollNumber}</span>
+                <span>Student Registration / Roll No: {rollNumber}</span>
                 <span>•</span>
                 <span>{profile?.enrolledProgram || profile?.courseTitle || profile?.batch || 'Cadet College Prep'}</span>
               </div>
