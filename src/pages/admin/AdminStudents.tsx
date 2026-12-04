@@ -80,14 +80,17 @@ export default function AdminStudents() {
     const pending = students.filter(student => {
       const key = String(student.id || student.studentId);
       const raw = String(student.photoBase64 || (student as any).profilePhoto || '');
-      return raw && !studentPhotos[key];
+      return !studentPhotos[key] && (Boolean(raw) || Boolean(student.userId) || Boolean((student as any).admissionApplicationId));
     });
     (async () => {
       for (const student of pending) {
         try {
           const linked = await fetchOriginalAdmissionDetails(student as any);
           const complete = { ...linked, ...student } as StudentProfile;
-          const photo = await resolveStudentDossierPhoto(complete);
+          let photo = await resolveStudentDossierPhoto(complete);
+          if (!photo && complete.applicationDocuments?.profilePhoto) {
+            photo = await resolveStudentDossierPhoto({ ...complete, photoBase64: complete.applicationDocuments.profilePhoto } as StudentProfile);
+          }
           if (active && photo) setStudentPhotos(previous => ({ ...previous, [String(student.id || student.studentId)]: photo }));
         } catch (error) {
           console.warn('Unable to load roster photograph:', error);
