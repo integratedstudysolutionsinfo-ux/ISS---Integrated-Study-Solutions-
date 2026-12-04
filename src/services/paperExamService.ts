@@ -130,8 +130,10 @@ export async function fetchPaperExams(includeDrafts = false): Promise<PaperExam[
   if (role === 'admin') {
     examQuery = query(collection(db, PAPER_COLLECTION), orderBy('createdAt', 'desc'));
   } else if (role === 'teacher' && includeDrafts) {
-    const assigned = Array.isArray(userSnap.data()?.assignedCourseIds)
-      ? (userSnap.data()?.assignedCourseIds as string[]).filter(Boolean).slice(0, 30) : [];
+    const assigned = Array.from(new Set([
+      ...(Array.isArray(userSnap.data()?.assignedCourseIds) ? userSnap.data()?.assignedCourseIds as string[] : []),
+      ...(Array.isArray(userSnap.data()?.assignedProgramIds) ? userSnap.data()?.assignedProgramIds as string[] : [])
+    ].filter(Boolean))).slice(0, 30);
     const queries = [getDocs(query(collection(db, PAPER_COLLECTION), where('createdBy', '==', uid)))];
     if (assigned.length) {
       queries.push(getDocs(query(collection(db, PAPER_COLLECTION), where('courseId', 'in', assigned))));
