@@ -26,6 +26,10 @@ export interface StudentProfile {
   gender?: 'Male' | 'Female' | 'Other' | string;
   cnic?: string;
   bloodGroup?: string;
+  applicationKind?: string;
+  admissionApplicationFields?: Record<string, any>;
+  applicationDocuments?: Record<string, string>;
+  preferredCadetColleges?: string[];
   nationality?: string;
   domicile?: string;
   permanentAddress?: string;
