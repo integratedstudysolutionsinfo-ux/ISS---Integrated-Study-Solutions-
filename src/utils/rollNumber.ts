@@ -93,7 +93,7 @@ export function createIssStudentRollNumber(cnicOrBForm: string, admissionDate?: 
 }
 
 export function isOfficialIssStudentRollNumber(value: unknown): boolean {
-  return /^\d{2}ISS\\d{3}$/i.test(String(value || '').trim());
+  return /^\d{2}ISS\d{3}$/i.test(String(value || '').trim());
 }
 
 /**
