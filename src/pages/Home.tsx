@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { collection, onSnapshot, doc } from 'firebase/firestore';
+import { collection, onSnapshot, doc, query, limit, getCountFromServer } from 'firebase/firestore';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -69,9 +69,13 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    // 1. Subscribe to Programs / Courses
+    // Public homepage only needs a small preview; do not stream entire collections.
+    let unsubLegacyCourses = () => {};
+    let unsubLegacyToppers = () => {};
+
+    // 1. Subscribe to a bounded program preview.
     const unsubPrograms = onSnapshot(
-      collection(db, 'programs'), 
+      query(collection(db, 'programs'), limit(30)), 
       (snap) => {
         if (!snap.empty) {
           const list = snap.docs.map(d => {
@@ -95,8 +99,8 @@ export default function Home() {
           setCourses(list);
         } else {
           // Check legacy courses
-          onSnapshot(
-            collection(db, 'courses'), 
+          unsubLegacyCourses = onSnapshot(
+            query(collection(db, 'courses'), limit(30)), 
             (cSnap) => {
               setCourses(cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course)));
             },
@@ -113,9 +117,9 @@ export default function Home() {
       }
     );
 
-    // 2. Subscribe to Faculty
+    // 2. Only four faculty cards are displayed on this page.
     const unsubFaculty = onSnapshot(
-      collection(db, 'faculty'), 
+      query(collection(db, 'faculty'), limit(4)), 
       (snap) => {
         setFaculty(snap.docs.map(d => ({ id: d.id, ...d.data() } as FacultyMember)));
       },
@@ -124,9 +128,9 @@ export default function Home() {
       }
     );
 
-    // 3. Subscribe to Results / Toppers
+    // 3. Bound result preview; the homepage displays four cards.
     const unsubResults = onSnapshot(
-      collection(db, 'results'), 
+      query(collection(db, 'results'), limit(25)), 
       (snap) => {
         const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as any));
         const toppers = all.filter((r: any) => r.isTopper || r.rank || r.exam || r.successStory);
@@ -142,8 +146,8 @@ export default function Home() {
             successStory: t.successStory || t.quote || t.testimonial || ''
           })));
         } else {
-          onSnapshot(
-            collection(db, 'toppers'), 
+          unsubLegacyToppers = onSnapshot(
+            query(collection(db, 'toppers'), limit(4)), 
             (tSnap) => {
               setResults(tSnap.docs.map(d => ({ id: d.id, ...d.data() } as TopperResult)));
             },
@@ -158,9 +162,9 @@ export default function Home() {
       }
     );
 
-    // 4. Subscribe to Announcements
+    // 4. The homepage shows only the latest announcement.
     const unsubAnnouncements = onSnapshot(
-      collection(db, 'announcements'), 
+      query(collection(db, 'announcements'), limit(1)), 
       (snap) => {
         setAnnouncements(snap.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)));
       },
@@ -182,18 +186,11 @@ export default function Home() {
       }
     );
 
-    // 6. Subscribe to Students count (only if signed in, with error handler)
-    let unsubStudents = () => {};
-    if (currentUser) {
-      unsubStudents = onSnapshot(
-        collection(db, 'students'), 
-        (snap) => {
-          setStudentCount(snap.size);
-        },
-        (err) => {
-          console.warn("Students listener notice:", err);
-        }
-      );
+    // 6. Use a count aggregation for signed-in visitors; never download every student record.
+    if (currentUser?.uid) {
+      getCountFromServer(collection(db, 'students'))
+        .then((snap) => setStudentCount(snap.data().count))
+        .catch((err) => console.warn("Students count notice:", err));
     }
 
     return () => {
@@ -202,9 +199,10 @@ export default function Home() {
       unsubResults();
       unsubAnnouncements();
       unsubSettings();
-      unsubStudents();
+      unsubLegacyCourses();
+      unsubLegacyToppers();
     };
-  }, [currentUser]);
+  }, [currentUser?.uid]);
 
   const featuredCourses = courses.filter(c => c.featured).slice(0, 4);
   const displayCourses = featuredCourses.length > 0 ? featuredCourses : courses.slice(0, 4);
