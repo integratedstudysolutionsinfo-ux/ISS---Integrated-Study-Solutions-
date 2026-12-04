@@ -22,6 +22,10 @@ export interface PaperAttemptRecord {
   totalMarks: number;
   resultStatus: string;
   manualMarks?: Record<string, number>;
+  questionFeedback?: Record<string, string>;
+  responseSummary?: Array<{ questionId: string; answer?: unknown; marksAwarded?: number | null; totalMarks: number; isCorrect?: boolean; teacherFeedback?: string; correctAnswer?: string; markingStatus?: string }>;
+  examVersion?: number;
+  attemptNumber?: number;
   percentage?: number;
   submittedAt?: unknown;
 }
@@ -42,8 +46,8 @@ export async function fetchPaperAttempts(examId: string): Promise<PaperAttemptRe
   const snap = await getDocs(query(collection(db, 'paper_attempts'), where('examId', '==', examId)));
   return snap.docs.map(item => ({ id: item.id, ...item.data() } as PaperAttemptRecord));
 }
-export async function savePaperMarks(attemptId: string, manualMarks: Record<string, number>): Promise<{ marksAwarded: number; totalMarks: number; resultStatus: string }> {
-  return postStaff('/api/paper/mark', { attemptId, manualMarks });
+export async function savePaperMarks(attemptId: string, manualMarks: Record<string, number>, questionFeedback: Record<string, string> = {}): Promise<{ marksAwarded: number; totalMarks: number; resultStatus: string }> {
+  return postStaff('/api/paper/mark', { attemptId, manualMarks, questionFeedback });
 }
 export async function approvePaperResult(attemptId: string): Promise<void> {
   await postStaff('/api/paper/approve', { attemptId });
