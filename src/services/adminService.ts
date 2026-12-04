@@ -653,7 +653,7 @@ export async function approveAdmissionAndCreateStudent(
     throw new Error('Student email is required for portal account creation.');
   }
 
-  let uid = app.applicantUid || app.userId || app.studentId;
+  let uid = app.applicantUid || app.userId || (app.studentId && !isOfficialIssStudentRollNumber(app.studentId) ? app.studentId : '');
 
   // 1. If UID not already resolved, check if an existing user doc exists with this email
   if (!uid) {
@@ -730,7 +730,7 @@ export async function approveAdmissionAndCreateStudent(
   const rawApplicationDocuments = app._newFormDocuments || app.documents || app.dynamicDocuments || {};
   const studentData: Record<string, any> = {
     id: uid,
-    studentId: rollNo,
+    studentId: uid,
     userId: uid,
     uid,
     fullName: (app.fullName || app.name || '').trim(),
