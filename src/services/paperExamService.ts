@@ -1,6 +1,6 @@
 import {
   addDoc, collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp,
-  updateDoc, writeBatch
+  writeBatch
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 
@@ -59,7 +59,7 @@ export interface PaperExam {
 }
 
 const PAPER_COLLECTION = 'paper_exams';
-const MAX_PUBLISHED_QUESTIONS_PER_BATCH = 450;
+const MAX_PUBLISHED_QUESTIONS_PER_BATCH = 240;
 
 function requireSignedInUid(): string {
   const uid = auth.currentUser?.uid;
