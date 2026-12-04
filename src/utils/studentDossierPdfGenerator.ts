@@ -168,7 +168,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.5);
   doc.setTextColor(251, 191, 36); // Amber-400
-  doc.text(`ROLL NO: ${student.rollNo || 'N/A'}`, pageWidth - margin, currentY + 18, { align: 'right' });
+  doc.text(`REG. / ROLL NO: ${student.rollNo || student.registrationNumber || 'N/A'}`, pageWidth - margin, currentY + 18, { align: 'right' });
 
   currentY += 28;
 
@@ -316,8 +316,8 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
       [
         { content: 'Board / University:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
         { content: student.boardUniversity || 'N/A' },
-        { content: 'Assigned Roll Number:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
-        { content: student.rollNo || 'N/A', styles: { fontStyle: 'bold', textColor: [15, 28, 63] } },
+        { content: 'Registration / Roll Number:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.rollNo || student.registrationNumber || 'N/A', styles: { fontStyle: 'bold', textColor: [15, 28, 63] } },
       ],
       [
         { content: 'Enrolled Coaching Program:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
