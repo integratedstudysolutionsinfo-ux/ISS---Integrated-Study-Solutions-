@@ -58,7 +58,15 @@ export default function AdminPaperExams() {
         if (active) {
           setPrograms(available);
           if (available.length === 1) {
-            setForm(previous => ({ ...previous, programId: available[0].id }));
+            const onlyProgram = available[0];
+            setForm(previous => ({ ...previous, programId: onlyProgram.id, batchId: 'ALL', batchName: `All batches in ${onlyProgram.title}` }));
+            setBatchesLoading(true);
+            try {
+              const programBatches = await getBatchesByProgram(onlyProgram.id);
+              if (active) setBatches(programBatches.filter(batch => batch.isActive !== false));
+            } finally {
+              if (active) setBatchesLoading(false);
+            }
           }
         }
       } catch (e) {
