@@ -57,7 +57,8 @@ export default function StudentDashboard() {
 
   useEffect(() => {
     let active = true;
-    const rawPhoto = profile?.photoBase64 || (profile as any)?.applicationDocuments?.profilePhoto || '';
+    const photoCandidate: any = profile?.photoBase64 || (profile as any)?.applicantPhotoBase64 || (profile as any)?.applicantPhotoUrl || (profile as any)?.profilePhoto || (profile as any)?.applicationDocuments?.profilePhoto || '';
+    const rawPhoto = typeof photoCandidate === 'string' ? photoCandidate : String(photoCandidate?.url || photoCandidate?.secureUrl || '');
     if (!rawPhoto) { setResolvedProfilePhoto(''); return () => { active = false; }; }
     const resolvePhoto = async () => {
       try {
@@ -82,7 +83,7 @@ export default function StudentDashboard() {
     };
     resolvePhoto();
     return () => { active = false; };
-  }, [profile?.photoBase64, (profile as any)?.applicationDocuments?.profilePhoto]);
+  }, [profile?.photoBase64, (profile as any)?.applicantPhotoBase64, (profile as any)?.applicantPhotoUrl, (profile as any)?.profilePhoto, (profile as any)?.applicationDocuments?.profilePhoto]);
 
   useEffect(() => {
     let cancelled = false;
