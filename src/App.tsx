@@ -52,6 +52,7 @@ const StudentDashboard = lazy(() => import('./pages/student/StudentDashboard'));
 const StudentCourses = lazy(() => import('./pages/student/StudentCourses'));
 const StudentTests = lazy(() => import('./pages/student/StudentTests'));
 const StudentPaperExams = lazy(() => import('./pages/student/StudentPaperExams'));
+const StudentPaperExamRunner = lazy(() => import('./pages/student/StudentPaperExamRunner'));
 const StudentExamAdmitCards = lazy(() => import('./pages/student/StudentExamAdmitCards'));
 const TestPlayer = lazy(() => import('./pages/student/TestPlayer'));
 const StudentResults = lazy(() => import('./pages/student/StudentResults'));
@@ -236,6 +237,7 @@ export default function App() {
               <Route path="courses" element={<StudentCourses />} />
               <Route path="tests" element={<StudentTests />} />
               <Route path="paper-exams" element={<StudentPaperExams />} />
+              <Route path="paper-exams/:examId/attempt" element={<StudentPaperExamRunner />} />
               <Route path="exam-slips" element={<StudentExamAdmitCards />} />
               <Route path="tests/:testId" element={<TestPlayer />} />
               <Route path="results" element={<StudentResults />} />
