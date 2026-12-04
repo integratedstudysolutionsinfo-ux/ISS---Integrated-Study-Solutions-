@@ -66,6 +66,7 @@ export const ADMIN_SIDEBAR_CATEGORIES: AccordionCategory[] = [
       { to: '/admin/courses', icon: BookOpen, label: 'Manage Courses', permKey: 'manageCourses' },
       { to: '/admin/fees', icon: CreditCard, label: 'Fee Management', permKey: 'manageFees' },
       { to: '/admin/tests', icon: FileText, label: 'Tests & Results', permKey: 'manageTests' },
+      { to: '/admin/paper-exams', icon: BookOpen, label: 'Written & Paper Exams', permKey: 'manageTests' },
       { to: '/admin/exam-admit-cards', icon: Ticket, label: 'Exam Admit Cards', permKey: 'manageTests' },
       { to: '/admin/scholarships', icon: HeartHandshake, label: 'Scholarships', permKey: 'manageScholarships' },
       { to: '/admin/scholarship-registrations', icon: Ticket, label: 'Scholarship Roll Nos', permKey: 'manageScholarships' },
