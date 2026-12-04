@@ -62,6 +62,7 @@ export default function StudentForm() {
   const [photoBase64, setPhotoBase64] = useState<string>('');
   const [fullName, setFullName] = useState('');
   const [fatherName, setFatherName] = useState('');
+  const [motherName, setMotherName] = useState('');
   const [dob, setDob] = useState('');
   const [gender, setGender] = useState('Male');
   const [cnic, setCnic] = useState('');
@@ -151,6 +152,7 @@ export default function StudentForm() {
             setStudentDocumentId(studentData.id || id);
             setFullName(studentData.fullName || '');
             setFatherName(studentData.fatherName || studentData.parentName || '');
+            setMotherName(studentData.motherName || studentData.motherFullName || '');
             setDob(studentData.dob || '');
             setGender(studentData.gender || 'Male');
             setCnic(studentData.cnic || '');
@@ -172,6 +174,7 @@ export default function StudentForm() {
             setOriginalApplicationKind(studentData.applicationKind || originalApplication.applicationKind || '');
             const fieldValue = (key: string) => String(applicationFields[key] ?? '');
             setFatherName(studentData.fatherName || fieldValue('fatherName'));
+            setMotherName(studentData.motherName || fieldValue('motherName') || fieldValue('motherFullName') || fieldValue('nameOfMother') || fieldValue('mother_name'));
             setDob(studentData.dob || fieldValue('dateOfBirth'));
             setGender(studentData.gender || fieldValue('gender') || 'Male');
             setCnic(studentData.cnic || fieldValue('cnicBFormNumber') || fieldValue('identityNumber'));
@@ -343,6 +346,7 @@ export default function StudentForm() {
       const dossierData = {
         fullName: fullName.trim(),
         fatherName: fatherName.trim(),
+        motherName: motherName.trim(),
         parentName: fatherName.trim() || guardianName.trim(),
         dob,
         gender,
@@ -766,6 +770,19 @@ export default function StudentForm() {
                 value={fatherName}
                 onChange={(e) => handleFatherNameChange(e.target.value)}
                 placeholder="e.g. Tariq Mehmood"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Mother Name
+              </label>
+              <input
+                type="text"
+                value={motherName}
+                onChange={(e) => setMotherName(e.target.value)}
+                placeholder="Enter mother's full name"
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
               />
             </div>
