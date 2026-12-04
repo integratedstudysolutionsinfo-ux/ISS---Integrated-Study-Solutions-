@@ -9,6 +9,7 @@ import {
 } from '../../services/paperExamService';
 import { getCoachingPrograms, getBatchesByProgram } from '../../services/programService';
 import type { CoachingProgram, ProgramBatch } from '../../types';
+import { fetchPaperAttempts } from '../../services/paperMarkingService';
 
 const emptyQuestion = (): PaperQuestion => ({
   id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -19,6 +20,7 @@ export default function AdminPaperExams() {
   const navigate = useNavigate();
   const { userData } = useAuth();
   const [exams, setExams] = useState<PaperExam[]>([]);
+  const [publishedResultCounts, setPublishedResultCounts] = useState<Record<string, number>>({});
   const [selected, setSelected] = useState<PaperExam | null>(null);
   const [questions, setQuestions] = useState<PaperQuestion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,7 +40,17 @@ export default function AdminPaperExams() {
 
   async function load() {
     setLoading(true);
-    try { setExams(await fetchPaperExams(true)); }
+    try {
+      const list = await fetchPaperExams(true);
+      setExams(list);
+      const counts = await Promise.all(list.map(async exam => {
+        try {
+          const attempts = await fetchPaperAttempts(exam.id);
+          return [exam.id, attempts.filter(attempt => attempt.status === 'SUBMITTED' && attempt.resultStatus === 'PUBLISHED').length] as const;
+        } catch { return [exam.id, 0] as const; }
+      }));
+      setPublishedResultCounts(Object.fromEntries(counts));
+    }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not load examinations.'); }
     finally { setLoading(false); }
   }
@@ -187,13 +199,13 @@ export default function AdminPaperExams() {
               <label className="text-xs font-semibold text-slate-600">Duration (min)<input type="number" min="1" required value={form.durationMinutes} onChange={e=>setForm({...form,durationMinutes:Number(e.target.value)})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"/></label>
             </div>
             <label className="block text-xs font-semibold text-slate-600">Student examination mode<select value={form.deliveryMode} onChange={e=>setForm({...form,deliveryMode:e.target.value as PaperDeliveryMode})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"><option value="BOTH">Online + Printed</option><option value="ONLINE">Online only</option><option value="PRINTED">Printed only</option></select></label>
-            <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={form.resultApprovalRequired} onChange={e=>setForm({...form,resultApprovalRequired:e.target.checked})}/> Require admin approval before results are published</label>
+            <p className="rounded-lg bg-blue-50 p-3 text-xs font-medium text-blue-900">Every submitted paper is reviewed and must be approved by a teacher or administrator before the result is published or another attempt is allowed.</p>
             <button disabled={busy || !form.programId} className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><Plus className="h-4 w-4"/>Create draft</button>
           </form>
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="font-bold text-slate-900">Existing examinations</h2>
-          {loading ? <div className="p-5 text-center"><Loader2 className="mx-auto animate-spin"/></div> : exams.length===0 ? <p className="py-5 text-sm text-slate-500">No paper examinations created yet.</p> : <div className="mt-3 space-y-2">{exams.map(exam=><button key={exam.id} onClick={()=>void openExam(exam)} className={`w-full rounded-xl border p-3 text-left transition ${selected?.id===exam.id?'border-blue-900 bg-blue-50':'border-slate-200 hover:border-blue-300'}`}><div className="font-semibold text-sm text-slate-900">{exam.title}</div><div className="mt-1 text-xs text-slate-500">{exam.subject} · {exam.totalMarks} marks</div><span className="mt-2 inline-block rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase">{exam.status}</span></button>)}</div>}
+          {loading ? <div className="p-5 text-center"><Loader2 className="mx-auto animate-spin"/></div> : exams.length===0 ? <p className="py-5 text-sm text-slate-500">No paper examinations created yet.</p> : <div className="mt-3 space-y-2">{exams.map(exam=><button key={exam.id} onClick={()=>void openExam(exam)} className={`w-full rounded-xl border p-3 text-left transition ${selected?.id===exam.id?'border-blue-900 bg-blue-50':'border-slate-200 hover:border-blue-300'}`}><div className="font-semibold text-sm text-slate-900">{exam.title}</div><div className="mt-1 text-xs text-slate-500">{exam.subject} · {exam.totalMarks} marks</div><span className="mt-2 inline-block rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase">{exam.status}</span><div className="mt-2 text-xs font-semibold text-emerald-800">{publishedResultCounts[exam.id] || 0} published student result(s)</div></button>)}</div>}
         </section>
       </aside>
 
