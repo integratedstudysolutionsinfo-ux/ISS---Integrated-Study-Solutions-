@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adminFetchSettings, adminSaveSettings } from '../../services/adminService';
-import { normalizeAcademySettings } from '../../services/db';
+import { normalizeAcademySettings, DEFAULT_ACADEMY_SETTINGS } from '../../services/db';
 import { 
   Settings as SettingsIcon, 
   Save, 
