@@ -50,7 +50,7 @@ export async function getBase64ImageFromUrl(imageUrl: string): Promise<string | 
   });
 }
 
-async function resolveStudentDossierPhoto(student: StudentProfile): Promise<string | null> {
+export async function resolveStudentDossierPhoto(student: StudentProfile): Promise<string | null> {
   const raw = String(student.photoBase64 || (student as any).applicationDocuments?.profilePhoto || '');
   if (!raw) return null;
   let asset: any = null;
@@ -62,7 +62,7 @@ async function resolveStudentDossierPhoto(student: StudentProfile): Promise<stri
   const isAssetOwner = asset.ownerUid === user.uid;
   const applicationId = String((student as any).admissionApplicationId || '');
   const sourceCollection = String((student as any).admissionSourceCollection || '');
-  const accessReference = !isAssetOwner && applicationId
+  const accessReference = applicationId
     ? (sourceCollection === 'applications'
       ? { workspaceApplicationId: applicationId, field: 'profilePhoto' }
       : { applicationId, field: 'photoBase64' })
@@ -182,17 +182,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   currentY += 6;
 
   // 4. Student Summary Card (Photo + Key Meta)
-  let attPercentageText = '100%';
-  try {
-    const sId = student.studentId || student.id || '';
-    if (sId) {
-      const stats = await calculateStudentAttendanceStats(sId);
-      attPercentageText = `${stats.percentage}% (${stats.isEligible ? 'Eligible' : 'Below 75% Threshold'})`;
-    }
-  } catch (attErr) {
-    console.warn('Could not compute attendance for dossier PDF:', attErr);
-  }
-
+  
   const cardHeight = 36;
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(203, 213, 225);
@@ -244,7 +234,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
 
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(71, 85, 105);
-  doc.text(`Overall Attendance: ${attPercentageText}   |   Status: Active Enrolled`, infoX, currentY + 29);
+  doc.text(`Student ID: ${student.studentId || student.id || 'N/A'}   |   Admission Date: ${student.admissionDate || 'N/A'}`, infoX, currentY + 29);
 
   currentY += cardHeight + 8;
 
@@ -420,71 +410,82 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   });
 
   // 9. Complete original admission responses and document checklist.
-  const submittedFields = (student as any).admissionApplicationFields || {};
-  const hiddenStandardKeys = new Set([
-    // These values already appear in the fixed dossier tables or the dedicated college row.
-    'fullName','studentName','fatherName','dateOfBirth','dob','gender','bloodGroup',
-    'cnicBFormNumber','identityNumber','cnic','nationality','domicileProvince','domicileDistrict','domicile',
-    'permanentAddress','residentialAddress','currentAddress','address','sameAddress','lastSchoolName',
-    'lastClassPassed','obtainedMarks','totalMarks','desiredEntryLevel','preferredCadetColleges'
-  ]);
-  const formatSubmittedValue = (value: any): string => {
+  const submittedFields = (student as any).admissionApplicationFields || (student as any).applicationFields || {};
+  const documents = (student as any).applicationDocuments || {};
+  const labels: Record<string,string> = {
+    fullName:'Candidate Full Name', studentName:'Candidate Full Name', fatherName:'Father Name',
+    motherName:'Mother Name', dateOfBirth:'Date of Birth', dob:'Date of Birth',
+    desiredEntryLevel:'Desired Entry Level / Class', gender:'Gender', bloodGroup:'Blood Group',
+    cnicBFormNumber:'CNIC / B-Form Number', identityNumber:'Identity Number', nationality:'Nationality',
+    domicileProvince:'Domicile Province', domicileDistrict:'Domicile District', domicile:'Domicile',
+    lastSchoolName:'Last School Attended', lastClassPassed:'Last Class Passed',
+    obtainedMarks:'Obtained Marks', totalMarks:'Total Marks', percentage:'Academic Percentage',
+    preferredCadetColleges:'Preferred Cadet Colleges', fatherCnic:'Father CNIC',
+    fatherOccupation:'Father Occupation', mobileNumber:'Mobile Number', whatsappNumber:'WhatsApp Number',
+    landlineNumber:'Landline Number', emergencyContactNumber:'Emergency Contact Number',
+    emergencyContactPersonName:'Emergency Contact Person', residentialAddress:'Residential Address',
+    permanentAddress:'Permanent Address', guardianName:'Guardian Name', guardianRelationship:'Guardian Relationship',
+    guardianOccupation:'Guardian Occupation', guardianContact:'Guardian Contact', guardianWhatsapp:'Guardian WhatsApp',
+    medicalConditions:'Known Medical Conditions', allergies:'Allergies', physicalDisabilities:'Physical Disabilities',
+    previousDisciplinaryAction:'Previous Disciplinary Action', previousAttempt:'Previous Attempt',
+    previousAttemptDetails:'Previous Attempt Details', undertakingAccepted:'Undertaking Accepted',
+    currentClass:'Current Class / Grade', schoolBoardName:'School / Board Name', group:'Group',
+    subjects:'Subjects to be coached', preferredBatchTiming:'Preferred Batch Timing',
+    targetExam:'Target Examination', otherExam:'Other Examination', email:'Email Address',
+    contactNumber:'Candidate Mobile Number', currentAddress:'Current Address',
+    hsscResultStatus:'HSSC Result Status', hsscYearOfPassing:'HSSC Year of Passing',
+    hsscObtainedMarks:'HSSC Obtained Marks', hsscTotalMarks:'HSSC Total Marks',
+    hsscPercentage:'HSSC Percentage', matricObtainedMarks:'Matric Obtained Marks',
+    matricTotalMarks:'Matric Total Marks', matricBoardName:'Matric Board Name',
+    englishProficiency:'English Proficiency', purpose:'Purpose of Study',
+    scholarshipType:'Scholarship Type', monthlyFamilyIncome:'Monthly Family Income',
+  };
+  const formatValue = (value: any): string => {
     if (value === undefined || value === null || value === '') return 'Not provided';
     if (typeof value === 'boolean') return value ? 'Yes' : 'No';
-    if (Array.isArray(value)) return value.map(item => typeof item === 'object' ? JSON.stringify(item) : String(item)).join(' | ');
-    if (typeof value === 'object') return Object.entries(value).map(([key, item]) => `${key}: ${formatSubmittedValue(item)}`).join('; ');
+    if (Array.isArray(value)) return value.map(item => typeof item === 'object' ? JSON.stringify(item) : String(item)).join(' • ');
+    if (typeof value === 'object') return Object.entries(value).map(([key, item]) => `${labels[key] || key}: ${formatValue(item)}`).join('; ');
     return String(value);
   };
+  const excluded = new Set(['profilePhoto','photoBase64','createdAt','updatedAt','submittedAt','applicantUid','applicantEmail','applicantDisplayName']);
   const applicationRows: any[] = [];
-  // Include every submitted personal/guardian/health field, including fields
-  // already represented by older dossier templates when the source differs.
+  const seenLabels = new Set<string>();
   Object.entries(submittedFields).forEach(([key, value]) => {
-    if (key === 'preferredCadetColleges' || key === 'desiredEntryLevel') return;
-    if (value === undefined || value === null || value === '') return;
+    if (excluded.has(key) || value === undefined || value === null || value === '') return;
+    const label = labels[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, x => x.toUpperCase());
+    if (seenLabels.has(label)) return;
+    seenLabels.add(label);
     applicationRows.push([
-      { content: key.replace(/([A-Z])/g, ' $1').replace(/^./, x => x.toUpperCase()), styles: { fontStyle: 'bold' as const } },
-      { content: formatSubmittedValue(value), colSpan: 3 }
+      { content: label, styles: { fontStyle: 'bold' as const, textColor: [30, 58, 95] } },
+      { content: formatValue(value), colSpan: 3 }
     ]);
   });
-  const preferredColleges = Array.isArray(submittedFields.preferredCadetColleges)
-    ? submittedFields.preferredCadetColleges
-    : (student as any).preferredCadetColleges;
-  if (student.applicationKind || (student as any).applicationKind) {
+  const documentLabels: Record<string,string> = {
+    profilePhoto:'Candidate Profile Photograph', candidateCnicDoc:'Candidate CNIC / B-Form',
+    parentCnicDoc:'Parent / Guardian CNIC', lastExamDmcDoc:'Last Examination DMC',
+    slcDoc:'School Leaving Certificate', feeChallanDoc:'Fee Challan', nocEquivalenceDoc:'NOC / Equivalence'
+  };
+  Object.entries(documents).forEach(([key, value]) => {
+    if (typeof value !== 'string' || !value) return;
+    const label = documentLabels[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, x => x.toUpperCase());
+    if (seenLabels.has(label)) return;
+    seenLabels.add(label);
     applicationRows.push([
-      { content: 'Application Type', styles: { fontStyle: 'bold' as const } },
-      { content: String((student as any).applicationKind || 'Admission application'), colSpan: 3 }
-    ]);
-  }
-  if (submittedFields.desiredEntryLevel) applicationRows.push([
-    { content: 'Desired Entry Level', styles: { fontStyle: 'bold' as const } },
-    { content: String(submittedFields.desiredEntryLevel), colSpan: 3 }
-  ]);
-  if (Array.isArray(preferredColleges) && preferredColleges.length) applicationRows.push([
-    { content: 'Preferred Cadet Colleges', styles: { fontStyle: 'bold' as const } },
-    { content: preferredColleges.join(' • '), colSpan: 3 }
-  ]);
-  Object.entries(submittedFields)
-    .filter(([key, value]) => !hiddenStandardKeys.has(key) && value !== '' && value !== null && value !== undefined)
-    .forEach(([key, value]) => applicationRows.push([
-      { content: key.replace(/([A-Z])/g, ' $1').replace(/^./, x => x.toUpperCase()), styles: { fontStyle: 'bold' as const } },
-      { content: formatSubmittedValue(value), colSpan: 3 }
-    ]));
-  const documents = (student as any).applicationDocuments || {};
-  Object.entries(documents).filter(([, value]) => typeof value === 'string' && value.length > 0).forEach(([key]) => {
-    applicationRows.push([
-      { content: key.replace(/([A-Z])/g, ' $1').replace(/^./, x => x.toUpperCase()), styles: { fontStyle: 'bold' as const } },
-      { content: 'Uploaded securely and retained in the application record', colSpan: 3 }
+      { content: label, styles: { fontStyle: 'bold' as const, textColor: [30, 58, 95] } },
+      { content: 'Document securely retained in the original application record', colSpan: 3 }
     ]);
   });
   if (applicationRows.length) {
     autoTable(doc, {
-      startY: (doc as any).lastAutoTable.finalY + 6,
-      margin: { left: margin, right: margin, bottom: 34 },
+      startY: (doc as any).lastAutoTable.finalY + 7,
+      margin: { left: margin, right: margin, bottom: 18 },
       theme: 'grid',
-      head: [[{ content: 'E. ORIGINAL ADMISSION APPLICATION DETAILS', colSpan: 4, styles: { fillColor: [15, 28, 63], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
+      head: [[{ content: `E. ORIGINAL ADMISSION APPLICATION • ${String((student as any).applicationKind || 'SUBMITTED DETAILS').replace(/_/g,' ').toUpperCase()}`, colSpan: 4, styles: { fillColor: [15, 28, 63], textColor: 255, fontStyle: 'bold', fontSize: 9.5, cellPadding: 3 } }]],
       body: applicationRows,
-      styles: { fontSize: 8, cellPadding: 2.2, textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
-      alternateRowStyles: { fillColor: [248, 250, 252] }
+      styles: { fontSize: 8, cellPadding: 2.6, textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak', valign: 'middle' },
+      columnStyles: { 0: { cellWidth: 48, fontStyle: 'bold' }, 1: { cellWidth: 'auto' } },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
+      rowPageBreak: 'avoid',
     });
   }
 
