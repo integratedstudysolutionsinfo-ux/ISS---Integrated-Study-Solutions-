@@ -29,7 +29,7 @@ export async function startPaperAttempt(examId: string): Promise<PaperAttemptSta
 export async function savePaperAttempt(attemptId: string, answers: Record<string, unknown>): Promise<void> {
   await postPaperApi('/api/paper/save', { attemptId, answers });
 }
-export async function submitPaperAttempt(attemptId: string): Promise<{ resultStatus: string; autoMarks: number; autoMarksPossible: number; manualMarksPending: number }> {
+export async function submitPaperAttempt(attemptId: string): Promise<{ resultStatus: string; marksAwarded?: number; totalMarks?: number; manualMarksPending: number }> {
   return postPaperApi('/api/paper/submit', { attemptId });
 }
 export async function fetchOwnPaperAttempt(attemptId: string): Promise<Record<string, any> | null> {
