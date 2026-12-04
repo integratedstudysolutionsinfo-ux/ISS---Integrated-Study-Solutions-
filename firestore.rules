@@ -177,7 +177,7 @@ service cloud.firestore {
         isRecordOwner(resource.data) || teacherAssignedStudent(resource.data);
       allow create, update, delete: if isAdmin();
     }
-    match /teachers/{id} {
+    // Permanent public student numbers are reserved once and may only be managed by admins.\n    match /student_registration_numbers/{rollNo} {\n      allow read, create, update, delete: if isAdmin();\n    }\n        match /teachers/{id} {
       allow read: if isAdmin() || (isTeacher() && resource.data.uid == request.auth.uid);
       allow write: if isAdmin();
     }
