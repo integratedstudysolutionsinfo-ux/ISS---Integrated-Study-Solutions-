@@ -35,7 +35,7 @@ import {
   AlertCircle,
   FileDown
 } from 'lucide-react';
-import { generateStudentDossierPdf } from '../../utils/studentDossierPdfGenerator';
+import { generateStudentDossierPdf, resolveStudentDossierPhoto } from '../../utils/studentDossierPdfGenerator';
 import { generateUniqueRollNumber } from '../../utils/rollNumber';
 import { fetchOriginalAdmissionDetails } from '../../services/studentService';
 
@@ -236,6 +236,40 @@ export default function StudentForm() {
     }
     loadData();
   }, [id, isEditMode]);
+
+  useEffect(() => {
+    let active = true;
+    setPhotoPreviewUrl('');
+    if (!photoBase64) return () => { active = false; };
+    if (photoBase64.startsWith('data:image/') || /^https?:\/\//i.test(photoBase64)) {
+      setPhotoPreviewUrl(photoBase64);
+      return () => { active = false; };
+    }
+    (async () => {
+      try {
+        let asset: any = null;
+        try { asset = JSON.parse(photoBase64); } catch {}
+        const user = auth.currentUser;
+        if (!user) return;
+        const token = await user.getIdToken();
+        const body = originalApplicationId
+          ? (originalApplicationCollection === 'applications'
+            ? { workspaceApplicationId: originalApplicationId, field: 'profilePhoto' }
+            : { applicationId: originalApplicationId, field: 'photoBase64' })
+          : { asset };
+        const response = await fetch('/api/cloudinary/access', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        const result = await response.json().catch(() => ({}));
+        if (response.ok && result.url && active) setPhotoPreviewUrl(String(result.url));
+      } catch (error) {
+        console.warn('Unable to resolve student portrait preview:', error);
+      }
+    })();
+    return () => { active = false; };
+  }, [photoBase64, originalApplicationId, originalApplicationCollection]);
 
   // Sync father name to guardian if blank
   const handleFatherNameChange = (val: string) => {
@@ -489,6 +523,11 @@ export default function StudentForm() {
         email,
         rollNo: rollNo || 'ISS-2026-PREVIEW',
         photoBase64,
+        admissionApplicationFields: originalAdmissionFields,
+        applicationDocuments: originalAdmissionDocuments,
+        applicationKind: originalApplicationKind,
+        admissionApplicationId: originalApplicationId,
+        admissionSourceCollection: originalApplicationCollection,
         fatherName,
         dob,
         gender,
@@ -1180,6 +1219,38 @@ export default function StudentForm() {
                 Provisioned using a separate Firebase Auth instance without disconnecting current Admin session.
               </span>
             </div>
+          </div>
+        </section>
+
+        <section className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xs space-y-5">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+            <span className="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-900 font-bold flex items-center justify-center text-sm">E</span>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 font-serif">Original Admission Application</h2>
+              <p className="text-xs text-slate-500">Original submitted answers and document checklist. These source responses are preserved separately from the editable student profile.</p>
+            </div>
+          </div>
+          {Object.keys(originalAdmissionFields).length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {Object.entries(originalAdmissionFields).filter(([key,value]) => !['profilePhoto','photoBase64'].includes(key) && value !== '' && value !== null && value !== undefined).map(([key,value]) => (
+                <div key={key} className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{key.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase())}</p>
+                  <p className="mt-1 text-sm font-medium text-slate-800 whitespace-pre-wrap break-words">{Array.isArray(value) ? value.join(' • ') : typeof value === 'object' ? JSON.stringify(value) : String(value)}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">No linked original application responses were found for this student. Existing student profile information remains editable above.</p>
+          )}
+          <div className="border-t border-slate-100 pt-4">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">Submitted Documents</h3>
+            {Object.keys(originalAdmissionDocuments).filter(key => originalAdmissionDocuments[key]).length ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {Object.keys(originalAdmissionDocuments).filter(key => originalAdmissionDocuments[key]).map(key => (
+                  <span key={key} className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-900">{key.replace(/([A-Z])/g,' $1')}</span>
+                ))}
+              </div>
+            ) : <p className="mt-2 text-xs text-slate-500">No uploaded documents are linked to this application.</p>}
           </div>
         </section>
 
