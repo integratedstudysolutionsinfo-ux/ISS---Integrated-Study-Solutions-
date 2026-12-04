@@ -1,9 +1,15 @@
+import { createHash } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { adminAuth, adminDb } from '../../firebaseAdmin.js';
 
 type Req = IncomingMessage & { method?: string; headers: IncomingMessage['headers']; body?: unknown };
 type Res = ServerResponse & { status: (code: number) => Res; json: (value: unknown) => void };
 const reply = (res: Res, status: number, body: unknown) => res.status(status).json(body);
+function signImageParams(params: Record<string, string | number>, secret: string): string {
+  const canonical = Object.keys(params).filter(key => params[key] !== undefined && params[key] !== null && params[key] !== '')
+    .sort().map(key => `${key}=${params[key]}`).join('&');
+  return createHash('sha1').update(canonical + secret, 'utf8').digest('hex');
+}
 
 export default async function handler(req: Req, res: Res) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return reply(res, 405, { error: 'Method not allowed.' }); }
@@ -68,7 +74,28 @@ export default async function handler(req: Req, res: Res) {
     const questions = await adminDb.collection('paper_exams').doc(examId)
       .collection('student_versions').doc(String(version)).collection('questions').orderBy('order').get();
     if (questions.empty) return reply(res, 404, { error: 'The published question paper is unavailable.' });
-    return reply(res, 200, { success: true, questions: questions.docs.map(item => ({ id: item.id, ...item.data() })) });
+    const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
+    const apiKey = process.env.CLOUDINARY_API_KEY;
+    const apiSecret = process.env.CLOUDINARY_API_SECRET;
+    const studentQuestions = [];
+    for (const item of questions.docs) {
+      const question = { id: item.id, ...item.data() } as Record<string, any>;
+      const asset = question.imageAsset;
+      if (asset?.provider === 'cloudinary' && asset.category === 'paper_question_image' &&
+        asset.deliveryType === 'authenticated' && asset.resourceType === 'image' &&
+        typeof asset.publicId === 'string' && cloudName && apiKey && apiSecret) {
+        const timestamp = Math.floor(Date.now() / 1000);
+        const params: Record<string, string | number> = {
+          expires_at: timestamp + 300, format: String(asset.format),
+          public_id: String(asset.publicId), timestamp, type: 'authenticated'
+        };
+        const signature = signImageParams(params, apiSecret);
+        const query = new URLSearchParams({ ...Object.fromEntries(Object.entries(params).map(([k,v])=>[k,String(v)])), api_key: apiKey, signature });
+        question.imageUrl = `https://api.cloudinary.com/v1_1/${cloudName}/image/download?${query.toString()}`;
+      }
+      studentQuestions.push(question);
+    }
+    return reply(res, 200, { success: true, questions: studentQuestions });
   } catch (error: any) {
     console.error('[Paper student questions]', String(error?.message || error));
     return reply(res, 500, { error: 'Could not load the question paper. Please retry.' });
