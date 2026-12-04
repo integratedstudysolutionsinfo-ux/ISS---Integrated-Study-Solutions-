@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import { generatePaperExamPdf } from '../../utils/paperExamPdfGenerator';
 import { BookOpen, Plus, Save, Send, Loader2, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 import {
@@ -73,7 +75,7 @@ export default function AdminPaperExams() {
     setQuestion({ ...emptyQuestion(), order: questions.length + 2 });
   }
   async function saveDraft(): Promise<boolean> {
-    if (!selected) return;
+    if (!selected) return false;
     setBusy(true); setError(''); setNotice('');
     try {
       await saveDraftPaperQuestions(selected.id, questions);
