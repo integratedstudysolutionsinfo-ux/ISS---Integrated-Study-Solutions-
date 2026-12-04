@@ -60,6 +60,17 @@ export interface PaperExam {
 
 const PAPER_COLLECTION = 'paper_exams';
 const MAX_PUBLISHED_QUESTIONS_PER_BATCH = 240;
+const FIRESTORE_BATCH_LIMIT = 400;
+function requireUid(): string {
+  return requireSignedInUid();
+}
+async function commitOperations(operations: Array<(batch: ReturnType<typeof writeBatch>) => void>): Promise<void> {
+  for (let offset = 0; offset < operations.length; offset += FIRESTORE_BATCH_LIMIT) {
+    const batch = writeBatch(db);
+    operations.slice(offset, offset + FIRESTORE_BATCH_LIMIT).forEach(operation => operation(batch));
+    await batch.commit();
+  }
+}
 
 function requireSignedInUid(): string {
   const uid = auth.currentUser?.uid;
