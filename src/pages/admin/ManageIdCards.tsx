@@ -379,7 +379,7 @@ export default function ManageIdCards() {
 
   const handleSaveModal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formFields.studentName.trim() || !/^\\d{2}ISS\\d{3}$/i.test(formFields.rollNo.trim())) {
+    if (!formFields.studentName.trim() || !/^\d{2}ISS\d{3}$/i.test(formFields.rollNo.trim())) {
       setToast({ type: 'error', text: 'Select a student with an assigned official YYISSXXX registration number.' });
       return;
     }
