@@ -701,7 +701,7 @@ export async function approveAdmissionAndCreateStudent(
     app.cnic || app.bFormNumber || app.bForm || app.studentCnic ||
     applicationFieldsForIdentity.cnic || applicationFieldsForIdentity.bFormNumber ||
     applicationFieldsForIdentity.bForm || applicationFieldsForIdentity.studentCnic || ''
-  ).replace(/\\D/g, '');
+  ).replace(/\D/g, '');
   if (identityNumber.length < 3) {
     throw new Error('Cannot approve this admission yet: the student CNIC/B-Form number is missing or has fewer than 3 digits. Verify the identity document first.');
   }
