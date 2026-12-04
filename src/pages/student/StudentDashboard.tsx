@@ -38,6 +38,7 @@ import { fetchStudentPortalAdmitCards, InstitutionalAdmitCard, InstitutionalExam
 export default function StudentDashboard() {
   const { userData } = useAuth();
   const [profile, setProfile] = useState<StudentProfile | null>(null);
+  const [resolvedProfilePhoto, setResolvedProfilePhoto] = useState('');
   const [courses, setCourses] = useState<Course[]>([]);
   const [tests, setTests] = useState<TestItem[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -53,6 +54,35 @@ export default function StudentDashboard() {
   const [admissionNotice, setAdmissionNotice] = useState<any | null>(null);
   const [institutionalCards, setInstitutionalCards] = useState<Array<{ card: InstitutionalAdmitCard; exam: InstitutionalExam }>>([]);
   const [admitCardError, setAdmitCardError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    const rawPhoto = profile?.photoBase64 || (profile as any)?.applicationDocuments?.profilePhoto || '';
+    if (!rawPhoto) { setResolvedProfilePhoto(''); return () => { active = false; }; }
+    const resolvePhoto = async () => {
+      try {
+        let asset: any = null;
+        try { asset = JSON.parse(rawPhoto); } catch { /* Legacy data URL or public URL */ }
+        if (!asset?.provider) { if (active) setResolvedProfilePhoto(rawPhoto); return; }
+        const user = auth.currentUser;
+        if (!user) throw new Error('Student authentication is required to load the private profile photograph.');
+        const token = await user.getIdToken();
+        const response = await fetch('/api/cloudinary/access', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ asset })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.url) throw new Error(result.error || 'Profile photograph could not be retrieved.');
+        if (active) setResolvedProfilePhoto(String(result.url));
+      } catch (error) {
+        console.warn('Student dashboard profile photograph could not be resolved:', error);
+        if (active) setResolvedProfilePhoto('');
+      }
+    };
+    resolvePhoto();
+    return () => { active = false; };
+  }, [profile?.photoBase64, (profile as any)?.applicationDocuments?.profilePhoto]);
 
   useEffect(() => {
     let cancelled = false;
@@ -236,9 +266,9 @@ export default function StudentDashboard() {
           <div className="flex items-start sm:items-center gap-4 sm:gap-6">
             {/* Prominent Profile Picture */}
             <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl bg-white/10 border-2 border-amber-400/60 overflow-hidden shrink-0 shadow-lg flex items-center justify-center">
-              {profile?.photoBase64 ? (
+              {resolvedProfilePhoto ? (
                 <img 
-                  src={profile.photoBase64} 
+                  src={resolvedProfilePhoto} 
                   alt={studentName} 
                   className="w-full h-full object-cover" 
                 />
