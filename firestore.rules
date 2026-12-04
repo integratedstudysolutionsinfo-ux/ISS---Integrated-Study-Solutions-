@@ -239,7 +239,8 @@ service cloud.firestore {
       allow read, write: if isAdmin() || teacherOwnsPaperExam(examId);
     }
     match /paper_exams/{examId}/student_versions/{versionId}/questions/{questionId} {
-      allow read: if signedIn() && paperExamIsPublished(examId);
+      // Students receive a sanitized, eligibility-checked projection through api/paper/questions.
+      allow read: if isAdmin() || teacherOwnsPaperExam(examId);
       allow write: if isAdmin() || teacherOwnsPaperExam(examId);
     }
 
