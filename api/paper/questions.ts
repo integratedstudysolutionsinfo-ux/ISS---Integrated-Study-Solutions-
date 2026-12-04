@@ -9,7 +9,7 @@ export default async function handler(req: Req, res: Res) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return reply(res, 405, { error: 'Method not allowed.' }); }
   if (!adminAuth || !adminDb) return reply(res, 503, { error: 'Secure question-paper service is unavailable.' });
   try {
-    const token = String(req.headers.authorization || '').match(/^Bearer\\s+(.+)$/i)?.[1];
+    const token = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1];
     if (!token) return reply(res, 401, { error: 'Authentication required.' });
     const decoded = await adminAuth.verifyIdToken(token, true);
     const authUser = await adminAuth.getUser(decoded.uid);
