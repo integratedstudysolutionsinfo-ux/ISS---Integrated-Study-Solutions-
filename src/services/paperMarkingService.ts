@@ -10,6 +10,8 @@ export interface PaperAttemptRecord {
   rollNo: string;
   batchId: string;
   status: string;
+  deliveryMode?: 'ONLINE' | 'PRINTED';
+  answerSheets?: Array<{ publicId: string; format: string; originalName: string; resourceType: 'image' | 'raw' }>;
   answers: Record<string, unknown>;
   autoMarks: number;
   autoMarksPossible: number;
