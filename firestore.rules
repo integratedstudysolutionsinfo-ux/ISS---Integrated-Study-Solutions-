@@ -239,7 +239,8 @@ service cloud.firestore {
     // Students can read only their own attempt; assigned exam staff can review it.
     match /paper_attempts/{attemptId} {
       allow read: if isAdmin() ||
-        (signedIn() && resource.data.studentUid == request.auth.uid) ||
+        (signedIn() && resource.data.studentUid == request.auth.uid &&
+          (resource.data.status == 'IN_PROGRESS' || resource.data.resultStatus == 'PUBLISHED')) ||
         (resource.data.examId is string && teacherOwnsPaperExam(resource.data.examId));
       allow create, update, delete: if false;
     }
