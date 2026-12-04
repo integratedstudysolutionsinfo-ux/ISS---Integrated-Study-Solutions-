@@ -248,7 +248,7 @@ export default function ManageIdCards() {
   const constructDefaultCardFromStudent = (student: StudentProfile): StudentIdCard => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://iss.edu.pk';
     const studentIdentifier = student.id || student.studentId || `STU-${Date.now()}`;
-    const roll = student.rollNo || 'ISS-2026-000';
+    const roll = student.rollNo || (student as any).registrationNumber || '';
     const autoSerial = (student as any).serialNo || generateNextSerialNo(idCardsMap);
     return {
       studentId: studentIdentifier,
@@ -283,7 +283,7 @@ export default function ManageIdCards() {
       studentId: `STU-${Math.floor(1000 + Math.random() * 9000)}`,
       studentName: '',
       fatherName: '',
-      rollNo: `ISS-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`,
+      rollNo: '',
       program: 'Cadet College Entry Prep (Senior Wing)',
       group: 'Pre-Cadet Alpha',
       address: 'Charsadda, KPK',
@@ -379,8 +379,8 @@ export default function ManageIdCards() {
 
   const handleSaveModal = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formFields.studentName.trim() || !formFields.rollNo.trim()) {
-      setToast({ type: 'error', text: 'Student Name and Roll Number are required.' });
+    if (!formFields.studentName.trim() || !/^\\d{2}ISS\\d{3}$/i.test(formFields.rollNo.trim())) {
+      setToast({ type: 'error', text: 'Select a student with an assigned official YYISSXXX registration number.' });
       return;
     }
 
@@ -1070,7 +1070,7 @@ export default function ManageIdCards() {
                     required
                     value={formFields.rollNo}
                     onChange={(e) => setFormFields({ ...formFields, rollNo: e.target.value })}
-                    placeholder="e.g., ISS-2026-105"
+                    placeholder="YYISSXXX — use the student's assigned number"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs sm:text-sm font-mono font-bold text-sky-700 focus:bg-white focus:ring-2 focus:ring-amber-500 outline-none"
                   />
                 </div>
