@@ -119,14 +119,24 @@ export async function fetchPaperExams(includeDrafts = false): Promise<PaperExam[
   if (role === 'admin') {
     examQuery = query(collection(db, PAPER_COLLECTION), orderBy('createdAt', 'desc'));
   } else if (role === 'teacher' && includeDrafts) {
-    examQuery = query(collection(db, PAPER_COLLECTION), where('createdBy', '==', uid));
+    const assigned = Array.isArray(userSnap.data()?.assignedCourseIds)
+      ? (userSnap.data()?.assignedCourseIds as string[]).filter(Boolean).slice(0, 30) : [];
+    const queries = [getDocs(query(collection(db, PAPER_COLLECTION), where('createdBy', '==', uid)))];
+    if (assigned.length) queries.push(getDocs(query(collection(db, PAPER_COLLECTION), where('courseId', 'in', assigned))));
+    const results = await Promise.all(queries);
+    const unique = new Map<string, PaperExam>();
+    results.forEach(result => result.docs.forEach(item => unique.set(item.id, { id: item.id, ...item.data() } as PaperExam)));
+    return Array.from(unique.values()).filter(exam => includeDrafts || exam.status === 'PUBLISHED');
   } else {
     examQuery = query(collection(db, PAPER_COLLECTION), where('status', '==', 'PUBLISHED'));
   }
   const snap = await getDocs(examQuery);
   return snap.docs.map(item => ({ id: item.id, ...item.data() } as PaperExam))
     .filter(exam => includeDrafts || exam.status === 'PUBLISHED')
-    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    .sort((a, b) => {
+      const stamp = (value: any) => value?.toMillis?.() || (typeof value === 'string' ? Date.parse(value) : 0);
+      return stamp(b.createdAt) - stamp(a.createdAt);
+    });
 }
 
 export async function fetchDraftPaperQuestions(examId: string): Promise<PaperQuestion[]> {
