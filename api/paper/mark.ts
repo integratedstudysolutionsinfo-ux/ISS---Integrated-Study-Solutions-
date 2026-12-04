@@ -28,6 +28,7 @@ export default async function handler(req: Req, res: Res) {
     const attemptSnap = await attemptRef.get();
     if (!attemptSnap.exists || attemptSnap.data()?.status !== 'SUBMITTED') return reply(res, 404, { error: 'Submitted attempt not found.' });
     const attempt = attemptSnap.data() || {};
+    if (attempt.resultStatus === 'PUBLISHED') return reply(res, 409, { error: 'This result has already been published and is locked.' });
     const examRef = adminDb.collection('paper_exams').doc(String(attempt.examId));
     const examSnap = await examRef.get();
     if (!examSnap.exists) return reply(res, 404, { error: 'Examination not found.' });
