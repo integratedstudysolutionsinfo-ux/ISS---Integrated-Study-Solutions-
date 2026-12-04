@@ -112,7 +112,11 @@ export default function AdminPaperExams() {
   async function openExam(exam: PaperExam) {
     setError(''); setNotice('');
     setSelected(exam);
-    try {\n      const draft = exam.status === 'DRAFT' ? await fetchDraftPaperQuestions(exam.id) : [];\n      const withImages = await Promise.all(draft.map(async item => item.imageAsset ? { ...item, imageUrl: await getPaperQuestionImageUrl(exam.id, item.id) } : item));\n      setQuestions(withImages);\n    }
+    try {
+      const draft = exam.status === 'DRAFT' ? await fetchDraftPaperQuestions(exam.id) : [];
+      const withImages = await Promise.all(draft.map(async item => item.imageAsset ? { ...item, imageUrl: await getPaperQuestionImageUrl(exam.id, item.id) } : item));
+      setQuestions(withImages);
+    }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not load draft questions.'); }
   }
   async function createExam(e: FormEvent) {
