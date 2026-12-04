@@ -24,7 +24,7 @@ export interface PaperQuestion {
   prompt: string;
   marks: number;
   order: number;
-  imageUrl?: string;
+  imageUrl?: string;\n  imageAsset?: { provider: 'cloudinary'; publicId: string; resourceType: 'image'; format: string; version: number; bytes: number; originalName: string; ownerUid: string; category: 'paper_question_image'; deliveryType: 'authenticated' };
   options?: string[];
   correctOptionIndex?: number;
   expectedAnswer?: string;
@@ -252,4 +252,18 @@ export async function fetchPrivatePaperQuestions(examId: string, version: number
   if (!examSnap.exists() || examSnap.data().status !== 'PUBLISHED') throw new Error('This examination is not currently published.');
   const snap = await getDocs(collection(db, PAPER_COLLECTION, examId, 'versions', String(version), 'questions'));
   return snap.docs.map(item => ({ id: item.id, ...item.data() } as PaperQuestion)).sort((a, b) => a.order - b.order);
+}
+
+export async function getPaperQuestionImageUrl(examId: string, questionId: string, version?: number): Promise<string> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in to view this question image.');
+  const token = await user.getIdToken(true);
+  const response = await fetch('/api/paper/question-image-url', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ examId, questionId, ...(version ? { version } : {}) })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.url) throw new Error(result.error || 'Could not securely load the question image.');
+  return String(result.url);
 }
