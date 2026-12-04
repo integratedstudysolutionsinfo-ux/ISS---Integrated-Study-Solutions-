@@ -227,8 +227,8 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   doc.setFontSize(9);
   doc.setTextColor(71, 85, 105);
 
-  const progText = student.enrolledProgram || student.courseTitle || 'General Academic Coaching';
-  const batchText = student.academicBatch || student.batch || 'Current Batch';
+  const progText = student.enrolledProgram || student.courseTitle || 'N/A';
+  const batchText = student.academicBatch || student.batch || 'N/A';
 
   doc.text(`Enrolled Program: `, infoX, currentY + 17);
   doc.setFont('helvetica', 'bold');
@@ -262,6 +262,12 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
         { content: student.dob || 'N/A', styles: { cellWidth: 49 } },
       ],
       [
+        { content: 'Mother Name:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: (student as any).motherName || 'N/A' },
+        { content: 'Father Name:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
+        { content: student.fatherName || student.parentName || 'N/A' },
+      ],
+      [
         { content: 'Gender:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
         { content: student.gender || 'N/A' },
         { content: 'CNIC / B-Form No:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
@@ -271,7 +277,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
         { content: 'Blood Group:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
         { content: student.bloodGroup || 'N/A' },
         { content: 'Nationality:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
-        { content: student.nationality || 'Pakistani' },
+        { content: student.nationality || 'N/A' },
       ],
       [
         { content: 'Domicile (District):', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
@@ -315,7 +321,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
       ],
       [
         { content: 'Marks Obtained / Total:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
-        { content: ((student.obtainedMarks !== undefined && student.obtainedMarks !== null) || (student as any).marksObtained !== undefined) ? `${student.obtainedMarks ?? (student as any).marksObtained} / ${student.totalMarks || 1100}` : 'N/A' },
+        { content: ((student.obtainedMarks !== undefined && student.obtainedMarks !== null) || (student as any).marksObtained !== undefined) ? `${student.obtainedMarks ?? (student as any).marksObtained} / ${student.totalMarks ?? 'N/A'}` : 'N/A' },
         { content: 'Year of Passing:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
         { content: student.passingYear || (student as any).yearOfPassing || 'N/A' },
       ],
@@ -357,7 +363,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
         { content: 'Guardian Name:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
         { content: student.guardianName || student.fatherName || student.parentName || 'N/A', styles: { cellWidth: 49 } },
         { content: 'Relation to Student:', styles: { fontStyle: 'bold', textColor: [51, 65, 85], cellWidth: 42 } },
-        { content: student.relationToStudent || 'Father / Guardian', styles: { cellWidth: 49 } },
+        { content: student.relationToStudent || 'N/A', styles: { cellWidth: 49 } },
       ],
       [
         { content: 'Guardian Phone (WhatsApp):', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
@@ -430,6 +436,16 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
     return String(value);
   };
   const applicationRows: any[] = [];
+  // Include every submitted personal/guardian/health field, including fields
+  // already represented by older dossier templates when the source differs.
+  Object.entries(submittedFields).forEach(([key, value]) => {
+    if (key === 'preferredCadetColleges' || key === 'desiredEntryLevel') return;
+    if (value === undefined || value === null || value === '') return;
+    applicationRows.push([
+      { content: key.replace(/([A-Z])/g, ' $1').replace(/^./, x => x.toUpperCase()), styles: { fontStyle: 'bold' as const } },
+      { content: formatSubmittedValue(value), colSpan: 3 }
+    ]);
+  });
   const preferredColleges = Array.isArray(submittedFields.preferredCadetColleges)
     ? submittedFields.preferredCadetColleges
     : (student as any).preferredCadetColleges;
