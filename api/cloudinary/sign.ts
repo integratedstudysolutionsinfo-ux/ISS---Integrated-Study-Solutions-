@@ -16,7 +16,7 @@ const OWNER_EMAILS = new Set([
   'integratedstudysolutionsinfo@gmail.com',
   'niaz.muhammad758@gmail.com',
 ]);
-const CATEGORIES = new Set(['admission', 'scholarship', 'profile', 'academic', 'answer_sheet', 'other']);
+const CATEGORIES = new Set(['admission', 'scholarship', 'profile', 'academic', 'answer_sheet', 'paper_question_image', 'other']);
 const IMAGE_FORMATS = ['jpg', 'jpeg', 'png', 'webp'];
 const RAW_FORMATS = ['pdf', 'doc', 'docx'];
 
@@ -74,11 +74,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       (!requestedOwnerUid || requestedOwnerUid === decoded.uid);
     const isApplicantProfile = ['applicant', 'student', 'candidate', 'admission_applicant'].includes(role);
     const isOwnAnswerSheetUpload = category === 'answer_sheet' && requestedOwnerUid === decoded.uid && role === 'student';
+    const isStaffQuestionImageUpload = category === 'paper_question_image' && ['admin', 'teacher'].includes(role);
 
     // Authenticated, non-suspended users may upload their OWN admission files,
     // even before their existing profile is converted to the applicant role.
     // All other upload categories remain role-restricted.
-    if (!isAdmin && !isSelfServiceApplicationUpload && !isApplicantProfile && !isOwnAnswerSheetUpload) {
+    if (!isAdmin && !isSelfServiceApplicationUpload && !isApplicantProfile && !isOwnAnswerSheetUpload && !isStaffQuestionImageUpload) {
       return reply(res, 403, { error: 'You are not allowed to upload these documents.' });
     }
     if (profile.status === 'suspended') {
