@@ -142,14 +142,15 @@ export async function saveDraftPaperQuestions(examId: string, questions: PaperQu
     throw new Error(`Question marks total ${total}; examination total is ${examSnap.data().totalMarks}.`);
   }
   const existing = await getDocs(collection(db, PAPER_COLLECTION, examId, 'draft_questions'));
-  const batch = writeBatch(db);
-  existing.docs.forEach(item => batch.delete(item.ref));
+  const nextIds = new Set(normalized.map(question => question.id));
+  const operations: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
   normalized.forEach(question => {
     const { id, ...data } = question;
-    batch.set(doc(db, PAPER_COLLECTION, examId, 'draft_questions', id), data);
+    operations.push(batch => batch.set(doc(db, PAPER_COLLECTION, examId, 'draft_questions', id), data));
   });
-  batch.update(examRef, { questionCount: normalized.length, updatedAt: serverTimestamp() });
-  await batch.commit();
+  existing.docs.filter(item => !nextIds.has(item.id)).forEach(item => operations.push(batch => batch.delete(item.ref)));
+  operations.push(batch => batch.update(examRef, { questionCount: normalized.length, updatedAt: serverTimestamp() }));
+  await commitOperations(operations);
 }
 
 export async function publishPaperExam(examId: string): Promise<number> {
@@ -165,22 +166,28 @@ export async function publishPaperExam(examId: string): Promise<number> {
     throw new Error('Question marks do not match the examination total.');
   }
   const version = Number(examSnap.data().publishedVersion || 0) + 1;
-  const batch = writeBatch(db);
-  const versionRef = doc(db, PAPER_COLLECTION, examId, 'versions', String(version));
-  batch.set(versionRef, {
+  const snapshotOperations: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+  questions.forEach(question => {
+    const { correctOptionIndex, expectedAnswer, markingPoints, ...questionForStudent } = question;
+    const studentParts = questionForStudent.parts?.map(part => {
+      const { markingPoints: _privatePoints, ...partForStudent } = part;
+      return partForStudent;
+    });
+    const studentQuestion = { ...questionForStudent, ...(studentParts ? { parts: studentParts } : {}) };
+    snapshotOperations.push(batch => batch.set(doc(db, PAPER_COLLECTION, examId, 'versions', String(version), 'questions', question.id), question));
+    snapshotOperations.push(batch => batch.set(doc(db, PAPER_COLLECTION, examId, 'student_versions', String(version), 'questions', question.id), studentQuestion));
+  });
+  await commitOperations(snapshotOperations);
+  const publishBatch = writeBatch(db);
+  publishBatch.set(doc(db, PAPER_COLLECTION, examId, 'versions', String(version)), {
     version, questionCount: questions.length, totalMarks: total,
     publishedAt: serverTimestamp(), publishedBy: requireSignedInUid()
   });
-  questions.forEach(question => {
-    const { correctOptionIndex, expectedAnswer, markingPoints, parts, ...studentQuestion } = question;
-    batch.set(doc(db, PAPER_COLLECTION, examId, 'versions', String(version), 'questions', question.id), question);
-    batch.set(doc(db, PAPER_COLLECTION, examId, 'student_versions', String(version), 'questions', question.id), studentQuestion);
-  });
-  batch.update(examRef, {
+  publishBatch.update(examRef, {
     status: 'PUBLISHED', publishedVersion: version,
     questionCount: questions.length, updatedAt: serverTimestamp()
   });
-  await batch.commit();
+  await publishBatch.commit();
   return version;
 }
 
