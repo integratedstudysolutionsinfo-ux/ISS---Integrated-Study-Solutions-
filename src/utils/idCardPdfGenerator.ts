@@ -382,7 +382,7 @@ export async function drawIdCardFront(
 
   const topRows = [
     ['F/NAME:', card.fatherName || card.guardianName || 'N/A', 'BG:', card.bloodGroup || 'N/A'],
-    ['DOB:', card.dob || 'N/A', 'ISS ID:', card.rollNo || 'N/A'],
+    ['DOB:', card.dob || 'N/A', 'REG / ROLL:', card.rollNo || 'N/A'],
     ['ALLERGIES:', card.allergies || 'None', 'CNIC:', card.cnic || card.cnicNumber || card.guardianCnic || 'N/A'],
   ];
 
