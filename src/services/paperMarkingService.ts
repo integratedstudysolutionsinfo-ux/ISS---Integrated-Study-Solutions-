@@ -24,7 +24,6 @@ export interface PaperAttemptRecord {
   manualMarks?: Record<string, number>;
   questionFeedback?: Record<string, string>;
   responseSummary?: Array<{ questionId: string; type?: string; prompt?: string; options?: string[]; answer?: unknown; marksAwarded?: number | null; totalMarks: number; isCorrect?: boolean; teacherFeedback?: string; correctAnswer?: string; markingStatus?: string }>;
-  deliveryMode?: 'ONLINE' | 'PRINTED';
   examVersion?: number;
   attemptNumber?: number;
   percentage?: number;
