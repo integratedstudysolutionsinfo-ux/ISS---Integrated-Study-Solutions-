@@ -4,6 +4,8 @@ import { auth, db } from '../firebase';
 export interface PaperAttemptRecord {
   id: string;
   examId: string;
+  examTitle?: string;
+  subject?: string;
   studentUid: string;
   studentName: string;
   studentId: string;
