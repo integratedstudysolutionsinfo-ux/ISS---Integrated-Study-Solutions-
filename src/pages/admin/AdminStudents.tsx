@@ -34,6 +34,7 @@ export default function AdminStudents() {
   const [loading, setLoading] = useState(true);
   const [viewingStudent, setViewingStudent] = useState<StudentProfile | null>(null);
   const [viewingPhoto, setViewingPhoto] = useState('');
+  const [studentPhotos, setStudentPhotos] = useState<Record<string,string>>({});
   const [successMsg, setSuccessMsg] = useState('');
 
   // Delete & Toast states
@@ -73,6 +74,28 @@ export default function AdminStudents() {
     })();
     return () => { active = false; };
   }, [viewingStudent]);
+
+  useEffect(() => {
+    let active = true;
+    const pending = students.filter(student => {
+      const key = String(student.id || student.studentId);
+      const raw = String(student.photoBase64 || (student as any).profilePhoto || '');
+      return raw && !studentPhotos[key];
+    });
+    (async () => {
+      for (const student of pending) {
+        try {
+          const linked = await fetchOriginalAdmissionDetails(student as any);
+          const complete = { ...linked, ...student } as StudentProfile;
+          const photo = await resolveStudentDossierPhoto(complete);
+          if (active && photo) setStudentPhotos(previous => ({ ...previous, [String(student.id || student.studentId)]: photo }));
+        } catch (error) {
+          console.warn('Unable to load roster photograph:', error);
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [students]);
 
   const handleOpenCreate = () => {
     navigate('/admin/students/add');
@@ -120,9 +143,9 @@ export default function AdminStudents() {
         <div className="flex items-center gap-3">
           {/* Small circular avatar */}
           <div className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center shadow-2xs">
-            {row.photoBase64 ? (
+            {(studentPhotos[String(row.id || row.studentId)] || (String(row.photoBase64 || '').startsWith('data:image/') ? String(row.photoBase64) : '')) ? (
               <img 
-                src={row.photoBase64} 
+                src={studentPhotos[String(row.id || row.studentId)] || String(row.photoBase64)} 
                 alt={row.fullName} 
                 className="w-full h-full object-cover" 
               />
