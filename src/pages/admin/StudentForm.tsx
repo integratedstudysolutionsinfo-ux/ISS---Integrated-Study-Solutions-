@@ -168,6 +168,7 @@ export default function StudentForm() {
             setOriginalApplicationId(originalApplication.admissionApplicationId || studentData.admissionApplicationId || '');
             setOriginalApplicationCollection(originalApplication.admissionSourceCollection || studentData.admissionSourceCollection || '');
             setOriginalAdmissionDocuments(applicationDocuments);
+            if (!studentData.photoBase64 && !studentData.profilePhoto && applicationDocuments.profilePhoto) setPhotoBase64(applicationDocuments.profilePhoto);
             setOriginalApplicationKind(studentData.applicationKind || originalApplication.applicationKind || '');
             const fieldValue = (key: string) => String(applicationFields[key] ?? '');
             setFatherName(studentData.fatherName || fieldValue('fatherName'));
@@ -191,13 +192,6 @@ export default function StudentForm() {
             setEmergencyContactName(studentData.emergencyContactName || fieldValue('emergencyContactPersonName') || fieldValue('emergencyContactName'));
             setEmergencyContactPhone(studentData.emergencyContactPhone || fieldValue('emergencyContactNumber') || fieldValue('emergencyContactPhone'));
 
-            setPreviousSchool(studentData.previousSchool || '');
-            setLastExamPassed(studentData.lastExamPassed || 'Matric (Science)');
-            setObtainedMarks(String(studentData.obtainedMarks || ''));
-            setTotalMarks(String(studentData.totalMarks || '1100'));
-            setPassingYear(String(studentData.passingYear || '2025'));
-            setBoardUniversity(studentData.boardUniversity || 'BISE Peshawar');
-            
             if (studentData.programId) {
               setSelectedProgramId(studentData.programId);
             } else if (studentData.courseIds && studentData.courseIds[0]) {
@@ -209,13 +203,7 @@ export default function StudentForm() {
             setAdmissionDate(studentData.admissionDate || new Date().toISOString().split('T')[0]);
             setGroup(studentData.group || '');
 
-            setGuardianName(studentData.guardianName || studentData.parentName || '');
             setRelationToStudent(studentData.relationToStudent || 'Father');
-            setGuardianPhone(studentData.guardianPhone || studentData.phone || '');
-            setGuardianCnic(studentData.guardianCnic || '');
-            setEmergencyContactName(studentData.emergencyContactName || '');
-            setEmergencyContactPhone(studentData.emergencyContactPhone || '');
-
             setEmail(studentData.email || fieldValue('email') || studentData.applicantEmail || '');
             setRollNo(studentData.rollNo || studentData.rollNumber || (studentData.studentId !== studentData.id ? studentData.studentId : '') || '');
           } else {
@@ -362,6 +350,8 @@ export default function StudentForm() {
         currentAddress: sameAddress ? permanentAddress.trim() : currentAddress.trim(),
         sameAddress,
         photoBase64,
+        admissionApplicationId: originalApplicationId,
+        admissionSourceCollection: originalApplicationCollection,
         admissionApplicationFields: originalAdmissionFields,
         applicationFields: originalAdmissionFields,
         applicationDocuments: originalAdmissionDocuments,
