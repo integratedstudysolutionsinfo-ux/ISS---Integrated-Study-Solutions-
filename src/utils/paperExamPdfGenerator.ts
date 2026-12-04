@@ -1,11 +1,12 @@
 import { jsPDF } from 'jspdf';
 import { PaperExam, PaperQuestion } from '../services/paperExamService';
+import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
 
 const clean = (value: string) => String(value || '')
   .replace(/[’‘]/g, "'").replace(/[“”]/g, '"')
   .replace(/[–—]/g, '-').replace(/…/g, '...');
 
-export function generatePaperExamPdf(exam: PaperExam, questions: PaperQuestion[]): void {
+export async function generatePaperExamPdf(exam: PaperExam, questions: PaperQuestion[]): Promise<void> {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const width = pdf.internal.pageSize.getWidth();
   const height = pdf.internal.pageSize.getHeight();
@@ -71,6 +72,21 @@ export function generatePaperExamPdf(exam: PaperExam, questions: PaperQuestion[]
     write(label, margin, width - margin * 2, 10, true);
     write(question.prompt, margin + 3, width - margin * 2 - 3, 10, true);
     if (question.instructions) write(question.instructions, margin + 3, width - margin * 2 - 3, 8, false);
+    if (question.imageUrl) {
+      try {
+        const imageData = await getBase64ImageFromUrl(question.imageUrl);
+        if (imageData) {
+          ensure(62);
+          const format = imageData.startsWith('data:image/png') ? 'PNG' : 'JPEG';
+          pdf.addImage(imageData, format, margin + 4, y, width - margin * 2 - 8, 55, undefined, 'FAST');
+          y += 59;
+        } else {
+          write('[Question image could not be embedded in this PDF]', margin + 4, width - margin * 2 - 8, 8, false);
+        }
+      } catch {
+        write('[Question image could not be embedded in this PDF]', margin + 4, width - margin * 2 - 8, 8, false);
+      }
+    }
     if (question.type === 'MCQ') {
       (question.options || []).forEach((option, optionIndex) => {
         write(`(${String.fromCharCode(65 + optionIndex)})  ${option}`, margin + 6, width - margin * 2 - 6, 9, false, 4.4);
