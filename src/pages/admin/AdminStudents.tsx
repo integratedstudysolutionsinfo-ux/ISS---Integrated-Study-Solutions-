@@ -65,7 +65,7 @@ export default function AdminStudents() {
     (async () => {
       try {
         const linked = await fetchOriginalAdmissionDetails(viewingStudent as any);
-        const complete = { ...linked, ...viewingStudent } as StudentProfile;
+        const complete = { ...linked, ...viewingStudent, photoBase64: viewingStudent.photoBase64 || linked.photoBase64 || linked.applicationDocuments?.profilePhoto || '' } as StudentProfile;
         const photo = await resolveStudentDossierPhoto(complete);
         if (active && photo) setViewingPhoto(photo);
       } catch (error) {
@@ -86,7 +86,7 @@ export default function AdminStudents() {
       for (const student of pending) {
         try {
           const linked = await fetchOriginalAdmissionDetails(student as any);
-          const complete = { ...linked, ...student } as StudentProfile;
+          const complete = { ...linked, ...student, photoBase64: student.photoBase64 || linked.photoBase64 || linked.applicationDocuments?.profilePhoto || '' } as StudentProfile;
           let photo = await resolveStudentDossierPhoto(complete);
           if (!photo && complete.applicationDocuments?.profilePhoto) {
             photo = await resolveStudentDossierPhoto({ ...complete, photoBase64: complete.applicationDocuments.profilePhoto } as StudentProfile);
@@ -129,7 +129,7 @@ export default function AdminStudents() {
     setDownloadingId(student.studentId);
     try {
       const original = await fetchOriginalAdmissionDetails(student as any);
-      await generateStudentDossierPdf({ ...original, ...student } as StudentProfile);
+      await generateStudentDossierPdf({ ...original, ...student, photoBase64: student.photoBase64 || original.photoBase64 || original.applicationDocuments?.profilePhoto || '', admissionApplicationFields: Object.keys(student.admissionApplicationFields || {}).length ? student.admissionApplicationFields : original.admissionApplicationFields || {}, applicationDocuments: Object.keys(student.applicationDocuments || {}).length ? student.applicationDocuments : original.applicationDocuments || {}, applicationKind: student.applicationKind || original.applicationKind || '', admissionApplicationId: student.admissionApplicationId || original.admissionApplicationId || '', admissionSourceCollection: student.admissionSourceCollection || original.admissionSourceCollection || '' } as StudentProfile);
       setToast({ type: 'success', text: `Dossier PDF for ${student.fullName} generated successfully.` });
     } catch (err) {
       console.error('PDF error:', err);
