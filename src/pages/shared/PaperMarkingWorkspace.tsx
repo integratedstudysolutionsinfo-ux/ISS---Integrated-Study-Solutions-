@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { fetchPaperExams, fetchPrivatePaperQuestions, PaperExam, PaperQuestion } from '../../services/paperExamService';
 import { approvePaperResult, fetchPaperAttempts, PaperAttemptRecord, savePaperMarks } from '../../services/paperMarkingService';
+import { getPaperAnswerSheetUrl } from '../../services/paperAnswerSheetService';
 import { ArrowLeft, CheckCircle2, ClipboardCheck, Loader2, Save, ShieldCheck, UserRound } from 'lucide-react';
 
 export default function PaperMarkingWorkspace() {
@@ -14,6 +15,8 @@ export default function PaperMarkingWorkspace() {
   const [attempts, setAttempts] = useState<PaperAttemptRecord[]>([]);
   const [selected, setSelected] = useState<PaperAttemptRecord | null>(null);
   const [marks, setMarks] = useState<Record<string, number>>({});
+  const [sheetUrls, setSheetUrls] = useState<Record<string, string>>({});
+  const [openingSheet, setOpeningSheet] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -39,7 +42,17 @@ export default function PaperMarkingWorkspace() {
   function chooseAttempt(attempt: PaperAttemptRecord) {
     setSelected(attempt);
     setMarks(attempt.manualMarks || {});
+    setSheetUrls({});
     setNotice(''); setError('');
+  }
+  async function openAnswerSheet(publicId: string) {
+    if (!selected) return;
+    setOpeningSheet(publicId); setError('');
+    try {
+      const result = await getPaperAnswerSheetUrl(selected.id, publicId);
+      setSheetUrls(previous => ({ ...previous, [publicId]: result.url }));
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not open this answer sheet.'); }
+    finally { setOpeningSheet(null); }
   }
   async function saveMarks() {
     if (!selected) return;
@@ -78,9 +91,17 @@ export default function PaperMarkingWorkspace() {
       <main className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         {!selected?<div className="flex min-h-80 flex-col items-center justify-center text-center"><ClipboardCheck className="h-12 w-12 text-slate-300"/><h2 className="mt-3 font-bold text-slate-800">Select a submission to review</h2><p className="mt-1 max-w-md text-sm text-slate-500">Review each student's answers, award partial marks for written questions, then submit marking for approval.</p></div>:<>
           <div className="flex flex-col justify-between gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center"><div><h2 className="text-lg font-bold text-slate-950">{selected.studentName}</h2><p className="text-xs text-slate-500">{selected.rollNo} · {selected.studentId}</p></div><div className="rounded-xl bg-blue-50 px-4 py-2 text-sm font-bold text-blue-950">Auto marks: {selected.autoMarks} / {selected.autoMarksPossible}</div></div>
+          {selected.answerSheets?.length ? <section className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
+            <h3 className="font-bold text-slate-900">Handwritten answer sheets</h3>
+            <p className="mt-1 text-xs text-slate-500">Files are private. Each viewing link is generated for authorized staff and expires after five minutes.</p>
+            <div className="mt-3 space-y-3">{selected.answerSheets.map((sheet,index)=><div key={sheet.publicId} className="rounded-xl border border-slate-200 bg-white p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-slate-800">File {index+1}: {sheet.originalName || 'Answer sheet'}</p><p className="text-[10px] uppercase text-slate-500">{sheet.format}</p></div><button disabled={openingSheet===sheet.publicId} onClick={()=>void openAnswerSheet(sheet.publicId)} className="rounded-lg bg-blue-950 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{openingSheet===sheet.publicId?'Preparing secure link…':sheetUrls[sheet.publicId]?'Refresh secure view':'View answer sheet'}</button></div>
+              {sheetUrls[sheet.publicId] && (sheet.format==='pdf' ? <iframe title={sheet.originalName || 'Student answer sheet'} src={sheetUrls[sheet.publicId]} className="mt-3 h-[560px] w-full rounded-lg border border-slate-200"/> : <img src={sheetUrls[sheet.publicId]} alt={sheet.originalName || 'Student answer sheet'} className="mt-3 max-h-[700px] w-full rounded-lg border border-slate-200 object-contain"/>)}
+            </div>)}</div>
+          </section> : null}
           <div className="mt-5 space-y-4">{questions.map((question,index)=>{
             const response=selected.answers?.[question.id];
-            const isMcq=question.type==='MCQ';
+            const isMcq=question.type==='MCQ' && selected.deliveryMode !== 'PRINTED';
             const currentMark=Number(marks[question.id] ?? selected.manualMarks?.[question.id] ?? 0);
             return <section key={question.id} className="rounded-xl border border-slate-200 p-4">
               <div className="flex items-start justify-between gap-3"><span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">Q{index+1} · {question.type.replaceAll('_',' ')}</span><span className="text-xs font-bold text-slate-500">{question.marks} marks</span></div>
