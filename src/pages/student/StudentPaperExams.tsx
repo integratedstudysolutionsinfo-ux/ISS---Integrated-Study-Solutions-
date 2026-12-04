@@ -45,7 +45,7 @@ export default function StudentPaperExams() {
     setDownloading(exam.id); setError('');
     try {
       const questions = await fetchPublishedPaperQuestions(exam.id, exam.publishedVersion);
-      generatePaperExamPdf(exam, questions);
+      await generatePaperExamPdf(exam, questions);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not prepare the question paper.'); }
     finally { setDownloading(null); }
   }
