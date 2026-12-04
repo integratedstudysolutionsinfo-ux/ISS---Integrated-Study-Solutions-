@@ -705,7 +705,7 @@ export async function approveAdmissionAndCreateStudent(
   if (identityNumber.length < 3) {
     throw new Error('Cannot approve this admission yet: the student CNIC/B-Form number is missing or has fewer than 3 digits. Verify the identity document first.');
   }
-  const admissionDateForId = app.admissionDate || app.approvedAt || app.submittedAt || app.createdAt || new Date();
+  const admissionDateForId = app.admissionDate || app.approvedAt || new Date();
   const admissionYearDate = admissionDateForId?.toDate ? admissionDateForId.toDate() : new Date(admissionDateForId);
   const validAdmissionDate = Number.isNaN(admissionYearDate.getTime()) ? new Date() : admissionYearDate;
   const rollNo = requestedRollNo || createIssStudentRollNumber(identityNumber, validAdmissionDate.toISOString());
