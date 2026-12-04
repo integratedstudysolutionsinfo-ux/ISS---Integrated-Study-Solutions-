@@ -15,7 +15,7 @@ export default async function handler(req: Req, res: Res) {
     const decoded = await adminAuth.verifyIdToken(token, true);
     const staffSnap = await adminDb.collection('users').doc(decoded.uid).get();
     const staff = staffSnap.data() || {};
-    if (!staffSnap.exists || staff.role !== 'admin' || staff.status === 'suspended') return reply(res, 403, { error: 'Administrator approval is required.' });
+    if (!staffSnap.exists || !['admin', 'teacher'].includes(String(staff.role)) || staff.status === 'suspended') return reply(res, 403, { error: 'Teacher or administrator approval is required.' });
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>;
     const attemptId = typeof body.attemptId === 'string' ? body.attemptId : '';
     if (!attemptId) return reply(res, 400, { error: 'Attempt ID is required.' });
@@ -23,6 +23,13 @@ export default async function handler(req: Req, res: Res) {
     const snap = await ref.get();
     if (!snap.exists || snap.data()?.status !== 'SUBMITTED') return reply(res, 404, { error: 'Submitted attempt not found.' });
     const data = snap.data() || {};
+    const examSnap = await adminDb.collection('paper_exams').doc(String(data.examId)).get();
+    if (!examSnap.exists) return reply(res, 404, { error: 'Examination not found.' });
+    const exam = examSnap.data() || {};
+    if (staff.role === 'teacher' && exam.createdBy !== decoded.uid &&
+      !(Array.isArray(staff.assignedCourseIds) && exam.courseId && staff.assignedCourseIds.includes(String(exam.courseId)))) {
+      return reply(res, 403, { error: 'You can only approve results for examinations assigned to your courses.' });
+    }
     if (data.resultStatus !== 'PENDING_APPROVAL' || Number(data.manualMarksPending || 0) > 0) {
       return reply(res, 409, { error: 'This result is not ready for approval.' });
     }
