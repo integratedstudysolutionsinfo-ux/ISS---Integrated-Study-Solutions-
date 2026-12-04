@@ -88,7 +88,6 @@ const FacultyForm = lazy(() => import('./pages/admin/FacultyForm'));
 const AdminCourses = lazy(() => import('./pages/admin/AdminCourses'));
 const AdminFees = lazy(() => import('./pages/admin/AdminFees'));
 const AdminTests = lazy(() => import('./pages/admin/AdminTests'));
-const AdminPaperExams = lazy(() => import('./pages/admin/AdminPaperExams'));
 const AdminAnnouncements = lazy(() => import('./pages/admin/AdminAnnouncements'));
 const AdminGallery = lazy(() => import('./pages/admin/AdminGallery'));
 const AdminAdmissions = lazy(() => import('./pages/admin/AdminAdmissions'));
@@ -156,7 +155,6 @@ export default function App() {
               <Route path="tests" element={<TeacherTests />} />
               <Route path="paper-exams" element={<AdminPaperExams />} />
               <Route path="paper-exams/:examId/marking" element={<PaperMarkingWorkspace />} />
-              <Route path="paper-exams/:examId/marking" element={<PaperMarkingWorkspace />} />
               <Route path="tests/preview/:testId" element={<TestPlayer isPreviewMode={true} returnUrl="/teacher/tests" />} />
               <Route path="results" element={<TeacherResults />} />
               <Route path="announcements" element={<TeacherAnnouncements />} />
@@ -186,6 +184,7 @@ export default function App() {
               <Route path="fees" element={<AdminFees />} />
               <Route path="tests" element={<AdminTests />} />
               <Route path="paper-exams" element={<AdminPaperExams />} />
+              <Route path="paper-exams/:examId/marking" element={<PaperMarkingWorkspace />} />
               <Route path="tests/preview/:testId" element={<TestPlayer isPreviewMode={true} returnUrl="/admin/tests" />} />
               <Route path="announcements" element={<AdminAnnouncements />} />
               <Route path="news-ticker" element={<ManageNewsTicker />} />
