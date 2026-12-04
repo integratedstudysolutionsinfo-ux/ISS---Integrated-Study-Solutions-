@@ -3,7 +3,6 @@ import { auth } from '../firebase';
 import autoTable from 'jspdf-autotable';
 import { StudentProfile } from '../services/studentService';
 import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
-import { calculateStudentAttendanceStats } from '../services/attendanceService';
 import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
 
 /**
@@ -51,7 +50,7 @@ export async function getBase64ImageFromUrl(imageUrl: string): Promise<string | 
 }
 
 export async function resolveStudentDossierPhoto(student: StudentProfile): Promise<string | null> {
-  const raw = String(student.photoBase64 || (student as any).applicationDocuments?.profilePhoto || '');
+  const raw = String(student.photoBase64 || (student as any).profilePhoto || (student as any).applicationDocuments?.profilePhoto || '');
   if (!raw) return null;
   let asset: any = null;
   try { asset = JSON.parse(raw); } catch { return getBase64ImageFromUrl(raw); }
@@ -59,7 +58,6 @@ export async function resolveStudentDossierPhoto(student: StudentProfile): Promi
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in again to securely retrieve the candidate photograph.');
   const token = await user.getIdToken();
-  const isAssetOwner = asset.ownerUid === user.uid;
   const applicationId = String((student as any).admissionApplicationId || '');
   const sourceCollection = String((student as any).admissionSourceCollection || '');
   const accessReference = applicationId
