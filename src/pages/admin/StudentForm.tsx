@@ -340,7 +340,7 @@ export default function StudentForm() {
       const preservedRoll = isOfficialIssStudentRollNumber(rollNo) ? rollNo.toUpperCase() : '';
       const generatedRoll = preservedRoll || createIssStudentRollNumber(cnic, admissionDate);
       if (!generatedRoll) throw new Error('Enter the student CNIC/B-Form number before assigning the ISS Student Number.');
-      if (!/^\\d{13}$/.test(String(cnic || '').replace(/\\D/g, ''))) throw new Error('Enter a valid 13-digit CNIC/B-Form number before assigning the ISS Student Number.');
+      if (!/^\d{13}$/.test(String(cnic || '').replace(/\D/g, ''))) throw new Error('Enter a valid 13-digit CNIC/B-Form number before assigning the ISS Student Number.');
 
       const enrolledProgramTitle = selectedProgramObj?.title || 'Comprehensive Coaching Program';
       const academicBatchName = selectedBatchObj?.name || 'General Academic Batch';
@@ -377,7 +377,8 @@ export default function StudentForm() {
         enrolledProgram: enrolledProgramTitle,
         batchId: selectedBatchId || '',
         academicBatch: academicBatchName,
-        rollNo: generatedRoll,\n        registrationNumber: generatedRoll,
+        rollNo: generatedRoll,
+        registrationNumber: generatedRoll,
         admissionDate,
         group: group.trim(),
 
@@ -410,7 +411,8 @@ export default function StudentForm() {
         // Update existing record
         const docId = studentDocumentId || id;
         const accountUid = existingUserId || docId;
-        await reserveIssStudentRollNumber(generatedRoll, accountUid, docId);\n        await setDoc(doc(db, 'students', docId), {
+        await reserveIssStudentRollNumber(generatedRoll, accountUid, docId);
+        await setDoc(doc(db, 'students', docId), {
           ...dossierData,
           studentId: docId,
           userId: accountUid,
@@ -482,7 +484,9 @@ export default function StudentForm() {
         // 3. Immediately sign out of the secondary app
         await signOut(secondaryAuth);
 
-        await reserveIssStudentRollNumber(generatedRoll, newUid, newUid);\n\n        // 4. Save to users/{newUid}
+        await reserveIssStudentRollNumber(generatedRoll, newUid, newUid);
+
+        // 4. Save to users/{newUid}
         await setDoc(doc(db, 'users', newUid), {
           uid: newUid,
           email: email.trim().toLowerCase(),
