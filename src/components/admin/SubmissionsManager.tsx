@@ -89,7 +89,8 @@ export default function SubmissionsManager({
   const handleDownloadSinglePdf = async (sub: CbtSubmission) => {
     setDownloadingId(sub.id);
     try {
-      const batchLabel = sub.batchName || batches.find(batch => batch.id === sub.batchId)?.name || (sub.batchId ? 'Batch name unavailable' : 'Regular Batch');\n      await generateResultCardPdf({ ...sub, batchName: batchLabel });
+      const batchLabel = sub.batchName || batches.find(batch => batch.id === sub.batchId)?.name || (sub.batchId ? 'Batch name unavailable' : 'Regular Batch');
+      await generateResultCardPdf({ ...sub, batchName: batchLabel });
     } catch (err) {
       console.error('PDF error:', err);
       alert('Failed to generate result card PDF.');
