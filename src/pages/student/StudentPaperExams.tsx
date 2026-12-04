@@ -1,0 +1,67 @@
+import { useEffect, useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
+import { fetchStudentProfile } from '../../services/studentService';
+import { fetchPaperExams, fetchPublishedPaperQuestions, PaperExam } from '../../services/paperExamService';
+import { generatePaperExamPdf } from '../../utils/paperExamPdfGenerator';
+import { BookOpen, Download, Loader2, CalendarClock, Printer, Monitor, AlertCircle } from 'lucide-react';
+
+export default function StudentPaperExams() {
+  const { userData } = useAuth();
+  const [exams, setExams] = useState<PaperExam[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (!userData?.uid) return;
+      setLoading(true); setError('');
+      try {
+        const [profile, published] = await Promise.all([
+          fetchStudentProfile(userData.uid),
+          fetchPaperExams(false)
+        ]);
+        const batchId = String(profile?.batchId || '').trim();
+        const batchName = String(profile?.academicBatch || profile?.batch || '').trim().toLowerCase();
+        const visible = published.filter(exam => {
+          if (!exam.batchId || exam.batchId.toUpperCase() === 'ALL') return true;
+          if (batchId && exam.batchId === batchId) return true;
+          return Boolean(batchName && exam.batchName?.trim().toLowerCase() === batchName);
+        });
+        if (active) setExams(visible);
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : 'Could not load your paper examinations.');
+      } finally { if (active) setLoading(false); }
+    }
+    void load();
+    return () => { active = false; };
+  }, [userData?.uid]);
+
+  async function download(exam: PaperExam) {
+    if (!exam.publishedVersion) { setError('This examination has no published question-paper version.'); return; }
+    setDownloading(exam.id); setError('');
+    try {
+      const questions = await fetchPublishedPaperQuestions(exam.id, exam.publishedVersion);
+      generatePaperExamPdf(exam, questions);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not prepare the question paper.'); }
+    finally { setDownloading(null); }
+  }
+
+  return <div className="mx-auto max-w-6xl space-y-6 pb-12">
+    <header className="rounded-3xl bg-gradient-to-r from-slate-950 via-blue-950 to-slate-900 p-6 sm:p-8 text-white shadow-lg">
+      <div className="flex items-center gap-3"><div className="rounded-2xl bg-white/10 p-3"><BookOpen className="h-7 w-7 text-amber-300"/></div><div><p className="text-xs font-bold uppercase tracking-[.2em] text-amber-300">ISS Assessment Suite</p><h1 className="mt-1 text-2xl sm:text-3xl font-bold">Written Examinations</h1></div></div>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100">View published written examinations assigned to your batch. Download and print your official question paper when printed mode is enabled.</p>
+    </header>
+    {error && <div className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertCircle className="h-5 w-5 shrink-0"/>{error}</div>}
+    {loading ? <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-blue-900"/></div> :
+      exams.length===0 ? <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center"><BookOpen className="mx-auto h-12 w-12 text-slate-300"/><h2 className="mt-3 font-bold text-slate-800">No written examinations available</h2><p className="mt-1 text-sm text-slate-500">Your teachers have not published a paper for your batch yet.</p></div> :
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{exams.map(exam=><article key={exam.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-start justify-between gap-3"><div><span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-blue-900">{exam.subject}</span><h2 className="mt-3 text-lg font-bold text-slate-950">{exam.title}</h2><p className="mt-1 text-xs text-slate-500">{exam.batchName || 'Assigned batch'}</p></div><BookOpen className="h-6 w-6 shrink-0 text-amber-500"/></div>
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center"><div className="rounded-xl bg-slate-50 p-2"><p className="text-lg font-bold text-slate-900">{exam.totalMarks}</p><p className="text-[10px] text-slate-500">Marks</p></div><div className="rounded-xl bg-slate-50 p-2"><p className="text-lg font-bold text-slate-900">{exam.durationMinutes}</p><p className="text-[10px] text-slate-500">Minutes</p></div><div className="rounded-xl bg-slate-50 p-2"><p className="text-lg font-bold text-slate-900">{exam.questionCount}</p><p className="text-[10px] text-slate-500">Questions</p></div></div>
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-600"><span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1"><Printer className="h-3.5 w-3.5"/> {exam.deliveryMode==='ONLINE'?'Online only':exam.deliveryMode==='PRINTED'?'Printed paper':'Online + printed'}</span>{exam.startAt && <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5"/>{new Date(exam.startAt).toLocaleString()}</span>}</div>
+        {exam.deliveryMode!=='ONLINE' && <button disabled={downloading===exam.id} onClick={()=>void download(exam)} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><Download className="h-4 w-4"/>{downloading===exam.id?'Preparing PDF...':'Download / Print Question Paper'}</button>}
+        {exam.deliveryMode!=='PRINTED' && <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><Monitor className="h-4 w-4 shrink-0"/>Online attempt is being integrated into the student examination workspace.</div>}
+      </article>)}</div>}
+  </div>;
+}
