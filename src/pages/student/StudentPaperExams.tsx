@@ -4,12 +4,14 @@ import { useAuth } from '../../context/AuthContext';
 import { fetchStudentProfile } from '../../services/studentService';
 import { fetchPaperExams, fetchPublishedPaperQuestions, PaperExam } from '../../services/paperExamService';
 import { generatePaperExamPdf } from '../../utils/paperExamPdfGenerator';
-import { BookOpen, Download, Loader2, CalendarClock, Printer, Monitor, AlertCircle, UploadCloud } from 'lucide-react';
+import { fetchStudentPublishedPaperResults, PaperAttemptRecord } from '../../services/paperMarkingService';
+import { BookOpen, Download, Loader2, CalendarClock, Printer, Monitor, AlertCircle, UploadCloud, Trophy } from 'lucide-react';
 
 export default function StudentPaperExams() {
   const { userData } = useAuth();
   const navigate = useNavigate();
   const [exams, setExams] = useState<PaperExam[]>([]);
+  const [results, setResults] = useState<PaperAttemptRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -20,9 +22,10 @@ export default function StudentPaperExams() {
       if (!userData?.uid) return;
       setLoading(true); setError('');
       try {
-        const [profile, published] = await Promise.all([
+        const [profile, published, publishedResults] = await Promise.all([
           fetchStudentProfile(userData.uid),
-          fetchPaperExams(false)
+          fetchPaperExams(false),
+          fetchStudentPublishedPaperResults(userData.uid)
         ]);
         const batchId = String(profile?.batchId || '').trim();
         const batchName = String(profile?.academicBatch || profile?.batch || '').trim().toLowerCase();
@@ -31,7 +34,7 @@ export default function StudentPaperExams() {
           if (batchId && exam.batchId === batchId) return true;
           return Boolean(batchName && exam.batchName?.trim().toLowerCase() === batchName);
         });
-        if (active) setExams(visible);
+        if (active) { setExams(visible); setResults(publishedResults); }
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : 'Could not load your paper examinations.');
       } finally { if (active) setLoading(false); }
@@ -56,6 +59,7 @@ export default function StudentPaperExams() {
       <p className="mt-3 max-w-2xl text-sm leading-6 text-blue-100">View published written examinations assigned to your batch. Download and print your official question paper when printed mode is enabled.</p>
     </header>
     {error && <div className="flex gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"><AlertCircle className="h-5 w-5 shrink-0"/>{error}</div>}
+    {results.length>0 && <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm"><div className="flex items-center gap-2"><Trophy className="h-5 w-5 text-amber-500"/><h2 className="font-bold text-slate-950">Published examination results</h2></div><div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">{results.map(result=><article key={result.id} className="rounded-xl border border-emerald-100 bg-emerald-50/50 p-4"><p className="text-sm font-bold text-slate-900">{result.examTitle || 'Written examination'}</p><p className="mt-1 text-xs text-slate-500">{result.subject || 'Subject'} · {result.rollNo || result.studentId}</p><div className="mt-3 flex items-end justify-between"><div><p className="text-2xl font-bold text-emerald-800">{Number(result.marksAwarded||0)} <span className="text-sm font-medium text-slate-500">/ {Number(result.totalMarks||0)}</span></p><p className="text-[10px] font-semibold uppercase text-slate-500">Final score</p></div><span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-bold text-emerald-900">{Number(result.percentage||0).toFixed(1)}%</span></div></article>)}</div></section>}
     {loading ? <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-blue-900"/></div> :
       exams.length===0 ? <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center"><BookOpen className="mx-auto h-12 w-12 text-slate-300"/><h2 className="mt-3 font-bold text-slate-800">No written examinations available</h2><p className="mt-1 text-sm text-slate-500">Your teachers have not published a paper for your batch yet.</p></div> :
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{exams.map(exam=><article key={exam.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
