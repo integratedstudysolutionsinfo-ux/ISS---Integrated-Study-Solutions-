@@ -235,6 +235,15 @@ service cloud.firestore {
       allow write: if isAdmin() || teacherOwnsPaperExam(examId);
     }
 
+    // Attempt writes are server-only (Vercel API with Firebase Admin).
+    // Students can read only their own attempt; assigned exam staff can review it.
+    match /paper_attempts/{attemptId} {
+      allow read: if isAdmin() ||
+        (signedIn() && resource.data.studentUid == request.auth.uid) ||
+        (resource.data.examId is string && teacherOwnsPaperExam(resource.data.examId));
+      allow create, update, delete: if false;
+    }
+
     // Student-visible question projection contains only stems and options.
     // Answer keys and explanations remain in the protected questions collection.
     match /tests/{testId}/student_questions/{questionId} {
