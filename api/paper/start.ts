@@ -75,7 +75,28 @@ export default async function handler(req: Req, res: Res) {
     if (endAt !== null && Number.isFinite(endAt) && now > endAt) return reply(res, 403, { error: 'The examination window has closed.' });
     const version = Number(exam.publishedVersion || 0);
     if (!version) return reply(res, 409, { error: 'This examination has no published question version.' });
-    const attemptId = printedSubmission ? `${encodeURIComponent(examId)}_${decoded.uid}_printed` : `${encodeURIComponent(examId)}_${decoded.uid}`;
+    const baseAttemptId = printedSubmission ? `${encodeURIComponent(examId)}_${decoded.uid}_printed` : `${encodeURIComponent(examId)}_${decoded.uid}`;
+    const priorAttempts = await adminDb.collection('paper_attempts')
+      .where('examId', '==', examId).where('studentUid', '==', decoded.uid)
+      .where('deliveryMode', '==', printedSubmission ? 'PRINTED' : 'ONLINE').get();
+    const orderedAttempts = priorAttempts.docs
+      .map(item => ({ id: item.id, data: item.data() }))
+      .sort((a, b) => Number(b.data.attemptNumber || 1) - Number(a.data.attemptNumber || 1));
+    const latest = orderedAttempts[0];
+    if (latest && latest.data.status === 'IN_PROGRESS') {
+      const latestRef = adminDb.collection('paper_attempts').doc(latest.id);
+      const latestData = latest.data;
+      const latestDeadline = latestData.deadlineAt?.toMillis?.() || 0;
+      if (latestDeadline && latestDeadline <= now) return reply(res, 409, { error: 'Your examination time has expired.' });
+      return reply(res, 200, { success: true, attemptId: latest.id, examId, version: latestData.examVersion || latestData.version,
+        deadlineAt: latestData.deadlineAt?.toDate?.().toISOString(), answers: latestData.answers || {},
+        answerSheets: latestData.answerSheets || [], resumed: true });
+    }
+    if (latest && latest.data.status === 'SUBMITTED' && latest.data.resultStatus !== 'PUBLISHED') {
+      return reply(res, 409, { error: 'Your submitted paper is awaiting teacher or admin approval. You cannot retake it yet.' });
+    }
+    const attemptNumber = latest ? Number(latest.data.attemptNumber || 1) + 1 : 1;
+    const attemptId = attemptNumber === 1 ? baseAttemptId : `${baseAttemptId}_${attemptNumber}`;
     const attemptRef = adminDb.collection('paper_attempts').doc(attemptId);
     const duration = Math.max(1, Number(exam.durationMinutes) || 1);
     const deadlineMs = printedSubmission
@@ -92,7 +113,7 @@ export default async function handler(req: Req, res: Res) {
         return;
       }
       transaction.create(attemptRef, {
-        attemptId, examId, examTitle: String(exam.title || ''), subject: String(exam.subject || ''),
+        attemptId, attemptNumber, examId, examTitle: String(exam.title || ''), subject: String(exam.subject || ''),
         examVersion: version, studentUid: decoded.uid, studentId, deliveryMode: printedSubmission ? 'PRINTED' : 'ONLINE',
         studentName: String(student.fullName || student.name || decoded.name || 'Student'),
         rollNo: String(student.rollNo || student.registrationNumber || ''),
