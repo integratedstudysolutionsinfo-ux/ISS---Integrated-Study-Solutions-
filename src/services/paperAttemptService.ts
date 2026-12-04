@@ -7,6 +7,7 @@ export interface PaperAttemptStart {
   version: number;
   deadlineAt: string;
   answers: Record<string, unknown>;
+  answerSheets?: Array<Record<string, unknown>>;
   resumed: boolean;
 }
 async function postPaperApi(path: string, payload: Record<string, unknown>): Promise<any> {
@@ -24,6 +25,10 @@ async function postPaperApi(path: string, payload: Record<string, unknown>): Pro
 }
 export async function startPaperAttempt(examId: string): Promise<PaperAttemptStart> {
   const data = await postPaperApi('/api/paper/start', { examId });
+  return data as PaperAttemptStart;
+}
+export async function startPrintedPaperSubmission(examId: string): Promise<PaperAttemptStart> {
+  const data = await postPaperApi('/api/paper/start', { examId, deliveryMode: 'PRINTED' });
   return data as PaperAttemptStart;
 }
 export async function savePaperAttempt(attemptId: string, answers: Record<string, unknown>): Promise<void> {
