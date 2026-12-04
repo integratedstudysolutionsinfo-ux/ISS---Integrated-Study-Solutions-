@@ -207,7 +207,15 @@ service cloud.firestore {
     function teacherOwnsPaperExam(examId) {
       return isTeacher() &&
         exists(/databases/$(database)/documents/paper_exams/$(examId)) &&
-        get(/databases/$(database)/documents/paper_exams/$(examId)).data.createdBy == request.auth.uid;
+        (
+          get(/databases/$(database)/documents/paper_exams/$(examId)).data.createdBy == request.auth.uid ||
+          (userRecordExists() &&
+            userRecord().assignedCourseIds is list &&
+            get(/databases/$(database)/documents/paper_exams/$(examId)).data.courseId is string &&
+            userRecord().assignedCourseIds.hasAny([
+              get(/databases/$(database)/documents/paper_exams/$(examId)).data.courseId
+            ]))
+        );
     }
     function paperExamIsPublished(examId) {
       return exists(/databases/$(database)/documents/paper_exams/$(examId)) &&
