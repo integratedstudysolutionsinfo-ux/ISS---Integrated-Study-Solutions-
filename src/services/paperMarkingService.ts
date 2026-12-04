@@ -46,3 +46,17 @@ export async function savePaperMarks(attemptId: string, manualMarks: Record<stri
 export async function approvePaperResult(attemptId: string): Promise<void> {
   await postStaff('/api/paper/approve', { attemptId });
 }
+
+export async function fetchStudentPublishedPaperResults(studentUid: string): Promise<PaperAttemptRecord[]> {
+  if (!auth.currentUser || auth.currentUser.uid !== studentUid) throw new Error('You can only view your own examination results.');
+  const snap = await getDocs(query(
+    collection(db, 'paper_attempts'),
+    where('studentUid', '==', studentUid),
+    where('resultStatus', '==', 'PUBLISHED')
+  ));
+  return snap.docs.map(item => ({ id: item.id, ...item.data() } as PaperAttemptRecord))
+    .sort((a, b) => {
+      const time = (value: any) => value?.toMillis?.() || (typeof value === 'string' ? Date.parse(value) : 0);
+      return time(b.submittedAt) - time(a.submittedAt);
+    });
+}
