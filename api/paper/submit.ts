@@ -39,6 +39,12 @@ export default async function handler(req: Req, res: Res) {
     questionSnap.docs.forEach(questionDoc => {
       const question = questionDoc.data();
       const answer = answers[questionDoc.id];
+      if (attempt.deliveryMode === 'PRINTED') {
+        const possible = Math.max(0, Number(question.marks) || 0);
+        manualMarksPending += possible;
+        responseSummary.push({ questionId: questionDoc.id, type: question.type, answer: null, marksAwarded: null, totalMarks: possible, markingStatus: 'PENDING' });
+        return;
+      }
       if (question.type === 'MCQ') {
         const possible = Math.max(0, Number(question.marks) || 0);
         autoMarksPossible += possible;
