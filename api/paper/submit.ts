@@ -88,7 +88,7 @@ export default async function handler(req: Req, res: Res) {
       if (!fresh.exists || fresh.data()?.status !== 'IN_PROGRESS') throw new Error('ATTEMPT_ALREADY_SUBMITTED');
       transaction.update(attemptRef, submission);
     });
-    return reply(res, 200, { success: true, resultStatus, manualMarksPending, ...(resultStatus === 'PUBLISHED' ? { marksAwarded: autoMarks, totalMarks: Number(attempt.totalMarks || 0) } : {}) });
+    return reply(res, 200, { success: true, resultStatus, manualMarksPending });
   } catch (error: any) {
     const message = String(error?.message || '');
     if (message === 'ATTEMPT_ALREADY_SUBMITTED') return reply(res, 409, { error: 'This examination has already been submitted.' });
