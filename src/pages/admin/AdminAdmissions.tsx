@@ -147,7 +147,7 @@ export default function AdminAdmissions() {
           enrolledProgram: row.enrolledProgram || 'Academic Coaching',
           batchId: row.batchId || '',
           academicBatch: row.academicBatch || '',
-          rollNo: row.rollNo || 'ISS-N/A',
+          rollNo: row.rollNo || row.registrationNumber || '',
           guardianName: row.guardianName || row.fatherName || '',
           relationToStudent: row.relationToStudent || 'Father',
           guardianPhone: row.guardianPhone || row.phone || '',
