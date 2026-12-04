@@ -40,6 +40,13 @@ export default async function handler(req: Req, res: Res) {
     if (!examSnap.exists || examSnap.data()?.status !== 'PUBLISHED') return reply(res, 404, { error: 'Published examination not found.' });
     const exam = examSnap.data() || {};
     if (Number(exam.publishedVersion) !== version) return reply(res, 409, { error: 'This question-paper version is no longer active.' });
+    const now = Date.now();
+    const startAt = exam.startAt ? Date.parse(String(exam.startAt)) : null;
+    const endAt = exam.endAt ? Date.parse(String(exam.endAt)) : null;
+    if (startAt !== null && !Number.isFinite(startAt)) return reply(res, 409, { error: 'The examination start time is invalid.' });
+    if (endAt !== null && !Number.isFinite(endAt)) return reply(res, 409, { error: 'The examination end time is invalid.' });
+    if (startAt !== null && now < startAt) return reply(res, 403, { error: 'This examination has not started yet.' });
+    if (endAt !== null && now > endAt) return reply(res, 403, { error: 'The examination window has closed.' });
     const studentBatch = String(student.batchId || student.academicBatch || student.batch || '').trim();
     const examBatch = String(exam.batchId || '').trim();
     const courses = Array.isArray(student.courseIds) ? student.courseIds.map(String) : [];
