@@ -75,7 +75,7 @@ export default function AdminSettings() {
         setName(data.name || 'INTEGRATED STUDY SOLUTIONS (ISS)');
         setTagline(data.tagline || 'Integrated Study Solutions — Fides, Veritas, Ingenium');
         const normalizedSettings = normalizeAcademySettings(data);
-        setPhone(normalizedSettings.phone);
+        setPhone(normalizedSettings.phone || DEFAULT_ACADEMY_SETTINGS.phone);
         setEmail(data.email || 'integratedstudysolutionsinfo@gmail.com');
         const cleanLogoUrl = (!data.logoUrl || data.logoUrl.includes('AF69-F32-E-8-B2-F-441-A-8-A15-56-EF053819-AE')) ? '/isslogo.jpg' : data.logoUrl;
         setLogoUrl(cleanLogoUrl);
