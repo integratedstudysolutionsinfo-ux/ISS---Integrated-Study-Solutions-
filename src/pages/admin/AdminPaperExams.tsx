@@ -143,6 +143,7 @@ export default function AdminPaperExams() {
     setImageUploading(true); setImageUploadProgress(0);
     try {
       const asset = await uploadFileToCloudinary(file, 'paper_question_image', userData.uid, setImageUploadProgress, 8);
+      if (asset.resourceType !== 'image' || asset.category !== 'paper_question_image') throw new Error('The uploaded file was not recognized as a question image.');
       const previewUrl = URL.createObjectURL(file);
       setQuestion(previous => ({ ...previous, imageAsset: asset, imageUrl: previewUrl }));
       setNotice('Question image uploaded securely. Save the draft to attach it to this question.');
