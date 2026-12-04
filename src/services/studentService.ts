@@ -130,20 +130,39 @@ export interface Inquiry {
 export async function fetchOriginalAdmissionDetails(student: Partial<StudentProfile> & Record<string, any>): Promise<Record<string, any>> {
   const uid = String(student.userId || student.uid || '').trim();
   if (!uid) return {};
-  const present = student.admissionApplicationFields || student.applicationFields;
-  if (present && Object.keys(present).length) return {};
+  const presentFields = student.admissionApplicationFields || student.applicationFields || null;
+  const presentDocuments = student.applicationDocuments || null;
+  const knownApplicationId = String(student.admissionApplicationId || '').trim();
+  const knownCollection = String(student.admissionSourceCollection || '').trim();
+  if (knownApplicationId && ['applications','admission_applications'].includes(knownCollection)) {
+    try {
+      const direct = await getDoc(doc(db, knownCollection, knownApplicationId));
+      if (direct.exists()) {
+        const data = direct.data() as any;
+        return {
+          admissionApplicationFields: presentFields || data.fields || data.formData || data.applicationFields || data,
+          applicationDocuments: presentDocuments || data.documents || data.provisionUploads || data.applicationDocuments || {},
+          applicationKind: student.applicationKind || data.applicationKind || data.formType || '',
+          admissionApplicationId: direct.id,
+          admissionSourceCollection: knownCollection,
+        };
+      }
+    } catch (error) { console.warn('Direct original application lookup failed:', error); }
+  }
   for (const collectionName of ['applications', 'admission_applications']) {
     try {
-      const snap = await getDocs(query(collection(db, collectionName), where('applicantUid', '==', uid)));
+      let snap = await getDocs(query(collection(db, collectionName), where('applicantUid', '==', uid), limit(10)));
+      if (snap.empty) snap = await getDocs(query(collection(db, collectionName), where('ownerUid', '==', uid), limit(10)));
+      if (snap.empty) snap = await getDocs(query(collection(db, collectionName), where('userId', '==', uid), limit(10)));
       if (snap.empty) continue;
       const records = snap.docs.map(item => ({ id: item.id, ...item.data() } as any));
       const stamp = (v: any) => v?.toMillis?.() || 0;
       records.sort((a,b) => stamp(b.submittedAt || b.updatedAt || b.createdAt) - stamp(a.submittedAt || a.updatedAt || a.createdAt));
       const record = records.find(item => item.status !== 'draft') || records[0];
       return {
-        admissionApplicationFields: record.fields || record.formData || record.applicationFields || {},
-        applicationDocuments: record.documents || record.provisionUploads || record.applicationDocuments || {},
-        applicationKind: record.applicationKind || record.formType || '',
+        admissionApplicationFields: presentFields || record.fields || record.formData || record.applicationFields || (collectionName === 'admission_applications' ? record : {}),
+        applicationDocuments: presentDocuments || record.documents || record.provisionUploads || record.applicationDocuments || {},
+        applicationKind: student.applicationKind || record.applicationKind || record.formType || '',
         admissionApplicationId: record.id,
         admissionSourceCollection: collectionName,
       };
