@@ -28,6 +28,9 @@ export interface StudentProfile {
   bloodGroup?: string;
   applicationKind?: string;
   admissionApplicationFields?: Record<string, any>;
+  admissionApplicationId?: string;
+  admissionSourceCollection?: string;
+  registrationNumber?: string;
   applicationDocuments?: Record<string, string>;
   preferredCadetColleges?: string[];
   nationality?: string;
