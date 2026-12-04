@@ -25,13 +25,15 @@ import {
   CheckCircle2, 
   User
 } from 'lucide-react';
-import { generateStudentDossierPdf } from '../../utils/studentDossierPdfGenerator';
+import { generateStudentDossierPdf, resolveStudentDossierPhoto } from '../../utils/studentDossierPdfGenerator';
+import { fetchOriginalAdmissionDetails } from '../../services/studentService';
 
 export default function AdminStudents() {
   const navigate = useNavigate();
   const [students, setStudents] = useState<StudentProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewingStudent, setViewingStudent] = useState<StudentProfile | null>(null);
+  const [viewingPhoto, setViewingPhoto] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
   // Delete & Toast states
@@ -55,12 +57,30 @@ export default function AdminStudents() {
     loadStudents();
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    setViewingPhoto('');
+    if (!viewingStudent) return () => { active = false; };
+    (async () => {
+      try {
+        const linked = await fetchOriginalAdmissionDetails(viewingStudent as any);
+        const complete = { ...linked, ...viewingStudent } as StudentProfile;
+        const photo = await resolveStudentDossierPhoto(complete);
+        if (active && photo) setViewingPhoto(photo);
+      } catch (error) {
+        console.warn('Unable to load student dossier portrait:', error);
+      }
+    })();
+    return () => { active = false; };
+  }, [viewingStudent]);
+
   const handleOpenCreate = () => {
     navigate('/admin/students/add');
   };
 
   const handleOpenEdit = (student: StudentProfile) => {
-    navigate(`/admin/students/edit/${student.studentId}`);
+    const documentId = student.id || student.studentId;
+    navigate(`/admin/students/edit/${encodeURIComponent(String(documentId))}`);
   };
 
   const handleConfirmDelete = async () => {
@@ -68,7 +88,7 @@ export default function AdminStudents() {
     setIsDeleting(true);
     try {
       await deleteDoc(doc(db, 'students', deleteTarget.id));
-      setStudents(prev => prev.filter(s => s.studentId !== deleteTarget.id));
+      setStudents(prev => prev.filter(s => (s.id || s.studentId) !== deleteTarget.id));
       setToast({ type: 'success', text: `Student record "${deleteTarget.name}" deleted successfully.` });
     } catch (err) {
       console.error("Delete error:", err);
@@ -194,7 +214,7 @@ export default function AdminStudents() {
 
             {/* Delete Student */}
             <button 
-              onClick={() => setDeleteTarget({ id: row.studentId, name: row.fullName })}
+              onClick={() => setDeleteTarget({ id: String(row.id || row.studentId), name: row.fullName })}
               className="p-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg transition-colors cursor-pointer"
               title="Delete Student"
             >
@@ -279,11 +299,11 @@ export default function AdminStudents() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div className="flex items-center gap-3">
                 <div className="w-12 h-12 rounded-2xl bg-blue-50 border border-blue-200 overflow-hidden shrink-0 flex items-center justify-center">
-                  {viewingStudent.photoBase64 ? (
-                    <img 
-                      src={viewingStudent.photoBase64} 
-                      alt={viewingStudent.fullName} 
-                      className="w-full h-full object-cover" 
+                  {(viewingPhoto || String(viewingStudent.photoBase64 || '').startsWith('data:image/')) ? (
+                    <img
+                      src={viewingPhoto || String(viewingStudent.photoBase64)}
+                      alt={viewingStudent.fullName}
+                      className="w-full h-full object-cover"
                     />
                   ) : (
                     <User className="w-6 h-6 text-blue-900" />
