@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
 
 import AcademicCalendarAlertBanner from '../../components/common/AcademicCalendarAlertBanner';
 import StudentPerformanceOverview from '../../components/student/StudentPerformanceOverview';
