@@ -53,6 +53,7 @@ const StudentCourses = lazy(() => import('./pages/student/StudentCourses'));
 const StudentTests = lazy(() => import('./pages/student/StudentTests'));
 const StudentPaperExams = lazy(() => import('./pages/student/StudentPaperExams'));
 const StudentPaperExamRunner = lazy(() => import('./pages/student/StudentPaperExamRunner'));
+const StudentPrintedAnswerSheet = lazy(() => import('./pages/student/StudentPrintedAnswerSheet'));
 const StudentExamAdmitCards = lazy(() => import('./pages/student/StudentExamAdmitCards'));
 const TestPlayer = lazy(() => import('./pages/student/TestPlayer'));
 const StudentResults = lazy(() => import('./pages/student/StudentResults'));
