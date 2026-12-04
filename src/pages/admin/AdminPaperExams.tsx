@@ -5,11 +5,12 @@ import { generatePaperExamPdf } from '../../utils/paperExamPdfGenerator';
 import { BookOpen, Plus, Save, Send, Loader2, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 import {
   createPaperExam, fetchPaperExams, fetchDraftPaperQuestions, saveDraftPaperQuestions,
-  publishPaperExam, fetchPrivatePaperQuestions, PaperExam, PaperQuestion, PaperQuestionType, PaperDeliveryMode
+  publishPaperExam, fetchPrivatePaperQuestions, getPaperQuestionImageUrl, PaperExam, PaperQuestion, PaperQuestionType, PaperDeliveryMode
 } from '../../services/paperExamService';
 import { getCoachingPrograms, getBatchesByProgram } from '../../services/programService';
 import type { CoachingProgram, ProgramBatch } from '../../types';
 import { fetchPaperAttempts } from '../../services/paperMarkingService';
+import { uploadFileToCloudinary } from '../../services/cloudinaryUploadService';
 
 const emptyQuestion = (): PaperQuestion => ({
   id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -37,6 +38,8 @@ export default function AdminPaperExams() {
     resultApprovalRequired: true
   });
   const [question, setQuestion] = useState<PaperQuestion>(emptyQuestion());
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageUploadProgress, setImageUploadProgress] = useState(0);
 
   async function load() {
     setLoading(true);
@@ -109,7 +112,7 @@ export default function AdminPaperExams() {
   async function openExam(exam: PaperExam) {
     setError(''); setNotice('');
     setSelected(exam);
-    try { setQuestions(exam.status === 'DRAFT' ? await fetchDraftPaperQuestions(exam.id) : []); }
+    try {\n      const draft = exam.status === 'DRAFT' ? await fetchDraftPaperQuestions(exam.id) : [];\n      const withImages = await Promise.all(draft.map(async item => item.imageAsset ? { ...item, imageUrl: await getPaperQuestionImageUrl(exam.id, item.id) } : item));\n      setQuestions(withImages);\n    }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not load draft questions.'); }
   }
   async function createExam(e: FormEvent) {
@@ -125,6 +128,25 @@ export default function AdminPaperExams() {
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not create examination.'); }
     finally { setBusy(false); }
   }
+
+  async function uploadQuestionImage(file?: File) {
+    if (!file || !userData?.uid) return;
+    setError(''); setNotice('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Choose a JPG, PNG or WEBP image.'); return;
+    }
+    if (file.size > 8 * 1024 * 1024) { setError('Question image must be 8 MB or smaller.'); return; }
+    setImageUploading(true); setImageUploadProgress(0);
+    try {
+      const asset = await uploadFileToCloudinary(file, 'paper_question_image', userData.uid, setImageUploadProgress, 8);
+      const previewUrl = URL.createObjectURL(file);
+      setQuestion(previous => ({ ...previous, imageAsset: asset, imageUrl: previewUrl }));
+      setNotice('Question image uploaded securely. Save the draft to attach it to this question.');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not upload the question image.');
+    } finally { setImageUploading(false); }
+  }
+
   function addQuestion() {
     setError('');
     if (!question.prompt.trim()) { setError('Enter the question text first.'); return; }
@@ -200,7 +222,7 @@ export default function AdminPaperExams() {
             </div>
             <label className="block text-xs font-semibold text-slate-600">Student examination mode<select value={form.deliveryMode} onChange={e=>setForm({...form,deliveryMode:e.target.value as PaperDeliveryMode})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"><option value="BOTH">Online + Printed</option><option value="ONLINE">Online only</option><option value="PRINTED">Printed only</option></select></label>
             <p className="rounded-lg bg-blue-50 p-3 text-xs font-medium text-blue-900">Every submitted paper is reviewed and must be approved by a teacher or administrator before the result is published or another attempt is allowed.</p>
-            <button disabled={busy || !form.programId} className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><Plus className="h-4 w-4"/>Create draft</button>
+            <button disabled={busy || imageUploading || !form.programId} className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><Plus className="h-4 w-4"/>Create draft</button>
           </form>
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -219,7 +241,14 @@ export default function AdminPaperExams() {
               <label className="text-xs font-semibold text-slate-600">Marks<input type="number" min="0.5" step="0.5" value={question.marks} onChange={e=>setQuestion({...question,marks:Number(e.target.value)})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"/></label>
             </div>
             <label className="mt-3 block text-xs font-semibold text-slate-600">Question / instructions<textarea rows={4} value={question.prompt} onChange={e=>setQuestion({...question,prompt:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Write the complete question here..."/></label>
-            {['IMAGE_RESPONSE','DIAGRAM_LABEL','DRAWING'].includes(question.type) && <label className="mt-3 block text-xs font-semibold text-slate-600">Reference diagram image URL<input type="url" value={question.imageUrl||''} onChange={e=>setQuestion({...question,imageUrl:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="https://..."/><span className="mt-1 block text-[11px] font-normal text-slate-500">Use an accessible image URL. The image is included in the student view and printable PDF.</span></label>}
+            {question.type==='IMAGE_RESPONSE' && <section className="mt-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4">
+              <label className="block text-xs font-bold text-slate-700">Upload question image <input type="file" accept="image/jpeg,image/png,image/webp" disabled={imageUploading} onChange={e=>{void uploadQuestionImage(e.target.files?.[0]);e.currentTarget.value='';}} className="mt-2 block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm"/></label>
+              <p className="mt-1 text-[11px] text-slate-500">Upload a clear JPG, PNG or WEBP image (maximum 8 MB). It will be stored privately and shown only to eligible students and authorized examination staff.</p>
+              {imageUploading && <div className="mt-3"><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full bg-blue-800" style={{width:`${imageUploadProgress}%`}}/></div><p className="mt-1 text-xs text-slate-600">Uploading image… {imageUploadProgress}%</p></div>}
+              {question.imageUrl && <img src={question.imageUrl} alt="Question image preview" className="mt-3 max-h-72 w-full rounded-lg border border-slate-200 bg-white object-contain"/>}
+              {question.imageAsset && <p className="mt-2 text-xs font-semibold text-emerald-700">✓ {question.imageAsset.originalName} uploaded securely</p>}
+            </section>}
+            {['DIAGRAM_LABEL','DRAWING'].includes(question.type) && <label className="mt-3 block text-xs font-semibold text-slate-600">Reference diagram image URL<input type="url" value={question.imageUrl||''} onChange={e=>setQuestion({...question,imageUrl:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="https://..."/><span className="mt-1 block text-[11px] font-normal text-slate-500">Use an accessible image URL. The image is included in the student view and printable PDF.</span></label>}
             {question.type==='STRUCTURED' && <div className="mt-3 space-y-2"><p className="text-xs font-bold text-slate-700">Structured sub-questions (marks must add up to parent question)</p>{(question.parts||[]).map((part,i)=><div key={part.id} className="grid grid-cols-1 gap-2 rounded-xl border border-slate-200 p-3 sm:grid-cols-[1fr_90px_90px]"><label className="text-xs font-semibold text-slate-600">{part.label}<input value={part.prompt} onChange={e=>setQuestion({...question,parts:(question.parts||[]).map((v,j)=>j===i?{...v,prompt:e.target.value}:v)})} className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm" placeholder="Sub-question prompt"/></label><label className="text-xs font-semibold text-slate-600">Marks<input type="number" min="0.5" step="0.5" value={part.marks} onChange={e=>setQuestion({...question,parts:(question.parts||[]).map((v,j)=>j===i?{...v,marks:Number(e.target.value)}:v)})} className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm"/></label><label className="text-xs font-semibold text-slate-600">Answer lines<input type="number" min="1" max="50" value={part.answerLines||3} onChange={e=>setQuestion({...question,parts:(question.parts||[]).map((v,j)=>j===i?{...v,answerLines:Number(e.target.value)}:v)})} className="mt-1 w-full rounded-lg border border-slate-300 p-2.5 text-sm"/></label></div>)}<p className="text-xs text-slate-500">Sub-question marks: {(question.parts||[]).reduce((sum,p)=>sum+p.marks,0)} / {question.marks}</p></div>}
             {question.type==='MCQ' && <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">{(question.options||[]).map((option,i)=><label key={i} className="text-xs font-semibold text-slate-600">Option {String.fromCharCode(65+i)}<div className="mt-1 flex gap-2"><input value={option} onChange={e=>setQuestion({...question,options:(question.options||[]).map((v,j)=>j===i?e.target.value:v)})} className="min-w-0 flex-1 rounded-xl border border-slate-300 p-2.5 text-sm"/><input type="radio" name="correct" checked={question.correctOptionIndex===i} onChange={()=>setQuestion({...question,correctOptionIndex:i})} aria-label="Correct answer"/></div></label>)}</div>}
             {['SHORT_ANSWER','LONG_ANSWER','IMAGE_RESPONSE','DIAGRAM_LABEL','DRAWING','STRUCTURED'].includes(question.type) && <label className="mt-3 block max-w-xs text-xs font-semibold text-slate-600">Suggested answer lines<input type="number" min="1" max="100" value={question.answerLines||8} onChange={e=>setQuestion({...question,answerLines:Number(e.target.value)})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"/></label>}
