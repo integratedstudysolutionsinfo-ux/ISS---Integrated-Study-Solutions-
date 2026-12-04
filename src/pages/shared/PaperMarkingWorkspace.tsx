@@ -30,10 +30,13 @@ export default function PaperMarkingWorkspace() {
       const list = await fetchPaperExams(true);
       const found = list.find(item => item.id === examId);
       if (!found) throw new Error('Examination not found or you do not have permission to mark it.');
-      const [paperQuestions, submissions] = await Promise.all([
+      const [rawQuestions, submissions] = await Promise.all([
         fetchPrivatePaperQuestions(found.id, Number(found.publishedVersion)),
         fetchPaperAttempts(found.id)
       ]);
+      const paperQuestions = await Promise.all(rawQuestions.map(async item => item.imageAsset
+        ? { ...item, imageUrl: await getPaperQuestionImageUrl(found.id, item.id, Number(found.publishedVersion)) }
+        : item));
       setExam(found); setQuestions(paperQuestions);
       setAttempts(submissions.filter(item => item.status === 'SUBMITTED'));
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not load marking workspace.'); }
