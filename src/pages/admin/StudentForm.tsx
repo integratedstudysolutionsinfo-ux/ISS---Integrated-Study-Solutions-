@@ -197,8 +197,12 @@ export default function StudentForm() {
             } else if (studentData.courseIds && studentData.courseIds[0]) {
               setSelectedProgramId(studentData.courseIds[0]);
             }
-            setSelectedBatchId(studentData.batchId || '');
-            setOriginalBatchId(studentData.batchId || '');
+            // Only retain a batch assignment when its actual batch document exists.
+            // Older records may contain the placeholder ID "general", which is not a real batch.
+            const savedBatchId = String(studentData.batchId || '').trim();
+            const savedBatchExists = batchesData.some(batch => batch.id === savedBatchId);
+            setSelectedBatchId(savedBatchExists ? savedBatchId : '');
+            setOriginalBatchId(savedBatchExists ? savedBatchId : '');
             setRollNo(studentData.rollNo || '');
             setAdmissionDate(studentData.admissionDate || new Date().toISOString().split('T')[0]);
             setGroup(studentData.group || '');
@@ -422,7 +426,8 @@ export default function StudentForm() {
             console.info(`Skipped removal from missing legacy batch: ${originalBatchId}`);
           }
         }
-        if (selectedBatchId && selectedBatchId !== originalBatchId) {
+        if (selectedBatchId) {
+          // arrayUnion is idempotent and also repairs a missing roster entry on an unchanged assignment.
           await updateDoc(doc(db, 'batches', selectedBatchId), {
             enrolledStudentIds: arrayUnion(accountUid),
             updatedAt: serverTimestamp()
