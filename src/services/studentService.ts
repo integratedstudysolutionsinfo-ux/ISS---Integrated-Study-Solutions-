@@ -129,9 +129,10 @@ export interface Inquiry {
 /** Load the most recent submitted admission application for a student. */
 export async function fetchOriginalAdmissionDetails(student: Partial<StudentProfile> & Record<string, any>): Promise<Record<string, any>> {
   const uid = String(student.userId || student.uid || '').trim();
-  if (!uid) return {};
-  const presentFields = student.admissionApplicationFields || student.applicationFields || null;
-  const presentDocuments = student.applicationDocuments || null;
+  const existingFields = student.admissionApplicationFields || student.applicationFields || {};
+  const existingDocuments = student.applicationDocuments || {};
+  const presentFields = Object.keys(existingFields).length ? existingFields : null;
+  const presentDocuments = Object.keys(existingDocuments).length ? existingDocuments : null;
   const knownApplicationId = String(student.admissionApplicationId || '').trim();
   const knownCollection = String(student.admissionSourceCollection || '').trim();
   if (knownApplicationId && ['applications','admission_applications'].includes(knownCollection)) {
@@ -143,12 +144,14 @@ export async function fetchOriginalAdmissionDetails(student: Partial<StudentProf
           admissionApplicationFields: presentFields || data.fields || data.formData || data.applicationFields || data,
           applicationDocuments: presentDocuments || data.documents || data.provisionUploads || data.applicationDocuments || {},
           applicationKind: student.applicationKind || data.applicationKind || data.formType || '',
+          photoBase64: student.photoBase64 || data.photoBase64 || data.applicantPhotoUrl || (data.documents || data.provisionUploads || {}).profilePhoto || '',
           admissionApplicationId: direct.id,
           admissionSourceCollection: knownCollection,
         };
       }
     } catch (error) { console.warn('Direct original application lookup failed:', error); }
   }
+  if (!uid) return {};
   for (const collectionName of ['applications', 'admission_applications']) {
     try {
       let snap = await getDocs(query(collection(db, collectionName), where('applicantUid', '==', uid), limit(10)));
@@ -163,6 +166,7 @@ export async function fetchOriginalAdmissionDetails(student: Partial<StudentProf
         admissionApplicationFields: presentFields || record.fields || record.formData || record.applicationFields || (collectionName === 'admission_applications' ? record : {}),
         applicationDocuments: presentDocuments || record.documents || record.provisionUploads || record.applicationDocuments || {},
         applicationKind: student.applicationKind || record.applicationKind || record.formType || '',
+        photoBase64: student.photoBase64 || record.photoBase64 || record.applicantPhotoUrl || (record.documents || record.provisionUploads || {}).profilePhoto || '',
         admissionApplicationId: record.id,
         admissionSourceCollection: collectionName,
       };
