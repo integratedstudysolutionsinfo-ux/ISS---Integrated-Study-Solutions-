@@ -127,7 +127,7 @@ export default function StudentDashboard() {
 
         // Fetch courses, tests, announcements, and mock test submissions
         const [c, t, a, subs] = await Promise.all([
-          fetchStudentCourses(p?.courseIds || []),
+          fetchStudentCourses(p?.courseIds || [], p?.programId),
           fetchStudentTests(targetStudentId),
           fetchAnnouncements(20),
           fetchStudentSubmissions(targetStudentId)
