@@ -17,7 +17,7 @@ export default function StudentCourses() {
         const p = await fetchStudentProfile(userData.uid);
         setProfile(p);
         if (p) {
-          const c = await fetchStudentCourses(p.courseIds);
+          const c = await fetchStudentCourses(p.courseIds || [], p.programId);
           setCourses(c);
         }
       } catch (err) {
