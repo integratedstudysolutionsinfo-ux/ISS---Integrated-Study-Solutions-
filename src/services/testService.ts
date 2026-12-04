@@ -526,10 +526,24 @@ export async function updateCbtTestAndQuestions(
 ): Promise<void> {
   const testRef = doc(db, 'tests', testId);
   
-  const updatePayload: Record<string, any> = {
+  // Firestore rejects undefined values. Remove them recursively before updateDoc,
+  // while preserving null, empty strings, dates, and Firestore Timestamp/FieldValue objects.
+  const removeUndefined = (value: any): any => {
+    if (Array.isArray(value)) return value.filter(item => item !== undefined).map(removeUndefined);
+    if (value && typeof value === 'object' && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)) {
+      return Object.fromEntries(
+        Object.entries(value)
+          .filter(([, item]) => item !== undefined)
+          .map(([key, item]) => [key, removeUndefined(item)])
+      );
+    }
+    return value;
+  };
+
+  const updatePayload: Record<string, any> = removeUndefined({
     ...testData,
     updatedAt: serverTimestamp()
-  };
+  });
 
   if (questions && questions.length >= 0) {
     const marksPerQ = Number(testData.marksPerQuestion) || 1;
