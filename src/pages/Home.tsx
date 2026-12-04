@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { collection, onSnapshot, doc, query, limit, getCountFromServer } from 'firebase/firestore';
+import { collection, doc, query, limit, orderBy, getDoc, getDocs, getCountFromServer } from 'firebase/firestore';
 import { motion, AnimatePresence, Variants } from 'framer-motion';
 import { db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -69,16 +69,23 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    // Public homepage only needs a small preview; do not stream entire collections.
-    let unsubLegacyCourses = () => {};
-    let unsubLegacyToppers = () => {};
+    let cancelled = false;
 
-    // 1. Subscribe to a bounded program preview.
-    const unsubPrograms = onSnapshot(
-      query(collection(db, 'programs'), limit(30)), 
-      (snap) => {
+    const loadPublicContent = async () => {
+      const [programsResult, facultyResult, resultsResult, announcementsResult, settingsResult] = await Promise.allSettled([
+        getDocs(query(collection(db, 'programs'), limit(30))),
+        getDocs(query(collection(db, 'faculty'), limit(4))),
+        getDocs(query(collection(db, 'results'), limit(25))),
+        getDocs(query(collection(db, 'announcements'), orderBy('date', 'desc'), limit(1))),
+        getDoc(doc(db, 'settings', 'main'))
+      ]);
+
+      if (cancelled) return;
+
+      if (programsResult.status === 'fulfilled') {
+        const snap = programsResult.value;
         if (!snap.empty) {
-          const list = snap.docs.map(d => {
+          setCourses(snap.docs.map(d => {
             const data = d.data() as CoachingProgram;
             return {
               id: d.id,
@@ -95,47 +102,30 @@ export default function Home() {
               featured: data.isFeatured || false,
               image: data.imageUrl || 'https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&q=80&w=800'
             } as Course;
-          });
-          setCourses(list);
+          }));
         } else {
-          // Check legacy courses
-          unsubLegacyCourses = onSnapshot(
-            query(collection(db, 'courses'), limit(30)), 
-            (cSnap) => {
-              setCourses(cSnap.docs.map(d => ({ id: d.id, ...d.data() } as Course)));
-            },
-            (err) => {
-              console.warn("Legacy courses listener notice:", err);
-            }
-          );
+          try {
+            const legacy = await getDocs(query(collection(db, 'courses'), limit(30)));
+            if (!cancelled) setCourses(legacy.docs.map(d => ({ id: d.id, ...d.data() } as Course)));
+          } catch (err) {
+            console.warn('Legacy courses fetch notice:', err);
+          }
         }
-        setLoading(false);
-      },
-      (err) => {
-        console.warn("Programs listener notice:", err);
-        setLoading(false);
+      } else {
+        console.warn('Homepage programs fetch notice:', programsResult.reason);
       }
-    );
 
-    // 2. Only four faculty cards are displayed on this page.
-    const unsubFaculty = onSnapshot(
-      query(collection(db, 'faculty'), limit(4)), 
-      (snap) => {
-        setFaculty(snap.docs.map(d => ({ id: d.id, ...d.data() } as FacultyMember)));
-      },
-      (err) => {
-        console.warn("Faculty listener notice:", err);
+      if (facultyResult.status === 'fulfilled') {
+        setFaculty(facultyResult.value.docs.map(d => ({ id: d.id, ...d.data() } as FacultyMember)));
+      } else {
+        console.warn('Homepage faculty fetch notice:', facultyResult.reason);
       }
-    );
 
-    // 3. Bound result preview; the homepage displays four cards.
-    const unsubResults = onSnapshot(
-      query(collection(db, 'results'), limit(25)), 
-      (snap) => {
-        const all = snap.docs.map(d => ({ id: d.id, ...d.data() } as any));
+      if (resultsResult.status === 'fulfilled') {
+        const all = resultsResult.value.docs.map(d => ({ id: d.id, ...d.data() } as any));
         const toppers = all.filter((r: any) => r.isTopper || r.rank || r.exam || r.successStory);
         if (toppers.length > 0) {
-          setResults(toppers.map(t => ({
+          setResults(toppers.slice(0, 4).map(t => ({
             id: t.id,
             studentName: t.studentName || 'Student',
             exam: t.exam || t.course || 'Academy Examination',
@@ -146,62 +136,47 @@ export default function Home() {
             successStory: t.successStory || t.quote || t.testimonial || ''
           })));
         } else {
-          unsubLegacyToppers = onSnapshot(
-            query(collection(db, 'toppers'), limit(4)), 
-            (tSnap) => {
-              setResults(tSnap.docs.map(d => ({ id: d.id, ...d.data() } as TopperResult)));
-            },
-            (err) => {
-              console.warn("Toppers listener notice:", err);
-            }
-          );
+          try {
+            const legacyToppers = await getDocs(query(collection(db, 'toppers'), limit(4)));
+            if (!cancelled) setResults(legacyToppers.docs.map(d => ({ id: d.id, ...d.data() } as TopperResult)));
+          } catch (err) {
+            console.warn('Homepage toppers fetch notice:', err);
+          }
         }
-      },
-      (err) => {
-        console.warn("Results listener notice:", err);
+      } else {
+        console.warn('Homepage results fetch notice:', resultsResult.reason);
       }
-    );
 
-    // 4. The homepage shows only the latest announcement.
-    const unsubAnnouncements = onSnapshot(
-      query(collection(db, 'announcements'), limit(1)), 
-      (snap) => {
-        setAnnouncements(snap.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)));
-      },
-      (err) => {
-        console.warn("Announcements listener notice:", err);
+      if (announcementsResult.status === 'fulfilled') {
+        setAnnouncements(announcementsResult.value.docs.map(d => ({ id: d.id, ...d.data() } as Announcement)));
+      } else {
+        console.warn('Homepage announcements fetch notice:', announcementsResult.reason);
       }
-    );
 
-    // 5. Subscribe to Settings
-    const unsubSettings = onSnapshot(
-      doc(db, 'settings', 'main'), 
-      (snap) => {
-        if (snap.exists()) {
-          setSettings(normalizeAcademySettings(snap.data() as AcademySettings));
+      if (settingsResult.status === 'fulfilled' && settingsResult.value.exists()) {
+        setSettings(normalizeAcademySettings(settingsResult.value.data() as AcademySettings));
+      } else if (settingsResult.status === 'rejected') {
+        console.warn('Homepage settings fetch notice:', settingsResult.reason);
+      }
+
+      if (currentUser?.uid) {
+        try {
+          const count = await getCountFromServer(collection(db, 'students'));
+          if (!cancelled) setStudentCount(count.data().count);
+        } catch (err) {
+          console.warn('Students count notice:', err);
         }
-      },
-      (err) => {
-        console.warn("Settings listener notice:", err);
       }
-    );
 
-    // 6. Use a count aggregation for signed-in visitors; never download every student record.
-    if (currentUser?.uid) {
-      getCountFromServer(collection(db, 'students'))
-        .then((snap) => setStudentCount(snap.data().count))
-        .catch((err) => console.warn("Students count notice:", err));
-    }
-
-    return () => {
-      unsubPrograms();
-      unsubFaculty();
-      unsubResults();
-      unsubAnnouncements();
-      unsubSettings();
-      unsubLegacyCourses();
-      unsubLegacyToppers();
+      if (!cancelled) setLoading(false);
     };
+
+    loadPublicContent().catch(err => {
+      console.warn('Homepage content fetch notice:', err);
+      if (!cancelled) setLoading(false);
+    });
+
+    return () => { cancelled = true; };
   }, [currentUser?.uid]);
 
   const featuredCourses = courses.filter(c => c.featured).slice(0, 4);
