@@ -128,10 +128,10 @@ export default function AdminAdmissions() {
           fullName: row.fullName || 'Student',
           fatherName: row.fatherName || row.guardianName || '',
           dob: row.dob || '',
-          gender: row.gender || 'Male',
+          gender: row.gender || '',
           cnic: row.cnic || '',
-          bloodGroup: row.bloodGroup || 'A+',
-          nationality: row.nationality || 'Pakistani',
+          bloodGroup: row.bloodGroup || '',
+          nationality: row.nationality || '',
           domicile: row.domicile || '',
           permanentAddress: row.permanentAddress || row.address || '',
           currentAddress: row.currentAddress || row.permanentAddress || row.address || '',
@@ -140,7 +140,7 @@ export default function AdminAdmissions() {
           previousSchool: row.previousSchool || row.lastSchool || '',
           lastExamPassed: row.lastExamPassed || row.lastExam || '',
           obtainedMarks: row.obtainedMarks || row.marksObtained || 0,
-          totalMarks: row.totalMarks || 1100,
+          totalMarks: row.totalMarks || '',
           passingYear: row.passingYear || row.yearOfPassing || '',
           boardUniversity: row.boardUniversity || '',
           programId: row.programId || '',
@@ -158,6 +158,38 @@ export default function AdminAdmissions() {
           phone: row.phone || '',
         };
       }
+      // Merge the original application payload with the approved student record.
+      // The student record supplies assigned portal fields; the application supplies
+      // every field and document reference entered during admission.
+      studentRecord = {
+        ...row,
+        ...studentRecord,
+        photoBase64: studentRecord.photoBase64 || row.photoBase64 || '',
+        applicationKind: row._applicationKind || studentRecord.applicationKind || '',
+        admissionApplicationFields: row._newFormFields || studentRecord.admissionApplicationFields || {},
+        applicationDocuments: row._newFormDocuments || studentRecord.applicationDocuments || {},
+        preferredCadetColleges: row.preferredCadetColleges || studentRecord.preferredCadetColleges || [],
+        bloodGroup: studentRecord.bloodGroup || row.bloodGroup || row._newFormFields?.bloodGroup || '',
+        fullName: studentRecord.fullName || row.fullName || row.name || '',
+        fatherName: studentRecord.fatherName || row.fatherName || '',
+        dob: studentRecord.dob || row.dob || row.dateOfBirth || '',
+        cnic: studentRecord.cnic || row.cnic || row.cnicBFormNumber || '',
+        gender: studentRecord.gender || row.gender || '',
+        nationality: studentRecord.nationality || row.nationality || '',
+        domicile: studentRecord.domicile || row.domicile || [row._newFormFields?.domicileProvince, row._newFormFields?.domicileDistrict].filter(Boolean).join(', '),
+        permanentAddress: studentRecord.permanentAddress || row.permanentAddress || row.residentialAddress || '',
+        currentAddress: studentRecord.currentAddress || row.currentAddress || row.residentialAddress || '',
+        previousSchool: studentRecord.previousSchool || row.previousSchool || row.lastSchoolName || '',
+        lastExamPassed: studentRecord.lastExamPassed || row.lastExamPassed || row.lastClassPassed || '',
+        obtainedMarks: studentRecord.obtainedMarks ?? row.obtainedMarks ?? '',
+        totalMarks: studentRecord.totalMarks ?? row.totalMarks ?? '',
+        guardianName: studentRecord.guardianName || row.guardianName || row.fatherName || '',
+        guardianPhone: studentRecord.guardianPhone || row.guardianPhone || row.phone || row.mobileNumber || '',
+        emergencyContactName: studentRecord.emergencyContactName || row.emergencyContactName || row.emergencyContactPersonName || '',
+        emergencyContactPhone: studentRecord.emergencyContactPhone || row.emergencyContactPhone || row.emergencyContactNumber || '',
+        email: studentRecord.email || row.email || row.applicantEmail || '',
+        phone: studentRecord.phone || row.phone || row.mobileNumber || ''
+      };
       await generateStudentDossierPdf(studentRecord);
       setToast({ type: 'success', text: `Official Dossier PDF generated for ${studentRecord.fullName}.` });
     } catch (err: any) {
