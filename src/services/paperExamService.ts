@@ -82,7 +82,7 @@ function cleanQuestion(question: PaperQuestion): PaperQuestion {
   if (!question.id || !question.prompt?.trim()) throw new Error('Every question needs an ID and question text.');
   if (!Number.isFinite(question.marks) || question.marks <= 0) throw new Error('Question marks must be greater than zero.');
   if (!Number.isFinite(question.order) || question.order < 1) throw new Error('Question order must be a positive number.');
-  if (question.type === 'MCQ') {
+  if (question.type === 'IMAGE_RESPONSE' && (!question.imageAsset || question.imageAsset.category !== 'paper_question_image')) {\n    throw new Error('Upload an image for every image-based response question.');\n  }\n  if (question.type === 'MCQ') {
     if (!question.options || question.options.length < 2 || question.options.some(option => !option.trim())) {
       throw new Error('MCQs need at least two non-empty options.');
     }
