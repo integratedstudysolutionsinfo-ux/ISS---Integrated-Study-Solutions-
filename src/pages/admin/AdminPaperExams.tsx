@@ -7,6 +7,8 @@ import {
   createPaperExam, fetchPaperExams, fetchDraftPaperQuestions, saveDraftPaperQuestions,
   publishPaperExam, fetchPrivatePaperQuestions, PaperExam, PaperQuestion, PaperQuestionType, PaperDeliveryMode
 } from '../../services/paperExamService';
+import { getCoachingPrograms, getBatchesByProgram } from '../../services/programService';
+import type { CoachingProgram, ProgramBatch } from '../../types';
 
 const emptyQuestion = (): PaperQuestion => ({
   id: `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -23,8 +25,12 @@ export default function AdminPaperExams() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [programs, setPrograms] = useState<CoachingProgram[]>([]);
+  const [batches, setBatches] = useState<ProgramBatch[]>([]);
+  const [programsLoading, setProgramsLoading] = useState(true);
+  const [batchesLoading, setBatchesLoading] = useState(false);
   const [form, setForm] = useState({
-    title: '', subject: '', batchId: 'ALL', batchName: 'All Batches',
+    title: '', subject: '', programId: '', batchId: 'ALL', batchName: 'All batches in selected program',
     totalMarks: 100, durationMinutes: 120, deliveryMode: 'BOTH' as PaperDeliveryMode,
     resultApprovalRequired: true
   });
@@ -37,6 +43,45 @@ export default function AdminPaperExams() {
     finally { setLoading(false); }
   }
   useEffect(() => { void load(); }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadPrograms() {
+      setProgramsLoading(true);
+      try {
+        const all = await getCoachingPrograms(undefined, 'active');
+        const role = String(userData?.role || '');
+        const assigned = Array.isArray((userData as any)?.assignedProgramIds)
+          ? (userData as any).assignedProgramIds
+          : Array.isArray((userData as any)?.assignedCourseIds) ? (userData as any).assignedCourseIds : [];
+        const available = role === 'teacher' ? all.filter(program => assigned.includes(program.id)) : all;
+        if (active) {
+          setPrograms(available);
+          if (available.length === 1) {
+            setForm(previous => ({ ...previous, programId: available[0].id }));
+          }
+        }
+      } catch (e) {
+        if (active) setError(e instanceof Error ? e.message : 'Could not load available programs.');
+      } finally { if (active) setProgramsLoading(false); }
+    }
+    void loadPrograms();
+    return () => { active = false; };
+  }, [userData]);
+
+  async function handleProgramChange(programId: string) {
+    const program = programs.find(item => item.id === programId);
+    setForm(previous => ({ ...previous, programId, batchId: 'ALL', batchName: program ? `All batches in ${program.title}` : 'All batches in selected program' }));
+    setBatches([]);
+    if (!programId) return;
+    setBatchesLoading(true);
+    try {
+      const available = await getBatchesByProgram(programId);
+      setBatches(available.filter(batch => batch.isActive !== false));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not load batches for this program.');
+    } finally { setBatchesLoading(false); }
+  }
 
   const allocatedMarks = useMemo(() => questions.reduce((sum, q) => sum + Number(q.marks || 0), 0), [questions]);
   const remainingMarks = Number(form.totalMarks) - allocatedMarks;
@@ -127,14 +172,15 @@ export default function AdminPaperExams() {
           <form onSubmit={createExam} className="mt-4 space-y-3">
             <label className="block text-xs font-semibold text-slate-600">Examination title<input required value={form.title} onChange={e=>setForm({...form,title:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="e.g. Biology Midterm Examination"/></label>
             <label className="block text-xs font-semibold text-slate-600">Subject<input required value={form.subject} onChange={e=>setForm({...form,subject:e.target.value})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Biology"/></label>
-            <label className="block text-xs font-semibold text-slate-600">Batch / audience<select value={form.batchId} onChange={e=>setForm({...form,batchId:e.target.value,batchName:e.target.value==='ALL'?'All Batches':e.target.value})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"><option value="ALL">All batches</option></select></label>
+            <label className="block text-xs font-semibold text-slate-600">Academic program<select required value={form.programId} onChange={e=>void handleProgramChange(e.target.value)} disabled={programsLoading} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm disabled:bg-slate-100"><option value="">{programsLoading?'Loading programs...':programs.length?'Select a program':'No programs assigned / available'}</option>{programs.map(program=><option key={program.id} value={program.id}>{program.title}</option>)}</select>{!programsLoading && programs.length===0 && <span className="mt-1 block text-[11px] font-normal text-amber-700">No active programs are assigned to this account. Ask an administrator to assign a program to the teacher.</span>}</label>
+            <label className="block text-xs font-semibold text-slate-600">Batch / audience<select required value={form.batchId} disabled={!form.programId || batchesLoading} onChange={e=>{const batch=batches.find(item=>item.id===e.target.value);setForm({...form,batchId:e.target.value,batchName:e.target.value==='ALL'?`All batches in ${programs.find(p=>p.id===form.programId)?.title||'selected program'}`:batch?.name||''})}} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm disabled:bg-slate-100"><option value="ALL">{batchesLoading?'Loading batches...':'All batches in this program'}</option>{batches.map(batch=><option key={batch.id} value={batch.id}>{batch.name}{batch.schedule?` · ${batch.schedule}`:''}</option>)}</select><span className="mt-1 block text-[11px] font-normal text-slate-500">Only active batches belonging to the selected program are shown.</span></label>
             <div className="grid grid-cols-2 gap-2">
               <label className="text-xs font-semibold text-slate-600">Total marks<input type="number" min="1" required value={form.totalMarks} onChange={e=>setForm({...form,totalMarks:Number(e.target.value)})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"/></label>
               <label className="text-xs font-semibold text-slate-600">Duration (min)<input type="number" min="1" required value={form.durationMinutes} onChange={e=>setForm({...form,durationMinutes:Number(e.target.value)})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"/></label>
             </div>
             <label className="block text-xs font-semibold text-slate-600">Student examination mode<select value={form.deliveryMode} onChange={e=>setForm({...form,deliveryMode:e.target.value as PaperDeliveryMode})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"><option value="BOTH">Online + Printed</option><option value="ONLINE">Online only</option><option value="PRINTED">Printed only</option></select></label>
             <label className="flex items-center gap-2 text-xs text-slate-700"><input type="checkbox" checked={form.resultApprovalRequired} onChange={e=>setForm({...form,resultApprovalRequired:e.target.checked})}/> Require admin approval before results are published</label>
-            <button disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><Plus className="h-4 w-4"/>Create draft</button>
+            <button disabled={busy || !form.programId} className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><Plus className="h-4 w-4"/>Create draft</button>
           </form>
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
