@@ -77,10 +77,10 @@ export default async function handler(req: Req, res: Res) {
     if (!version) return reply(res, 409, { error: 'This examination has no published question version.' });
     const baseAttemptId = printedSubmission ? `${encodeURIComponent(examId)}_${decoded.uid}_printed` : `${encodeURIComponent(examId)}_${decoded.uid}`;
     const priorAttempts = await adminDb.collection('paper_attempts')
-      .where('examId', '==', examId).where('studentUid', '==', decoded.uid)
-      .where('deliveryMode', '==', printedSubmission ? 'PRINTED' : 'ONLINE').get();
+      .where('examId', '==', examId).get();
     const orderedAttempts = priorAttempts.docs
       .map(item => ({ id: item.id, data: item.data() }))
+      .filter(item => item.data.studentUid === decoded.uid && item.data.deliveryMode === (printedSubmission ? 'PRINTED' : 'ONLINE'))
       .sort((a, b) => Number(b.data.attemptNumber || 1) - Number(a.data.attemptNumber || 1));
     const latest = orderedAttempts[0];
     if (latest && latest.data.status === 'IN_PROGRESS') {
