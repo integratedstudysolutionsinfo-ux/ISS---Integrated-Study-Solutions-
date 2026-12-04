@@ -90,7 +90,7 @@ export default function AdminSettings() {
 
         setFacebook(data.facebook || 'https://facebook.com/IntegratedStudySolutions');
         setInstagram(data.instagram || 'https://instagram.com/iss_academy');
-        setWhatsapp(normalizedSettings.whatsapp);
+        setWhatsapp(normalizedSettings.whatsapp || '');
 
         // About Us Page Content
         setAboutIntro(data.aboutIntro || '');
