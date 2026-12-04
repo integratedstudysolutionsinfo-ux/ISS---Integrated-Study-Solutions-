@@ -38,6 +38,7 @@ export default async function handler(req: Req, res: Res) {
       if (!snap.exists || snap.data()?.studentUid !== decoded.uid) return { status: 404, error: 'Examination attempt not found.' };
       const attempt = snap.data() || {};
       if (attempt.status !== 'IN_PROGRESS') return { status: 409, error: 'Answer sheets can only be added before submission.' };
+      if (attempt.deadlineAt?.toMillis && attempt.deadlineAt.toMillis() <= Date.now()) return { status: 409, error: 'The answer-sheet submission deadline has passed.' };
       const current = Array.isArray(attempt.answerSheets) ? attempt.answerSheets : [];
       if (current.length >= 20) return { status: 409, error: 'You can attach up to 20 answer-sheet files.' };
       if (current.some((item: any) => item?.publicId === publicId)) return { status: 200, duplicate: true };
