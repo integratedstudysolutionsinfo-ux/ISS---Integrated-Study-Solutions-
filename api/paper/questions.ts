@@ -55,6 +55,16 @@ export default async function handler(req: Req, res: Res) {
     }
     const requiredCourse = String(exam.courseId || '').trim();
     if (requiredCourse && !courses.includes(requiredCourse)) return reply(res, 403, { error: 'This examination is not assigned to your enrolled course.' });
+    const requiredProgram = String(exam.programId || '').trim();
+    if (requiredProgram) {
+      const studentPrograms = [String(student.programId || ''), ...courses].filter(Boolean);
+      let programMatches = studentPrograms.includes(requiredProgram);
+      if (!programMatches && studentBatch) {
+        const studentBatchSnap = await adminDb.collection('batches').doc(studentBatch).get();
+        programMatches = studentBatchSnap.exists && String(studentBatchSnap.data()?.programId || '') === requiredProgram;
+      }
+      if (!programMatches) return reply(res, 403, { error: 'This examination is not assigned to your academic program.' });
+    }
     const questions = await adminDb.collection('paper_exams').doc(examId)
       .collection('student_versions').doc(String(version)).collection('questions').orderBy('order').get();
     if (questions.empty) return reply(res, 404, { error: 'The published question paper is unavailable.' });
