@@ -51,9 +51,13 @@ export default async function handler(req: Req, res: Res) {
     if (examBatch && examBatch.toUpperCase() !== 'ALL' && examBatch !== studentBatch && !courses.includes(examBatch)) {
       return reply(res, 403, { error: 'This examination is not assigned to your batch.' });
     }
+    const requiredCourse = String(exam.courseId || '').trim();
+    if (requiredCourse && !courses.includes(requiredCourse)) return reply(res, 403, { error: 'This examination is not assigned to your enrolled course.' });
     const now = Date.now();
     const startAt = exam.startAt ? Date.parse(String(exam.startAt)) : null;
     const endAt = exam.endAt ? Date.parse(String(exam.endAt)) : null;
+    if (startAt !== null && !Number.isFinite(startAt)) return reply(res, 409, { error: 'The examination start time is invalid. Please contact your teacher.' });
+    if (endAt !== null && !Number.isFinite(endAt)) return reply(res, 409, { error: 'The examination end time is invalid. Please contact your teacher.' });
     if (startAt !== null && Number.isFinite(startAt) && now < startAt) return reply(res, 403, { error: 'This examination has not started yet.' });
     if (endAt !== null && Number.isFinite(endAt) && now > endAt) return reply(res, 403, { error: 'The examination window has closed.' });
     const version = Number(exam.publishedVersion || 0);
