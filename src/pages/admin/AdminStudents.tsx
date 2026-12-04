@@ -166,7 +166,7 @@ export default function AdminStudents() {
       ) 
     },
     { 
-      header: 'Roll No', 
+      header: 'Registration / Roll No', 
       accessor: 'rollNo' as keyof StudentProfile, 
       className: 'font-mono font-bold text-blue-950 text-xs sm:text-sm' 
     },
@@ -339,7 +339,7 @@ export default function AdminStudents() {
                 <div>
                   <h3 className="text-lg font-bold text-slate-900">{viewingStudent.fullName}</h3>
                   <div className="flex items-center gap-2 text-xs font-semibold text-blue-900">
-                    <span>{viewingStudent.rollNo}</span>
+                    <span>{viewingStudent.rollNo || viewingStudent.registrationNumber || 'Pending Assignment'}</span>
                     <span>•</span>
                     <span className="text-slate-500">{viewingStudent.email}</span>
                   </div>
