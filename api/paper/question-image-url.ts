@@ -60,7 +60,7 @@ export default async function handler(req: Req, res: Res) {
       if (exam.batchId && String(exam.batchId).toUpperCase() !== 'ALL' && String(exam.batchId) !== batch && !courses.includes(String(exam.batchId))) {
         return reply(res, 403, { error: 'This paper is not assigned to your batch.' });
       }
-      if (exam.programId) {
+      const requiredCourse = String(exam.courseId || '');\n      if (requiredCourse && !courses.includes(requiredCourse)) return reply(res, 403, { error: 'This paper is not assigned to your course.' });\n      if (exam.programId) {
         let matches = [String(student.programId || ''), ...courses].includes(String(exam.programId));
         if (!matches && batch) {
           const batchSnap = await adminDb.collection('batches').doc(batch).get();
