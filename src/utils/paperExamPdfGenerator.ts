@@ -65,7 +65,7 @@ export async function generatePaperExamPdf(exam: PaperExam, questions: PaperQues
   y += 7;
   write('Instructions: Read every question carefully. Show your working where required. Use additional sheets only when permitted by the invigilator.', margin, width - margin * 2, 8, false, 4);
 
-  questions.forEach((question, index) => {
+  for (const [index, question] of questions.entries()) {
     const label = `Q${index + 1}. [${question.marks} marks]`;
     ensure(15);
     y += 3;
@@ -102,7 +102,7 @@ export async function generatePaperExamPdf(exam: PaperExam, questions: PaperQues
       for (let i = 0; i < lines; i++) { ensure(6); pdf.setDrawColor(205, 213, 224); pdf.line(margin + 4, y + 3, width - margin, y + 3); y += 6; }
     }
     y += 4;
-  });
+  }
   footer();
   const filename = `${clean(exam.title).replace(/[^a-zA-Z0-9-_]+/g, '_') || 'ISS_Paper'}_Version_${exam.publishedVersion || 1}.pdf`;
   pdf.save(filename);
