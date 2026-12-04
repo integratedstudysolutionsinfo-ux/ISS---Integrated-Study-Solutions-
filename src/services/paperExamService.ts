@@ -133,7 +133,10 @@ export async function fetchPaperExams(includeDrafts = false): Promise<PaperExam[
     const assigned = Array.isArray(userSnap.data()?.assignedCourseIds)
       ? (userSnap.data()?.assignedCourseIds as string[]).filter(Boolean).slice(0, 30) : [];
     const queries = [getDocs(query(collection(db, PAPER_COLLECTION), where('createdBy', '==', uid)))];
-    if (assigned.length) queries.push(getDocs(query(collection(db, PAPER_COLLECTION), where('courseId', 'in', assigned))));
+    if (assigned.length) {
+      queries.push(getDocs(query(collection(db, PAPER_COLLECTION), where('courseId', 'in', assigned))));
+      queries.push(getDocs(query(collection(db, PAPER_COLLECTION), where('programId', 'in', assigned))));
+    }
     const results = await Promise.all(queries);
     const unique = new Map<string, PaperExam>();
     results.forEach(result => result.docs.forEach(item => unique.set(item.id, { id: item.id, ...item.data() } as PaperExam)));
