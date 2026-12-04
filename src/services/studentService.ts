@@ -149,13 +149,13 @@ export async function fetchStudentProfile(userId: string): Promise<StudentProfil
   }
 }
 
-export async function fetchStudentCourses(courseIds: string[] = []): Promise<Course[]> {
+export async function fetchStudentCourses(courseIds: string[] = [], programId?: string): Promise<Course[]> {
   try {
     let programDocs: any[] = [];
 
     // If the student has assigned program IDs, fetch only those documents.
     // Keep the previous all-program fallback when no IDs match legacy data.
-    const uniqueIds = [...new Set(courseIds.filter(Boolean))];
+    const uniqueIds = [...new Set([...courseIds, programId || ''].filter(Boolean))];
     if (uniqueIds.length > 0) {
       for (let i = 0; i < uniqueIds.length; i += 30) {
         const ids = uniqueIds.slice(i, i + 30);
@@ -164,11 +164,7 @@ export async function fetchStudentCourses(courseIds: string[] = []): Promise<Cou
       }
     }
 
-    if (programDocs.length === 0) {
-      const snap = await getDocs(collection(db, 'programs'));
-      programDocs = snap.docs;
-    }
-
+    // Do not expose the full programme catalogue as a student's enrolments.
     if (programDocs.length > 0) {
       return programDocs.map(d => {
         const data = d.data();
@@ -184,11 +180,16 @@ export async function fetchStudentCourses(courseIds: string[] = []): Promise<Cou
       });
     }
 
-    const legacySnap = await getDocs(collection(db, 'courses'));
-    if (!legacySnap.empty) {
-      return legacySnap.docs.map(d => ({ id: d.id, ...d.data() } as Course));
+    // Legacy course records are also restricted to explicitly assigned IDs.
+    if (uniqueIds.length > 0) {
+      const legacyDocs: any[] = [];
+      for (let i = 0; i < uniqueIds.length; i += 30) {
+        const ids = uniqueIds.slice(i, i + 30);
+        const snap = await getDocs(query(collection(db, 'courses'), where(documentId(), 'in', ids)));
+        legacyDocs.push(...snap.docs);
+      }
+      return legacyDocs.map(d => ({ id: d.id, ...d.data() } as Course));
     }
-
     return [];
   } catch (error) {
     console.error("Error fetching student courses:", error);
