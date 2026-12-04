@@ -153,7 +153,7 @@ export default function EditTestModal({
 
         // Fetch questions for this test
         setLoadingQuestions(true);
-        const fetchedQs = await fetchCbtQuestions(targetTest.id);
+        const fetchedQs = await fetchCbtQuestions(targetTest.id, true);
         setQuestions(fetchedQs);
 
         // Prepare bulk text
