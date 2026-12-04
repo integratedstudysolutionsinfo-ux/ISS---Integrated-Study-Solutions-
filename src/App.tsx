@@ -64,6 +64,7 @@ const StudentAttendance = lazy(() => import('./pages/student/StudentAttendance')
 const TeacherLayout = lazy(() => import('./components/TeacherLayout'));
 const TeacherDashboard = lazy(() => import('./pages/teacher/TeacherDashboard'));
 const TeacherTests = lazy(() => import('./pages/teacher/TeacherTests'));
+const AdminPaperExams = lazy(() => import('./pages/admin/AdminPaperExams'));
 const TeacherResults = lazy(() => import('./pages/teacher/TeacherResults'));
 const TeacherAnnouncements = lazy(() => import('./pages/teacher/TeacherAnnouncements'));
 const TeacherInquiries = lazy(() => import('./pages/teacher/TeacherInquiries'));
@@ -150,6 +151,7 @@ export default function App() {
               <Route index element={<TeacherDashboard />} />
               <Route path="attendance" element={<TeacherAttendance />} />
               <Route path="tests" element={<TeacherTests />} />
+              <Route path="paper-exams" element={<AdminPaperExams />} />
               <Route path="tests/preview/:testId" element={<TestPlayer isPreviewMode={true} returnUrl="/teacher/tests" />} />
               <Route path="results" element={<TeacherResults />} />
               <Route path="announcements" element={<TeacherAnnouncements />} />
