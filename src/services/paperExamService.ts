@@ -200,7 +200,7 @@ export async function publishPaperExam(examId: string): Promise<number> {
   const version = Number(examSnap.data().publishedVersion || 0) + 1;
   const snapshotOperations: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
   questions.forEach(question => {
-    const { correctOptionIndex, expectedAnswer, markingPoints, ...questionForStudent } = question;
+    const { correctOptionIndex, expectedAnswer, markingPoints, diagramLabels, ...questionForStudent } = question;
     const studentParts = questionForStudent.parts?.map(part => {
       const { markingPoints: _privatePoints, ...partForStudent } = part;
       return partForStudent;
