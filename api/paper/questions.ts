@@ -77,7 +77,9 @@ export default async function handler(req: Req, res: Res) {
     const cloudName = process.env.CLOUDINARY_CLOUD_NAME;
     const apiKey = process.env.CLOUDINARY_API_KEY;
     const apiSecret = process.env.CLOUDINARY_API_SECRET;
-    const hasPrivateQuestionImages = questions.docs.some(item => item.data()?.imageAsset?.category === 'paper_question_image');\n    if (hasPrivateQuestionImages && (!cloudName || !apiKey || !apiSecret)) return reply(res, 503, { error: 'Private question images are temporarily unavailable.' });\n    const studentQuestions = [];
+    const hasPrivateQuestionImages = questions.docs.some(item => item.data()?.imageAsset?.category === 'paper_question_image');
+    if (hasPrivateQuestionImages && (!cloudName || !apiKey || !apiSecret)) return reply(res, 503, { error: 'Private question images are temporarily unavailable.' });
+    const studentQuestions = [];
     for (const item of questions.docs) {
       const question = { id: item.id, ...item.data() } as Record<string, any>;
       const asset = question.imageAsset;
