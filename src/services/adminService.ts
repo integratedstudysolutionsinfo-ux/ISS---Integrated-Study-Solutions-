@@ -164,7 +164,16 @@ export async function adminFetchStudents(): Promise<StudentProfile[]> {
   try {
     const snap = await getDocs(collection(db, 'students'));
     if (!snap.empty) {
-      return snap.docs.map(d => ({ id: d.id, studentId: d.id, ...d.data() } as StudentProfile));
+      return snap.docs.map(d => {
+        const data = d.data();
+        return {
+          ...data,
+          id: d.id,
+          studentId: d.id,
+          rollNo: data.rollNo || data.rollNumber || (data.studentId !== d.id ? data.studentId : ''),
+          userId: data.userId || d.id,
+        } as StudentProfile;
+      });
     }
     return [];
   } catch (err) {
