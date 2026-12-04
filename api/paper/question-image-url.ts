@@ -55,6 +55,15 @@ export default async function handler(req: Req, res: Res) {
       }
       if (!studentSnap.exists) return reply(res, 403, { error: 'Student profile not found.' });
       const student = studentSnap.data() || {};
+      if (student.examEligible === false) return reply(res, 403, { error: 'Your student profile is not eligible for examinations.' });
+      const studentId = String(student.studentId || studentSnap.id);
+      const eligibility = await adminDb.collection('exam_eligibility').where('studentId', '==', studentId).limit(20).get();
+      if (!eligibility.empty && eligibility.docs.some(record => record.data().isEligible !== true)) return reply(res, 403, { error: 'Your examination access is restricted.' });
+      const now = Date.now();
+      const startAt = exam.startAt ? Date.parse(String(exam.startAt)) : null;
+      const endAt = exam.endAt ? Date.parse(String(exam.endAt)) : null;
+      if (startAt !== null && (!Number.isFinite(startAt) || now < startAt)) return reply(res, 403, { error: 'This examination is not currently available.' });
+      if (endAt !== null && (!Number.isFinite(endAt) || now > endAt)) return reply(res, 403, { error: 'This examination is not currently available.' });
       const courses = Array.isArray(student.courseIds) ? student.courseIds.map(String) : [];
       const batch = String(student.batchId || student.academicBatch || student.batch || '');
       if (exam.batchId && String(exam.batchId).toUpperCase() !== 'ALL' && String(exam.batchId) !== batch && !courses.includes(String(exam.batchId))) {
