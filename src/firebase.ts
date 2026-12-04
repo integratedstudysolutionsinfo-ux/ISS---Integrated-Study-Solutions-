@@ -1,7 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getStorage } from 'firebase/storage';
-import { initializeFirestore, doc, getDocFromServer } from 'firebase/firestore';
+import { initializeFirestore } from 'firebase/firestore';
 import appletConfig from '../firebase-applet-config.json';
 
 export const firebaseConfig = {
@@ -29,17 +29,8 @@ export const db = initializeFirestore(
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
-// Test connection
-async function testConnection() {
-  try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.warn("Firebase client is offline or unconfigured. Falling back to local/seed cache.");
-    }
-  }
-}
-testConnection();
+// Do not issue a Firestore read merely because the public website initializes.
+// Actual feature requests and authenticated data access determine connectivity.
 
 export enum OperationType {
   CREATE = 'create',
