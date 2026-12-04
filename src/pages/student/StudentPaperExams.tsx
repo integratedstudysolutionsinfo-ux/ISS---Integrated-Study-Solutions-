@@ -29,9 +29,11 @@ export default function StudentPaperExams() {
         ]);
         const batchId = String(profile?.batchId || '').trim();
         const batchName = String(profile?.academicBatch || profile?.batch || '').trim().toLowerCase();
+        const courseIds = Array.isArray(profile?.courseIds) ? profile.courseIds.map(String) : [];
         const visible = published.filter(exam => {
           if (!exam.batchId || exam.batchId.toUpperCase() === 'ALL') return true;
           if (batchId && exam.batchId === batchId) return true;
+          if (courseIds.includes(String(exam.batchId || '')) || (exam.courseId && courseIds.includes(String(exam.courseId)))) return true;
           return Boolean(batchName && exam.batchName?.trim().toLowerCase() === batchName);
         });
         if (active) { setExams(visible); setResults(publishedResults); }
