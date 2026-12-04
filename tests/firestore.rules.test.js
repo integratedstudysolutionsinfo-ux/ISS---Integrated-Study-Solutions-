@@ -91,6 +91,9 @@ beforeEach(async () => {
     await setDoc(doc(db, 'paper_exams/paper-draft'), {
       title: 'Private draft', status: 'DRAFT', createdBy: 'teacher-a'
     });
+    await setDoc(doc(db, 'paper_attempts/attempt-student-a'), {
+      examId: 'paper-published', studentUid: 'student-a', status: 'IN_PROGRESS', answers: {}
+    });
     await setDoc(doc(db, 'programs/public-program'), {
       name: 'Public programme'
     });
@@ -853,4 +856,15 @@ test('paper exam drafts and answer keys are restricted to their owning teacher a
   await assertFails(setDoc(doc(otherDb, 'paper_exams/unauthorized'), {
     title: 'Injected exam', status: 'DRAFT', createdBy: 'student-b'
   }));
+});
+
+
+test('paper attempt records are private to the student and assigned examination staff', async () => {
+  const studentDb = testEnv.authenticatedContext('student-a').firestore();
+  const otherStudentDb = testEnv.authenticatedContext('student-b').firestore();
+  const teacherDb = testEnv.authenticatedContext('teacher-a').firestore();
+  await assertSucceeds(getDoc(doc(studentDb, 'paper_attempts/attempt-student-a')));
+  await assertFails(getDoc(doc(otherStudentDb, 'paper_attempts/attempt-student-a')));
+  await assertSucceeds(getDoc(doc(teacherDb, 'paper_attempts/attempt-student-a')));
+  await assertFails(updateDoc(doc(studentDb, 'paper_attempts/attempt-student-a'), { answers: { q1: 'spoofed' } }));
 });
