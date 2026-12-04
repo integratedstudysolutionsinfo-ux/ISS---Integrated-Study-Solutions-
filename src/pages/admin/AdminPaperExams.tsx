@@ -154,6 +154,7 @@ export default function AdminPaperExams() {
   function addQuestion() {
     setError('');
     if (!question.prompt.trim()) { setError('Enter the question text first.'); return; }
+    if (question.type === 'IMAGE_RESPONSE' && !question.imageAsset) { setError('Upload the image for this image-based question first.'); return; }
     const next = { ...question, order: questions.length + 1 };
     if (next.type === 'MCQ') {
       const options = (next.options || []).map(v => v.trim()).filter(Boolean);
@@ -183,7 +184,8 @@ export default function AdminPaperExams() {
     setBusy(true); setError('');
     try {
       const snapshot = await fetchPrivatePaperQuestions(selected.id, selected.publishedVersion);
-      await generatePaperExamPdf(selected, snapshot);
+      const withImages = await Promise.all(snapshot.map(async item => item.imageAsset ? { ...item, imageUrl: await getPaperQuestionImageUrl(selected.id, item.id, selected.publishedVersion) } : item));
+      await generatePaperExamPdf(selected, withImages);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not generate the examination PDF.'); }
     finally { setBusy(false); }
   }
