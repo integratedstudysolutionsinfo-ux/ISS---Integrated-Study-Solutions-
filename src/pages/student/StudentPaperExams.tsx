@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { fetchStudentProfile } from '../../services/studentService';
 import { fetchPaperExams, fetchPublishedPaperQuestions, PaperExam } from '../../services/paperExamService';
@@ -7,6 +8,7 @@ import { BookOpen, Download, Loader2, CalendarClock, Printer, Monitor, AlertCirc
 
 export default function StudentPaperExams() {
   const { userData } = useAuth();
+  const navigate = useNavigate();
   const [exams, setExams] = useState<PaperExam[]>([]);
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export default function StudentPaperExams() {
         <div className="mt-4 grid grid-cols-3 gap-2 text-center"><div className="rounded-xl bg-slate-50 p-2"><p className="text-lg font-bold text-slate-900">{exam.totalMarks}</p><p className="text-[10px] text-slate-500">Marks</p></div><div className="rounded-xl bg-slate-50 p-2"><p className="text-lg font-bold text-slate-900">{exam.durationMinutes}</p><p className="text-[10px] text-slate-500">Minutes</p></div><div className="rounded-xl bg-slate-50 p-2"><p className="text-lg font-bold text-slate-900">{exam.questionCount}</p><p className="text-[10px] text-slate-500">Questions</p></div></div>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-slate-600"><span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1"><Printer className="h-3.5 w-3.5"/> {exam.deliveryMode==='ONLINE'?'Online only':exam.deliveryMode==='PRINTED'?'Printed paper':'Online + printed'}</span>{exam.startAt && <span className="inline-flex items-center gap-1"><CalendarClock className="h-3.5 w-3.5"/>{new Date(exam.startAt).toLocaleString()}</span>}</div>
         {exam.deliveryMode!=='ONLINE' && <button disabled={downloading===exam.id} onClick={()=>void download(exam)} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><Download className="h-4 w-4"/>{downloading===exam.id?'Preparing PDF...':'Download / Print Question Paper'}</button>}
-        {exam.deliveryMode!=='PRINTED' && <div className="mt-3 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"><Monitor className="h-4 w-4 shrink-0"/>Online attempt is being integrated into the student examination workspace.</div>}
+        {exam.deliveryMode!=='PRINTED' && <button onClick={()=>navigate(`/student/paper-exams/${exam.id}/attempt`)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-blue-900 px-4 py-3 text-sm font-bold text-blue-950 hover:bg-blue-50"><Monitor className="h-4 w-4"/>Start online examination</button>}
       </article>)}</div>}
   </div>;
 }
