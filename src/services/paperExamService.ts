@@ -211,3 +211,11 @@ export async function fetchPublishedPaperQuestions(examId: string, version: numb
   const snap = await getDocs(collection(db, PAPER_COLLECTION, examId, 'student_versions', String(version), 'questions'));
   return snap.docs.map(item => ({ id: item.id, ...item.data() } as PaperQuestion)).sort((a, b) => a.order - b.order);
 }
+
+export async function fetchPrivatePaperQuestions(examId: string, version: number): Promise<PaperQuestion[]> {
+  requireUid();
+  const examSnap = await getDoc(doc(db, PAPER_COLLECTION, examId));
+  if (!examSnap.exists() || examSnap.data().status !== 'PUBLISHED') throw new Error('This examination is not currently published.');
+  const snap = await getDocs(collection(db, PAPER_COLLECTION, examId, 'versions', String(version), 'questions'));
+  return snap.docs.map(item => ({ id: item.id, ...item.data() } as PaperQuestion)).sort((a, b) => a.order - b.order);
+}
