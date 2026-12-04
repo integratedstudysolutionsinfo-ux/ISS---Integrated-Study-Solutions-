@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { generatePaperExamPdf } from '../../utils/paperExamPdfGenerator';
 import { BookOpen, Plus, Save, Send, Loader2, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 import {
@@ -43,7 +43,7 @@ export default function AdminPaperExams() {
     try { setQuestions(exam.status === 'DRAFT' ? await fetchDraftPaperQuestions(exam.id) : []); }
     catch (e) { setError(e instanceof Error ? e.message : 'Could not load draft questions.'); }
   }
-  async function createExam(e: React.FormEvent) {
+  async function createExam(e: FormEvent) {
     e.preventDefault(); setBusy(true); setError(''); setNotice('');
     try {
       const id = await createPaperExam({
