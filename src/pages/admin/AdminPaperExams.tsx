@@ -71,14 +71,15 @@ export default function AdminPaperExams() {
     setQuestions(prev => [...prev, next]);
     setQuestion({ ...emptyQuestion(), order: questions.length + 2 });
   }
-  async function saveDraft() {
+  async function saveDraft(): Promise<boolean> {
     if (!selected) return;
     setBusy(true); setError(''); setNotice('');
     try {
       await saveDraftPaperQuestions(selected.id, questions);
       setNotice('Draft questions saved. The marks total matches the exam.');
       await load();
-    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save draft questions.'); }
+      return true;
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not save draft questions.'); return false; }
     finally { setBusy(false); }
   }
   async function publish() {
@@ -142,7 +143,7 @@ export default function AdminPaperExams() {
             {['SHORT_ANSWER','LONG_ANSWER','IMAGE_RESPONSE','DIAGRAM_LABEL','DRAWING','STRUCTURED'].includes(question.type) && <label className="mt-3 block max-w-xs text-xs font-semibold text-slate-600">Suggested answer lines<input type="number" min="1" max="100" value={question.answerLines||8} onChange={e=>setQuestion({...question,answerLines:Number(e.target.value)})} className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-sm"/></label>}
             <button onClick={addQuestion} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white"><Plus className="h-4 w-4"/>Add question</button>
             <div className="mt-6 space-y-2">{questions.map((q,i)=><div key={q.id} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3"><span className="rounded-lg bg-blue-50 px-2 py-1 text-xs font-bold text-blue-900">Q{i+1}</span><div className="min-w-0 flex-1"><p className="text-sm font-semibold text-slate-800">{q.prompt}</p><p className="mt-1 text-xs text-slate-500">{q.type.replaceAll('_',' ')} · {q.marks} marks</p></div><button onClick={()=>setQuestions(prev=>prev.filter(x=>x.id!==q.id).map((x,j)=>({...x,order:j+1})))} className="text-xs font-bold text-red-600">Remove</button></div>)}</div>
-            <div className="mt-6 flex flex-col gap-2 border-t border-slate-200 pt-5 sm:flex-row"><button disabled={busy||remainingMarks!==0||questions.length===0} onClick={()=>void saveDraft()} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-900 px-4 py-3 text-sm font-bold text-blue-950 disabled:opacity-40"><Save className="h-4 w-4"/>Save draft</button><button disabled={busy||remainingMarks!==0||questions.length===0} onClick={()=>void (async()=>{await saveDraft(); if(!error) await publish();})()} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"><Send className="h-4 w-4"/>Publish examination</button></div>
+            <div className="mt-6 flex flex-col gap-2 border-t border-slate-200 pt-5 sm:flex-row"><button disabled={busy||remainingMarks!==0||questions.length===0} onClick={()=>void saveDraft()} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-blue-900 px-4 py-3 text-sm font-bold text-blue-950 disabled:opacity-40"><Save className="h-4 w-4"/>Save draft</button><button disabled={busy||remainingMarks!==0||questions.length===0} onClick={()=>void (async()=>{const saved=await saveDraft(); if(saved) await publish();})()} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-950 px-4 py-3 text-sm font-bold text-white disabled:opacity-40"><Send className="h-4 w-4"/>Publish examination</button></div>
           </> : <div className="mt-8 rounded-2xl border border-emerald-200 bg-emerald-50 p-5"><CheckCircle2 className="h-8 w-8 text-emerald-700"/><h3 className="mt-2 font-bold text-emerald-950">Published paper · Version {selected.publishedVersion}</h3><p className="mt-1 text-sm text-emerald-800">This published snapshot is locked. Future edits to the draft question bank will not change this version.</p></div>}
           </>}
       </main>
