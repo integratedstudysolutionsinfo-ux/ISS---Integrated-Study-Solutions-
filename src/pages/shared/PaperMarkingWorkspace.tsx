@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { fetchPaperExams, fetchPrivatePaperQuestions, PaperExam, PaperQuestion } from '../../services/paperExamService';
+import { fetchPaperExams, fetchPrivatePaperQuestions, getPaperQuestionImageUrl, PaperExam, PaperQuestion } from '../../services/paperExamService';
 import { approvePaperResult, fetchPaperAttempts, PaperAttemptRecord, savePaperMarks } from '../../services/paperMarkingService';
 import { getPaperAnswerSheetUrl } from '../../services/paperAnswerSheetService';
 import PaperAnswerPreview from '../../components/exams/PaperAnswerPreview';
