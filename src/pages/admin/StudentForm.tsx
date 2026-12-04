@@ -10,7 +10,10 @@ import {
   collection, 
   getDocs, 
   query, 
-  where 
+  where,
+  updateDoc,
+  arrayUnion,
+  arrayRemove
 } from 'firebase/firestore';
 import { db, firebaseConfig } from '../../firebase';
 import ToastNotification, { ToastMessage } from '../../components/admin/ToastNotification';
@@ -77,6 +80,7 @@ export default function StudentForm() {
   const [boardUniversity, setBoardUniversity] = useState('BISE Peshawar');
   const [selectedProgramId, setSelectedProgramId] = useState('');
   const [selectedBatchId, setSelectedBatchId] = useState('');
+  const [originalBatchId, setOriginalBatchId] = useState('');
   const [rollNo, setRollNo] = useState('');
   const [admissionDate, setAdmissionDate] = useState(
     new Date().toISOString().split('T')[0]
@@ -155,6 +159,7 @@ export default function StudentForm() {
               setSelectedProgramId(studentData.courseIds[0]);
             }
             setSelectedBatchId(studentData.batchId || '');
+            setOriginalBatchId(studentData.batchId || '');
             setRollNo(studentData.rollNo || '');
             setAdmissionDate(studentData.admissionDate || new Date().toISOString().split('T')[0]);
             setGroup(studentData.group || '');
@@ -286,7 +291,7 @@ export default function StudentForm() {
         boardUniversity: boardUniversity.trim(),
         programId: selectedProgramId,
         enrolledProgram: enrolledProgramTitle,
-        batchId: selectedBatchId || 'batch-default',
+        batchId: selectedBatchId || '',
         academicBatch: academicBatchName,
         rollNo: rollNo.trim(),
         admissionDate,
@@ -304,7 +309,7 @@ export default function StudentForm() {
         phone: guardianPhone.trim(),
         batch: academicBatchName,
         courseTitle: enrolledProgramTitle,
-        courseIds: [selectedProgramId || 'c1'],
+        courseIds: selectedProgramId ? [selectedProgramId] : [],
         role: 'student',
       };
 
@@ -317,6 +322,20 @@ export default function StudentForm() {
           userId: docId,
           updatedAt: serverTimestamp()
         }, { merge: true });
+
+        // Keep the student's batch assignment and batch roster synchronized.
+        if (originalBatchId && originalBatchId !== selectedBatchId) {
+          await updateDoc(doc(db, 'batches', originalBatchId), {
+            enrolledStudentIds: arrayRemove(docId),
+            updatedAt: serverTimestamp()
+          });
+        }
+        if (selectedBatchId && selectedBatchId !== originalBatchId) {
+          await updateDoc(doc(db, 'batches', selectedBatchId), {
+            enrolledStudentIds: arrayUnion(docId),
+            updatedAt: serverTimestamp()
+          });
+        }
 
         // Also update users/{docId}
         try {
@@ -377,6 +396,13 @@ export default function StudentForm() {
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
+
+        if (selectedBatchId) {
+          await updateDoc(doc(db, 'batches', selectedBatchId), {
+            enrolledStudentIds: arrayUnion(newUid),
+            updatedAt: serverTimestamp()
+          });
+        }
 
         setToast({ type: 'success', text: `Student account "${fullName}" provisioned successfully!` });
         setSuccessMessage(`Student account "${fullName}" (${rollNo}) provisioned successfully!`);
