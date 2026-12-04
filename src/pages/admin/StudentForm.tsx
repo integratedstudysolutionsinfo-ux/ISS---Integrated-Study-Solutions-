@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { generateStudentDossierPdf } from '../../utils/studentDossierPdfGenerator';
 import { generateUniqueRollNumber } from '../../utils/rollNumber';
+import { fetchOriginalAdmissionDetails } from '../../services/studentService';
 
 export default function StudentForm() {
   const { id } = useParams<{ id: string }>();
@@ -99,6 +100,9 @@ export default function StudentForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [existingUserId, setExistingUserId] = useState('');
+  const [originalAdmissionFields, setOriginalAdmissionFields] = useState<Record<string, any>>({});
+  const [originalAdmissionDocuments, setOriginalAdmissionDocuments] = useState<Record<string, string>>({});
+  const [originalApplicationKind, setOriginalApplicationKind] = useState('');
 
   // Load programs, batches and existing student data
   useEffect(() => {
@@ -123,16 +127,23 @@ export default function StudentForm() {
           if (directDoc.exists()) {
             studentData = { id: directDoc.id, ...directDoc.data() };
           } else {
-            // Check by userId
-            const q = query(collection(db, 'students'), where('userId', '==', id));
-            const snap = await getDocs(q);
-            if (!snap.empty) {
-              studentData = { id: snap.docs[0].id, ...snap.docs[0].data() };
+            const lookups = [
+              query(collection(db, 'students'), where('userId', '==', id)),
+              query(collection(db, 'students'), where('rollNo', '==', id)),
+              query(collection(db, 'students'), where('rollNumber', '==', id)),
+              query(collection(db, 'students'), where('studentId', '==', id))
+            ];
+            for (const lookup of lookups) {
+              const snap = await getDocs(lookup);
+              if (!snap.empty) {
+                studentData = { id: snap.docs[0].id, ...snap.docs[0].data() };
+                break;
+              }
             }
           }
 
           if (studentData) {
-            setExistingUserId(studentData.userId || studentData.studentId || id);
+            setExistingUserId(studentData.userId || studentData.id || id);
             setFullName(studentData.fullName || '');
             setFatherName(studentData.fatherName || studentData.parentName || '');
             setDob(studentData.dob || '');
@@ -144,7 +155,34 @@ export default function StudentForm() {
             setPermanentAddress(studentData.permanentAddress || '');
             setCurrentAddress(studentData.currentAddress || '');
             setSameAddress(studentData.sameAddress !== false);
-            setPhotoBase64(studentData.photoBase64 || '');
+            setPhotoBase64(studentData.photoBase64 || studentData.profilePhoto || '');
+            const originalApplication = await fetchOriginalAdmissionDetails(studentData);
+            const applicationFields = studentData.admissionApplicationFields || studentData.applicationFields || originalApplication.admissionApplicationFields || {};
+            const applicationDocuments = studentData.applicationDocuments || originalApplication.applicationDocuments || {};
+            setOriginalAdmissionFields(applicationFields);
+            setOriginalAdmissionDocuments(applicationDocuments);
+            setOriginalApplicationKind(studentData.applicationKind || originalApplication.applicationKind || '');
+            const fieldValue = (key: string) => String(applicationFields[key] ?? '');
+            setFatherName(studentData.fatherName || fieldValue('fatherName'));
+            setDob(studentData.dob || fieldValue('dateOfBirth'));
+            setGender(studentData.gender || fieldValue('gender') || 'Male');
+            setCnic(studentData.cnic || fieldValue('cnicBFormNumber') || fieldValue('identityNumber'));
+            setBloodGroup(studentData.bloodGroup || fieldValue('bloodGroup') || 'A+');
+            setNationality(studentData.nationality || fieldValue('nationality') || 'Pakistani');
+            setDomicile(studentData.domicile || [fieldValue('domicileDistrict'), fieldValue('domicileProvince')].filter(Boolean).join(', '));
+            setPermanentAddress(studentData.permanentAddress || fieldValue('permanentAddress') || fieldValue('residentialAddress'));
+            setCurrentAddress(studentData.currentAddress || fieldValue('currentAddress'));
+            setPreviousSchool(studentData.previousSchool || fieldValue('lastSchoolName') || fieldValue('lastCurrentSchool'));
+            setLastExamPassed(studentData.lastExamPassed || fieldValue('lastClassPassed') || fieldValue('lastExamPassed') || 'Matric (Science)');
+            setObtainedMarks(String(studentData.obtainedMarks ?? fieldValue('obtainedMarks')));
+            setTotalMarks(String(studentData.totalMarks ?? fieldValue('totalMarks') ?? '1100'));
+            setPassingYear(String(studentData.passingYear || fieldValue('lastPassingYear') || ''));
+            setBoardUniversity(studentData.boardUniversity || fieldValue('boardUniversity') || fieldValue('schoolBoardName'));
+            setGuardianName(studentData.guardianName || fieldValue('guardianName') || fieldValue('fatherName'));
+            setGuardianPhone(studentData.guardianPhone || fieldValue('guardianContact') || fieldValue('fatherWhatsApp') || fieldValue('whatsappNumber') || fieldValue('mobileNumber'));
+            setGuardianCnic(studentData.guardianCnic || fieldValue('fatherCnic'));
+            setEmergencyContactName(studentData.emergencyContactName || fieldValue('emergencyContactPersonName') || fieldValue('emergencyContactName'));
+            setEmergencyContactPhone(studentData.emergencyContactPhone || fieldValue('emergencyContactNumber') || fieldValue('emergencyContactPhone'));
 
             setPreviousSchool(studentData.previousSchool || '');
             setLastExamPassed(studentData.lastExamPassed || 'Matric (Science)');
@@ -173,7 +211,7 @@ export default function StudentForm() {
 
             setEmail(studentData.email || '');
           } else {
-            setErrorMessage('Student record not found.');
+            setErrorMessage('Student record not found. Checked document ID, account UID, roll number and legacy student ID.');
           }
         } else {
           // New student: Generate conflict-free roll number
@@ -282,6 +320,10 @@ export default function StudentForm() {
         currentAddress: sameAddress ? permanentAddress.trim() : currentAddress.trim(),
         sameAddress,
         photoBase64,
+        admissionApplicationFields: originalAdmissionFields,
+        applicationFields: originalAdmissionFields,
+        applicationDocuments: originalAdmissionDocuments,
+        applicationKind: originalApplicationKind,
 
         previousSchool: previousSchool.trim(),
         lastExamPassed,
@@ -465,7 +507,7 @@ export default function StudentForm() {
         guardianCnic,
         emergencyContactName,
         emergencyContactPhone,
-        courseIds: [selectedProgramId || 'c1'],
+        courseIds: selectedProgramId ? [selectedProgramId] : [],
         courseTitle: selectedProgramObj?.title || 'Academic Coaching',
         batch: selectedBatchObj?.name || 'Academic Batch 2026',
         phone: guardianPhone,
