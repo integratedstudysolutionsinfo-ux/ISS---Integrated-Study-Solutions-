@@ -94,6 +94,9 @@ beforeEach(async () => {
     await setDoc(doc(db, 'paper_attempts/attempt-student-a'), {
       examId: 'paper-published', studentUid: 'student-a', status: 'IN_PROGRESS', answers: {}
     });
+    await setDoc(doc(db, 'paper_attempts/attempt-pending-result'), {
+      examId: 'paper-published', studentUid: 'student-a', status: 'SUBMITTED', resultStatus: 'PENDING_APPROVAL', marksAwarded: 12
+    });
     await setDoc(doc(db, 'programs/public-program'), {
       name: 'Public programme'
     });
@@ -864,6 +867,7 @@ test('paper attempt records are private to the student and assigned examination 
   const otherStudentDb = testEnv.authenticatedContext('student-b').firestore();
   const teacherDb = testEnv.authenticatedContext('teacher-a').firestore();
   await assertSucceeds(getDoc(doc(studentDb, 'paper_attempts/attempt-student-a')));
+  await assertFails(getDoc(doc(studentDb, 'paper_attempts/attempt-pending-result')));
   await assertFails(getDoc(doc(otherStudentDb, 'paper_attempts/attempt-student-a')));
   await assertSucceeds(getDoc(doc(teacherDb, 'paper_attempts/attempt-student-a')));
   await assertFails(updateDoc(doc(studentDb, 'paper_attempts/attempt-student-a'), { answers: { q1: 'spoofed' } }));
