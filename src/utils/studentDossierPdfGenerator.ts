@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import { auth } from '../firebase';
 import autoTable from 'jspdf-autotable';
 import { StudentProfile } from '../services/studentService';
 import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
@@ -49,6 +50,25 @@ export async function getBase64ImageFromUrl(imageUrl: string): Promise<string | 
   });
 }
 
+async function resolveStudentDossierPhoto(student: StudentProfile): Promise<string | null> {
+  const raw = String(student.photoBase64 || (student as any).applicationDocuments?.profilePhoto || '');
+  if (!raw) return null;
+  let asset: any = null;
+  try { asset = JSON.parse(raw); } catch { return getBase64ImageFromUrl(raw); }
+  if (!asset || asset.provider !== 'cloudinary') return null;
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in again to securely retrieve the candidate photograph.');
+  const token = await user.getIdToken();
+  const response = await fetch('/api/cloudinary/access', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ asset })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.url) throw new Error(result.error || 'The private candidate photograph could not be retrieved.');
+  return getBase64ImageFromUrl(String(result.url));
+}
+
 async function fetchBlob(url: string): Promise<string | null> {
   try {
     const response = await fetch(url, { mode: 'cors' });
@@ -81,6 +101,10 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   const pageHeight = doc.internal.pageSize.getHeight();
   const margin = 14;
   const contentWidth = pageWidth - margin * 2;
+
+  let dossierPhotoDataUrl: string | null = null;
+  try { dossierPhotoDataUrl = await resolveStudentDossierPhoto(student); }
+  catch (photoError) { console.error('Unable to resolve private dossier photograph:', photoError); }
 
   // 1. Fetch Dynamic Academy Settings
   let academy = DEFAULT_ACADEMY_SETTINGS;
@@ -171,9 +195,9 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   const photoX = margin + 4;
   const photoY = currentY + 4;
 
-  if (student.photoBase64) {
+  if (dossierPhotoDataUrl) {
     try {
-      doc.addImage(student.photoBase64, 'JPEG', photoX, photoY, photoSize, photoSize);
+      doc.addImage(dossierPhotoDataUrl, dossierPhotoDataUrl.startsWith('data:image/png') ? 'PNG' : 'JPEG', photoX, photoY, photoSize, photoSize);
       // Border around photo
       doc.setDrawColor(203, 213, 225);
       doc.rect(photoX, photoY, photoSize, photoSize, 'S');
@@ -381,7 +405,70 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
     },
   });
 
-  // 9. Signatures Block
+  // 9. Complete original admission responses and document checklist.
+  const submittedFields = (student as any).admissionApplicationFields || {};
+  const hiddenStandardKeys = new Set([
+    'email','fullName','studentName','fatherName','motherName','dateOfBirth','dob','gender','bloodGroup',
+    'cnicBFormNumber','identityNumber','cnic','nationality','domicileProvince','domicileDistrict','domicile',
+    'permanentAddress','residentialAddress','currentAddress','address','sameAddress','lastSchoolName',
+    'lastClassPassed','obtainedMarks','totalMarks','percentage','fatherCnic','fatherOccupation','fatherAlive',
+    'mobileNumber','whatsappNumber','landlineNumber','emergencyContactNumber','emergencyContactPersonName',
+    'guardianName','guardianRelationship','guardianOccupation','guardianContact','guardianWhatsapp',
+    'medicalConditions','allergies','physicalDisabilities','previousDisciplinaryAction','previousAttempt',
+    'previousAttemptDetails','hobbies','socialMediaAccounts','undertakingAccepted','preferredCadetColleges',
+    'desiredEntryLevel'
+  ]);
+  const formatSubmittedValue = (value: any): string => {
+    if (value === undefined || value === null || value === '') return 'Not provided';
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (Array.isArray(value)) return value.map(item => typeof item === 'object' ? JSON.stringify(item) : String(item)).join(' | ');
+    if (typeof value === 'object') return Object.entries(value).map(([key, item]) => `${key}: ${formatSubmittedValue(item)}`).join('; ');
+    return String(value);
+  };
+  const applicationRows: any[] = [];
+  const preferredColleges = Array.isArray(submittedFields.preferredCadetColleges)
+    ? submittedFields.preferredCadetColleges
+    : (student as any).preferredCadetColleges;
+  if (student.applicationKind || (student as any).applicationKind) {
+    applicationRows.push([
+      { content: 'Application Type', styles: { fontStyle: 'bold' as const } },
+      { content: String((student as any).applicationKind || 'Admission application'), colSpan: 3 }
+    ]);
+  }
+  if (submittedFields.desiredEntryLevel) applicationRows.push([
+    { content: 'Desired Entry Level', styles: { fontStyle: 'bold' as const } },
+    { content: String(submittedFields.desiredEntryLevel), colSpan: 3 }
+  ]);
+  if (Array.isArray(preferredColleges) && preferredColleges.length) applicationRows.push([
+    { content: 'Preferred Cadet Colleges', styles: { fontStyle: 'bold' as const } },
+    { content: preferredColleges.join(' • '), colSpan: 3 }
+  ]);
+  Object.entries(submittedFields)
+    .filter(([key, value]) => !hiddenStandardKeys.has(key) && value !== '' && value !== null && value !== undefined)
+    .forEach(([key, value]) => applicationRows.push([
+      { content: key.replace(/([A-Z])/g, ' $1').replace(/^./, x => x.toUpperCase()), styles: { fontStyle: 'bold' as const } },
+      { content: formatSubmittedValue(value), colSpan: 3 }
+    ]));
+  const documents = (student as any).applicationDocuments || {};
+  Object.entries(documents).filter(([, value]) => typeof value === 'string' && value.length > 0).forEach(([key]) => {
+    applicationRows.push([
+      { content: key.replace(/([A-Z])/g, ' $1').replace(/^./, x => x.toUpperCase()), styles: { fontStyle: 'bold' as const } },
+      { content: 'Uploaded securely and retained in the application record', colSpan: 3 }
+    ]);
+  });
+  if (applicationRows.length) {
+    autoTable(doc, {
+      startY: (doc as any).lastAutoTable.finalY + 6,
+      margin: { left: margin, right: margin, bottom: 34 },
+      theme: 'grid',
+      head: [[{ content: 'E. ORIGINAL ADMISSION APPLICATION DETAILS', colSpan: 4, styles: { fillColor: [15, 28, 63], textColor: 255, fontStyle: 'bold', fontSize: 9.5 } }]],
+      body: applicationRows,
+      styles: { fontSize: 8, cellPadding: 2.2, textColor: [15, 23, 42], lineColor: [226, 232, 240], lineWidth: 0.2, overflow: 'linebreak' },
+      alternateRowStyles: { fillColor: [248, 250, 252] }
+    });
+  }
+
+  // 10. Signatures Block
   const sigY = pageHeight - 28;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
@@ -393,7 +480,7 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   doc.line(pageWidth - margin - 45, sigY, pageWidth - margin, sigY);
   doc.text('Authorized Academy Registrar', pageWidth - margin - 45, sigY + 4);
 
-  // 10. Footer Note
+  // 11. Footer Note
   const todayStr = new Date().toLocaleDateString('en-GB', {
     day: '2-digit',
     month: 'short',
