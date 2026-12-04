@@ -79,6 +79,18 @@ beforeEach(async () => {
     await setDoc(doc(db, 'tests/published-test/questions/q1'), {
       prompt: 'Question', correctOptionIndex: 1
     });
+    await setDoc(doc(db, 'paper_exams/paper-published'), {
+      title: 'Written Biology', status: 'PUBLISHED', createdBy: 'teacher-a', publishedVersion: 1
+    });
+    await setDoc(doc(db, 'paper_exams/paper-published/versions/1/questions/q1'), {
+      prompt: 'Explain osmosis', correctOptionIndex: 2, expectedAnswer: 'Movement of water'
+    });
+    await setDoc(doc(db, 'paper_exams/paper-published/student_versions/1/questions/q1'), {
+      prompt: 'Explain osmosis'
+    });
+    await setDoc(doc(db, 'paper_exams/paper-draft'), {
+      title: 'Private draft', status: 'DRAFT', createdBy: 'teacher-a'
+    });
     await setDoc(doc(db, 'programs/public-program'), {
       name: 'Public programme'
     });
@@ -821,4 +833,24 @@ test('applicants can upload only requested provision documents without changing 
   await assertFails(updateDoc(ref, { fields: { fullName: 'Changed name' } }));
   await assertFails(updateDoc(ref, { provisionRequestedDocs: [] }));
   await assertFails(updateDoc(ref, { reviewedBy: 'Applicant A' }));
+});
+
+
+test('students can read published paper stems but cannot read draft or marking-key snapshots', async () => {
+  const db = testEnv.authenticatedContext('student-a').firestore();
+  await assertSucceeds(getDoc(doc(db, 'paper_exams/paper-published')));
+  await assertSucceeds(getDoc(doc(db, 'paper_exams/paper-published/student_versions/1/questions/q1')));
+  await assertFails(getDoc(doc(db, 'paper_exams/paper-published/versions/1/questions/q1')));
+  await assertFails(getDoc(doc(db, 'paper_exams/paper-draft')));
+});
+
+test('paper exam drafts and answer keys are restricted to their owning teacher and administrators', async () => {
+  const ownerDb = testEnv.authenticatedContext('teacher-a').firestore();
+  const otherDb = testEnv.authenticatedContext('student-b').firestore();
+  await assertSucceeds(getDoc(doc(ownerDb, 'paper_exams/paper-draft')));
+  await assertSucceeds(getDoc(doc(ownerDb, 'paper_exams/paper-published/versions/1/questions/q1')));
+  await assertFails(getDoc(doc(otherDb, 'paper_exams/paper-draft')));
+  await assertFails(setDoc(doc(otherDb, 'paper_exams/unauthorized'), {
+    title: 'Injected exam', status: 'DRAFT', createdBy: 'student-b'
+  }));
 });
