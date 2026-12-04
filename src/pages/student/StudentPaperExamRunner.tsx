@@ -96,9 +96,11 @@ export default function StudentPaperExamRunner() {
       if (Date.parse(attempt.deadlineAt) > Date.now()) await savePaperAttempt(attempt.attemptId, answersRef.current);
       const result = await submitPaperAttempt(attempt.attemptId);
       setSubmitted(true);
-      setNotice(result.manualMarksPending > 0
-        ? `Submitted. ${result.manualMarksPending} written marks are awaiting teacher assessment.`
-        : `Submitted. Your automatically marked score is ${result.autoMarks} / ${result.autoMarksPossible}.`);
+      setNotice(result.resultStatus === 'PUBLISHED'
+        ? `Submitted and marked. Your final result is ${result.marksAwarded} / ${result.totalMarks}.`
+        : result.manualMarksPending > 0
+          ? `Submitted. ${result.manualMarksPending} written marks are awaiting teacher assessment.`
+          : 'Submitted. Your result is awaiting the required administrator approval.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Submission failed. Please contact your teacher.');
       autoSubmitStarted.current = false;
