@@ -716,6 +716,7 @@ export async function approveAdmissionAndCreateStudent(
     fullName: (app.fullName || app.name || '').trim(),
     name: (app.fullName || app.name || '').trim(),
     fatherName: (app.fatherName || app.guardianName || '').trim(),
+    motherName: String(app.motherName || rawApplicationFields.motherName || rawApplicationFields.motherFullName || rawApplicationFields.nameOfMother || '').trim(),
     parentName: (app.fatherName || app.guardianName || '').trim(),
     dob: app.dob || '',
     gender: app.gender || (isNewFormApplication ? '' : 'Male'),
