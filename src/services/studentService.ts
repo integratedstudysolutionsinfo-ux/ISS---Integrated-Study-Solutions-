@@ -126,6 +126,34 @@ export interface Inquiry {
   response?: string;
 }
 
+/** Load the most recent submitted admission application for a student. */
+export async function fetchOriginalAdmissionDetails(student: Partial<StudentProfile> & Record<string, any>): Promise<Record<string, any>> {
+  const uid = String(student.userId || student.uid || '').trim();
+  if (!uid) return {};
+  const present = student.admissionApplicationFields || student.applicationFields;
+  if (present && Object.keys(present).length) return {};
+  for (const collectionName of ['applications', 'admission_applications']) {
+    try {
+      const snap = await getDocs(query(collection(db, collectionName), where('applicantUid', '==', uid)));
+      if (snap.empty) continue;
+      const records = snap.docs.map(item => ({ id: item.id, ...item.data() } as any));
+      const stamp = (v: any) => v?.toMillis?.() || 0;
+      records.sort((a,b) => stamp(b.submittedAt || b.updatedAt || b.createdAt) - stamp(a.submittedAt || a.updatedAt || a.createdAt));
+      const record = records.find(item => item.status !== 'draft') || records[0];
+      return {
+        admissionApplicationFields: record.fields || record.formData || record.applicationFields || {},
+        applicationDocuments: record.documents || record.provisionUploads || record.applicationDocuments || {},
+        applicationKind: record.applicationKind || record.formType || '',
+        admissionApplicationId: record.id,
+        admissionSourceCollection: collectionName,
+      };
+    } catch (error) {
+      console.warn('Original application lookup failed:', collectionName, error);
+    }
+  }
+  return {};
+}
+
 export async function fetchStudentProfile(userId: string): Promise<StudentProfile | null> {
   if (!userId) return null;
   try {
