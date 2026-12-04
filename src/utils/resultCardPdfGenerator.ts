@@ -115,7 +115,7 @@ export async function generateResultCardPdf(submission: CbtSubmission): Promise<
         { content: 'Academic Subject:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
         { content: submission.subject || 'All Subjects' },
         { content: 'Designated Batch:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
-        { content: submission.batchId || 'Regular Batch' },
+        { content: submission.batchName || submission.batchId || 'Regular Batch' },
       ],
       [
         { content: 'Submission Date & Time:', styles: { fontStyle: 'bold', textColor: [51, 65, 85] } },
