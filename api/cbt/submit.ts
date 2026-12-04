@@ -164,14 +164,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const score = Math.round(correct * marksPerQuestion);
     const percentage = totalMarks > 0 ? Math.round((score / totalMarks) * 100) : 0;
     const studentName = String(student.fullName || student.name || decoded.name || 'Student');
-    const rollNo = String(student.rollNo || '');
+    const rollNo = String(student.rollNo || student.registrationNumber || '');
+    let batchName = '';
+    if (studentBatchId) {
+      const assignedBatchDoc = await adminDb.collection('batches').doc(studentBatchId).get();
+      if (assignedBatchDoc.exists) batchName = String(assignedBatchDoc.data()?.name || '');
+    }
+    if (!batchName && student.academicBatch && String(student.academicBatch) !== studentBatchId) batchName = String(student.academicBatch);
+    if (!batchName && student.batch && typeof student.batch === 'string' && student.batch !== studentBatchId) batchName = student.batch;
+    if (!batchName) batchName = 'Batch not recorded';
     const submissionRef = adminDb.collection('test_submissions').doc(`${encodeURIComponent(testId)}_${decoded.uid}`);
     const resultRef = adminDb.collection('results').doc(`cbt_${encodeURIComponent(testId)}_${decoded.uid}`);
 
     const submissionData = {
       testId, testTitle: String(test.title || 'CBT Examination'),
       studentUid: decoded.uid, studentId, studentName, rollNo,
-      batchId: studentBatchId, subject: String(test.subject || ''),
+      batchId: studentBatchId, batchName, subject: String(test.subject || ''),
       score, totalMarks, percentage, correctAnswers: correct,
       incorrectAnswers: incorrect, skippedAnswers: skipped,
       answers: detailedAnswers, submittedAt: FieldValue.serverTimestamp()
