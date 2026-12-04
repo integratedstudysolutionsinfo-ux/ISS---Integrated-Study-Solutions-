@@ -84,6 +84,8 @@ export function mapNewApplicationForAdmin(record: any): any {
     motherName: String(value('motherName')),
     dob,
     gender: String(value('gender')),
+    bloodGroup: String(value('bloodGroup')),
+    preferredCadetColleges: Array.isArray(fields.preferredCadetColleges) ? fields.preferredCadetColleges : [],
     cnic,
     phone,
     nationality: String(value('nationality')),
