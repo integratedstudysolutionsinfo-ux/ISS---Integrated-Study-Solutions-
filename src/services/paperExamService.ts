@@ -1,0 +1,195 @@
+import {
+  addDoc, collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp,
+  updateDoc, writeBatch
+} from 'firebase/firestore';
+import { auth, db } from '../firebase';
+
+export type PaperDeliveryMode = 'ONLINE' | 'PRINTED' | 'BOTH';
+export type PaperQuestionType =
+  | 'MCQ' | 'SHORT_ANSWER' | 'LONG_ANSWER' | 'STRUCTURED'
+  | 'IMAGE_RESPONSE' | 'DIAGRAM_LABEL' | 'DRAWING';
+
+export interface PaperQuestionPart {
+  id: string;
+  label: string;
+  prompt: string;
+  marks: number;
+  answerLines?: number;
+  markingPoints?: string[];
+}
+
+export interface PaperQuestion {
+  id: string;
+  type: PaperQuestionType;
+  prompt: string;
+  marks: number;
+  order: number;
+  imageUrl?: string;
+  options?: string[];
+  correctOptionIndex?: number;
+  expectedAnswer?: string;
+  answerLines?: number;
+  answerPages?: number;
+  parts?: PaperQuestionPart[];
+  markingPoints?: string[];
+  diagramLabels?: string[];
+  instructions?: string;
+}
+
+export interface PaperExam {
+  id: string;
+  title: string;
+  subject: string;
+  batchId: string;
+  batchName?: string;
+  courseId?: string;
+  programId?: string;
+  totalMarks: number;
+  durationMinutes: number;
+  deliveryMode: PaperDeliveryMode;
+  status: 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED';
+  startAt?: string;
+  endAt?: string;
+  resultApprovalRequired: boolean;
+  publishedVersion?: number;
+  questionCount: number;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+const PAPER_COLLECTION = 'paper_exams';
+const MAX_PUBLISHED_QUESTIONS_PER_BATCH = 450;
+
+function requireSignedInUid(): string {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Please sign in to continue.');
+  return uid;
+}
+
+function cleanQuestion(question: PaperQuestion): PaperQuestion {
+  if (!question.id || !question.prompt?.trim()) throw new Error('Every question needs an ID and question text.');
+  if (!Number.isFinite(question.marks) || question.marks <= 0) throw new Error('Question marks must be greater than zero.');
+  if (!Number.isFinite(question.order) || question.order < 1) throw new Error('Question order must be a positive number.');
+  if (question.type === 'MCQ') {
+    if (!question.options || question.options.length < 2 || question.options.some(option => !option.trim())) {
+      throw new Error('MCQs need at least two non-empty options.');
+    }
+    if (!Number.isInteger(question.correctOptionIndex) || (question.correctOptionIndex as number) < 0 ||
+      (question.correctOptionIndex as number) >= question.options.length) {
+      throw new Error('Select a valid correct option for every MCQ.');
+    }
+  }
+  if (question.type === 'STRUCTURED') {
+    if (!question.parts?.length) throw new Error('Structured questions need at least one sub-question.');
+    const partMarks = question.parts.reduce((sum, part) => sum + Number(part.marks || 0), 0);
+    if (Math.abs(partMarks - question.marks) > 0.001) {
+      throw new Error('The marks of structured sub-questions must add up to the question total.');
+    }
+  }
+  return question;
+}
+
+export async function createPaperExam(input: Omit<PaperExam, 'id' | 'status' | 'questionCount' | 'createdBy' | 'createdAt' | 'updatedAt' | 'publishedVersion'>): Promise<string> {
+  const uid = requireSignedInUid();
+  if (!input.title.trim() || !input.subject.trim() || !input.batchId.trim()) {
+    throw new Error('Exam title, subject and target batch are required.');
+  }
+  if (!Number.isFinite(input.totalMarks) || input.totalMarks <= 0 ||
+      !Number.isFinite(input.durationMinutes) || input.durationMinutes <= 0) {
+    throw new Error('Total marks and duration must be greater than zero.');
+  }
+  const created = await addDoc(collection(db, PAPER_COLLECTION), {
+    ...input,
+    status: 'DRAFT',
+    questionCount: 0,
+    createdBy: uid,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  return created.id;
+}
+
+export async function fetchPaperExams(includeDrafts = false): Promise<PaperExam[]> {
+  requireSignedInUid();
+  const snap = await getDocs(query(collection(db, PAPER_COLLECTION), orderBy('createdAt', 'desc')));
+  return snap.docs
+    .map(item => ({ id: item.id, ...item.data() } as PaperExam))
+    .filter(exam => includeDrafts || exam.status === 'PUBLISHED');
+}
+
+export async function fetchDraftPaperQuestions(examId: string): Promise<PaperQuestion[]> {
+  requireSignedInUid();
+  const snap = await getDocs(collection(db, PAPER_COLLECTION, examId, 'draft_questions'));
+  return snap.docs
+    .map(item => ({ id: item.id, ...item.data() } as PaperQuestion))
+    .sort((a, b) => a.order - b.order);
+}
+
+export async function saveDraftPaperQuestions(examId: string, questions: PaperQuestion[]): Promise<void> {
+  requireSignedInUid();
+  const examRef = doc(db, PAPER_COLLECTION, examId);
+  const examSnap = await getDoc(examRef);
+  if (!examSnap.exists() || examSnap.data().status !== 'DRAFT') {
+    throw new Error('Only draft examinations can be edited.');
+  }
+  const normalized = questions.map(cleanQuestion);
+  if (normalized.length > MAX_PUBLISHED_QUESTIONS_PER_BATCH) {
+    throw new Error('This paper contains too many questions to save in one operation.');
+  }
+  const total = normalized.reduce((sum, question) => sum + question.marks, 0);
+  if (Math.abs(total - Number(examSnap.data().totalMarks)) > 0.001) {
+    throw new Error(`Question marks total ${total}; examination total is ${examSnap.data().totalMarks}.`);
+  }
+  const existing = await getDocs(collection(db, PAPER_COLLECTION, examId, 'draft_questions'));
+  const batch = writeBatch(db);
+  existing.docs.forEach(item => batch.delete(item.ref));
+  normalized.forEach(question => {
+    const { id, ...data } = question;
+    batch.set(doc(db, PAPER_COLLECTION, examId, 'draft_questions', id), data);
+  });
+  batch.update(examRef, { questionCount: normalized.length, updatedAt: serverTimestamp() });
+  await batch.commit();
+}
+
+export async function publishPaperExam(examId: string): Promise<number> {
+  requireSignedInUid();
+  const examRef = doc(db, PAPER_COLLECTION, examId);
+  const examSnap = await getDoc(examRef);
+  if (!examSnap.exists()) throw new Error('Examination not found.');
+  if (examSnap.data().status !== 'DRAFT') throw new Error('Only a draft examination can be published.');
+  const questions = await fetchDraftPaperQuestions(examId);
+  if (!questions.length) throw new Error('Add questions before publishing this examination.');
+  const total = questions.reduce((sum, question) => sum + question.marks, 0);
+  if (Math.abs(total - Number(examSnap.data().totalMarks)) > 0.001) {
+    throw new Error('Question marks do not match the examination total.');
+  }
+  const version = Number(examSnap.data().publishedVersion || 0) + 1;
+  const batch = writeBatch(db);
+  const versionRef = doc(db, PAPER_COLLECTION, examId, 'versions', String(version));
+  batch.set(versionRef, {
+    version, questionCount: questions.length, totalMarks: total,
+    publishedAt: serverTimestamp(), publishedBy: requireSignedInUid()
+  });
+  questions.forEach(question => {
+    const { correctOptionIndex, expectedAnswer, markingPoints, parts, ...studentQuestion } = question;
+    batch.set(doc(db, PAPER_COLLECTION, examId, 'versions', String(version), 'questions', question.id), question);
+    batch.set(doc(db, PAPER_COLLECTION, examId, 'student_versions', String(version), 'questions', question.id), studentQuestion);
+  });
+  batch.update(examRef, {
+    status: 'PUBLISHED', publishedVersion: version,
+    questionCount: questions.length, updatedAt: serverTimestamp()
+  });
+  await batch.commit();
+  return version;
+}
+
+export async function fetchPublishedPaperQuestions(examId: string, version: number): Promise<PaperQuestion[]> {
+  requireSignedInUid();
+  const examSnap = await getDoc(doc(db, PAPER_COLLECTION, examId));
+  if (!examSnap.exists() || examSnap.data().status !== 'PUBLISHED') {
+    throw new Error('This examination is not currently published.');
+  }
+  const snap = await getDocs(collection(db, PAPER_COLLECTION, examId, 'student_versions', String(version), 'questions'));
+  return snap.docs.map(item => ({ id: item.id, ...item.data() } as PaperQuestion)).sort((a, b) => a.order - b.order);
+}
