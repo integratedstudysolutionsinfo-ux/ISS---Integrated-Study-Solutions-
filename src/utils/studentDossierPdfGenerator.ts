@@ -59,10 +59,18 @@ async function resolveStudentDossierPhoto(student: StudentProfile): Promise<stri
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in again to securely retrieve the candidate photograph.');
   const token = await user.getIdToken();
+  const isAssetOwner = asset.ownerUid === user.uid;
+  const applicationId = String((student as any).admissionApplicationId || '');
+  const sourceCollection = String((student as any).admissionSourceCollection || '');
+  const accessReference = !isAssetOwner && applicationId
+    ? (sourceCollection === 'applications'
+      ? { workspaceApplicationId: applicationId, field: 'profilePhoto' }
+      : { applicationId, field: 'photoBase64' })
+    : { asset };
   const response = await fetch('/api/cloudinary/access', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ asset })
+    body: JSON.stringify(accessReference)
   });
   const result = await response.json().catch(() => ({}));
   if (!response.ok || !result.url) throw new Error(result.error || 'The private candidate photograph could not be retrieved.');
@@ -408,15 +416,11 @@ export async function generateStudentDossierPdf(student: StudentProfile): Promis
   // 9. Complete original admission responses and document checklist.
   const submittedFields = (student as any).admissionApplicationFields || {};
   const hiddenStandardKeys = new Set([
-    'email','fullName','studentName','fatherName','motherName','dateOfBirth','dob','gender','bloodGroup',
+    // These values already appear in the fixed dossier tables or the dedicated college row.
+    'fullName','studentName','fatherName','dateOfBirth','dob','gender','bloodGroup',
     'cnicBFormNumber','identityNumber','cnic','nationality','domicileProvince','domicileDistrict','domicile',
     'permanentAddress','residentialAddress','currentAddress','address','sameAddress','lastSchoolName',
-    'lastClassPassed','obtainedMarks','totalMarks','percentage','fatherCnic','fatherOccupation','fatherAlive',
-    'mobileNumber','whatsappNumber','landlineNumber','emergencyContactNumber','emergencyContactPersonName',
-    'guardianName','guardianRelationship','guardianOccupation','guardianContact','guardianWhatsapp',
-    'medicalConditions','allergies','physicalDisabilities','previousDisciplinaryAction','previousAttempt',
-    'previousAttemptDetails','hobbies','socialMediaAccounts','undertakingAccepted','preferredCadetColleges',
-    'desiredEntryLevel'
+    'lastClassPassed','obtainedMarks','totalMarks','desiredEntryLevel','preferredCadetColleges'
   ]);
   const formatSubmittedValue = (value: any): string => {
     if (value === undefined || value === null || value === '') return 'Not provided';
