@@ -21,6 +21,7 @@ export default async function handler(req: Req, res: Res) {
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, any>;
     const attemptId = typeof body.attemptId === 'string' ? body.attemptId : '';
     const manualMarks = body.manualMarks;
+    const questionFeedback = body.questionFeedback && typeof body.questionFeedback === 'object' && !Array.isArray(body.questionFeedback) ? body.questionFeedback as Record<string, unknown> : {};
     if (!attemptId || !manualMarks || typeof manualMarks !== 'object' || Array.isArray(manualMarks)) {
       return reply(res, 400, { error: 'Attempt ID and manual marks are required.' });
     }
@@ -63,14 +64,26 @@ export default async function handler(req: Req, res: Res) {
     const awarded = (attempt.deliveryMode === 'PRINTED' ? 0 : Number(attempt.autoMarks || 0)) + manualTotal;
     const total = Number(attempt.totalMarks || exam.totalMarks || 0);
     const resultStatus = attempt.resultApprovalRequired === true ? 'PENDING_APPROVAL' : 'PUBLISHED';
-    const responseSummary = Array.isArray(attempt.responseSummary) ? attempt.responseSummary.map((item: any) => ({
-      ...item,
-      ...(Object.prototype.hasOwnProperty.call(checked, item.questionId) ? {
-        marksAwarded: checked[item.questionId], markingStatus: 'COMPLETED'
-      } : {})
-    })) : [];
+    const responseSummary = Array.isArray(attempt.responseSummary) ? attempt.responseSummary.map((item: any) => {
+      const question = questionMap.get(String(item.questionId));
+      const rawFeedback = questionFeedback[String(item.questionId)];
+      const feedback = typeof rawFeedback === 'string' ? rawFeedback.trim().slice(0, 1200) : '';
+      const manuallyMarked = Object.prototype.hasOwnProperty.call(checked, item.questionId);
+      const autoMarked = item.type === 'MCQ' && attempt.deliveryMode !== 'PRINTED';
+      const correctAnswer = question?.type === 'MCQ' && Array.isArray(question.options)
+        ? String(question.options[Number(question.correctOptionIndex)] ?? '')
+        : String(question?.expectedAnswer || '');
+      return {
+        ...item,
+        ...(manuallyMarked ? { marksAwarded: checked[item.questionId], markingStatus: 'COMPLETED' } : {}),
+        ...(feedback ? { teacherFeedback: feedback } : { teacherFeedback: '' }),
+        ...(correctAnswer ? { correctAnswer } : {}),
+        ...(autoMarked ? { markingStatus: 'COMPLETED' } : {})
+      };
+    }) : [];
     await attemptRef.update({
       responseSummary,
+      questionFeedback: Object.fromEntries(Object.entries(questionFeedback).map(([id, value]) => [id, typeof value === 'string' ? value.trim().slice(0, 1200) : ''])),
       manualMarks: checked, manualMarksAwarded: manualTotal,
       manualMarksPossible: manualMaximum, manualMarksPending: 0,
       marksAwarded: awarded, percentage: total > 0 ? Math.round((awarded / total) * 10000) / 100 : 0,
