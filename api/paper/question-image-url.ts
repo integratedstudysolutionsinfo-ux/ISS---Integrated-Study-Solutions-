@@ -91,7 +91,7 @@ export default async function handler(req: Req, res: Res) {
     const asset = questionSnap.data()?.imageAsset;
     if (!asset || asset.provider !== 'cloudinary' || asset.category !== 'paper_question_image' ||
       asset.deliveryType !== 'authenticated' || asset.resourceType !== 'image' ||
-      typeof asset.publicId !== 'string' || !asset.publicId.startsWith('iss/private/')) {
+      typeof asset.publicId !== 'string' || !asset.publicId.startsWith(`iss/private/${String(asset.ownerUid || '')}/paper_question_image/`)) {
       return reply(res, 404, { error: 'Question image is unavailable.' });
     }
     const timestamp = Math.floor(Date.now() / 1000);
