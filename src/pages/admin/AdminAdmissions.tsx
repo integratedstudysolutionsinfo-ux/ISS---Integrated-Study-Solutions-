@@ -166,6 +166,8 @@ export default function AdminAdmissions() {
         ...studentRecord,
         photoBase64: studentRecord.photoBase64 || row.photoBase64 || '',
         applicationKind: row._applicationKind || studentRecord.applicationKind || '',
+        admissionApplicationId: row.id || studentRecord.admissionApplicationId || '',
+        admissionSourceCollection: row._sourceCollection || studentRecord.admissionSourceCollection || '',
         admissionApplicationFields: row._newFormFields || studentRecord.admissionApplicationFields || {},
         applicationDocuments: row._newFormDocuments || studentRecord.applicationDocuments || {},
         preferredCadetColleges: row.preferredCadetColleges || studentRecord.preferredCadetColleges || [],
