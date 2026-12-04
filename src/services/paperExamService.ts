@@ -188,6 +188,7 @@ export async function saveDraftPaperQuestions(examId: string, questions: PaperQu
   const operations: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
   normalized.forEach(question => {
     const { id, ...data } = question;
+    if (data.imageAsset) delete data.imageUrl; // Never persist a temporary browser preview URL.
     operations.push(batch => batch.set(doc(db, PAPER_COLLECTION, examId, 'draft_questions', id), data));
   });
   existing.docs.filter(item => !nextIds.has(item.id)).forEach(item => operations.push(batch => batch.delete(item.ref)));
