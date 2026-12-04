@@ -1,5 +1,5 @@
 import {
-  addDoc, collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp,
+  addDoc, collection, doc, getDoc, getDocs, orderBy, query, serverTimestamp, where,
   writeBatch
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
@@ -112,10 +112,21 @@ export async function createPaperExam(input: Omit<PaperExam, 'id' | 'status' | '
 
 export async function fetchPaperExams(includeDrafts = false): Promise<PaperExam[]> {
   requireSignedInUid();
-  const snap = await getDocs(query(collection(db, PAPER_COLLECTION), orderBy('createdAt', 'desc')));
-  return snap.docs
-    .map(item => ({ id: item.id, ...item.data() } as PaperExam))
-    .filter(exam => includeDrafts || exam.status === 'PUBLISHED');
+  const uid = requireUid();
+  const userSnap = await getDoc(doc(db, 'users', uid));
+  const role = userSnap.exists() ? String(userSnap.data().role || '') : '';
+  let examQuery;
+  if (role === 'admin') {
+    examQuery = query(collection(db, PAPER_COLLECTION), orderBy('createdAt', 'desc'));
+  } else if (role === 'teacher' && includeDrafts) {
+    examQuery = query(collection(db, PAPER_COLLECTION), where('createdBy', '==', uid));
+  } else {
+    examQuery = query(collection(db, PAPER_COLLECTION), where('status', '==', 'PUBLISHED'));
+  }
+  const snap = await getDocs(examQuery);
+  return snap.docs.map(item => ({ id: item.id, ...item.data() } as PaperExam))
+    .filter(exam => includeDrafts || exam.status === 'PUBLISHED')
+    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
 }
 
 export async function fetchDraftPaperQuestions(examId: string): Promise<PaperQuestion[]> {
