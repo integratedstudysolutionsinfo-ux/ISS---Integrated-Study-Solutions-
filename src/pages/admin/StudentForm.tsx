@@ -447,6 +447,8 @@ export default function StudentForm() {
             email: email.trim().toLowerCase(),
             displayName: fullName.trim(),
             fullName: fullName.trim(),
+            rollNo: generatedRoll,
+            registrationNumber: generatedRoll,
             role: 'student',
             updatedAt: serverTimestamp()
           }, { merge: true });
@@ -487,6 +489,8 @@ export default function StudentForm() {
           role: 'student',
           displayName: fullName.trim(),
           fullName: fullName.trim(),
+          rollNo: generatedRoll,
+          registrationNumber: generatedRoll,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
@@ -494,7 +498,7 @@ export default function StudentForm() {
         // 5. Save to students/{newUid} with all form details and userId: newUid
         await setDoc(doc(db, 'students', newUid), {
           ...dossierData,
-          studentId: rollNo.trim(),
+          studentId: newUid,
           userId: newUid,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
@@ -1069,15 +1073,15 @@ export default function StudentForm() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Assigned Roll Number <span className="text-red-500">*</span>
+                Student Registration / Roll Number
               </label>
               <div className="relative">
                 <input
                   type="text"
                   required
                   value={rollNo}
-                  onChange={(e) => setRollNo(e.target.value)}
-                  placeholder="e.g. ISS-2026-101"
+                  readOnly
+                  placeholder="Generated from CNIC/B-Form (YYISSXXX)"
                   className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-sm font-bold text-blue-950 uppercase"
                 />
               </div>
