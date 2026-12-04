@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { db } from '../firebase';
 import { AcademySettings } from '../types';
 import { DEFAULT_ACADEMY_SETTINGS, normalizeAcademySettings } from '../services/db';
@@ -10,31 +10,33 @@ export default function Footer() {
   const [settings, setSettings] = useState<AcademySettings>(DEFAULT_ACADEMY_SETTINGS);
 
   useEffect(() => {
-    const unsubAcademy = onSnapshot(
-      doc(db, 'settings', 'academy'), 
-      (snap) => {
-        if (snap.exists()) {
-          setSettings(normalizeAcademySettings(snap.data() as AcademySettings));
-        }
-      },
-      (err) => {
-        console.warn("Footer settings/academy listener notice:", err);
-      }
-    );
+    let cancelled = false;
 
-    const unsubMain = onSnapshot(
-      doc(db, 'settings', 'main'),
-      (snap) => {
-        if (snap.exists()) {
-          setSettings(prev => normalizeAcademySettings({ ...snap.data(), ...prev }));
-        }
-      }
-    );
+    Promise.allSettled([
+      getDoc(doc(db, 'settings', 'academy')),
+      getDoc(doc(db, 'settings', 'main'))
+    ]).then(([academyResult, mainResult]) => {
+      if (cancelled) return;
 
-    return () => {
-      unsubAcademy();
-      unsubMain();
-    };
+      let academySettings: Partial<AcademySettings> = {};
+      let mainSettings: Partial<AcademySettings> = {};
+
+      if (academyResult.status === 'fulfilled' && academyResult.value.exists()) {
+        academySettings = academyResult.value.data() as AcademySettings;
+      } else if (academyResult.status === 'rejected') {
+        console.warn('Footer academy settings fetch notice:', academyResult.reason);
+      }
+
+      if (mainResult.status === 'fulfilled' && mainResult.value.exists()) {
+        mainSettings = mainResult.value.data() as AcademySettings;
+      } else if (mainResult.status === 'rejected') {
+        console.warn('Footer main settings fetch notice:', mainResult.reason);
+      }
+
+      setSettings(normalizeAcademySettings({ ...mainSettings, ...academySettings }));
+    });
+
+    return () => { cancelled = true; };
   }, []);
 
   const whatsappUrl = settings.whatsapp 
