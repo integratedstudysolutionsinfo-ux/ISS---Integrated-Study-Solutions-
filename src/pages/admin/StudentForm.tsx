@@ -36,7 +36,7 @@ import {
   FileDown
 } from 'lucide-react';
 import { generateStudentDossierPdf, resolveStudentDossierPhoto } from '../../utils/studentDossierPdfGenerator';
-import { generateUniqueRollNumber } from '../../utils/rollNumber';
+import { createIssStudentRollNumber, isOfficialIssStudentRollNumber, reserveIssStudentRollNumber } from '../../utils/rollNumber';
 import { fetchOriginalAdmissionDetails } from '../../services/studentService';
 
 export default function StudentForm() {
@@ -206,20 +206,19 @@ export default function StudentForm() {
             const savedBatchExists = batchesData.some(batch => batch.id === savedBatchId);
             setSelectedBatchId(savedBatchExists ? savedBatchId : '');
             setOriginalBatchId(savedBatchExists ? savedBatchId : '');
-            setRollNo(studentData.rollNo || '');
+            setRollNo(isOfficialIssStudentRollNumber(studentData.rollNo || studentData.registrationNumber) ? String(studentData.rollNo || studentData.registrationNumber).toUpperCase() : '');
             setAdmissionDate(studentData.admissionDate || new Date().toISOString().split('T')[0]);
             setGroup(studentData.group || '');
 
             setRelationToStudent(studentData.relationToStudent || 'Father');
             setEmail(studentData.email || fieldValue('email') || studentData.applicantEmail || '');
-            setRollNo(studentData.rollNo || studentData.rollNumber || (studentData.studentId !== studentData.id ? studentData.studentId : '') || '');
+
           } else {
             setErrorMessage('Student record not found. Checked document ID, account UID, roll number and legacy student ID.');
           }
         } else {
-          // New student: Generate conflict-free roll number
-          const uniqueRoll = await generateUniqueRollNumber();
-          setRollNo(uniqueRoll);
+          // New student number is derived from the CNIC/B-Form and admission date once identity details are entered.
+          setRollNo('');
           setPassword('issPass123@');
         }
       } catch (err) {
@@ -338,7 +337,10 @@ export default function StudentForm() {
     try {
       if (!fullName.trim()) throw new Error('Full Name is required.');
       if (!email.trim()) throw new Error('Email is required.');
-      if (!rollNo.trim()) throw new Error('Roll Number is required.');
+      const preservedRoll = isOfficialIssStudentRollNumber(rollNo) ? rollNo.toUpperCase() : '';
+      const generatedRoll = preservedRoll || createIssStudentRollNumber(cnic, admissionDate);
+      if (!generatedRoll) throw new Error('Enter the student CNIC/B-Form number before assigning the ISS Student Number.');
+      if (!/^\\d{13}$/.test(String(cnic || '').replace(/\\D/g, ''))) throw new Error('Enter a valid 13-digit CNIC/B-Form number before assigning the ISS Student Number.');
 
       const enrolledProgramTitle = selectedProgramObj?.title || 'Comprehensive Coaching Program';
       const academicBatchName = selectedBatchObj?.name || 'General Academic Batch';
@@ -375,7 +377,7 @@ export default function StudentForm() {
         enrolledProgram: enrolledProgramTitle,
         batchId: selectedBatchId || '',
         academicBatch: academicBatchName,
-        rollNo: rollNo.trim(),
+        rollNo: generatedRoll,\n        registrationNumber: generatedRoll,
         admissionDate,
         group: group.trim(),
 
@@ -408,9 +410,9 @@ export default function StudentForm() {
         // Update existing record
         const docId = studentDocumentId || id;
         const accountUid = existingUserId || docId;
-        await setDoc(doc(db, 'students', docId), {
+        await reserveIssStudentRollNumber(generatedRoll, accountUid, docId);\n        await setDoc(doc(db, 'students', docId), {
           ...dossierData,
-          studentId: rollNo.trim(),
+          studentId: docId,
           userId: accountUid,
           updatedAt: serverTimestamp()
         }, { merge: true });
@@ -478,7 +480,7 @@ export default function StudentForm() {
         // 3. Immediately sign out of the secondary app
         await signOut(secondaryAuth);
 
-        // 4. Save to users/{newUid}
+        await reserveIssStudentRollNumber(generatedRoll, newUid, newUid);\n\n        // 4. Save to users/{newUid}
         await setDoc(doc(db, 'users', newUid), {
           uid: newUid,
           email: email.trim().toLowerCase(),
@@ -821,7 +823,7 @@ export default function StudentForm() {
               <input
                 type="text"
                 value={cnic}
-                onChange={(e) => setCnic(e.target.value)}
+                onChange={(e) => { setCnic(e.target.value); if (!isOfficialIssStudentRollNumber(rollNo)) setRollNo(createIssStudentRollNumber(e.target.value, admissionDate)); }}
                 placeholder="e.g. 17301-1234567-1"
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
               />
@@ -1076,7 +1078,7 @@ export default function StudentForm() {
                   value={rollNo}
                   onChange={(e) => setRollNo(e.target.value)}
                   placeholder="e.g. ISS-2026-101"
-                  className="w-full px-3.5 py-2.5 bg-amber-50/60 border border-amber-300 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-bold text-blue-950 uppercase"
+                  className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-sm font-bold text-blue-950 uppercase"
                 />
               </div>
             </div>
@@ -1088,7 +1090,7 @@ export default function StudentForm() {
               <input
                 type="date"
                 value={admissionDate}
-                onChange={(e) => setAdmissionDate(e.target.value)}
+                onChange={(e) => { setAdmissionDate(e.target.value); if (!isOfficialIssStudentRollNumber(rollNo)) setRollNo(createIssStudentRollNumber(cnic, e.target.value)); }}
                 className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-900 focus:bg-white font-medium text-slate-900"
               />
             </div>
