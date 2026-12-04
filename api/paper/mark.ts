@@ -32,7 +32,10 @@ export default async function handler(req: Req, res: Res) {
     const examSnap = await examRef.get();
     if (!examSnap.exists) return reply(res, 404, { error: 'Examination not found.' });
     const exam = examSnap.data() || {};
-    if (staff.role === 'teacher' && exam.createdBy !== decoded.uid) return reply(res, 403, { error: 'You can only mark examinations you own.' });
+    if (staff.role === 'teacher' && exam.createdBy !== decoded.uid &&
+      !(Array.isArray(staff.assignedCourseIds) && exam.courseId && staff.assignedCourseIds.includes(String(exam.courseId)))) {
+      return reply(res, 403, { error: 'You can only mark examinations assigned to your courses.' });
+    }
     const questions = await examRef.collection('versions').doc(String(attempt.examVersion)).collection('questions').get();
     const questionMap = new Map(questions.docs.map(item => [item.id, item.data()]));
     let manualTotal = 0;
