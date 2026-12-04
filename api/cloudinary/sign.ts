@@ -88,7 +88,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const resourceType = String(body.resourceType || '');
     const format = String(body.format || '').toLowerCase().replace(/^\./, '');
     if (!CATEGORIES.has(category)) return reply(res, 400, { error: 'Invalid document category.' });
-    if (!['image', 'raw'].includes(resourceType)) return reply(res, 400, { error: 'Invalid file type.' });\n    if (category === 'paper_question_image' && resourceType !== 'image') return reply(res, 400, { error: 'Question references must be image files.' });
+    if (!['image', 'raw'].includes(resourceType)) return reply(res, 400, { error: 'Invalid file type.' });
+    if (category === 'paper_question_image' && resourceType !== 'image') return reply(res, 400, { error: 'Question references must be image files.' });
 
     const allowedFormats = resourceType === 'image' ? IMAGE_FORMATS : RAW_FORMATS;
     if (!allowedFormats.includes(format)) {
