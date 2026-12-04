@@ -26,9 +26,12 @@ export default async function handler(req: Req, res: Res) {
     const examSnap = await adminDb.collection('paper_exams').doc(String(data.examId)).get();
     if (!examSnap.exists) return reply(res, 404, { error: 'Examination not found.' });
     const exam = examSnap.data() || {};
-    if (staff.role === 'teacher' && exam.createdBy !== decoded.uid &&
-      !(Array.isArray(staff.assignedCourseIds) && exam.courseId && staff.assignedCourseIds.includes(String(exam.courseId)))) {
-      return reply(res, 403, { error: 'You can only approve results for examinations assigned to your courses.' });
+    const assignedCourses = Array.isArray(staff.assignedCourseIds) ? staff.assignedCourseIds.map(String) : [];
+    const assignedPrograms = Array.isArray(staff.assignedProgramIds) ? staff.assignedProgramIds.map(String) : [];
+    const hasAssignment = (exam.courseId && assignedCourses.includes(String(exam.courseId))) ||
+      (exam.programId && (assignedPrograms.includes(String(exam.programId)) || assignedCourses.includes(String(exam.programId))));
+    if (staff.role === 'teacher' && exam.createdBy !== decoded.uid && !hasAssignment) {
+      return reply(res, 403, { error: 'You can only approve results for examinations assigned to your programs or courses.' });
     }
     if (data.resultStatus !== 'PENDING_APPROVAL' || Number(data.manualMarksPending || 0) > 0) {
       return reply(res, 409, { error: 'This result is not ready for approval.' });
