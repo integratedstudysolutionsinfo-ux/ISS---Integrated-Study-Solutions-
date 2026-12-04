@@ -699,6 +699,15 @@ export async function approveAdmissionAndCreateStudent(
   // fabricated legacy defaults for marks, boards, gender, or blood group.
   const isNewFormApplication = Boolean(app._applicationKind);
   const firstAcademicRecord = Array.isArray(app.academicRecords) ? app.academicRecords[0] : null;
+  const rawApplicationFields = app._newFormFields || app.fields || Object.fromEntries(
+    Object.entries(app).filter(([key]) => ![
+      'id','_sourceCollection','_applicationKind','_newFormFields','_newFormDocuments',
+      'applicantUid','applicantEmail','applicantDisplayName','status','createdAt',
+      'updatedAt','submittedAt','reviewedAt','reviewedBy','portalUnlocked',
+      'studentId','_timestamp','submittedAtStr','dynamicDocuments','documents'
+    ].includes(key))
+  );
+  const rawApplicationDocuments = app._newFormDocuments || app.documents || app.dynamicDocuments || {};
   const studentData: Record<string, any> = {
     id: uid,
     studentId: rollNo,
@@ -719,8 +728,13 @@ export async function approveAdmissionAndCreateStudent(
       ? (app.permanentAddress || app.address || '').trim()
       : (app.currentAddress || app.permanentAddress || app.address || '').trim(),
     sameAddress: app.sameAddress !== false,
-    photoBase64: app.photoBase64 || '',
-    ...(app._applicationKind ? { applicationKind: app._applicationKind, admissionApplicationFields: app._newFormFields || {}, applicationDocuments: app._newFormDocuments || {} } : {}),
+    photoBase64: app.photoBase64 || rawApplicationDocuments.profilePhoto || rawApplicationDocuments.applicantPhoto || '',
+    applicationKind: app._applicationKind || app.applicationKind || app.admissionPathway || '',
+    admissionApplicationFields: rawApplicationFields,
+    applicationFields: rawApplicationFields,
+    applicationDocuments: rawApplicationDocuments,
+    admissionApplicationId: app.id || '',
+    admissionSourceCollection: sourceCollection,
 
     // Academic Information
     previousSchool: (app.previousSchool || app.lastSchool || '').trim(),
@@ -734,11 +748,11 @@ export async function approveAdmissionAndCreateStudent(
     programId: app.programId || '',
     enrolledProgram: app.enrolledProgram || app.course || app.courseTitle || 'General Academic Coaching',
     courseTitle: app.enrolledProgram || app.course || app.courseTitle || 'General Academic Coaching',
-    batchId: app.batchId || 'general',
+    batchId: app.batchId || '',
     academicBatch: app.academicBatch || app.batch || 'Current Batch',
     batch: app.academicBatch || app.batch || 'Current Batch',
     courseIds: app.programId ? [app.programId] : [],
-    ...(isNewFormApplication ? { academicRecords: app.academicRecords || [], admissionApplicationFields: app._newFormFields || {}, applicationDocuments: app._newFormDocuments || {} } : {}),
+    ...(isNewFormApplication ? { academicRecords: app.academicRecords || [] } : {}),
     rollNo,
     admissionDate: new Date().toISOString().split('T')[0],
 
