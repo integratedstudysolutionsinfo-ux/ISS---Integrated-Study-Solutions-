@@ -170,7 +170,7 @@ export async function adminFetchStudents(): Promise<StudentProfile[]> {
           ...data,
           id: d.id,
           studentId: d.id,
-          rollNo: data.rollNo || data.rollNumber || (data.studentId !== d.id ? data.studentId : ''),
+          rollNo: data.rollNo || data.registrationNumber || data.rollNumber || '',
           userId: data.userId || d.id,
         } as StudentProfile;
       });
