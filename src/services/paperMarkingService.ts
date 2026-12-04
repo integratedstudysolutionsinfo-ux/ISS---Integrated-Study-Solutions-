@@ -1,0 +1,46 @@
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { auth, db } from '../firebase';
+
+export interface PaperAttemptRecord {
+  id: string;
+  examId: string;
+  studentUid: string;
+  studentName: string;
+  studentId: string;
+  rollNo: string;
+  batchId: string;
+  status: string;
+  answers: Record<string, unknown>;
+  autoMarks: number;
+  autoMarksPossible: number;
+  manualMarksPending: number;
+  marksAwarded: number;
+  totalMarks: number;
+  resultStatus: string;
+  manualMarks?: Record<string, number>;
+  percentage?: number;
+  submittedAt?: unknown;
+}
+async function postStaff(path: string, payload: Record<string, unknown>): Promise<any> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in to continue.');
+  const token = await user.getIdToken(true);
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error || 'The marking service could not complete this request.');
+  return data;
+}
+export async function fetchPaperAttempts(examId: string): Promise<PaperAttemptRecord[]> {
+  const snap = await getDocs(query(collection(db, 'paper_attempts'), where('examId', '==', examId)));
+  return snap.docs.map(item => ({ id: item.id, ...item.data() } as PaperAttemptRecord));
+}
+export async function savePaperMarks(attemptId: string, manualMarks: Record<string, number>): Promise<{ marksAwarded: number; totalMarks: number; resultStatus: string }> {
+  return postStaff('/api/paper/mark', { attemptId, manualMarks });
+}
+export async function approvePaperResult(attemptId: string): Promise<void> {
+  await postStaff('/api/paper/approve', { attemptId });
+}
