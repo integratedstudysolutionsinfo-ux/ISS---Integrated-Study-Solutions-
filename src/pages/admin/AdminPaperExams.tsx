@@ -88,7 +88,7 @@ export default function AdminPaperExams() {
     setBusy(true); setError('');
     try {
       const snapshot = await fetchPrivatePaperQuestions(selected.id, selected.publishedVersion);
-      generatePaperExamPdf(selected, snapshot);
+      await generatePaperExamPdf(selected, snapshot);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not generate the examination PDF.'); }
     finally { setBusy(false); }
   }
