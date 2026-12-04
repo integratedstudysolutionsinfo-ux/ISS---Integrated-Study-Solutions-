@@ -64,7 +64,7 @@ export default async function handler(req: Req, res: Res) {
         responseSummary.push({ questionId: questionDoc.id, type: question.type, answer: answer ?? null, marksAwarded: null, totalMarks: Math.max(0, Number(question.marks) || 0), markingStatus: 'PENDING' });
       }
     });
-    const resultStatus = manualMarksPending > 0 ? 'PENDING_MARKING' : (attempt.resultApprovalRequired ? 'PENDING_APPROVAL' : 'PUBLISHED');
+    const resultStatus = manualMarksPending > 0 ? 'PENDING_MARKING' : 'PENDING_APPROVAL';
     const submission = {
       ...attempt,
       answers,
