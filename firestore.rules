@@ -210,11 +210,18 @@ service cloud.firestore {
         (
           get(/databases/$(database)/documents/paper_exams/$(examId)).data.createdBy == request.auth.uid ||
           (userRecordExists() &&
-            userRecord().assignedCourseIds is list &&
-            get(/databases/$(database)/documents/paper_exams/$(examId)).data.courseId is string &&
-            userRecord().assignedCourseIds.hasAny([
-              get(/databases/$(database)/documents/paper_exams/$(examId)).data.courseId
-            ]))
+            (
+              (userRecord().assignedCourseIds is list &&
+                (
+                  (get(/databases/$(database)/documents/paper_exams/$(examId)).data.courseId is string &&
+                    userRecord().assignedCourseIds.hasAny([get(/databases/$(database)/documents/paper_exams/$(examId)).data.courseId])) ||
+                  (get(/databases/$(database)/documents/paper_exams/$(examId)).data.programId is string &&
+                    userRecord().assignedCourseIds.hasAny([get(/databases/$(database)/documents/paper_exams/$(examId)).data.programId]))
+                )) ||
+              (userRecord().assignedProgramIds is list &&
+                get(/databases/$(database)/documents/paper_exams/$(examId)).data.programId is string &&
+                userRecord().assignedProgramIds.hasAny([get(/databases/$(database)/documents/paper_exams/$(examId)).data.programId]))
+            ))
         );
     }
     function paperExamIsPublished(examId) {
