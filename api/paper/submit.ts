@@ -78,6 +78,7 @@ export default async function handler(req: Req, res: Res) {
       autoSkipped,
       manualMarksPending,
       marksAwarded: autoMarks,
+      percentage: Number(attempt.totalMarks || 0) > 0 ? Math.round((autoMarks / Number(attempt.totalMarks)) * 10000) / 100 : 0,
       resultStatus,
       markedAt: null,
       approvedAt: null
