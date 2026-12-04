@@ -225,12 +225,19 @@ export async function publishPaperExam(examId: string): Promise<number> {
 
 export async function fetchPublishedPaperQuestions(examId: string, version: number): Promise<PaperQuestion[]> {
   requireSignedInUid();
-  const examSnap = await getDoc(doc(db, PAPER_COLLECTION, examId));
-  if (!examSnap.exists() || examSnap.data().status !== 'PUBLISHED') {
-    throw new Error('This examination is not currently published.');
-  }
-  const snap = await getDocs(collection(db, PAPER_COLLECTION, examId, 'student_versions', String(version), 'questions'));
-  return snap.docs.map(item => ({ id: item.id, ...item.data() } as PaperQuestion)).sort((a, b) => a.order - b.order);
+  const user = auth.currentUser;
+  if (!user) throw new Error('Please sign in to continue.');
+  const token = await user.getIdToken(true);
+  const response = await fetch('/api/paper/questions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ examId, version })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result?.error || 'Could not load this examination paper.');
+  return (Array.isArray(result.questions) ? result.questions : [])
+    .map((item: PaperQuestion) => item)
+    .sort((a: PaperQuestion, b: PaperQuestion) => a.order - b.order);
 }
 
 export async function fetchPrivatePaperQuestions(examId: string, version: number): Promise<PaperQuestion[]> {
