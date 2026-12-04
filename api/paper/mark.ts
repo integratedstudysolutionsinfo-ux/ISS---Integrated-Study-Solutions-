@@ -63,7 +63,7 @@ export default async function handler(req: Req, res: Res) {
     }
     const awarded = (attempt.deliveryMode === 'PRINTED' ? 0 : Number(attempt.autoMarks || 0)) + manualTotal;
     const total = Number(attempt.totalMarks || exam.totalMarks || 0);
-    const resultStatus = attempt.resultApprovalRequired === true ? 'PENDING_APPROVAL' : 'PUBLISHED';
+    const resultStatus = 'PENDING_APPROVAL';
     const responseSummary = Array.isArray(attempt.responseSummary) ? attempt.responseSummary.map((item: any) => {
       const question = questionMap.get(String(item.questionId));
       const rawFeedback = questionFeedback[String(item.questionId)];
