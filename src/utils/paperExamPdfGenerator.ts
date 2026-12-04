@@ -2,7 +2,6 @@ import { jsPDF } from 'jspdf';
 import { PaperExam, PaperQuestion } from '../services/paperExamService';
 import { getBase64ImageFromUrl } from './studentDossierPdfGenerator';
 import { ISS_LOGO_BASE64 } from '../assets/logoBase64';
-import { getSettings, DEFAULT_ACADEMY_SETTINGS } from '../services/db';
 
 const clean = (value: unknown) => String(value ?? '')
   .replace(/[’‘]/g, "'").replace(/[“”]/g, '"')
@@ -19,15 +18,8 @@ export async function generatePaperExamPdf(exam: PaperExam, questions: PaperQues
   let y = 0;
   let page = 1;
 
-  let logo = ISS_LOGO_BASE64;
-  try {
-    const settings = await getSettings();
-    const logoUrl = settings?.logoUrl || DEFAULT_ACADEMY_SETTINGS.logoUrl;
-    const fetchedLogo = await getBase64ImageFromUrl(logoUrl);
-    if (fetchedLogo) logo = fetchedLogo;
-  } catch (error) {
-    console.warn('Using the bundled official ISS logo for the examination PDF.', error);
-  }
+  // Use the bundled, approved ISS brand mark so every printed paper carries the official logo.
+  const logo = ISS_LOGO_BASE64;
   const logoFormat = logo.startsWith('data:image/png') ? 'PNG' : 'JPEG';
 
   const drawHeader = () => {
