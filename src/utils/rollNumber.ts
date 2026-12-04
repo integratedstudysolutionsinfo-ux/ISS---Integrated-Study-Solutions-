@@ -1,4 +1,4 @@
-import { collection, query, where, getDocs, limit } from 'firebase/firestore';
+import { collection, query, where, getDocs, limit, doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import { db } from '../firebase';
 
 /**
@@ -80,4 +80,61 @@ export async function generateUniqueRollNumber(year?: number, excludeAppId?: str
   // Fallback timestamp-based suffix if many collisions occur
   const timestampSuffix = Math.floor(100 + Math.random() * 900);
   return `ISS-${currentYear}-${timestampSuffix}`;
+}
+
+
+/** Official ISS Student Registration Number and Roll Number: YYISSXXX. */
+export function createIssStudentRollNumber(cnicOrBForm: string, admissionDate?: string): string {
+  const digits = String(cnicOrBForm || '').replace(/\\D/g, '');
+  if (digits.length < 3) return '';
+  const parsedDate = admissionDate ? new Date(admissionDate) : new Date();
+  const year = Number.isNaN(parsedDate.getTime()) ? new Date().getFullYear() : parsedDate.getFullYear();
+  return `${String(year).slice(-2)}ISS${digits.slice(-3)}`;
+}
+
+export function isOfficialIssStudentRollNumber(value: unknown): boolean {
+  return /^\\d{2}ISS\\d{3}$/i.test(String(value || '').trim());
+}
+
+/**
+ * Reserve the public roll number in a deterministic Firestore document.
+ * Transactional reservation prevents two concurrent admissions claiming the same ID.
+ */
+export async function reserveIssStudentRollNumber(
+  rollNo: string,
+  studentUid: string,
+  studentDocumentId?: string
+): Promise<void> {
+  const cleanRollNo = String(rollNo || '').trim().toUpperCase();
+  const cleanUid = String(studentUid || '').trim();
+  if (!isOfficialIssStudentRollNumber(cleanRollNo)) {
+    throw new Error('A valid ISS registration number (YYISSXXX) is required.');
+  }
+  if (!cleanUid) throw new Error('Student account identifier is missing.');
+
+  const matches = await getDocs(query(collection(db, 'students'), where('rollNo', '==', cleanRollNo), limit(10)));
+  const conflict = matches.docs.find(item => {
+    const data = item.data();
+    const owner = String(data.userId || data.uid || item.id);
+    return item.id !== studentDocumentId && owner !== cleanUid;
+  });
+  if (conflict) {
+    throw new Error(`The number ${cleanRollNo} is already assigned to another student. Verify the CNIC/B-Form digits with the administrator.`);
+  }
+
+  const reservationRef = doc(db, 'student_registration_numbers', cleanRollNo);
+  await runTransaction(db, async transaction => {
+    const reserved = await transaction.get(reservationRef);
+    if (reserved.exists()) {
+      if (String(reserved.data().studentUid || '') !== cleanUid) {
+        throw new Error(`The number ${cleanRollNo} is already reserved for another student.`);
+      }
+      return;
+    }
+    transaction.set(reservationRef, {
+      rollNo: cleanRollNo,
+      studentUid: cleanUid,
+      createdAt: serverTimestamp()
+    });
+  });
 }
