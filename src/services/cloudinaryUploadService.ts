@@ -1,7 +1,7 @@
 import { auth } from '../firebase';
 import imageCompression from 'browser-image-compression';
 
-export type CloudinaryCategory = 'admission' | 'scholarship' | 'profile' | 'academic' | 'answer_sheet' | 'other';
+export type CloudinaryCategory = 'admission' | 'scholarship' | 'profile' | 'academic' | 'answer_sheet' | 'paper_question_image' | 'other';
 export type CloudinaryResourceType = 'image' | 'raw';
 
 export interface CloudinaryAsset {
