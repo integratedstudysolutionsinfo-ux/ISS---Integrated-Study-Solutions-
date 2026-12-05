@@ -145,7 +145,7 @@ export default function AdminPaperExams() {
       const asset = await uploadFileToCloudinary(file, 'paper_question_image', userData.uid, setImageUploadProgress, 8);
       if (asset.resourceType !== 'image' || asset.category !== 'paper_question_image') throw new Error('The uploaded file was not recognized as a question image.');
       const previewUrl = URL.createObjectURL(file);
-      setQuestion(previous => ({ ...previous, imageAsset: asset, imageUrl: previewUrl }));
+      setQuestion(previous => ({ ...previous, imageAsset: { ...asset, resourceType: 'image' as const, category: 'paper_question_image' as const }, imageUrl: previewUrl }));
       setNotice('Question image uploaded securely. Save the draft to attach it to this question.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not upload the question image.');
