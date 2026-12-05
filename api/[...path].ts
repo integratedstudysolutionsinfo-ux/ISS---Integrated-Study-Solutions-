@@ -34,7 +34,8 @@ const routes: Record<string, (req: any, res: any) => Promise<unknown>> = {
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   const pathname = new URL(req.url || '/', 'https://iss.invalid').pathname;
-  const route = pathname.replace(/^\\/api\\//, '').replace(/\\/$/, '');
+  const segments = pathname.split('/').filter(Boolean);
+  const route = (segments[0] === 'api' ? segments.slice(1) : segments).join('/');
   const target = routes[route];
   if (!target) return res.status(404).json({ success: false, error: 'API endpoint not found.' });
   return target(req, res);
