@@ -904,6 +904,11 @@ export default function CourseDetail() {
                       <span className="text-xs font-bold bg-blue-100 text-blue-900 px-3 py-1 rounded-xl">
                         {subj.topics?.length || 0} Topics
                       </span>
+                      {Number(subj.feeAmount || 0) > 0 && (
+                        <span className="text-xs font-bold bg-emerald-50 border border-emerald-200 text-emerald-800 px-3 py-1 rounded-xl">
+                          PKR {Number(subj.feeAmount).toLocaleString()} / {subj.feePeriodicity || 'monthly'}
+                        </span>
+                      )}
                     </div>
                   </div>
 
