@@ -26,6 +26,8 @@ export interface SubjectCurriculum {
   totalHours?: string;
   topics: string[];
   learningOutcomes?: string[];
+  feeAmount?: number;
+  feePeriodicity?: 'monthly' | 'quarterly' | 'annually' | 'one-time';
 }
 
 export interface CourseBook {
@@ -35,6 +37,12 @@ export interface CourseBook {
   type?: 'Core Textbook' | 'Board Book' | 'Past Papers Solution' | 'Academy Notes' | 'Reference Manual';
   edition?: string;
   isProvidedByAcademy?: boolean;
+  subjectName?: string;
+  downloadVisibility?: 'visitors' | 'students' | 'everyone';
+  fileAsset?: {
+    provider: 'cloudinary'; publicId: string; resourceType: 'raw'; format: string; version: number;
+    bytes: number; originalName: string; ownerUid: string; category: 'course_material'; deliveryType: 'public';
+  };
 }
 
 export interface CoachingProgram {
