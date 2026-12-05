@@ -36,7 +36,8 @@ import {
   CourseBook
 } from '../../types';
 import { doc, deleteDoc } from 'firebase/firestore';
-import { db } from '../../firebase';
+import { db, auth } from '../../firebase';
+import { uploadFileToCloudinary } from '../../services/cloudinaryUploadService';
 import { 
   getCoachingPrograms, 
   getProgramCategories, 
@@ -89,6 +90,7 @@ export default function ManagePrograms() {
   const [assignedFacultyIds, setAssignedFacultyIds] = useState<string[]>([]);
   const [isActive, setIsActive] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingBookIndex, setUploadingBookIndex] = useState<number | null>(null);
 
   // Form Fields - Comprehensive Fee & Course Structure
   const [feeItems, setFeeItems] = useState<FeeItem[]>([]);
@@ -291,7 +293,9 @@ export default function ManagePrograms() {
         name: '',
         code: '',
         totalHours: '30 Hours',
-        topics: []
+        topics: [],
+        feeAmount: 0,
+        feePeriodicity: 'monthly'
       }
     ]);
   };
@@ -341,7 +345,8 @@ export default function ManagePrograms() {
         title: '',
         authorOrPublisher: '',
         type: 'Core Textbook',
-        isProvidedByAcademy: true
+        isProvidedByAcademy: true,
+        downloadVisibility: 'everyone'
       }
     ]);
   };
@@ -356,6 +361,21 @@ export default function ManagePrograms() {
 
   const handleRemoveBook = (index: number) => {
     setBooksList(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleUploadBookFile = async (index: number, file?: File) => {
+    if (!file) return;
+    const user = auth.currentUser;
+    if (!user) { setToast({ type: 'error', text: 'Please sign in again before uploading course materials.' }); return; }
+    setUploadingBookIndex(index);
+    try {
+      const asset = await uploadFileToCloudinary(file, 'course_material', user.uid, undefined, 30);
+      setBooksList(prev => prev.map((book, i) => i === index ? { ...book, fileAsset: { provider: 'cloudinary', publicId: asset.publicId, resourceType: 'raw', format: asset.format, version: asset.version, bytes: asset.bytes, originalName: asset.originalName, ownerUid: asset.ownerUid, category: 'course_material', deliveryType: 'public' } } : book));
+      setToast({ type: 'success', text: 'Course material uploaded successfully.' });
+    } catch (error) {
+      console.error('Course material upload failed:', error);
+      setToast({ type: 'error', text: error instanceof Error ? error.message : 'Unable to upload this course material.' });
+    } finally { setUploadingBookIndex(null); }
   };
 
   const handleSaveProgram = async (e: React.FormEvent) => {
@@ -1129,6 +1149,14 @@ export default function ManagePrograms() {
                                 placeholder="e.g. 50 Hours"
                                 className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white"
                               />
+                              <label className="block text-[10px] font-bold text-slate-500 uppercase mt-2">Subject Fee (PKR)
+                                <input type="number" min="0" value={subj.feeAmount ?? ''} onChange={e => handleUpdateSubject(sIdx, 'feeAmount', e.target.value === '' ? undefined : Number(e.target.value))} placeholder="e.g. 5000" className="mt-1 w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white" />
+                              </label>
+                              <label className="block text-[10px] font-bold text-slate-500 uppercase mt-2">Billing period
+                                <select value={subj.feePeriodicity || 'monthly'} onChange={e => handleUpdateSubject(sIdx, 'feePeriodicity', e.target.value)} className="mt-1 w-full px-3 py-1.5 text-xs rounded-lg border border-slate-300 bg-white">
+                                  <option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="annually">Annually</option><option value="one-time">One-time</option>
+                                </select>
+                              </label>
                             </div>
                             <button
                               type="button"
@@ -1283,6 +1311,19 @@ export default function ManagePrograms() {
                             />
                             <span>Provided by Academy in the student course kit</span>
                           </label>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                            <label className="block text-[10px] font-bold text-slate-600 uppercase">Download access
+                              <select value={book.downloadVisibility || 'everyone'} onChange={e => handleUpdateBook(bIdx, 'downloadVisibility', e.target.value)} className="mt-1 w-full px-3 py-2 text-xs font-medium normal-case rounded-lg border border-slate-300 bg-white">
+                                <option value="everyone">Visitors and students</option><option value="visitors">Visitors (public download)</option><option value="students">Students only</option>
+                              </select>
+                            </label>
+                            <div className="flex flex-col justify-end gap-1">
+                              <label className="text-[10px] font-bold text-slate-600 uppercase">Upload PDF / book file</label>
+                              <input type="file" accept=".pdf,.doc,.docx" onChange={e => { void handleUploadBookFile(bIdx, e.target.files?.[0]); e.currentTarget.value = ''; }} disabled={uploadingBookIndex !== null} className="w-full text-[11px] file:mr-2 file:px-3 file:py-2 file:rounded-lg file:border-0 file:bg-blue-900 file:text-white disabled:opacity-50" />
+                              {uploadingBookIndex === bIdx && <span className="text-[11px] text-blue-700 font-semibold">Uploading securely…</span>}
+                              {book.fileAsset && <span className="text-[11px] text-emerald-700 font-semibold">Uploaded: {book.fileAsset.originalName}</span>}
+                            </div>
+                          </div>
                         </div>
                       ))
                     )}
