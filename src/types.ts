@@ -40,7 +40,7 @@ export interface CourseBook {
   subjectName?: string;
   downloadVisibility?: 'visitors' | 'students' | 'everyone';
   fileAsset?: {
-    provider: 'cloudinary'; publicId: string; resourceType: 'raw'; format: string; version: number;
+    provider: 'cloudinary'; cloudName: string; publicId: string; resourceType: 'raw'; format: string; version: number;
     bytes: number; originalName: string; ownerUid: string; category: 'course_material'; deliveryType: 'public';
   };
 }
