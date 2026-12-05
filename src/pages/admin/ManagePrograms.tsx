@@ -370,7 +370,7 @@ export default function ManagePrograms() {
     setUploadingBookIndex(index);
     try {
       const asset = await uploadFileToCloudinary(file, 'course_material', user.uid, undefined, 30);
-      setBooksList(prev => prev.map((book, i) => i === index ? { ...book, fileAsset: { provider: 'cloudinary', publicId: asset.publicId, resourceType: 'raw', format: asset.format, version: asset.version, bytes: asset.bytes, originalName: asset.originalName, ownerUid: asset.ownerUid, category: 'course_material', deliveryType: 'public' } } : book));
+      setBooksList(prev => prev.map((book, i) => i === index ? { ...book, fileAsset: { provider: 'cloudinary', cloudName: asset.cloudName, publicId: asset.publicId, resourceType: 'raw', format: asset.format, version: asset.version, bytes: asset.bytes, originalName: asset.originalName, ownerUid: asset.ownerUid, category: 'course_material', deliveryType: 'public' } } : book));
       setToast({ type: 'success', text: 'Course material uploaded successfully.' });
     } catch (error) {
       console.error('Course material upload failed:', error);
@@ -1314,7 +1314,7 @@ export default function ManagePrograms() {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
                             <label className="block text-[10px] font-bold text-slate-600 uppercase">Download access
                               <select value={book.downloadVisibility || 'everyone'} onChange={e => handleUpdateBook(bIdx, 'downloadVisibility', e.target.value)} className="mt-1 w-full px-3 py-2 text-xs font-medium normal-case rounded-lg border border-slate-300 bg-white">
-                                <option value="everyone">Visitors and students</option><option value="visitors">Visitors (public download)</option><option value="students">Students only</option>
+                                <option value="everyone">Visitors and enrolled students</option>
                               </select>
                             </label>
                             <div className="flex flex-col justify-end gap-1">
