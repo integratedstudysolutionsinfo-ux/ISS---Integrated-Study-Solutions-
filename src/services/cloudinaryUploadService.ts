@@ -6,6 +6,7 @@ export type CloudinaryResourceType = 'image' | 'raw';
 
 export interface CloudinaryAsset {
   provider: 'cloudinary';
+  cloudName: string;
   publicId: string;
   resourceType: CloudinaryResourceType;
   format: string;
@@ -174,6 +175,7 @@ export async function uploadFileToCloudinary(
 
   return {
     provider: 'cloudinary',
+    cloudName: signed.cloudName,
     publicId: uploaded.public_id,
     resourceType: uploaded.resource_type,
     format: uploaded.format || format,
