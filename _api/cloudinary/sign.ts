@@ -16,7 +16,7 @@ const OWNER_EMAILS = new Set([
   'integratedstudysolutionsinfo@gmail.com',
   'niaz.muhammad758@gmail.com',
 ]);
-const CATEGORIES = new Set(['admission', 'scholarship', 'profile', 'academic', 'answer_sheet', 'paper_question_image', 'other']);
+const CATEGORIES = new Set(['admission', 'scholarship', 'profile', 'academic', 'answer_sheet', 'paper_question_image', 'course_material', 'other']);
 const IMAGE_FORMATS = ['jpg', 'jpeg', 'png', 'webp'];
 const RAW_FORMATS = ['pdf', 'doc', 'docx'];
 
@@ -75,11 +75,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const isApplicantProfile = ['applicant', 'student', 'candidate', 'admission_applicant'].includes(role);
     const isOwnAnswerSheetUpload = category === 'answer_sheet' && requestedOwnerUid === decoded.uid && role === 'student';
     const isStaffQuestionImageUpload = category === 'paper_question_image' && ['admin', 'teacher'].includes(role);
+    const isCourseMaterialUpload = category === 'course_material' && isAdmin;
 
     // Authenticated, non-suspended users may upload their OWN admission files,
     // even before their existing profile is converted to the applicant role.
     // All other upload categories remain role-restricted.
-    if (!isAdmin && !isSelfServiceApplicationUpload && !isApplicantProfile && !isOwnAnswerSheetUpload && !isStaffQuestionImageUpload) {
+    if (!isAdmin && !isSelfServiceApplicationUpload && !isApplicantProfile && !isOwnAnswerSheetUpload && !isStaffQuestionImageUpload && !isCourseMaterialUpload) {
       return reply(res, 403, { error: 'You are not allowed to upload these documents.' });
     }
     if (profile.status === 'suspended') {
@@ -113,7 +114,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       public_id: publicId,
       timestamp,
       unique_filename: 'false',
-      type: 'authenticated',
+      type: category === 'course_material' ? 'upload' : 'authenticated',
     };
     const signature = signCloudinaryParams(params, apiSecret);
 
@@ -125,7 +126,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       timestamp,
       params,
       // Store public_id + resource_type + format in Firestore, never the API secret.
-      deliveryType: 'authenticated',
+      deliveryType: category === 'course_material' ? 'public' : 'authenticated',
       uploadUrl: `https://api.cloudinary.com/v1_1/${cloudName}/${resourceType}/upload`,
     });
   } catch (error) {
