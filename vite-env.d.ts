@@ -1,5 +1,3 @@
-/// <reference types="vite/client" />
-
 interface ImportMetaEnv {
   readonly [key: string]: string | boolean | undefined;
   readonly MODE: string;
