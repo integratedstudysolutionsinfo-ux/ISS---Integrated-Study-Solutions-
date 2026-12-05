@@ -994,8 +994,19 @@ export default function CourseDetail() {
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between">
+                  <div className="pt-2 border-t border-slate-200 text-[11px] text-slate-500 flex items-center justify-between gap-2">
                     <span>{book.isProvidedByAcademy ? 'Handed over on 1st day of orientation' : 'Available in academy reference library'}</span>
+                    {book.fileAsset && book.fileAsset.deliveryType === 'public' && (
+                      <a
+                        href={`https://res.cloudinary.com/${book.fileAsset.cloudName}/raw/upload/v${book.fileAsset.version}/${book.fileAsset.publicId}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        download
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-900 text-white font-bold hover:bg-blue-800"
+                      >
+                        <Download className="w-3.5 h-3.5" /> Download
+                      </a>
+                    )}
                   </div>
                 </div>
               ))}
