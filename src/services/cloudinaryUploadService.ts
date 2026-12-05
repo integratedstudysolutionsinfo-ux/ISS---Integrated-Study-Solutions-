@@ -1,7 +1,7 @@
 import { auth } from '../firebase';
 import imageCompression from 'browser-image-compression';
 
-export type CloudinaryCategory = 'admission' | 'scholarship' | 'profile' | 'academic' | 'answer_sheet' | 'paper_question_image' | 'other';
+export type CloudinaryCategory = 'admission' | 'scholarship' | 'profile' | 'academic' | 'answer_sheet' | 'paper_question_image' | 'course_material' | 'other';
 export type CloudinaryResourceType = 'image' | 'raw';
 
 export interface CloudinaryAsset {
@@ -14,7 +14,7 @@ export interface CloudinaryAsset {
   originalName: string;
   ownerUid: string;
   category: CloudinaryCategory;
-  deliveryType: 'authenticated';
+  deliveryType: 'authenticated' | 'public';
 }
 
 interface SigningResponse {
@@ -24,7 +24,7 @@ interface SigningResponse {
   signature: string;
   timestamp: number;
   params: Record<string, string | number>;
-  deliveryType: 'authenticated';
+  deliveryType: 'authenticated' | 'public';
   uploadUrl: string;
 }
 
@@ -132,7 +132,7 @@ export async function uploadFileToCloudinary(
   }
 
   const signed = await requestUploadSignature(category, resourceType, format, ownerUid);
-  if (signed.resourceType !== resourceType || signed.deliveryType !== 'authenticated') {
+  if (signed.resourceType !== resourceType || !['authenticated', 'public'].includes(signed.deliveryType)) {
     throw new Error('The upload authorization response was invalid.');
   }
 
@@ -199,7 +199,7 @@ export function parseCloudinaryAsset(value: unknown): CloudinaryAsset | null {
       parsed.provider !== 'cloudinary' ||
       typeof parsed.publicId !== 'string' ||
       !['image', 'raw'].includes(String(parsed.resourceType)) ||
-      parsed.deliveryType !== 'authenticated' ||
+      !['authenticated', 'public'].includes(String(parsed.deliveryType)) ||
       typeof parsed.ownerUid !== 'string' ||
       typeof parsed.category !== 'string'
     ) return null;
